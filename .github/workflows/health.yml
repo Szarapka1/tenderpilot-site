@@ -1,0 +1,75 @@
+# BidScaffold health checks. Lives next to service.yml in the PUBLIC site repository (.github/workflows/health.yml).
+#
+# freshness (every 6 hours): reads the published status.json and FAILS when `updated` is more than 36 hours old,
+#   i.e. the daily service run has stopped deploying. A failed scheduled run makes GitHub email the person who
+#   last changed this file's schedule (the repository owner).
+# backup (Sundays, or by hand): checks state/ (every file readable, no email addresses in it) and keeps a copy
+#   as a workflow artifact for 90 days. Nothing is committed. state/ also lives in git history, so either can
+#   restore it (see design/10-production-readiness.md).
+# Optional variable: SITE_URL (default: https://<owner>.github.io/<repository>).
+name: health
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+    - cron: "41 6 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: /home/runner/work/_temp/svc
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack service code
+        run: |
+          mkdir -p /home/runner/work/_temp/svc
+          base64 -d service.tgz.b64.txt | tar xz -C /home/runner/work/_temp/svc
+
+      - name: Is the published site fresh?
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          url="${SITE_URL:-https://${owner}.github.io/${GITHUB_REPOSITORY#*/}}"
+          python3 -P -m bidscaffold health --url "${url%/}/status.json" --max-hours 36
+
+  backup:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 6 * * 0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: /home/runner/work/_temp/svc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack service code
+        run: |
+          mkdir -p /home/runner/work/_temp/svc
+          base64 -d service.tgz.b64.txt | tar xz -C /home/runner/work/_temp/svc
+
+      - name: Check state (readable, no email addresses)
+        run: python3 -P -m bidscaffold check-state state
+
+      - name: Pack state
+        run: |
+          tar czf /home/runner/work/_temp/state-backup.tgz state
+          sha256sum /home/runner/work/_temp/state-backup.tgz
+          git log -1 --format='state as of commit %h (%cI)'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: state-backup-${{ github.run_number }}
+          path: /home/runner/work/_temp/state-backup.tgz
+          retention-days: 90
+          if-no-files-found: error
