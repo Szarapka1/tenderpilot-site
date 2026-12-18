@@ -13,13 +13,13 @@
  "last_good": {
   "awards": 3948,
   "open_tenders": 63,
-  "run_at": "2026-12-18T06:22:39Z",
+  "run_at": "2026-12-18T06:40:19Z",
   "stored": 4182
  },
- "mode": "dry-run",
+ "mode": "normal",
  "problems": [],
- "run_at": "2026-12-18T06:22:39Z",
- "seconds": 13.1,
+ "run_at": "2026-12-18T06:40:19Z",
+ "seconds": 15.1,
  "signup_mode": "allowlist",
  "steps": {
   "ingest": {
@@ -33,7 +33,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:22:39Z",
+     "high": "2026-12-18T06:40:19Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -46,7 +46,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:22:39Z",
+     "high": "2026-12-18T06:40:19Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -59,7 +59,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:22:39Z",
+     "high": "2026-12-18T06:40:19Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -72,7 +72,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:22:39Z",
+     "high": "2026-12-18T06:40:19Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -85,7 +85,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:22:39Z",
+     "high": "2026-12-18T06:40:19Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -98,39 +98,47 @@
    }
   },
   "send": {
-   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
-   "live": false
+   "carried_over": 0,
+   "confirmations": 0,
+   "dry_run": 0,
+   "due": 1,
+   "failed": 0,
+   "gate": "open",
+   "live": true,
+   "sent": 1,
+   "skipped_nothing_new": 0,
+   "stopped": ""
   },
   "site": {
    "ok": true,
    "pages": 278
   },
   "subscribers": {
-   "active": 0,
+   "active": 1,
    "bounces": 0,
-   "from_form": 0,
+   "from_form": 1,
    "ignored": 9,
    "ignored_reasons": {
     "from our own address": 1,
     "not a sign-up or unsubscribe": 8
    },
    "messages": 9,
-   "new_messages": 2,
+   "new_messages": 0,
    "ok": true,
    "pending_confirmation": 0,
    "relay": {
-    "confirmed": 0,
+    "confirmed": 1,
     "mode": "allowlist",
-    "pending": 2,
+    "pending": 1,
     "purged": 0,
     "signups_today": 2,
-    "storage_bytes": 22499,
+    "storage_bytes": 22502,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
    "relayed_pending": 0,
    "resubscribed": 0,
-   "signups": 0,
+   "signups": 1,
    "suppressed": 0,
    "unsubscribes": 0
   }

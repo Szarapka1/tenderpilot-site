@@ -1,0 +1,21 @@
+{
+ "days": {
+  "2026-12-18": 1
+ },
+ "subs": {
+  "1f8d35e6503e3322d2cb3fea4fba4a80": {
+   "ids": [
+    "fts:tender:ocds-h6vhtk-07b602",
+    "fts:tender:ocds-h6vhtk-07ca9d",
+    "fts:tender:ocds-h6vhtk-07d35a",
+    "fts:tender:ocds-h6vhtk-066823",
+    "fts:tender:ocds-h6vhtk-07d139",
+    "fts:tender:ocds-h6vhtk-07d3e5",
+    "fts:tender:ocds-h6vhtk-07cfd0"
+   ],
+   "last": "2026-12-18",
+   "n": 1
+  }
+ },
+ "v": 1
+}
