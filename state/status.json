@@ -1,101 +1,111 @@
 {
+ "alarms": [],
  "data": {
   "awards": 3948,
+  "newest_notice": "2026-12-17T17:30:03Z",
   "open_tenders": 63,
   "planning": 66,
-  "pruned": 282,
+  "pruned": 0,
   "stored": 4182
  },
+ "exit_code": 0,
  "fixtures": false,
+ "last_good": {
+  "awards": 3948,
+  "open_tenders": 63,
+  "run_at": "2026-12-18T05:36:01Z",
+  "stored": 4182
+ },
  "mode": "dry-run",
  "problems": [
   "mail not configured (MAIL_USER / MAIL_APP_PASSWORD missing): not reading sign-ups, not sending"
  ],
- "run_at": "2026-12-18T04:00:31Z",
- "seconds": 2546.0,
+ "run_at": "2026-12-18T05:36:01Z",
+ "seconds": 8.3,
+ "signup_mode": "allowlist",
  "steps": {
   "ingest": {
    "ok": true,
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 80,
-     "pages_used": 320
+     "pages_left": 395,
+     "pages_used": 5
     },
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T04:00:31Z",
-     "kept": 590,
+     "high": "2026-12-18T05:36:01Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 29,
-     "releases": 2900,
-     "skipped": 2310,
-     "written": 577
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T04:00:31Z",
-     "kept": 134,
+     "high": "2026-12-18T05:36:01Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 5,
-     "releases": 409,
-     "skipped": 275,
-     "written": 118
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     },
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T04:00:31Z",
-     "kept": 3614,
+     "high": "2026-12-18T05:36:01Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 276,
-     "releases": 27510,
-     "skipped": 23896,
-     "written": 3614
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     },
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T04:00:31Z",
-     "kept": 78,
+     "high": "2026-12-18T05:36:01Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
-     "other_stage": 32,
-     "pages": 6,
-     "releases": 542,
-     "skipped": 464,
-     "written": 72
+     "other_stage": 0,
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     },
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T04:00:31Z",
-     "kept": 83,
+     "high": "2026-12-18T05:36:01Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 4,
-     "releases": 327,
-     "skipped": 244,
-     "written": 83
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     }
    }
   },
   "send": {
-   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'; MAIL_USER or MAIL_APP_PASSWORD is not set; OPERATOR_NAME / OPERATOR_ADDRESS are empty or still placeholders",
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'; MAIL_USER or MAIL_APP_PASSWORD is not set",
    "live": false
   },
   "site": {
    "ok": true,
-   "pages": 277
+   "pages": 278
   },
   "subscribers": {
    "ok": true,
