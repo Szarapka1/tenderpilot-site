@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 3965,
-  "newest_notice": "2026-12-18T13:16:24Z",
-  "open_tenders": 59,
+  "awards": 3981,
+  "newest_notice": "2026-12-18T15:18:50Z",
+  "open_tenders": 60,
   "planning": 66,
   "pruned": 0,
-  "stored": 4201
+  "stored": 4218
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 3965,
-  "open_tenders": 59,
-  "run_at": "2026-12-18T13:18:06Z",
-  "stored": 4201
+  "awards": 3981,
+  "open_tenders": 60,
+  "run_at": "2026-12-18T15:28:21Z",
+  "stored": 4218
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-18T13:18:06Z",
- "seconds": 15.6,
+ "run_at": "2026-12-18T15:28:21Z",
+ "seconds": 17.6,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -41,69 +41,81 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T13:18:06Z",
-     "kept": 2,
+     "high": "2026-12-18T15:28:21Z",
+     "kept": 15,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 36,
-     "skipped": 34,
-     "written": 2
+     "releases": 65,
+     "skipped": 50,
+     "written": 13
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T13:18:06Z",
+     "high": "2026-12-18T15:28:21Z",
      "kept": 1,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 4,
-     "skipped": 3,
+     "releases": 11,
+     "skipped": 10,
      "written": 1
     },
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T13:18:06Z",
-     "kept": 2,
+     "high": "2026-12-18T15:28:21Z",
+     "kept": 5,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 17,
-     "skipped": 15,
-     "written": 0
+     "releases": 41,
+     "skipped": 36,
+     "written": 3
     },
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T13:18:06Z",
+     "high": "2026-12-18T15:28:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 0,
-     "skipped": 0,
+     "releases": 1,
+     "skipped": 1,
      "written": 0
     },
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T13:18:06Z",
-     "kept": 0,
+     "high": "2026-12-18T15:28:21Z",
+     "kept": 1,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 3,
-     "skipped": 3,
-     "written": 0
+     "releases": 10,
+     "skipped": 9,
+     "written": 1
     }
    }
+  },
+  "members": {
+   "awards": 300,
+   "briefs": 8,
+   "jobs": 60,
+   "no_pin": 15,
+   "ok": true,
+   "pins_area": 45,
+   "pins_postcode": 0,
+   "published": false,
+   "total": 60,
+   "why": "dry run"
   },
   "send": {
    "carried_over": 0,
@@ -119,7 +131,7 @@
   },
   "site": {
    "ok": true,
-   "pages": 278
+   "pages": 279
   },
   "subscribers": {
    "active": 1,
@@ -140,7 +152,7 @@
     "pending": 1,
     "purged": 0,
     "signups_today": 2,
-    "storage_bytes": 24483,
+    "storage_bytes": 26784,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
