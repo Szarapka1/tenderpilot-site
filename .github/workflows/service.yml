@@ -6,9 +6,15 @@
 # by this workflow (it holds no email addresses, only one-way codes).
 #
 # Repository settings needed (Settings > Secrets and variables > Actions):
-#   secrets:   MAIL_APP_PASSWORD (Gmail app password), BIDSCAFFOLD_SECRET (random, never change it)
-#   variables: MAIL_USER, OPERATOR_NAME, OPERATOR_ADDRESS, SEND_ENABLED (true to send), INDEX_SITE (optional)
+#   secrets:   BIDSCAFFOLD_SECRET (random, never change it), RELAY_TOKEN (from the relay's Script properties),
+#              SEND_ALLOWLIST (test mode: the only addresses that may be emailed; may also be a variable)
+#   variables: RELAY_URL and RELAY_PUBLIC_URL (both the relay's /exec address), MAIL_USER, SEND_ENABLED (true to
+#              send), SIGNUP_MODE (closed|allowlist|open; the relay's own property wins), OPERATOR_NAME (defaults
+#              to EarlyBurd Corp), INDEX_SITE (optional), STALE_DAYS (optional, default 3)
 # Settings > Pages > Source must be "GitHub Actions".
+# Exit codes of the run: 0 ok; 1 the site build failed (nothing deployed); 2 the site was built but an alarm
+# went off (data too old, far fewer notices than the last good run, sign-ups unreadable, a send failed). On 2
+# the site is still deployed and state saved, then the last step fails so GitHub emails the repository owner.
 name: service
 
 on:
@@ -52,6 +58,12 @@ jobs:
       DAILY_SEND_CAP: ${{ vars.DAILY_SEND_CAP }}
       REQUEST_BUDGET: ${{ vars.REQUEST_BUDGET }}
       MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+      RELAY_URL: ${{ vars.RELAY_URL }}
+      RELAY_PUBLIC_URL: ${{ vars.RELAY_PUBLIC_URL }}
+      RELAY_TOKEN: ${{ secrets.RELAY_TOKEN }}
+      SIGNUP_MODE: ${{ vars.SIGNUP_MODE }}
+      SEND_ALLOWLIST: ${{ secrets.SEND_ALLOWLIST || vars.SEND_ALLOWLIST }}
+      STALE_DAYS: ${{ vars.STALE_DAYS }}
       BIDSCAFFOLD_SECRET: ${{ secrets.BIDSCAFFOLD_SECRET }}
     steps:
       - uses: actions/checkout@v4
@@ -71,8 +83,15 @@ jobs:
       - name: Run the service
         id: run
         run: |
+          set +e
           python3 -P -m bidscaffold run ${{ inputs.dry_run && '--dry-run' || '' }}
-          test -f "$SITE_OUT/index.html"
+          rc=$?
+          set -e
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" = "1" ] || [ ! -f "$SITE_OUT/index.html" ]; then
+            echo "::error::the site build failed: nothing will be deployed"
+            exit 1
+          fi
           echo "site=ok" >> "$GITHUB_OUTPUT"
 
       - name: Save state
@@ -81,6 +100,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ ! -d state ]; then echo "no state folder"; exit 0; fi
+          python3 -P -m bidscaffold check-state state
           git add state
           if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
           git commit -q -m "state: daily run ${{ github.run_number }} [skip ci]"
@@ -104,3 +124,9 @@ jobs:
       - id: deploy
         if: steps.run.outputs.site == 'ok'
         uses: actions/deploy-pages@v4
+
+      - name: Fail loudly if the run raised an alarm
+        if: always() && steps.run.outputs.rc == '2'
+        run: |
+          echo "::error::The daily run raised an alarm. The site was deployed and state saved; read the 'Run the service' log and the run summary for what went wrong."
+          exit 1
