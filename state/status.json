@@ -1,0 +1,106 @@
+{
+ "data": {
+  "awards": 3948,
+  "open_tenders": 63,
+  "planning": 66,
+  "pruned": 282,
+  "stored": 4182
+ },
+ "fixtures": false,
+ "mode": "dry-run",
+ "problems": [
+  "mail not configured (MAIL_USER / MAIL_APP_PASSWORD missing): not reading sign-ups, not sending"
+ ],
+ "run_at": "2026-12-18T04:00:31Z",
+ "seconds": 2546.0,
+ "steps": {
+  "ingest": {
+   "ok": true,
+   "streams": {
+    "_budget": {
+     "limit": 400,
+     "pages_left": 80,
+     "pages_used": 320
+    },
+    "cf:award": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T04:00:31Z",
+     "kept": 590,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 29,
+     "releases": 2900,
+     "skipped": 2310,
+     "written": 577
+    },
+    "cf:tender": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T04:00:31Z",
+     "kept": 134,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 5,
+     "releases": 409,
+     "skipped": 275,
+     "written": 118
+    },
+    "fts:award": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T04:00:31Z",
+     "kept": 3614,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 276,
+     "releases": 27510,
+     "skipped": 23896,
+     "written": 3614
+    },
+    "fts:planning": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T04:00:31Z",
+     "kept": 78,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 32,
+     "pages": 6,
+     "releases": 542,
+     "skipped": 464,
+     "written": 72
+    },
+    "fts:tender": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T04:00:31Z",
+     "kept": 83,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 4,
+     "releases": 327,
+     "skipped": 244,
+     "written": 83
+    }
+   }
+  },
+  "send": {
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'; MAIL_USER or MAIL_APP_PASSWORD is not set; OPERATOR_NAME / OPERATOR_ADDRESS are empty or still placeholders",
+   "live": false
+  },
+  "site": {
+   "ok": true,
+   "pages": 277
+  },
+  "subscribers": {
+   "ok": true,
+   "skipped": "mail not configured"
+  }
+ },
+ "version": "0.1"
+}

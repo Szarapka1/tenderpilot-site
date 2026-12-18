@@ -1,0 +1,74 @@
+{
+ "_trade_last_seen": {
+  "asbestos": "2026-12-17T16:25:49Z",
+  "bricklaying": "2026-12-03T09:28:36Z",
+  "building": "2026-12-17T10:34:02Z",
+  "civils": "2026-12-16T11:44:21Z",
+  "demolition": "2026-11-23T11:10:02Z",
+  "design-surveying": "2026-12-16T15:20:35Z",
+  "drainage": "2026-11-27T15:36:04Z",
+  "electrical": "2026-12-16T11:44:43Z",
+  "fencing": "2026-12-16T11:44:21Z",
+  "fire-safety": "2026-12-10T16:00:49Z",
+  "fit-out": "2026-12-15T21:49:09Z",
+  "flooring": "2026-12-10T17:45:06Z",
+  "glazing": "2026-12-16T11:44:21Z",
+  "groundworks": "2026-12-14T11:58:18Z",
+  "insulation": "2026-12-16T11:44:21Z",
+  "joinery": "2026-12-16T11:44:21Z",
+  "landscaping": "2026-12-15T11:20:02Z",
+  "lifts": "2026-11-05T12:04:03Z",
+  "m-and-e": "2026-12-07T10:49:28Z",
+  "mechanical": "2026-12-11T17:14:41Z",
+  "painting": "2026-12-15T16:31:40Z",
+  "plastering": "2026-11-27T11:20:38Z",
+  "repairs-maintenance": "2026-12-15T13:04:59Z",
+  "roofing": "2026-12-16T11:44:21Z",
+  "scaffolding": "2026-12-02T09:10:50Z"
+ },
+ "cf:award": {
+  "back": {
+   "done": true,
+   "next": null,
+   "target": "2024-12-18T04:00:31Z",
+   "to": "2024-12-18T04:00:31Z"
+  },
+  "high": "2026-12-18T04:00:31Z"
+ },
+ "cf:tender": {
+  "back": {
+   "done": true,
+   "next": null,
+   "target": "2026-10-19T04:00:31Z",
+   "to": "2026-10-19T04:00:31Z"
+  },
+  "high": "2026-12-18T04:00:31Z"
+ },
+ "fts:award": {
+  "back": {
+   "done": true,
+   "next": null,
+   "target": "2024-12-18T04:00:31Z",
+   "to": "2024-12-18T04:00:31Z"
+  },
+  "high": "2026-12-18T04:00:31Z"
+ },
+ "fts:planning": {
+  "back": {
+   "done": true,
+   "next": null,
+   "target": "2026-06-21T04:00:31Z",
+   "to": "2026-06-21T04:00:31Z"
+  },
+  "high": "2026-12-18T04:00:31Z"
+ },
+ "fts:tender": {
+  "back": {
+   "done": true,
+   "next": null,
+   "target": "2026-10-19T04:00:31Z",
+   "to": "2026-10-19T04:00:31Z"
+  },
+  "high": "2026-12-18T04:00:31Z"
+ }
+}
