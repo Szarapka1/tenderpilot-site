@@ -1,0 +1,106 @@
+# BidScaffold daily service: ingest -> read sign-ups -> build site -> send digests -> save state -> deploy Pages.
+#
+# Lives in the PUBLIC site repository. It REPLACES pages.yml (delete pages.yml when this is added,
+# otherwise a push could redeploy the old preview archive over the live site).
+# The code is the text archive service.tgz.b64.txt at the repository root; state/ is committed back
+# by this workflow (it holds no email addresses, only one-way codes).
+#
+# Repository settings needed (Settings > Secrets and variables > Actions):
+#   secrets:   MAIL_APP_PASSWORD (Gmail app password), BIDSCAFFOLD_SECRET (random, never change it)
+#   variables: MAIL_USER, OPERATOR_NAME, OPERATOR_ADDRESS, SEND_ENABLED (true to send), INDEX_SITE (optional)
+# Settings > Pages > Source must be "GitHub Actions".
+name: service
+
+on:
+  schedule:
+    - cron: "30 5 * * *"   # 05:30 UTC daily; weekly digests go on Mondays
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build and publish the site, but send no email"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: service
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      PYTHONPATH: ${{ runner.temp }}/svc
+      STATE_DIR: ${{ github.workspace }}/state
+      SITE_OUT: ${{ github.workspace }}/_site
+      OUTBOX_DIR: ${{ runner.temp }}/outbox
+      SITE_URL: ${{ vars.SITE_URL }}
+      BASE_PATH: ${{ vars.BASE_PATH }}
+      MAIL_USER: ${{ vars.MAIL_USER }}
+      OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
+      OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
+      SEND_ENABLED: ${{ vars.SEND_ENABLED }}
+      INDEX_SITE: ${{ vars.INDEX_SITE }}
+      DAILY_SEND_CAP: ${{ vars.DAILY_SEND_CAP }}
+      REQUEST_BUDGET: ${{ vars.REQUEST_BUDGET }}
+      MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+      BIDSCAFFOLD_SECRET: ${{ secrets.BIDSCAFFOLD_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack service code
+        id: unpack
+        run: |
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          test -f "$RUNNER_TEMP/svc/bidscaffold/__main__.py"
+          cat "$RUNNER_TEMP/svc/VERSION.txt" 2>/dev/null || true
+
+      - name: Check settings (never prints secrets)
+        run: python3 -P -m bidscaffold doctor --for-send || true
+
+      - name: Run the service
+        id: run
+        run: |
+          python3 -P -m bidscaffold run ${{ inputs.dry_run && '--dry-run' || '' }}
+          test -f "$SITE_OUT/index.html"
+          echo "site=ok" >> "$GITHUB_OUTPUT"
+
+      - name: Save state
+        if: always() && steps.unpack.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ ! -d state ]; then echo "no state folder"; exit 0; fi
+          git add state
+          if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
+          git commit -q -m "state: daily run ${{ github.run_number }} [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "state saved"; exit 0
+            fi
+            echo "push failed, retry $i"; sleep $((i * 10))
+          done
+          echo "::error::could not push state/ after 5 tries"
+          exit 1
+
+      - uses: actions/configure-pages@v5
+        if: steps.run.outputs.site == 'ok'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.run.outputs.site == 'ok'
+        with:
+          path: _site
+
+      - id: deploy
+        if: steps.run.outputs.site == 'ok'
+        uses: actions/deploy-pages@v4
