@@ -13,15 +13,19 @@
  "last_good": {
   "awards": 3963,
   "open_tenders": 64,
-  "run_at": "2026-12-18T11:30:09Z",
+  "run_at": "2026-12-18T11:54:45Z",
   "stored": 4198
  },
- "mode": "normal",
+ "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-18T11:30:09Z",
- "seconds": 16.5,
+ "run_at": "2026-12-18T11:54:45Z",
+ "seconds": 14.1,
  "signup_mode": "allowlist",
  "steps": {
+  "briefs": {
+   "briefs": 8,
+   "problems": []
+  },
   "ingest": {
    "ok": true,
    "streams": {
@@ -33,46 +37,46 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:30:09Z",
-     "kept": 10,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 1,
-     "releases": 40,
-     "skipped": 30,
-     "written": 6
-    },
-    "cf:tender": {
-     "backfill": "done",
-     "errors": [],
-     "high": "2026-12-18T11:30:09Z",
-     "kept": 1,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 1,
-     "releases": 3,
-     "skipped": 2,
-     "written": 1
-    },
-    "fts:award": {
-     "backfill": "done",
-     "errors": [],
-     "high": "2026-12-18T11:30:09Z",
+     "high": "2026-12-18T11:54:45Z",
      "kept": 5,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
+     "releases": 34,
+     "skipped": 29,
+     "written": 0
+    },
+    "cf:tender": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T11:54:45Z",
+     "kept": 1,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 1,
+     "releases": 1,
+     "skipped": 0,
+     "written": 0
+    },
+    "fts:award": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-18T11:54:45Z",
+     "kept": 4,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 1,
      "releases": 16,
-     "skipped": 11,
-     "written": 5
+     "skipped": 12,
+     "written": 0
     },
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:30:09Z",
+     "high": "2026-12-18T11:54:45Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -85,7 +89,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:30:09Z",
+     "high": "2026-12-18T11:54:45Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -103,7 +107,7 @@
    "dry_run": 0,
    "due": 0,
    "failed": 0,
-   "gate": "closed: SEND_ENABLED is not 'true'",
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
    "live": false,
    "sent": 0,
    "skipped_nothing_new": 0,
