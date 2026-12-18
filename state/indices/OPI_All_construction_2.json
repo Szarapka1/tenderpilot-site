@@ -1,0 +1,26 @@
+{
+"base": "2015=100",
+"download_url": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices/current/bulletindataset9.xlsx",
+"frequency": "monthly (published quarterly)",
+"id": "OPI_All_construction_2",
+"licence": "Open Government Licence v3.0",
+"points": {
+"2014-01": 100.5,
+"2015-01": 98.7,
+"2016-01": 101.4,
+"2017-01": 104.2,
+"2018-01": 107.7,
+"2019-01": 110.9,
+"2020-01": 113.2,
+"2021-01": 115.2,
+"2022-01": 124.7,
+"2023-01": 137.3,
+"2024-01": 139.6,
+"2025-01": 144.8,
+"2026-01": 147.2
+},
+"retrieved": "2026-12-18",
+"source": "ONS",
+"source_url": "https://www.ons.gov.uk/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices",
+"title": "Construction output price indices: All new work\nindex, (2015=100)"
+}

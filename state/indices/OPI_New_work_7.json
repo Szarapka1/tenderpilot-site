@@ -1,0 +1,26 @@
+{
+"base": "2015=100",
+"download_url": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices/current/bulletindataset9.xlsx",
+"frequency": "monthly (published quarterly)",
+"id": "OPI_New_work_7",
+"licence": "Open Government Licence v3.0",
+"points": {
+"2014-01": 3.7,
+"2015-01": -1.6,
+"2016-01": 2.5,
+"2017-01": 0.2,
+"2018-01": 2.3,
+"2019-01": 3.6,
+"2020-01": 3.5,
+"2021-01": 3.0,
+"2022-01": 4.0,
+"2023-01": 12.2,
+"2024-01": 0.9,
+"2025-01": 4.1,
+"2026-01": 0.8
+},
+"retrieved": "2026-12-18",
+"source": "ONS",
+"source_url": "https://www.ons.gov.uk/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices",
+"title": "Construction output price indices: Infrastructure percentage change over 12 months"
+}

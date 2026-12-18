@@ -3,7 +3,7 @@
  "data": {
   "awards": 3963,
   "newest_notice": "2026-12-18T11:24:42Z",
-  "open_tenders": 64,
+  "open_tenders": 58,
   "planning": 66,
   "pruned": 0,
   "stored": 4198
@@ -12,19 +12,27 @@
  "fixtures": false,
  "last_good": {
   "awards": 3963,
-  "open_tenders": 64,
-  "run_at": "2026-12-18T11:54:45Z",
+  "open_tenders": 58,
+  "run_at": "2026-12-18T12:32:22Z",
   "stored": 4198
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-18T11:54:45Z",
- "seconds": 14.1,
+ "run_at": "2026-12-18T12:32:22Z",
+ "seconds": 16.2,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
    "briefs": 8,
    "problems": []
+  },
+  "indices": {
+   "errors": [],
+   "ok": true,
+   "series": [
+    "CPI_D7BT",
+    "OPI"
+   ]
   },
   "ingest": {
    "ok": true,
@@ -37,20 +45,20 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:54:45Z",
-     "kept": 5,
+     "high": "2026-12-18T12:32:22Z",
+     "kept": 4,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 34,
-     "skipped": 29,
+     "releases": 40,
+     "skipped": 36,
      "written": 0
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:54:45Z",
+     "high": "2026-12-18T12:32:22Z",
      "kept": 1,
      "malformed": 0,
      "ok": true,
@@ -63,20 +71,20 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:54:45Z",
+     "high": "2026-12-18T12:32:22Z",
      "kept": 4,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 16,
-     "skipped": 12,
+     "releases": 21,
+     "skipped": 17,
      "written": 0
     },
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:54:45Z",
+     "high": "2026-12-18T12:32:22Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -89,14 +97,14 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T11:54:45Z",
+     "high": "2026-12-18T12:32:22Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 1,
-     "skipped": 1,
+     "releases": 2,
+     "skipped": 2,
      "written": 0
     }
    }

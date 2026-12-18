@@ -1,0 +1,26 @@
+{
+"base": "2015=100",
+"download_url": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices/current/bulletindataset9.xlsx",
+"frequency": "monthly (published quarterly)",
+"id": "OPI_New_work_10",
+"licence": "Open Government Licence v3.0",
+"points": {
+"2014-01": 2.6,
+"2015-01": -2.0,
+"2016-01": 3.2,
+"2017-01": 2.5,
+"2018-01": 3.1,
+"2019-01": 3.2,
+"2020-01": 1.8,
+"2021-01": 1.0,
+"2022-01": 6.8,
+"2023-01": 9.0,
+"2024-01": 1.4,
+"2025-01": 3.4,
+"2026-01": 1.0
+},
+"retrieved": "2026-12-18",
+"source": "ONS",
+"source_url": "https://www.ons.gov.uk/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices",
+"title": "Construction output price indices: Public (other than housing) percentage change over 12 months"
+}

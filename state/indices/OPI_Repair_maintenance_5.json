@@ -1,0 +1,26 @@
+{
+"base": "2015=100",
+"download_url": "https://www.ons.gov.uk/file?uri=/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices/current/bulletindataset9.xlsx",
+"frequency": "monthly (published quarterly)",
+"id": "OPI_Repair_maintenance_5",
+"licence": "Open Government Licence v3.0",
+"points": {
+"2014-01": 99.9,
+"2015-01": 98.0,
+"2016-01": 101.9,
+"2017-01": 105.2,
+"2018-01": 109.2,
+"2019-01": 112.9,
+"2020-01": 115.5,
+"2021-01": 117.2,
+"2022-01": 127.1,
+"2023-01": 139.9,
+"2024-01": 142.9,
+"2025-01": 148.7,
+"2026-01": 150.7
+},
+"retrieved": "2026-12-18",
+"source": "ONS",
+"source_url": "https://www.ons.gov.uk/businessindustryandtrade/constructionindustry/datasets/interimconstructionoutputpriceindices",
+"title": "Construction output price indices: Non-housing repair and maintenance index 2015=100"
+}
