@@ -26,6 +26,10 @@ on:
         description: "Dry run: build and publish the site, but send no email"
         type: boolean
         default: false
+      test_send:
+        description: "Test send for this run only: allow sending (still only to the SEND_ALLOWLIST addresses)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -53,7 +57,7 @@ jobs:
       MAIL_USER: ${{ vars.MAIL_USER }}
       OPERATOR_NAME: ${{ vars.OPERATOR_NAME }}
       OPERATOR_ADDRESS: ${{ vars.OPERATOR_ADDRESS }}
-      SEND_ENABLED: ${{ vars.SEND_ENABLED }}
+      SEND_ENABLED: ${{ (inputs.test_send && 'true') || vars.SEND_ENABLED }}
       INDEX_SITE: ${{ vars.INDEX_SITE }}
       DAILY_SEND_CAP: ${{ vars.DAILY_SEND_CAP }}
       REQUEST_BUDGET: ${{ vars.REQUEST_BUDGET }}
