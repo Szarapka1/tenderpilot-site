@@ -38,10 +38,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     env:
-      PYTHONPATH: ${{ runner.temp }}/svc
+      PYTHONPATH: /home/runner/work/_temp/svc
       STATE_DIR: ${{ github.workspace }}/state
       SITE_OUT: ${{ github.workspace }}/_site
-      OUTBOX_DIR: ${{ runner.temp }}/outbox
+      OUTBOX_DIR: /home/runner/work/_temp/outbox
       SITE_URL: ${{ vars.SITE_URL }}
       BASE_PATH: ${{ vars.BASE_PATH }}
       MAIL_USER: ${{ vars.MAIL_USER }}
