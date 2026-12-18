@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 3950,
-  "newest_notice": "2026-12-18T07:03:39Z",
+  "awards": 3952,
+  "newest_notice": "2026-12-18T07:23:21Z",
   "open_tenders": 63,
   "planning": 66,
   "pruned": 0,
-  "stored": 4184
+  "stored": 4186
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 3950,
+  "awards": 3952,
   "open_tenders": 63,
-  "run_at": "2026-12-18T07:15:17Z",
-  "stored": 4184
+  "run_at": "2026-12-18T07:55:40Z",
+  "stored": 4186
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-18T07:15:17Z",
- "seconds": 11.7,
+ "run_at": "2026-12-18T07:55:40Z",
+ "seconds": 13.8,
  "signup_mode": "allowlist",
  "steps": {
   "ingest": {
@@ -33,20 +33,20 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T07:15:17Z",
-     "kept": 2,
+     "high": "2026-12-18T07:55:40Z",
+     "kept": 4,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 2,
-     "skipped": 0,
+     "releases": 5,
+     "skipped": 1,
      "written": 2
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T07:15:17Z",
+     "high": "2026-12-18T07:55:40Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -59,7 +59,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T07:15:17Z",
+     "high": "2026-12-18T07:55:40Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -72,7 +72,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T07:15:17Z",
+     "high": "2026-12-18T07:55:40Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -85,7 +85,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T07:15:17Z",
+     "high": "2026-12-18T07:55:40Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -111,7 +111,7 @@
   },
   "site": {
    "ok": true,
-   "pages": 9
+   "pages": 278
   },
   "subscribers": {
    "active": 1,
