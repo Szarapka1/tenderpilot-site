@@ -13,13 +13,13 @@
  "last_good": {
   "awards": 3948,
   "open_tenders": 63,
-  "run_at": "2026-12-18T06:06:51Z",
+  "run_at": "2026-12-18T06:22:39Z",
   "stored": 4182
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-18T06:06:51Z",
- "seconds": 12.2,
+ "run_at": "2026-12-18T06:22:39Z",
+ "seconds": 13.1,
  "signup_mode": "allowlist",
  "steps": {
   "ingest": {
@@ -33,7 +33,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:06:51Z",
+     "high": "2026-12-18T06:22:39Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -46,7 +46,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:06:51Z",
+     "high": "2026-12-18T06:22:39Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -59,7 +59,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:06:51Z",
+     "high": "2026-12-18T06:22:39Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -72,7 +72,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:06:51Z",
+     "high": "2026-12-18T06:22:39Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -85,7 +85,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T06:06:51Z",
+     "high": "2026-12-18T06:22:39Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -109,21 +109,22 @@
    "active": 0,
    "bounces": 0,
    "from_form": 0,
-   "ignored": 7,
+   "ignored": 9,
    "ignored_reasons": {
-    "not a sign-up or unsubscribe": 7
+    "from our own address": 1,
+    "not a sign-up or unsubscribe": 8
    },
-   "messages": 7,
-   "new_messages": 7,
+   "messages": 9,
+   "new_messages": 2,
    "ok": true,
    "pending_confirmation": 0,
    "relay": {
     "confirmed": 0,
     "mode": "allowlist",
-    "pending": 0,
+    "pending": 2,
     "purged": 0,
-    "signups_today": 0,
-    "storage_bytes": 21809,
+    "signups_today": 2,
+    "storage_bytes": 22499,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
