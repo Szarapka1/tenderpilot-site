@@ -13,15 +13,15 @@
  "last_good": {
   "awards": 3948,
   "open_tenders": 63,
-  "run_at": "2026-12-18T05:36:01Z",
+  "run_at": "2026-12-18T05:51:05Z",
   "stored": 4182
  },
  "mode": "dry-run",
  "problems": [
   "mail not configured (MAIL_USER / MAIL_APP_PASSWORD missing): not reading sign-ups, not sending"
  ],
- "run_at": "2026-12-18T05:36:01Z",
- "seconds": 8.3,
+ "run_at": "2026-12-18T05:51:05Z",
+ "seconds": 9.1,
  "signup_mode": "allowlist",
  "steps": {
   "ingest": {
@@ -35,7 +35,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:36:01Z",
+     "high": "2026-12-18T05:51:05Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -48,7 +48,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:36:01Z",
+     "high": "2026-12-18T05:51:05Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -61,7 +61,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:36:01Z",
+     "high": "2026-12-18T05:51:05Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -74,7 +74,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:36:01Z",
+     "high": "2026-12-18T05:51:05Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -87,7 +87,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:36:01Z",
+     "high": "2026-12-18T05:51:05Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
