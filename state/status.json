@@ -13,15 +13,13 @@
  "last_good": {
   "awards": 3948,
   "open_tenders": 63,
-  "run_at": "2026-12-18T05:51:05Z",
+  "run_at": "2026-12-18T06:06:51Z",
   "stored": 4182
  },
  "mode": "dry-run",
- "problems": [
-  "mail not configured (MAIL_USER / MAIL_APP_PASSWORD missing): not reading sign-ups, not sending"
- ],
- "run_at": "2026-12-18T05:51:05Z",
- "seconds": 9.1,
+ "problems": [],
+ "run_at": "2026-12-18T06:06:51Z",
+ "seconds": 12.2,
  "signup_mode": "allowlist",
  "steps": {
   "ingest": {
@@ -35,7 +33,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:51:05Z",
+     "high": "2026-12-18T06:06:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -48,7 +46,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:51:05Z",
+     "high": "2026-12-18T06:06:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -61,7 +59,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:51:05Z",
+     "high": "2026-12-18T06:06:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -74,7 +72,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:51:05Z",
+     "high": "2026-12-18T06:06:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -87,7 +85,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-18T05:51:05Z",
+     "high": "2026-12-18T06:06:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -100,7 +98,7 @@
    }
   },
   "send": {
-   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'; MAIL_USER or MAIL_APP_PASSWORD is not set",
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
    "live": false
   },
   "site": {
@@ -108,8 +106,32 @@
    "pages": 278
   },
   "subscribers": {
+   "active": 0,
+   "bounces": 0,
+   "from_form": 0,
+   "ignored": 7,
+   "ignored_reasons": {
+    "not a sign-up or unsubscribe": 7
+   },
+   "messages": 7,
+   "new_messages": 7,
    "ok": true,
-   "skipped": "mail not configured"
+   "pending_confirmation": 0,
+   "relay": {
+    "confirmed": 0,
+    "mode": "allowlist",
+    "pending": 0,
+    "purged": 0,
+    "signups_today": 0,
+    "storage_bytes": 21809,
+    "storage_limit": 450000,
+    "unsubscribed": 0
+   },
+   "relayed_pending": 0,
+   "resubscribed": 0,
+   "signups": 0,
+   "suppressed": 0,
+   "unsubscribes": 0
   }
  },
  "version": "0.1"
