@@ -24,6 +24,37 @@ const T = (o) => Object.assign({ id: 'x', title: 'X', buyer: 'Some Council', buy
 const P = (o) => Object.assign({ trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' }, o);
 store['bs:prefs'] = JSON.stringify(P());
 
+// ── Card names (simple5): sentence titles become buyer + a short plain name ──
+{
+  const nm = (title, o) => N.cardName(T(Object.assign({ title, trades: [], description: '' }, o || {})));
+  const cases = [
+    ['The object of the contract is to plant trees on land at Hill Park, Glasgow and maintain them for 5 years', 'Plant trees'],
+    ['The Council wishes to upgrade the central heating systems in its sheltered housing stock', 'Upgrade central heating systems'],
+    ['The Authority intends to appoint contractors for the replacement of windows and doors at various schools across the borough.', 'Windows and doors replacement'],
+    ['The Trust is seeking a contractor to refurbish the ward kitchen at the main hospital site', 'Refurbish ward kitchen'],
+    ['This contract is for the supply and installation of fire doors in council properties', 'Fire doors installation'],
+    ['The Council wishes to resurface the car park at Civic Centre and erect new fencing', 'Resurface car park']
+  ];
+  cases.forEach(([title, want]) => { const r = nm(title); ok('sentence title -> "' + want + '"', r.name === want && r.derived && r.name.length <= 60, JSON.stringify(r)); });
+  ok('sentence title never shown as the name', cases.every(([t]) => nm(t).name !== t && !/^The /.test(nm(t).name)));
+  let r = nm('The object of the contract is the delivery of a managed service', { buyer: 'Y Council' });
+  ok('sentence with no readable work and no trade: no name, "Trade not stated"', r.name === '' && r.notStated && r.buyer === 'Y Council', JSON.stringify(r));
+  r = nm('The College requires a company to provide general services', { trades: ['roofing'], buyer: 'College' });
+  ok('sentence with no readable work but a tagged trade: uses the trade', r.name === 'Roofing work' && !r.notStated, JSON.stringify(r));
+  r = nm('Tenders are invited for the refurbishment of, public toilets, Back Lane car park', {});
+  ok('sentence name is read from the description when the title has none', N.cardName(T({ title: 'The Council wishes to appoint a contractor for the works described below', trades: [], description: 'Works include the replacement of boilers at three depots.' })).name === 'Boilers replacement');
+  r = nm('A name that is long enough to need cutting because it keeps going on and on and on past seventy characters in total');
+  ok('long plain title is cut at a whole word with one ellipsis', r.name.length <= 71 && /\u2026$/.test(r.name) && !/\s\u2026/.test(r.name) && /^[A-Za-z ]+\u2026$/.test(r.name) && r.name.slice(0, -1).split(' ').every(w => /^(A|name|that|is|long|enough|to|need|cutting|because|it|keeps|going|on|and|past|seventy|characters|in|total)$/.test(w)), r.name);
+  ok('a normal short name is untouched', nm('Public Toilet Refurbishment').name === 'Public Toilet Refurbishment' && nm('The Old Mill Refurbishment').name === 'The Old Mill Refurbishment');
+  ok('"GB-Town:" prefix and code are not shown', nm('GB-Colchester: 0488-PA - Natural History Museum Tower Repairs and Re-Roof').name === 'Natural History Museum Tower Repairs and Re-Roof');
+  r = nm('Boiler replacement at Whitehill Primary School and Nurs...', { description: 'Boiler replacement at Whitehill Primary School and Nursery. The works include new flues.' });
+  ok('title ending in "..." is completed from the description, no dots left', r.name === 'Boiler replacement at Whitehill Primary School and Nursery' && !/\.\.\./.test(r.name), r.name);
+  r = nm('Supply and installation of replacement boilers and heating controls at Northern Housing Est...');
+  ok('title ending in "..." with no help: cut at a whole word, one clean ellipsis', /\u2026$/.test(r.name) && !/\.\.\./.test(r.name) && !/ Est\u2026$/.test(r.name), r.name);
+  ok('N.what says "Trade not stated" when no trade', /Trade not stated/.test(N.what(T({ trades: [] }))) && !/not clear/.test(N.what(T({ trades: [] }))));
+  ok('sentence detector: names are not sentences', !N.isSentenceTitle('Provision of Roofing Services') && !N.isSentenceTitle('The Old Mill Refurbishment') && N.isSentenceTitle('The Council wishes to plant trees at the park'));
+}
+
 // ── Can I bid? ──
 let c = N.canBid(T(), P());
 ok('full fit = Matches', c.state === 'ok' && c.label === 'Matches', JSON.stringify(c.rows));
@@ -55,7 +86,7 @@ ok('closed = no', c.state === 'no');
 let s = N.summary(T({ buyer: 'UHI', trades: ['roofing', 'repairs-maintenance'], value: 240000, regions: ['Scotland'] }));
 ok('summary from fields', /^UHI wants roofing and repairs work in Scotland, worth about £240k by the buyer’s estimate\. Closes \d\d \w{3}, in \d+ days\.$/.test(s), s);
 s = N.summary(T({ value: null, regions: ['UK-wide'], trades: [] }));
-ok('summary says not published and no region', /value not published/.test(s) && /with no region named/.test(s) && /trade is not clear/.test(s), s);
+ok('summary says not published and no region', /value not published/.test(s) && /with no region named/.test(s) && /Trade not stated/.test(s) && !/not clear/.test(s), s);
 s = N.summary(T({ regions: ['East of England'] }));
 ok('summary says "the East of England"', /in the East of England/.test(s), s);
 ok('next step for a fit', /Save it to My bids/.test(N.nextStep(T(), null, null)));
@@ -239,6 +270,62 @@ const before = () => fetches;
   ok('shipped config.json: ai_enabled false, no gateway, empty allowlist', cfg.ai_enabled === false && cfg.ai_gateway_url === '' && Array.isArray(cfg.ai_allowlist) && cfg.ai_allowlist.length === 0);
   const src = ['nudge.js', 'simple.js', 'ai-client.js', 'account-simple.js'].map(f => fs.readFileSync(path.join(APP, 'simple', 'js', f), 'utf8')).join('\n');
   ok('no AI provider address, key or email address in the code', !/anthropic|openai|api\.claude|generativelanguage|sk-[a-z0-9]{8}/i.test(src) && !/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i.test(src.replace(/you@example\.co\.uk/g, '')));
+
+  // ── simple6: the overview's award tiles and price graph (published awards only, nothing invented) ──
+  {
+    const A = (o) => Object.assign({ id: 'aw:' + Math.random().toString(36).slice(2), title: 'Award', buyer: 'B Council', regions: ['Scotland'], trades: ['roofing'], value: 100000, framework: false, counted: true, date: '2026-06-10', suppliers: ['Firm Ltd'], url: 'https://www.find-tender.service.gov.uk/Notice/1' }, o);
+    const aw = [
+      A({ date: '2026-01-05', value: 100000 }), A({ date: '2026-01-20', value: 300000 }), A({ date: '2026-01-25', value: 200000 }),   // Jan: median 200000
+      A({ date: '2026-03-02', value: 50000 }), A({ date: '2026-03-09', value: 70000 }),                                               // Mar: median 60000
+      A({ date: '2026-05-01', value: 90000 }),
+      A({ date: '2026-08-01', value: 120000, suppliers: ['Newest Roofing Ltd'] }),
+      A({ date: '2026-08-02', value: 999999, counted: false, framework: true }),         // a framework ceiling: not a price
+      A({ date: '2026-08-03', value: null, counted: false }),                            // no value
+      A({ date: '', value: 500000 }),                                                    // no date
+      A({ date: '2099-01-01', value: 500000 }),                                          // a future date is not reliable
+      A({ date: '2026-08-04', value: 400000, overseas: 'Cyprus' }),                      // abroad
+      A({ date: '2026-08-05', value: 400000, foreign: 'EUR' }),                          // another currency
+      A({ date: '2026-07-01', value: 777000, trades: ['electrical'] }),                  // another trade
+      A({ date: '2026-07-02', value: 666000, regions: ['London'] }),                     // another region
+      A({ date: '2024-12-01', value: 1, }),                                              // outside the 12 months
+    ];
+    const tradeArea = N.awardScopes(P())[0];
+    const ser = N.priceSeries(aw, tradeArea);
+    ok('price series: 12 month slots ending with the latest month that has an award', ser.slots.length === 12 && ser.slots[11] === '2026-08' && ser.slots[0] === '2025-09', ser.slots.join());
+    ok('price series: medians by month exactly (odd and even counts), months with no award have no point', JSON.stringify(ser.points) === JSON.stringify([{ month: '2026-01', median: 200000, n: 3 }, { month: '2026-03', median: 60000, n: 2 }, { month: '2026-05', median: 90000, n: 1 }, { month: '2026-08', median: 120000, n: 1 }]), JSON.stringify(ser.points));
+    ok('price series leaves out framework ceilings, no value, no date, future dates, abroad, other currencies, other trades and regions', ser.awards === 7);
+    ok('price series names its source portal', ser.sources.join() === 'Find a Tender');
+    const sc = N.priceScope(aw, P());
+    ok('price scope: 4 months is enough to draw, for my own trade and area (not widened)', sc.enough === true && sc.widened === false && sc.scope.key === 'trade-area');
+    const few = N.priceScope(aw.slice(0, 5), P());
+    ok('price scope: fewer than 4 months anywhere is "not enough" (the honest empty state), never padded', few.enough === false && few.points.length === 2 && few.points.every(x => x.n > 0));
+    const wide = N.priceScope(aw.concat([A({ trades: ['electrical'], date: '2026-02-01', value: 10 }), A({ trades: ['electrical'], date: '2026-04-01', value: 10 })]).map(a => a.trades[0] === 'roofing' && a.date >= '2026-03' ? Object.assign({}, a, { trades: ['painting'] }) : a), P());
+    ok('price scope widens to the area, all trades, and says so', wide.enough && wide.widened && wide.scope.key === 'area' && /Scotland, all trades/.test(wide.scope.label), JSON.stringify(wide.scope));
+    ok('price scope without a profile is all UK', N.priceScope(aw, null).scope.key === 'uk');
+    ok('median: odd, even, empty', N.median([3, 1, 2]) === 2 && N.median([1, 2, 3, 10]) === 2.5 && N.median([]) === null);
+    const rw = N.recentWins(aw, P(), 3);
+    ok('recent wins: newest dated award with a named winner first (a win with no value published still counts), in my trade and area', rw.list.length === 3 && rw.list.map(a => a.date).join() === '2026-08-03,2026-08-02,2026-08-01' && rw.list[2].suppliers[0] === 'Newest Roofing Ltd' && !rw.widened && rw.list.every(a => a.date && a.date <= BS.today() && !a.overseas && !a.foreign && a.regions.includes('Scotland') && a.trades.includes('roofing')));
+    const rw2 = N.recentWins([A({ date: '2026-05-01' }), A({ trades: ['electrical'], date: '2026-06-01' }), A({ trades: ['electrical'], date: '2026-07-01' })], P(), 3);
+    ok('recent wins widen when my trade and area have too few, and say so', rw2.widened && rw2.scope.key === 'area' && rw2.list.length === 3);
+    ok('recent wins skip an award with no winner named', N.recentWins([A({ suppliers: [] }), A({ suppliers: [''] })], P(), 3).list.length === 0);
+  }
+
+  // ── simple6: the beige accent: no mint-teal left, one place for the colour, AA contrast ──
+  {
+    const css = fs.readFileSync(path.join(APP, 'simple', 'css', 'simple.css'), 'utf8');
+    const js = ['nudge.js', 'simple.js', 'ai-client.js', 'account-simple.js', 'examples.js'].map(f => fs.readFileSync(path.join(APP, 'simple', 'js', f), 'utf8')).join('\n');
+    ok('no mint-teal left in Simple\u2019s CSS or JS (#5ED6B5, #19856D, #1FA588, rgba(94,214,181))', !/5ed6b5|19856d|1fa588|94,\s*214,\s*181/i.test(css + js));
+    const root = /:root\s*\{([^}]*)\}/.exec(css)[1];
+    ok('the accent is set once, in :root: sand #F1E6D0, deeper #D9C7A3, navy ink, sand-brown on light', /--accent:\s*#F1E6D0/.test(root) && /--accent-deep:\s*#D9C7A3/.test(root) && /--accent-ink:\s*#0b1b2e/.test(root) && /--accent-dark:\s*#6B5532/.test(root) && /--paper:\s*#FBF8F2/.test(root) && /--sand:\s*#F1E6D0/.test(root));
+    ok('no other hard-coded beige outside the variables', (css.match(/#F1E6D0|#D9C7A3/gi) || []).length === (css.slice(0, css.indexOf(':root')).match(/#F1E6D0|#D9C7A3/gi) || []).length + 3, String((css.match(/#F1E6D0|#D9C7A3/gi) || []).length));
+    const L = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const R = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const pairs = [['#F1E6D0', '#0c2a44', 4.5, 'sand text on the lightest navy'], ['#0b1b2e', '#F1E6D0', 4.5, 'navy text on sand'], ['#0b1b2e', '#FBF8F2', 4.5, 'navy text on paper'],
+      ['#6B5532', '#FBF8F2', 4.5, 'sand-brown text on paper'], ['#6B5532', '#F1E6D0', 4.5, 'sand-brown text on sand'], ['#4a5a6e', '#F1E6D0', 4.5, 'muted text on sand'], ['#4a5a6e', '#FBF8F2', 4.5, 'muted text on paper'],
+      ['#D9C7A3', '#0c2a44', 3, 'deeper sand border on navy'], ['#7a5c00', '#F1E6D0', 3, 'yellow button edge on sand'], ['#0b1d33', '#FBF8F2', 3, 'navy chart bars on paper'], ['#ffc907', '#0f2b47', 3, 'yellow chart bars on a navy card']];
+    const bad = pairs.filter(x => R(x[0], x[1]) < x[2]);
+    ok('beige palette meets AA: ' + pairs.map(x => x[3] + ' ' + R(x[0], x[1]).toFixed(2)).join(', '), !bad.length, bad.map(x => x[3]).join());
+  }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL crashed ' + e.stack); process.exit(1); });

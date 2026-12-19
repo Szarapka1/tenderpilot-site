@@ -61,7 +61,7 @@
   var LOCKS = {
     save: ['Sign up free to save this tender', 'Saved tenders go to My bids with their deadline and your next step, on every device.'],
     bids: ['Sign up free to keep track of your bids', 'Save tenders, note where you are with each one and see the soonest deadline first.'],
-    nudge: ['Sign up free to talk to Nudge', 'Nudge picks work for your trade and area, reminds you before deadlines and answers questions about Bidly\u2019s data. Searching and counting open tenders work without an account.'],
+    nudge: ['Sign up free to talk to Nudge', 'Ask anything, get work picked for your trade and area, and deadline reminders.'],
     remind: ['Sign up free to set reminders', 'Nudge keeps your reminders and shows them on Home before the tender closes.'],
     canbid: ['Sign up free to see if you can bid', 'Nudge compares the notice with your trade, area and job size, and says what it could not check.'],
     briefing: ['Sign up free for Nudge\u2019s briefing', 'Every day Nudge counts the new work that fits your trade, area and job size, and picks the one to look at first.'],
@@ -109,26 +109,33 @@
   /* A tender as a simple card: what, where, value, closing date, why it matches, and Nudge's line. */
   S.card = function (t, opts) {
     opts = opts || {};
-    if (!unlocked()) return publicCard(t);
-    var c = N.canBid(t), w = N.why(t, c);
+    if (!unlocked()) return publicCard(t, opts);
+    var c = N.canBid(t), w = N.why(t, c), hd = cardHead(t);
     var why = c.state === 'ok' ? '<b>Why it matches:</b> ' + esc(cap(N.list(w.good.filter(notMethod)))) + '.'
       : c.state === 'no' ? '<b>Why not:</b> ' + esc(cap(N.list(w.bad))) + '.'
       : '<b>Check:</b> ' + esc(cap(N.list(w.unsure))) + '.' + (w.good.filter(notMethod).length ? ' <span class="muted">Fits: ' + esc(N.list(w.good.filter(notMethod))) + '.</span>' : '');
-    return '<article class="scard ' + c.state + '"><div class="sc-top">' + badge(c.state) + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') + '</div>' +
-      '<h3><a href="' + tlink(t) + '">' + esc(t.title) + '</a></h3>' +
-      '<p class="nsum">' + nmark() + '<span>' + esc(N.what(t)) + '.</span></p>' +
-      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' +
+    return '<article class="scard ' + c.state + (opts.light ? ' lt' : '') + '"><div class="sc-top">' + badge(c.state) + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') + '</div>' +
+      '<h3><a href="' + tlink(t) + '" title="' + esc(t.title) + '">' + esc(hd.name) + '</a></h3>' +
+      '<p class="nsum">' + nmark() + '<span>' + esc(dot(hd.sum)) + '</span></p>' +
+      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' + (opts.note || '') +
       '<p class="why">' + why + '</p>' +
-      '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(t.title) + '</span></a>' + saveBtn(t) + '</div></article>';
+      '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
   };
   /* Without an account: the published facts only (no fit check, which needs the visitor's trade and area). */
-  function publicCard(t) {
-    return '<article class="scard plain"><div class="sc-top">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '</div>' +
-      '<h3><a href="' + tlink(t) + '">' + esc(t.title) + '</a></h3>' +
-      '<p class="nsum">' + nmark() + '<span>' + esc(N.what(t)) + '.</span></p>' +
+  function publicCard(t, opts) {
+    var hd = cardHead(t); opts = opts || {};
+    return '<article class="scard plain' + (opts.light ? ' lt' : '') + '"><div class="sc-top">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '</div>' +
+      '<h3><a href="' + tlink(t) + '" title="' + esc(t.title) + '">' + esc(hd.name) + '</a></h3>' +
+      '<p class="nsum">' + nmark() + '<span>' + esc(dot(hd.sum)) + '</span></p>' +
       '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' +
-      '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(t.title) + '</span></a>' + saveBtn(t) + '</div></article>';
+      '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
   }
+  /* Card heading and one-line summary: the notice's name (never a sentence), then the buyer and trade. */
+  function cardHead(t) {
+    var cn = N.cardName(t);
+    return { name: cn.name || cn.buyer, sum: cn.notStated ? 'Trade not stated' : N.what(t) };
+  }
+  function dot(x) { return /[.\u2026]$/.test(x) ? x : x + '.'; }
   function notMethod(x) { return !/^(Anyone can bid|Shortlist first|Framework call-off|Single supplier|Procedure not published)$/.test(x); }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -142,59 +149,146 @@
   }
   S.go = function (path) { location.hash = '#' + path; };
 
-  // HOME
-  route(/^\/$/, { tab: 'home', title: 'Home', view: function () {
-    var h = new Date().getHours();
-    var hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    if (!unlocked()) {
-      var n = openList().length;
-      return '<h1 class="s-h1 hello">' + hello + '</h1>' + promises(true) +
-        '<section class="brief" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge</h2><span class="tiny muted">Worked out from today\u2019s notices</span></div></div>' +
-        '<p class="bline" id="opencount">There ' + (n === 1 ? 'is 1 open tender' : 'are ' + n + ' open tenders') + ' in Bidly today.</p>' +
-        '<a class="btn a big block" href="#/find">Search them</a>' + lockHtml('briefing', '#/') + '</section>' +
-        '<p class="center"><a class="link y" href="?example=1#/">See an example first</a></p>' +
-        (BS.usedBonus ? BS.usedBonus() : '');
-    }
-    var p = BS.prefs(), b = N.briefing(all(), p, BS.saved());
-    var html = '<h1 class="s-h1 hello">' + hello + '</h1>' +
-      (BS.hasProfile(p) ? '<p class="profile">' + esc(BS.profileLine(p)) + ' <a class="link y" href="#/start?s=1">Change</a></p>' : '') +
-      promises(true) + briefingCard(b);
-    var rest = b.matches.filter(function (x) { return !b.pick || x.t.id !== b.pick.t.id; }).slice(0, 4);
-    if (!b.noProfile) {
-      html += '<h2 class="s-h2">Today\u2019s matched work</h2>';
-      html += rest.length ? rest.map(function (x) { return S.card(x.t); }).join('') : '<p class="empty small">' + (b.pick ? 'Nothing else fits today. ' : 'Nothing open fits your work today. ') + '<a class="link y" href="#/find">Look through all work</a></p>';
-      if (b.matches.length > rest.length + (b.pick ? 1 : 0)) html += '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches</a>';
-    }
-    html += signinCard();
-    html += BS.usedBonus ? BS.usedBonus() : '';
-    return html;
-  } });
-  function promises(tiles) {
-    return '<section class="promises' + (tiles ? ' ptiles' : '') + '" aria-label="What Bidly does for you">' +
-      '<a class="prom" href="#/find"><span class="pi">' + I('search') + '</span><span class="pt"><b>Find the right work</b><span>Public jobs that fit your trade and area</span></span></a>' +
-      '<a class="prom" href="' + FULL + '#/awards"><span class="pi">' + I('trophy') + '</span><span class="pt"><b>See who won similar jobs</b><span>Past winners and what they were paid</span></span></a>' +
-      '<a class="prom" href="#/bids"><span class="pi">' + I('clipboard') + '</span><span class="pt"><b>Price and prepare your bid</b><span>Checklists, reminders and an estimator</span></span></a></section>';
-  }
+  // HOME: the overview. Nudge's line on top; New, My bids, Recently won and the price graph; then three to look at first.
+  /* Signed out it is the same overview with public counts and a sign-up prompt where it would be personal. Every number is
+     counted from the data on screen; award tiles and the graph come from published award notices only (awards.json,
+     loaded after the page is drawn). */
+  function hello() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
+  route(/^\/$/, { tab: 'home', title: 'Overview', wide: true, view: function () {
+    var open = unlocked(), p = open ? BS.prefs() : null, prof = open && BS.hasProfile(p);
+    var b = open ? N.briefing(all(), p, BS.saved()) : null, pb = N.publicBriefing(all());
+    var html = '<div class="ovhead"><h1 class="s-h1 hello">' + hello() + '</h1>' +
+      (prof ? '<p class="profile">' + esc(BS.profileLine(p)) + ' <a class="link y" href="#/start?s=1">Change</a></p>' : !open ? '<p class="profile">Today\u2019s open public construction work, from published notices.</p>' : '') + '</div>';
+    html += '<div class="ovgrid">' + (open ? briefingCard(b) : publicBrief(pb)) + newTile(b, prof) + bidsTile() +
+      '<section class="ovc lt" id="ov-won" aria-labelledby="wonh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('trophy') + '</span><h2 id="wonh">Recently won</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section>' +
+      '<section class="ovc" id="ov-price" aria-labelledby="priceh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('barchart') + '</span><h2 id="priceh">What the work is worth</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section></div>';
+    html += lookFirst(b, prof);
+    return html + (BS.usedBonus ? BS.usedBonus() : '');
+  }, mount: function (el) { fillAwards(el); } });
   function briefingCard(b) {
     var when = BS.ex ? 'Example briefing' : 'Worked out from today\u2019s notices' + (BS.data.meta && BS.data.meta.updated ? ' (data of ' + BS.date(BS.data.meta.updated, true) + ')' : '');
-    var html = '<section class="brief" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge\u2019s briefing</h2><span class="tiny muted">' + esc(when) + '</span></div></div>' +
-      b.lines.map(function (l) { return '<p class="bline">' + esc(l) + '</p>'; }).join('');
-    if (b.noProfile) html += '<a class="btn a big block" href="#/start?s=1">Tell Nudge what you do</a>';
-    if (b.pick) {
-      var t = b.pick.t, why = b.pick.why;
-      html += '<div class="bpick"><p class="plabel">Here is the one I would look at first, and why</p>' + badge(b.pick.c.state) +
-        '<h3><a href="' + tlink(t) + '">' + esc(t.title) + '</a></h3><p class="small muted">' + esc(t.buyer) + ' \u00b7 ' + esc(valueText(t)) + ' \u00b7 closes ' + esc(closes(t)) + '</p>' +
-        (why.because.length ? '<p class="pwhy">Because ' + esc(N.list(why.because)) + '.</p>' : '') +
-        (why.check.length ? '<p class="pcheck">Check first: ' + esc(N.list(why.check)) + '.</p>' : '') +
-        '<div class="row2"><a class="btn a big" href="' + tlink(t) + '">Open it</a><a class="btn line-a big" href="#/find">All matches</a></div></div>';
-    }
+    return '<section class="brief ovc lt sandy ovwide" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge\u2019s briefing</h2><span class="tiny muted">' + esc(when) + '</span></div></div>' +
+      b.lines.map(function (l) { return '<p class="bline">' + esc(l) + '</p>'; }).join('') +
+      (b.noProfile ? '<a class="btn y big block" href="#/start?s=1">Tell Nudge what you do</a>' : '') +
+      (b.pick ? '<p class="small bfirst">First pick: <a class="link" href="' + tlink(b.pick.t) + '">' + esc(cardHead(b.pick.t).name) + '</a>, ' + esc(valueText(b.pick.t)) + ', closes ' + esc(closes(b.pick.t)) + '.</p>' +
+        '<div class="row2"><a class="btn y big" href="' + tlink(b.pick.t) + '">Open it</a><a class="btn big" href="#/find">All matches</a></div>' : '') + '</section>';
+  }
+  function publicBrief(pb) {
+    var n = pb.open;
+    return '<section class="brief ovc lt sandy ovwide" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge</h2><span class="tiny muted">Worked out from today\u2019s notices</span></div></div>' +
+      '<p class="bline" id="opencount">There ' + (n === 1 ? 'is 1 open tender' : 'are ' + n + ' open tenders') + ' in Bidly today.</p>' +
+      (pb.lines[1] ? '<p class="small">' + esc(pb.lines[1]) + '</p>' : '') + lockHtml('briefing', '#/') + '</section>';
+  }
+  function openNew() {
+    return openList().filter(function (t) { return BS.isNew(t); }).sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
+  }
+  function miniT(t) {
+    return '<a class="ovitem" href="' + tlink(t) + '"><b>' + esc(cardHead(t).name) + '</b><span class="small muted">' + esc(valueText(t)) + ' \u00b7 ' + esc(whereText(t)) + ' \u00b7 closes ' + esc(closes(t)) + '</span></a>';
+  }
+  function newTile(b, prof) {
+    var list = prof ? b.fresh.map(function (x) { return x.t; }) : openNew(), n = list.length;
+    var html = '<section class="ovc lt tile" id="ov-new" aria-labelledby="newh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('bell') + '</span><h2 id="newh">New</h2></div>' +
+      '<p class="big-n"><b id="newcount">' + n + '</b> <span>' + (prof ? (n === 1 ? 'new match' : 'new matches') + ' for you this week' : (n === 1 ? 'new tender' : 'new tenders') + ' this week') + '</span></p>';
+    html += n ? '<p class="tiny muted ovlab">' + (prof ? 'Top new match' : 'Newest') + '</p>' + miniT(list[0]) : '<p class="small">' + (prof ? 'No new matches this week.' : 'No new tenders this week.') + '</p>';
+    html += '<a class="link y ovmore" href="' + (prof ? '#/find' : '#/find?t=0&a=0') + '">' + (prof ? 'All my matches' : 'Look through all work') + '</a>';
+    if (!unlocked()) html += '<p class="small ovsign"><a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> to see only the new work that fits your trade and area.</p>';
     return html + '</section>';
   }
-  function signinCard() {
-    if (BS.ex || !(BS.auth && BS.auth.ready()) || BS.auth.signedIn()) return '';
-    return '<section class="scard plain signin"><h2 class="s-h3">Keep your work on every device</h2><p class="small muted">Sign in and your trades, saved bids and settings follow you.</p>' +
-      '<button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><a class="link y center-link" href="#/signin">Use my email instead</a></section>';
+  function bidsTile() {
+    var head = '<section class="ovc tile" id="ov-bids" aria-labelledby="bidsh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('clipboard') + '</span><h2 id="bidsh">My bids</h2></div>';
+    if (!unlocked()) return head + lockHtml('bids', '#/bids') + '</section>';
+    var s = BS.saved(), rows = Object.keys(s).filter(function (id) { return !s[id].archived; }).map(function (id) { return S.byId(id); }).filter(Boolean);
+    var live = rows.filter(function (t) { return BS.isOpen(t); }).sort(function (a, b) { return (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
+    var soon = live.filter(function (t) { var d = N.days(t); return d != null && d <= 7; }).length;
+    var html = head + '<p class="big-n"><b id="bidcount">' + rows.length + '</b> <span>saved</span>' + (rows.length ? '<span class="ovsoon' + (soon ? ' urgent' : '') + '">' + soon + ' closing within 7 days</span>' : '') + '</p>';
+    if (!rows.length) html += '<p class="small">Nothing saved yet. Tap Save on any job and it shows here with its deadline.</p><a class="link y ovmore" href="#/find">Find work</a>';
+    else html += (live[0] ? '<p class="tiny muted ovlab">Next deadline</p>' + miniT(live[0]) : '<p class="small">None of your saved tenders is still open.</p>') + '<a class="link y ovmore" href="#/bids">Open My bids</a>';
+    return html + '</section>';
   }
+  /* Three tenders to look at first: Nudge's pick and the next best matches; without a profile, open work with time to prepare. */
+  function lookFirst(b, prof) {
+    var list, sub, more;
+    if (prof) {
+      list = (b.pick ? [b.pick] : []).concat(b.matches.filter(function (x) { return !b.pick || x.t.id !== b.pick.t.id; })).slice(0, 3);
+      sub = 'Picked by Nudge from your matches, best fit first.';
+      more = b.matches.length > list.length ? '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches</a>' : '';
+    } else {
+      list = openList().filter(function (t) { var d = N.days(t); return d == null || d >= 3; }).sort(function (x, y) { return (y.value ? 1 : 0) - (x.value ? 1 : 0) || (x.deadline || '9999').localeCompare(y.deadline || '9999'); }).slice(0, 3).map(function (t) { return { t: t }; });
+      sub = unlocked() ? 'Open now with time to prepare. Tell Nudge your trade and area and it picks the ones that fit.' : 'Open now with time to prepare, closing soonest first. Sign up free and Nudge picks the ones that fit you.';
+      more = '<a class="btn line-y big block more" href="#/find?t=0&a=0">Look through all open work</a>';
+    }
+    var html = '<section class="ovlook" aria-labelledby="lookh"><h2 class="s-h2" id="lookh">Look at first</h2><p class="small muted">' + sub + '</p>';
+    if (!list.length) return html + '<p class="empty small">' + (prof ? 'Nothing open fits your work today. ' : 'No open tender just now. ') + '<a class="link y" href="#/find?t=0&a=0">Look through all work</a></p></section>';
+    html += '<div class="ovcards">' + list.map(function (x, i) {
+      var note = i === 0 && prof && x.why ? '<div class="bpick"><p class="plabel">Here is the one I would look at first, and why</p>' + (x.why.because.length ? '<p class="pwhy">Because ' + esc(N.list(x.why.because)) + '.</p>' : '') + (x.why.check.length ? '<p class="pcheck">Check first: ' + esc(N.list(x.why.check)) + '.</p>' : '') + '</div>' : '';
+      return S.card(x.t, { light: i % 2 === 0, note: note });
+    }).join('') + '</div>' + more;
+    if (prof === false && unlocked() && !BS.ex) html += '<a class="btn y big block more" href="#/start?s=1">Tell Nudge what you do</a>';
+    return html + '</section>';
+  }
+  // ── the award tiles: recently won and the price graph ──
+  function fillAwards(el) {
+    var won = el.querySelector('#ov-won'), pr = el.querySelector('#ov-price');
+    if (!won || !pr) return;
+    var put = function (box, html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; };
+    if (BS.ex) { put(won, '<p class="small">Example mode has no award notices. Use real data to see who won.</p>'); put(pr, '<p class="small">Example mode has no award notices, so there is no price graph.</p>'); return; }
+    BS.need(['awards']).then(function () {
+      if (!document.body.contains(won)) return;
+      var p = unlocked() ? BS.prefs() : null, aw = BS.data.awards || [];
+      put(won, wonHtml(N.recentWins(aw, p, 3)));
+      put(pr, priceHtml(N.priceScope(aw, p), false));
+    }).catch(function () {
+      if (!document.body.contains(won)) return;
+      put(won, '<p class="small">The award notices could not load. Check your connection.</p>'); put(pr, '<p class="small">The award notices could not load, so there is no price graph.</p>');
+    });
+  }
+  function scopeNote(x, what) {
+    if (!x.widened) return '<p class="small muted ovscope">' + esc(cap(x.scope.label)) + '</p>';
+    return '<p class="small muted ovscope">' + esc(cap(x.scope.label)) + '. <span>Too few published ' + what + ' for your own trade and area, so this is wider.</span></p>';
+  }
+  S.wonItem = function (a) {
+    return '<li><a href="' + FULL + '#/award/' + encodeURIComponent(a.id) + '"><b>' + esc(a.suppliers[0]) + '</b><span class="small">' + esc(N.clip(a.title || 'Award', 70)) + '</span><span class="small muted">' +
+      esc(a.value ? (a.framework ? 'Ceiling ' : '') + BS.awardMoney(a, true) : 'Value not published') + ' \u00b7 ' + esc(a.buyer || 'Buyer not named') + ' \u00b7 ' + esc(BS.date(N.awardDay(a), true)) + '</span></a></li>';
+  };
+  function wonHtml(w) {
+    var html = scopeNote(w, 'awards');
+    html += w.list.length ? '<ul class="won ovwon" id="wonlist">' + w.list.map(S.wonItem).join('') + '</ul>' : '<p class="small">No published award with a named winner in Bidly\u2019s data.</p>';
+    html += '<a class="link y ovmore" href="' + FULL + '#/awards">See who won: all past awards</a><p class="tiny muted">From published award notices. Many contracts are never published.</p>';
+    if (!unlocked()) html += '<p class="small ovsign"><a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> to see who wins in your trade and area.</p>';
+    return html;
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function monthName(k, yr) { return MON[+k.slice(5, 7) - 1] + (yr ? ' ' + k.slice(0, 4) : ''); }
+  /* Bars of the median award value per month, from zero. A month with no award has no bar; nothing is drawn between months. */
+  S.priceChart = function (s, small) {
+    var W = 340, H = small ? 112 : 168, pl = 6, pr = 6, pt = 20, pb = 20;
+    var max = Math.max.apply(null, s.points.map(function (x) { return x.median; })), slot = (W - pl - pr) / s.slots.length, bw = Math.min(18, slot * 0.62), base = H - pb;
+    var Y = function (v) { return pt + (base - pt) * (1 - v / max); };
+    var out = '<svg class="pchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc('Median award value by month, ' + s.scope.label + ', ' + monthName(s.slots[0], true) + ' to ' + monthName(s.slots[s.slots.length - 1], true) + '. Highest month ' + BS.moneyShort(max) + '.') + '">' +
+      '<path class="pgrid" d="M' + pl + ' ' + pt + 'H' + (W - pr) + '" stroke="#3e6285" stroke-dasharray="3 4" stroke-width="1"/><text x="' + pl + '" y="' + (pt - 6) + '" fill="#b8c7d9" font-size="11">' + esc(BS.moneyShort(max)) + '</text>' +
+      '<path class="pbase" d="M' + pl + ' ' + (base + .5) + 'H' + (W - pr) + '" stroke="#5d7c99" stroke-width="1"/>';
+    s.slots.forEach(function (k, i) {
+      var cx = pl + slot * (i + .5), pt0 = s.points.filter(function (x) { return x.month === k; })[0];
+      if (pt0) out += '<rect class="pbar" x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(pt0.median).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - Y(pt0.median)).toFixed(1) + '" rx="2" fill="#ffc907" data-month="' + k + '" data-median="' + pt0.median + '" data-n="' + pt0.n + '"><title>' + esc(monthName(k, true) + ': ' + BS.moneyShort(pt0.median) + ' median of ' + N.plural(pt0.n, 'award')) + '</title></rect>';
+      if (!small || i % 2 === 0) out += '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" fill="#b8c7d9" font-size="' + (small ? 10 : 10.5) + '" text-anchor="middle">' + monthName(k) + '</text>';
+    });
+    return out + '</svg>';
+  };
+  function priceHtml(s, small) {
+    var src = s.sources && s.sources.length ? ' (' + s.sources.join(', ') + ')' : '';
+    if (!s.enough) {
+      return '<p class="small">Not enough published awards to draw a fair trend yet: ' + N.plural(s.points.length, 'month') + ' of the last 12 ' + (s.points.length === 1 ? 'has' : 'have') + ' an award with a value' + (s.slots.length ? ' (' + esc(cap(s.scope.label)) + ')' : '') + ', and the graph needs ' + N.MIN_POINTS + '.</p>' +
+        '<p class="tiny muted" id="pricesrc">Calculated from published notices. Nothing is drawn for months without an award.</p>';
+    }
+    var last = s.points[s.points.length - 1];
+    var html = (small ? '' : scopeNote(s, 'awards with values')) + '<p class="small' + (small ? ' muted' : '') + '">Median award value by month' + (small ? ', ' + esc(s.scope.label) : '') + '</p>' + S.priceChart(s, small) +
+      '<table class="sr"><caption>Median award value by month</caption><tr><th>Month</th><th>Median</th><th>Awards</th></tr>' + s.points.map(function (x) { return '<tr><td>' + monthName(x.month, true) + '</td><td>' + esc(BS.moneyShort(x.median)) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</table>';
+    if (!small) html += '<p class="small">Latest: <b>' + esc(BS.moneyShort(last.median)) + '</b> median in ' + monthName(last.month, true) + ' (' + N.plural(last.n, 'award') + ').</p>';
+    html += '<p class="tiny muted" id="pricesrc">Source: published award notices' + esc(src) + '. Calculated from published notices: ' + N.plural(s.awards, 'award') + ', 12 months to ' + monthName(s.slots[s.slots.length - 1], true) + '. What buyers published, not quotes. Months with no bar had no award.</p>';
+    if (!small && !unlocked()) html += '<p class="small ovsign"><a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> to see prices for your own trade and area.</p>';
+    return html;
+  }
+  S.priceHtml = priceHtml;
 
   // FIND WORK
   route(/^\/find$/, { tab: 'find', title: 'Find work', view: function (ctx) {
@@ -229,7 +323,7 @@
     html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
     html += rows.length ? rows.slice(0, lim).map(function (x) { return S.card(x.t); }).join('') : '<div class="empty"><b>Nothing open matches.</b><br>Try fewer words, or turn off a filter.</div>';
     if (rows.length > lim) html += '<a class="btn line-y big block more" href="' + qs({ n: lim + 20 }) + '">Show more</a>';
-    return html;
+    return html + (BS.usedBonus ? BS.usedBonus() : '');
   }, mount: function (el) {
     el.querySelector('#sfind').addEventListener('submit', function (e) { e.preventDefault(); var v = el.querySelector('#fq').value.trim(); S.go('/find' + (v ? '?ask=' + encodeURIComponent(v) : '')); });
   } });
@@ -393,17 +487,23 @@
   function chat() { try { return JSON.parse(sessionStorage.getItem(CHAT) || '[]'); } catch (e) { return []; } }
   function keepChat(c) { try { sessionStorage.setItem(CHAT, JSON.stringify(c.slice(-30))); } catch (e) { /* nothing kept */ } }
   var EXAMPLES = ['Roofing under 150k in Scotland', 'What closes this week?', 'How many open tenders?', 'Remind me 3 days before my bids close', 'Who wins most roofing work in Scotland?', '20% of £45,000'];
+  var PUB_EXAMPLES = ['Roofing under 150k in Scotland', 'Closing this week', 'Small jobs', 'How many open tenders?', 'Painting in Wales', 'Jobs in London'];
   route(/^\/nudge$/, { tab: 'nudge', title: 'Nudge', fab: false, view: function (ctx) {
-    if (!unlocked()) return '<h1 class="s-h1">Nudge</h1>' + lockHtml('nudge', '#/nudge') + (ctx.query.q ? '<p class="small muted">You asked: \u201c' + esc(ctx.query.q) + '\u201d. Sign up and ask again.</p>' : '');
+    if (!unlocked()) {
+      var pb = N.publicBriefing(all());
+      var firstOut = '<div class="msg nudge" id="pubbrief">' + nmark() + '<div class="bubble">' + pb.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '<p class="tiny muted">Counted from today\u2019s notices in plain code. Tap a question to try it.</p></div></div>';
+      return '<h1 class="s-h1">Nudge</h1><div class="chat" id="chat" aria-live="polite">' + firstOut + chat().map(msgHtml).join('') + '</div>' +
+        '<div class="sugg" id="pubsugg" aria-label="Things to ask">' + PUB_EXAMPLES.map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+        lockHtml('nudge', '#/nudge');
+    }
     var b = N.briefing(all(), BS.prefs(), BS.saved());
     var first = '<div class="msg nudge">' + nmark() + '<div class="bubble"><p>' + b.lines.map(esc).join(' ') + '</p>' + (b.pick ? '<p>First pick: <a class="link y" href="' + tlink(b.pick.t) + '">' + esc(b.pick.t.title) + '</a>.</p>' : '') + '<p class="tiny muted">Ask me for work in plain words, a count, a reminder or a sum. I work these out in plain code from Bidly\u2019s data.</p></div></div>';
     return '<h1 class="s-h1">Nudge</h1><div class="chat" id="chat" aria-live="polite">' + first + chat().map(msgHtml).join('') + '</div>' +
       '<div class="sugg" aria-label="Things to ask">' + EXAMPLES.map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
       '<form class="askbar" id="askbar"><label class="sr" for="askin">Ask Nudge</label><input class="field big" id="askin" type="text" maxlength="200" autocomplete="off" placeholder="Ask Nudge in plain words"><button class="btn a big" type="submit" aria-label="Send">' + I('send') + '</button></form>';
   }, mount: function (el, ctx) {
-    if (!unlocked()) return;
     var form = el.querySelector('#askbar');
-    form.addEventListener('submit', function (e) { e.preventDefault(); var v = el.querySelector('#askin').value.trim(); if (!v) return; el.querySelector('#askin').value = ''; S.converse(v); });
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); var v = el.querySelector('#askin').value.trim(); if (!v) return; el.querySelector('#askin').value = ''; S.converse(v); });
     el.querySelector('.sugg').addEventListener('click', function (e) { var b = e.target.closest('[data-ask]'); if (b) S.converse(b.getAttribute('data-ask')); });
     if (ctx.query.q) { history.replaceState(null, '', location.pathname + location.search + '#/nudge'); S.converse(ctx.query.q); }
     else { var c = el.querySelector('#chat'); if (chat().length) c.lastElementChild.scrollIntoView({ block: 'end' }); }
@@ -528,10 +628,11 @@
     var pl = BS.auth.takePlace(); location.hash = pl || '#/';
   };
   function emailOk(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
-  route(/^\/signup$/, { bare: true, title: 'Sign up', view: function () {
+  route(/^\/signup$/, { bare: true, title: 'Sign up', view: function (ctx) {
     if (!(BS.auth && BS.auth.ready())) return '<section class="auth">' + noAuth('Sign up') + '</section>';
     if (signedIn()) return '<section class="auth"><h1 class="w-h1">You are signed in</h1><p>' + esc(BS.auth.email()) + '</p><a class="btn y big block" href="#/">Go to Home</a></section>';
     return '<section class="auth">' + authTop('#/welcome') + '<h1 class="w-h1">Sign up free</h1><p class="lead">Save tenders, get Nudge\u2019s picks for your trade and set reminders. <span class="freepill">Free</span></p>' +
+      (ctx.query.from === 'alerts' ? '<p class="small alertnote" id="alertnote">' + I('info', 'ico-s') + '<span>Bidly does not send alert emails yet. Your free account keeps your trade and area, and Nudge shows the new work that fits you on your overview every day.</span></p>' : '') +
       '<button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Sign up with Google</span></button>' +
       '<div class="or"><i></i><span>or with your email</span><i></i></div>' +
       '<form id="upf" novalidate><label class="flabel" for="em">Your email</label><input class="field big" id="em" type="email" autocomplete="email" inputmode="email" placeholder="you@example.co.uk">' +
@@ -594,19 +695,65 @@
     });
   } });
 
-  // WELCOME (first visit)
-  route(/^\/welcome$/, { bare: true, title: 'Welcome', view: function () {
-    var ready = BS.auth && BS.auth.ready();
-    return '<section class="welcome"><div class="wlogo">' + LOGO + '<b>Bidly</b></div><h1 class="w-h1">Public building work that fits you</h1>' +
-      '<p class="lead">Nudge, your assistant in Bidly, picks the jobs worth your time.</p>' + promises() +
-      (ready ? '<a class="btn y big block" href="#/signup" id="getstarted">Get started free</a>' +
-        '<button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button>' : '') +
-      '<a class="btn line-a big block" href="#/find" id="justsearch">Search without an account</a>' +
-      '<p class="center"><a class="link y" href="?example=1#/">See an example first</a></p>' +
-      (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '') + '</section>';
+  // WELCOME: the splash page, where a signed-out visitor lands (Shane's first Bidly landing design and BIDLY.txt).
+  /* Real examples only: an open tender, a recent award and a small price trend, each from the data files and labelled with
+     its source. When a file is missing or has nothing suitable, the card says so. */
+  var SWOOSH = '<svg class="uline" viewBox="0 0 160 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9.5C40 7.2 90 5.4 158 2.6" stroke="#ffc907" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 10.6C60 8.6 104 7 150 5.4" stroke="#ffc907" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
+  var BENEFITS = [['search', 'Find the right work', 'Public construction jobs matched to your trade, area and job size, with the reasons they fit.'],
+    ['trophy', 'Understand the competition', 'See who won similar jobs, which buyers they won with and what they were paid.'],
+    ['clipboard', 'Price and prepare your bid', 'What the work is worth from past awards, a bid checklist, reminders and an estimator.']];
+  var STEPS = [['Tell us what work you do', 'Your trade, where you work and the size of job you go for. Three taps.'],
+    ['Get matched', 'Nudge picks the open tenders that fit and says why, in plain words.'],
+    ['Research and prepare your bid', 'See past winners and prices, then work through the bid checklist before the deadline.']];
+  function exampleTender() {
+    var real = openList().filter(function (t) { var d = N.days(t); return t.source !== 'fixture' && !/^fixture:/i.test(t.id) && !/^Fixture:/i.test(t.title || '') && t.value && (t.regions || []).some(function (r) { return r !== 'UK-wide'; }) && (d == null || d >= 3); });
+    return real.sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); })[0] || null;
+  }
+  function srcName(url) { return N.portal({ url: url }) || 'the official notice'; }
+  route(/^\/welcome$/, { bare: true, wide: true, splash: true, title: 'Win the work, not the paperwork', view: function () {
+    var ready = BS.auth && BS.auth.ready(), inn = signedIn(), t = BS.ex ? null : exampleTender();
+    var html = '<section class="sp-hero"><div class="sp-copy"><h1 class="sp-h1">Win the work, not the <span class="ul">paperwork.' + SWOOSH + '</span></h1>' +
+      '<p class="sp-lead">Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.</p>' +
+      '<div class="sp-btns"><a class="btn y big" href="#/" id="findwork">' + I('search') + '<span>Find work</span></a>' +
+      (inn ? '<a class="btn big" href="#/bids" id="getalerts">' + I('clipboard') + '<span>My bids</span></a>' : '<a class="btn big" href="#/signup?from=alerts" id="getalerts">' + I('bell') + '<span>Get free tender alerts</span></a>') + '</div>' +
+      '<p class="small muted sp-note">Free to search. No card needed.</p></div>' +
+      '<div class="sp-art">' + (window.ART ? ART.hero() : '') + '</div></section>';
+    html += '<section class="sp-sec" aria-labelledby="benh"><h2 class="sp-h2" id="benh">What Bidly does for you</h2><div class="sp-bens">' + BENEFITS.map(function (x, i) {
+      return '<div class="sp-ben' + (i === 1 ? '' : ' lt') + '"><span class="pi" aria-hidden="true">' + I(x[0]) + '</span><span class="pt"><b>' + x[1] + '</b><span>' + x[2] + '</span></span></div>'; }).join('') + '</div></section>';
+    html += '<section class="sp-sec" aria-labelledby="steph"><h2 class="sp-h2" id="steph">How it works</h2><ol class="sp-steps">' + STEPS.map(function (x, i) {
+      return '<li><span class="sp-num" aria-hidden="true">' + (i + 1) + '</span><span><b>' + x[0] + '</b><span class="small muted">' + x[1] + '</span></span></li>'; }).join('') + '</ol></section>';
+    html += '<section class="sp-sec" aria-labelledby="realh"><h2 class="sp-h2" id="realh">Real examples from Bidly\u2019s data</h2><p class="small muted">Taken from published notices today. Nothing here is made up.</p><div class="sp-ex">';
+    html += '<article class="sp-card lt" id="ex-tender"><p class="sp-k">An open tender</p>' + (t ? '<h3><a href="' + tlink(t) + '">' + esc(cardHead(t).name) + '</a></h3><p class="small">' + esc(t.buyer || 'Buyer not published') + '</p>' +
+      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd>' + esc(closes(t)) + '</dd></div></dl>' +
+      '<p class="tiny muted sp-src">Source: ' + esc(srcName(t.url)) + ' notice' + (t.published ? ', published ' + esc(BS.date(t.published, true)) : '') + '. Value is the buyer\u2019s estimate.</p>'
+      : '<p class="small">' + (BS.ex ? 'Example mode shows no real tenders.' : 'No open tender with a published value is in Bidly\u2019s data just now.') + '</p>') + '</article>';
+    html += '<article class="sp-card" id="ex-award"><p class="sp-k">A recent award</p><p class="small muted ovwait">Loading published award notices\u2026</p></article>';
+    html += '<article class="sp-card lt" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
+    html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
+      (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
+        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Get free alerts</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button>' : '') +
+          '<p class="small muted">Bidly does not send alert emails yet. With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
+          (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '')) +
+      '<p class="center"><a class="link y" href="?example=1#/">See an example first</a></p></section>';
+    html += '<footer class="sp-foot"><nav aria-label="Legal"><a class="link" href="' + FULL + '#/privacy">Privacy</a><a class="link" href="' + FULL + '#/terms">Terms</a><a class="link" href="' + FULL + '#/help">Help</a></nav><p class="tiny muted">Source-linked data from UK public notices. Prices are guides, not quotes.</p></footer>';
+    return html;
   }, mount: function (el) {
     if (BS.auth && BS.auth.rememberPlace) BS.auth.rememberPlace('#/');
-    el.querySelector('#justsearch').addEventListener('click', function () { BS.set('seen', true); });
+    el.addEventListener('click', function (e) { if (!BS.ex && e.target.closest('#findwork, #getalerts, #getstarted')) BS.set('seen', true); });
+    var aw = el.querySelector('#ex-award'), pr = el.querySelector('#ex-price');
+    var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; };
+    if (BS.ex) { put(aw, '<p class="small">Example mode has no award notices.</p>'); put(pr, '<p class="small">Example mode has no award notices.</p>'); return; }
+    BS.need(['awards']).then(function () {
+      if (!document.body.contains(aw)) return;
+      var w = N.recentWins(BS.data.awards || [], null, 1), a = w.list[0];
+      put(aw, a ? '<h3><a href="' + FULL + '#/award/' + encodeURIComponent(a.id) + '">' + esc(N.clip(a.title || 'Award', 70)) + '</a></h3><p class="sp-win">Won by <b>' + esc(a.suppliers[0]) + '</b></p>' +
+        '<dl class="facts two"><div><dt>Value</dt><dd>' + esc(a.value ? BS.awardMoney(a, true) : 'Not published') + '</dd></div><div><dt>Awarded</dt><dd>' + esc(BS.date(N.awardDay(a), true)) + '</dd></div><div><dt>Buyer</dt><dd>' + esc(a.buyer || 'Not named') + '</dd></div></dl>' +
+        '<p class="tiny muted sp-src">Source: ' + esc(srcName(a.url)) + ' award notice.</p>' : '<p class="small">No published award with a named winner is in Bidly\u2019s data just now.</p>');
+      put(pr, priceHtml(N.priceScope(BS.data.awards || [], null), true));
+    }).catch(function () {
+      if (!document.body.contains(aw)) return;
+      put(aw, '<p class="small">The award notices could not load just now.</p>'); put(pr, '<p class="small">The award notices could not load just now.</p>');
+    });
   } });
 
   // ONBOARDING: three short steps
@@ -656,8 +803,10 @@
     return '<nav class="nav5 s-nav" aria-label="Main">' + TABS.map(function (t) { return '<a href="#' + t[1] + '"' + (t[0] === active ? ' aria-current="page"' : '') + '><span class="in">' + I(t[3]) + '<span>' + t[2] + '</span></span></a>'; }).join('') + '</nav>';
   }
   function header(def) {
-    return '<header class="top s-top"><a class="brand" href="#/" aria-label="Bidly home">' + LOGO + '<span>Bidly</span></a>' +
-      (def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Account and more">' + I('user') + '</a></div>') + '</header>';
+    /* The logo opens the splash page (signed-in visitors land on the overview and reach the splash from here). */
+    var tools = def.splash ? '<div class="tools">' + (signedIn() ? '<a class="toplink" href="#/" id="topover">My overview</a>' : '<a class="toplink" href="#/signin" id="topsignin">Sign in</a>') + '</div>'
+      : def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Account and more">' + I('user') + '</a></div>';
+    return '<header class="top s-top"><a class="brand" href="#/welcome" aria-label="Bidly: about Bidly (welcome page)">' + LOGO + '<span>Bidly</span></a>' + tools + '</header>';
   }
   function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved.</span><a class="link y" href="?example=0#/">Use real data</a></div>' : ''; }
   var FAB = '<div class="askdock"><button type="button" class="askfab" id="askfab" aria-haspopup="dialog" aria-controls="asksheet">' + I('chat') + '<span>Ask Nudge</span></button></div>';
@@ -704,7 +853,8 @@
       var body = def.view(ctx);
       document.title = (def.title ? def.title + ' \u00b7 ' : '') + 'Bidly';
       document.body.className = 'simple' + (def.bare ? ' bare' : ' has-nav') + (BS.ex ? ' ex' : '');
-      app.innerHTML = header(def) + exBanner() + '<main id="main" class="s-main' + (def.bare ? ' bare' : '') + '">' + body + '</main>' + (def.bare ? '' : (def.fab === false ? '' : FAB) + nav(def.tab));
+      if (!def.splash) { try { sessionStorage.setItem('bs:pub', '1'); } catch (e) { /* private mode */ } }   // went into the app this session
+      app.innerHTML = header(def) + exBanner() + '<main id="main" class="s-main' + (def.bare ? ' bare' : '') + (def.wide ? ' wide' : '') + (def.splash ? ' splash' : '') + '">' + body + '</main>' + (def.bare ? '' : (def.fab === false ? '' : FAB) + nav(def.tab));
       var main = app.querySelector('main');
       if (def.mount) def.mount(main, ctx);
       if (!S.keep) window.scrollTo(0, 0); S.keep = false;
@@ -743,6 +893,8 @@
     if (e.target.closest('[data-back]') && history.length > 1) { e.preventDefault(); history.back(); }
   }
 
+  /* A signed-out visitor lands on the splash page; once they go into the app in this tab, a reload of Home stays on Home. */
+  function inApp() { try { return sessionStorage.getItem('bs:pub') === '1'; } catch (e) { return false; } }
   S.start = function () {
     app = document.getElementById('app');
     readExample();
@@ -759,7 +911,7 @@
       if (back && signedIn()) {
         if (!BS.hasProfile()) location.replace('#/start?s=1');            // new account: the 3 set-up steps first
         else location.replace(BS.auth.takePlace ? BS.auth.takePlace() || '#/' : '#/');   // back to the same place
-      } else if ((!h || h === '#/' || h === '#') && !BS.ex && !BS.get('seen', false) && !signedIn()) location.replace('#/welcome');
+      } else if ((!h || h === '#/' || h === '#') && !BS.ex && !signedIn() && !inApp()) location.replace('#/welcome');   // signed out: the splash first
       render();
       if (BS.note) { BS.toast(BS.note); BS.note = ''; }
     });

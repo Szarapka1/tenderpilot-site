@@ -86,6 +86,47 @@ srv.listen(0, '127.0.0.1', async () => {
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
   const want = data.filter(t => t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')) && t.value != null && t.value <= 150000 && Date.parse(t.deadline) > Date.now()).map(t => t.id).sort();
   const openCount = data.filter(t => Date.parse(t.deadline) > Date.now()).length;
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const awardsRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards.json'), 'utf8'));
+  const latestPub = data.reduce((m, t) => t.published > m ? t.published : m, '');
+  const newOpen = data.filter(t => Date.parse(t.deadline) > Date.now() && (Date.parse(latestPub) - Date.parse(t.published)) <= 7 * 864e5).length;
+  /* The price graph worked out again here, independently of nudge.js: median published award value per month over the 12
+     months ending with the latest month that has one; scopes tried narrowest first until 4 months have a value. */
+  function expectPrice(awards, prefs) {
+    const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+    const tr = prefs ? prefs.trades : [], ar = prefs ? prefs.areas : [];
+    const scopes = [];
+    if (tr.length && ar.length) scopes.push([tr, ar]);
+    if (ar.length) scopes.push([[], ar]);
+    if (tr.length) scopes.push([tr, []]);
+    scopes.push([[], []]);
+    let last = [];
+    for (const [T, R] of scopes) {
+      const by = {};
+      for (const a of awards) {
+        if (a.overseas || a.foreign || a.counted !== true || !(a.value > 0) || !a.date || a.date.slice(0, 10) > TODAY) continue;
+        if (T.length && !(a.trades || []).some(x => T.includes(x))) continue;
+        if (R.length && !R.some(r => inR(a, r))) continue;
+        (by[a.date.slice(0, 7)] = by[a.date.slice(0, 7)] || []).push(a.value);
+      }
+      const ks = Object.keys(by).sort();
+      if (!ks.length) { last = []; continue; }
+      const [ey, em] = ks[ks.length - 1].split('-').map(Number), sIdx = ey * 12 + em - 1 - 11;
+      const from = Math.floor(sIdx / 12) + '-' + String(sIdx % 12 + 1).padStart(2, '0');
+      last = ks.filter(k => k >= from).map(k => { const v = by[k].slice().sort((x, y) => x - y), n = v.length; return [k, n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2, n]; });
+      if (last.length >= 4) return { pts: last, enough: true };
+    }
+    return { pts: last, enough: false };
+  }
+  async function barsOn(pg, sel) {
+    return pg.$$eval(sel + ' rect.pbar', rs => rs.map(r => [r.dataset.month, +r.dataset.median, +r.dataset.n, +r.getAttribute('height')]));
+  }
+  /* Same months, medians and counts, in order, and each bar's height in proportion to its median (bars start at zero). */
+  function sameBars(bars, exp) {
+    if (!bars.length || bars.length !== exp.pts.length) return false;
+    const mx = Math.max(...exp.pts.map(p => p[1])), hMax = Math.max(...bars.map(b => b[3]));
+    return bars.every((b, i) => b[0] === exp.pts[i][0] && Math.abs(b[1] - exp.pts[i][1]) < 0.01 && b[2] === exp.pts[i][2] && Math.abs(b[3] / hMax - Math.max(exp.pts[i][1] / mx, 1 / hMax)) < 0.03);
+  }
 
   /* WCAG contrast of the accent on the drawn screen. Text: colour against the background it sits on (alpha layers
      composited; the blueprint page counts as its lightest navy, #0c2a44, the worst case for light text). */
@@ -113,15 +154,54 @@ srv.listen(0, '127.0.0.1', async () => {
     let { ctx, pg, st } = await newPage(390);
     await pg.goto(BASE); await W(pg, 900);
     ok('signed out: first visit lands on the welcome page', /#\/welcome$/.test(pg.url()), pg.url());
-    ok('welcome shows the three promises', (await pg.$$eval('.welcome .prom', e => e.map(x => x.innerText))).join('|').replace(/\n/g, ' ').match(/Find the right work.*See who won similar jobs.*Price and prepare your bid/) !== null);
-    ok('welcome offers Get started free, Continue with Google, search without an account, an example and sign in', !!(await pg.$('#getstarted')) && !!(await pg.$('.welcome [data-google]')) && !!(await pg.$('#justsearch')) && /See an example first/.test(await text(pg, 'main')) && !!(await pg.$('#wsignin')));
-    await pg.click('.welcome [data-google]'); await W(pg, 600);
+    ok('splash: headline "Win the work, not the paperwork." with the yellow underline under "paperwork."', /Win the work, not the paperwork\./i.test(await text(pg, '.sp-h1')) && !!(await pg.$('.sp-h1 .ul .uline')));
+    ok('splash: the supporting line as written', (await text(pg, '.sp-lead')) === 'Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.');
+    ok('splash: primary "Find work" (yellow, opens the overview) and secondary "Get free tender alerts" (sign-up)', /Find work/.test(await text(pg, '#findwork')) && await pg.$eval('#findwork', e => e.classList.contains('y') && e.getAttribute('href') === '#/') && /Get free tender alerts/.test(await text(pg, '#getalerts')) && await pg.$eval('#getalerts', e => /^#\/signup/.test(e.getAttribute('href'))));
+    ok('splash: blueprint building with the yellow scaffold drawn inline', await pg.$eval('.sp-art svg.hero-art', e => e.querySelectorAll('rect').length > 30 && /#ffc907/i.test(e.innerHTML)));
+    const bens = (await pg.$$eval('.sp-ben b', e => e.map(x => x.innerText))).join('|');
+    ok('splash: three benefit rows', bens === 'Find the right work|Understand the competition|Price and prepare your bid', bens);
+    const steps = (await pg.$$eval('.sp-steps li b', e => e.map(x => x.innerText))).join('|');
+    ok('splash: three steps', steps === 'Tell us what work you do|Get matched|Research and prepare your bid', steps);
+    {
+      const exT = await pg.$eval('#ex-tender h3 a', a => decodeURIComponent(a.getAttribute('href').slice(4))).catch(() => '');
+      const rec = data.find(t => t.id === exT);
+      ok('splash: the example tender is a real open notice from the data file, with value and location, labelled with its source', !!rec && rec.source !== 'fixture' && !/^Fixture/.test(rec.title) && rec.value > 0 && Date.parse(rec.deadline) > Date.now() && (await text(pg, '#ex-tender')).includes(rec.regions.filter(r => r !== 'UK-wide')[0]) && /Source: (Find a Tender|Contracts Finder|Public Contracts Scotland)/.test(await text(pg, '#ex-tender')), exT);
+      await W(pg, 500);
+      const winner = await text(pg, '#ex-award .sp-win b');
+      const newest = awardsRaw.filter(a => a.date && a.date <= TODAY && a.suppliers && a.suppliers[0]).sort((a, b) => b.date.localeCompare(a.date))[0];
+      ok('splash: the example award is the newest published award with a named winner (independent pick), with its source', newest && winner === newest.suppliers[0] && /Source: .*award notice/.test(await text(pg, '#ex-award')), winner + ' vs ' + (newest && newest.suppliers[0]));
+      const sp = expectPrice(awardsRaw, null), spb = await barsOn(pg, '#ex-price');
+      ok('splash: the small price trend has exactly the independently computed bars (all UK), or the honest empty state', sp.enough ? sameBars(spb, sp) : (spb.length === 0 && /Not enough published awards/.test(await text(pg, '#ex-price'))), JSON.stringify(spb) + ' vs ' + JSON.stringify(sp));
+      ok('splash: the price example is labelled "calculated from published notices"', /Calculated from published notices/.test(await text(pg, '#ex-price')));
+    }
+    ok('splash: closing "Get free alerts", Continue with Google, sign in and an example', /Get free alerts/.test(await text(pg, '#getstarted')) && !!(await pg.$('.sp-close [data-google]')) && !!(await pg.$('#wsignin')) && /See an example first/.test(await text(pg, '.sp-close')));
+    ok('splash: footer with Privacy and Terms links', !!(await pg.$('.sp-foot a[href="../#/privacy"]')) && !!(await pg.$('.sp-foot a[href="../#/terms"]')));
+    ok('splash: some cards are light (beige or off-white) and some navy', (await pg.$$('.sp-ben.lt, .sp-card.lt')).length >= 2 && (await pg.$$('.sp-ben:not(.lt), .sp-card:not(.lt)')).length >= 1);
+    await shot(pg, 'splash-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.sp-ben.lt .pt > span', kind: 'text' }, { sel: '.sp-ben.lt b', kind: 'text' }, { sel: '#ex-tender .sp-src', kind: 'text' }, { sel: '#ex-tender dt', kind: 'text' }, { sel: '#ex-price .small', kind: 'text' }, { sel: '#ex-tender h3 a', kind: 'text' }]));
+    await pg.click('.sp-close [data-google]'); await W(pg, 600);
     ok('Google sign-in goes to the account service with a /simple/ return address', googleHits.length === 1 && /provider=google/.test(googleHits[0]) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fsimple%2F/.test(googleHits[0]), googleHits[0]);
     await pg.goto(BASE + '#/welcome'); await W(pg, 700);
-    await pg.click('#justsearch'); await W(pg, 500);
+    await pg.click('#getalerts'); await W(pg, 500);
+    ok('"Get free tender alerts" opens sign-up and says plainly that alert emails are not sent yet', /#\/signup\?from=alerts/.test(pg.url()) && /does not send alert emails yet/.test(await text(pg, '#alertnote')));
+    await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+    await pg.click('#findwork'); await W(pg, 1000);
+    let ov = await text(pg, 'main');
+    ok('splash "Find work" opens the public overview (not the splash again)', /#\/$/.test(pg.url()) && !!(await pg.$('#ov-new')) && /Look at first/.test(ov), pg.url());
+    ok('public overview: New, My bids, Recently won, the price card and Look at first, with sign-up prompts where it would be personal', !!(await pg.$('#ov-new')) && /Sign up free to keep track of your bids/.test(await text(pg, '#ov-bids')) && !!(await pg.$('#ov-won')) && !!(await pg.$('#ov-price')) && (await pg.$$('.ovcards .scard')).length === 3 && /Sign up free/.test(await text(pg, '#ov-new')));
+    ok('public overview: New counts the open tenders published in the last 7 days of the data (independent count)', +(await text(pg, '#newcount')) === newOpen, (await text(pg, '#newcount')) + ' vs ' + newOpen);
+    {
+      const ep = expectPrice(awardsRaw, null), bp = await barsOn(pg, '#ov-price');
+      ok('public overview: price graph bars = the independent all-UK computation (month, median, count, height), nothing extra', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
+      ok('public overview: price graph names its source and says "calculated from published notices"', /Source: published award notices/.test(await text(pg, '#ov-price')) && /Calculated from published notices/.test(await text(pg, '#ov-price')));
+    }
+    await shot(pg, 'overview-signed-out-390x844');
+    await pg.reload(); await W(pg, 900);
+    ok('a reload of the overview in the same tab stays on the overview', /#\/$/.test(pg.url()) && !!(await pg.$('#ov-new')), pg.url());
+    await go(pg, '#/find', 600);
     // public Find work
     let find = await text(pg, 'main');
-    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main input[type=search]')).length === 1 && /open tenders?, closing soonest first/.test(find), find.slice(0, 200));
+    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main #fq')).length === 1 && /open tenders?, closing soonest first/.test(find), find.slice(0, 200));
     ok('signed out: cards show the published facts but no fit check', (await pg.$$('main .scard')).length > 0 && (await pg.$$('main .scard .sstate')).length === 0 && !/Why it matches|Why not:/.test(find));
     ok('signed out: My trades and My area are locked with a reason', (await pg.$$('main .schip.locked')).length === 2);
     await pg.click('main .schip.locked'); await W(pg, 300);
@@ -243,19 +323,40 @@ srv.listen(0, '127.0.0.1', async () => {
     ({ ctx, pg, st } = await newPage(390));
     await signIn(pg, PREFS);
     home = await text(pg, 'main');
-    ok('signed in: Home shows the three promises first', (await pg.$$('main .promises .prom')).length === 3 && home.indexOf('Find the right work') < home.indexOf('briefing'));
+    ok('signed in: the overview opens with Nudge’s briefing, then New, My bids, Recently won, the price graph and Look at first', await pg.evaluate(() => { const ids = ['#briefing', '#ov-new', '#ov-bids', '#ov-won', '#ov-price', '.ovlook'].map(s => document.querySelector('main ' + s)); return ids.every(Boolean) && ids.every((e, i) => !i || (ids[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
+    ok('signed in: a bare visit to /simple/ goes straight to the overview, not the splash', await (async () => { await pg.goto(BASE); await W(pg, 900); return !/welcome/.test(pg.url()) && !!(await pg.$('#ov-new')) && !(await pg.$('.sp-hero')); })(), pg.url());
+    home = await text(pg, 'main');
     ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /closing (in 2 days|within 3 days)/.test(home), home.slice(0, 400));
     ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Because .*(is your trade|is in your area|is in your range)/.test(home));
-    ok('signed in: Home lists matched work', (await pg.$$('main .scard')).length >= 1 && /Today’s matched work/.test(home));
+    ok('signed in: Look at first lists 3 tenders, best fit first, with light and navy cards mixed', (await pg.$$('.ovcards .scard')).length === 3 && (await pg.$$('.ovcards .scard.lt')).length === 2 && /Look at first/.test(home));
+    ok('signed in: My bids tile counts the saved tenders (none yet) and says how to add one', (await text(pg, '#bidcount')) === '0' && /Nothing saved yet/.test(await text(pg, '#ov-bids')));
+    ok('signed in: New tile names the top new match, a roofing job in Scotland', await pg.$eval('#ov-new .ovitem', a => a.getAttribute('href')).then(h => { const t = data.find(x => x.id === decodeURIComponent(h.slice(4))); return !!t && t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')); }).catch(() => false));
+    {
+      await W(pg, 400);
+      const ep = expectPrice(awardsRaw, PREFS), bp = await barsOn(pg, '#ov-price');
+      ok('signed in: price graph bars = the independent computation for roofing / Scotland (widened as it says), nothing invented', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
+      ok('signed in: price graph says which scope it shows', /Roofing in Scotland|Scotland, all trades|Roofing, all of the UK|All UK construction awards/.test(await text(pg, '#ov-price')));
+      const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+      const pick = [[['roofing'], ['Scotland']], [[], ['Scotland']], [['roofing'], []], [[], []]].map(([T, R]) => awardsRaw.filter(a => !a.overseas && !a.foreign && a.date && a.date <= TODAY && a.suppliers && a.suppliers[0] && (!T.length || (a.trades || []).some(x => T.includes(x))) && (!R.length || R.some(r => inR(a, r)))).sort((a, b) => b.date.localeCompare(a.date))).find(l => l.length >= 3) || [];
+      const shown = await pg.$$eval('#wonlist li b', b => b.map(x => x.innerText));
+      ok('signed in: Recently won = the 3 newest published awards with a named winner in the narrowest scope that has 3 (independent)', shown.length === 3 && shown.slice().sort().join('|') === pick.slice(0, 3).map(a => a.suppliers[0]).sort().join('|'), shown.join('|') + ' vs ' + pick.slice(0, 3).map(a => a.suppliers[0]).join('|'));
+      ok('signed in: Recently won opens the existing who-won view for the full list', !!(await pg.$('#ov-won a[href="../#/awards"]')));
+    }
     const used = await pg.$eval('#used-promo input', e => ({ ph: e.placeholder })).catch(() => null);
     ok('slim EarlyBurd row with "Search used equipment"', used && used.ph === 'Search used equipment', JSON.stringify(used));
     ok('EarlyBurd row is one slim row', await pg.$eval('#used-promo', e => e.getBoundingClientRect().height < 80 && e.classList.contains('slim')));
-    await shot(pg, 'home-390x844');
-    contrastAll.push(...await contrast(pg, [{ sel: '.brief', kind: 'border' }, { sel: '.brief .nmark', kind: 'fill' }, { sel: '.plabel', kind: 'text' }, { sel: '.brief .btn.a', kind: 'text' }, { sel: '.brief .btn.line-a', kind: 'text' }, { sel: '.sstate.ok', kind: 'text' }, { sel: '#askfab', kind: 'text' }, { sel: '#askfab', kind: 'fill' }]));
+    await shot(pg, 'overview-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.brief', kind: 'border' }, { sel: '.brief .nmark', kind: 'fill' }, { sel: '.brief .bline', kind: 'text' }, { sel: '.brief .tiny.muted', kind: 'text' }, { sel: '.brief .btn.y', kind: 'text' }, { sel: '.brief .btn.y', kind: 'border' }, { sel: '.brief .btn:not(.y)', kind: 'text' },
+      { sel: '.plabel', kind: 'text' }, { sel: '.ovcards .scard.lt .sstate', kind: 'text' }, { sel: '.ovcards .scard.lt .why', kind: 'text' }, { sel: '.ovcards .scard.lt dt', kind: 'text' }, { sel: '.ovcards .scard.lt .btn.ssave', kind: 'text' },
+      { sel: '#ov-new .big-n span', kind: 'text' }, { sel: '#ov-new .ovitem .small', kind: 'text' }, { sel: '#ov-new .ovmore', kind: 'text' }, { sel: '#ov-won .ovscope', kind: 'text' }, { sel: '#ov-won .won .small.muted', kind: 'text' }, { sel: '#ov-price .tiny.muted', kind: 'text' },
+      { sel: '.sstate.ok', kind: 'text' }, { sel: '#askfab', kind: 'text' }, { sel: '#askfab', kind: 'fill' }]));
+    await pg.click('header .brand'); await W(pg, 700);
+    ok('signed in: the logo opens the splash page, which offers the way back to the overview', /#\/welcome$/.test(pg.url()) && !!(await pg.$('.sp-hero')) && !!(await pg.$('#topover')) && !!(await pg.$('#tooverview')));
+    await go(pg, '#/', 700);
 
     await go(pg, '#/find');
     find = await text(pg, 'main');
-    ok('signed in: Find work has one search box and basic filters', (await pg.$$('main input[type=search]')).length === 1 && /My trades/.test(find) && /My area/.test(find) && /Closing in 2 weeks/.test(find) && (await pg.$$('main .schip.locked')).length === 0);
+    ok('signed in: Find work has one search box and basic filters', (await pg.$$('main #fq')).length === 1 && /My trades/.test(find) && /My area/.test(find) && /Closing in 2 weeks/.test(find) && (await pg.$$('main .schip.locked')).length === 0);
     ok('signed in: cards say what, where, value, closing, why', /Where/i.test(find) && /Value/i.test(find) && /Closes/i.test(find) && /(Why it matches|Check|Why not):/.test(find));
     ok('signed in: Find work with my trades and area lists only Scotland roofing', await pg.$$eval('main .scard h3 a', as => as.length > 0) && !/Colchester|Middlesbrough|Southwark/.test(find));
     await shot(pg, 'find-work-390x844');
@@ -453,6 +554,45 @@ srv.listen(0, '127.0.0.1', async () => {
       await ctx.close();
     }
 
+    // ════════ simple6: the price graph's honest empty state (fewer than 4 months with a value) ════════
+    {
+      const few = awardsRaw.filter(a => a.counted && a.value && a.date).slice(0, 3).map((a, i) => Object.assign({}, a, { date: '2026-0' + (i + 1) + '-10' }));
+      ({ ctx, pg } = await newPage(390));
+      await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(few) }));
+      await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 900);
+      ok('price graph with fewer than 4 months: says there are not enough published awards and draws no bar', /Not enough published awards to draw a fair trend/.test(await text(pg, '#ov-price')) && (await barsOn(pg, '#ov-price')).length === 0 && !(await pg.$('#ov-price svg.pchart')), await text(pg, '#ov-price'));
+      await ctx.close();
+    }
+
+    // ════════ simple6: desktop (1280 x 800): the splash and the overview side by side ════════
+    {
+      ({ ctx, pg } = await newPage(1280, 800));
+      const desk = async (label) => pg.evaluate(label => {
+        const vw = document.documentElement.clientWidth, out = [];
+        if (document.documentElement.scrollWidth > vw + 1) out.push(label + ' page scrollWidth ' + document.documentElement.scrollWidth);
+        document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]), #app select, #app .schip, #app .nav5 a, #app .askfab').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && !e.closest('[hidden]') && b.height < 47.5) out.push(label + ' small ' + (e.innerText || e.className).trim().slice(0, 20) + ' ' + Math.round(b.height)); });
+        document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => { if (e.closest('[hidden]')) return; const n = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && 'l') || e.textContent || '').trim(); if (!n) out.push(label + ' unnamed ' + e.tagName + '.' + e.className); });
+        return out;
+      }, label);
+      await pg.goto(BASE); await W(pg, 1200);
+      let bad = await desk('splash');
+      const sp = await pg.evaluate(() => { const c = document.querySelector('.sp-copy').getBoundingClientRect(), a = document.querySelector('.sp-art').getBoundingClientRect(), b = [...document.querySelectorAll('.sp-ben')].map(x => Math.round(x.getBoundingClientRect().top)); return { side: a.left >= c.right - 1, row: new Set(b).size === 1 && b.length === 3 }; });
+      ok('desktop 1280: splash hero has the drawing beside the words, the three benefits side by side, nothing past the edge, 48px targets, named controls', /#\/welcome$/.test(pg.url()) && sp.side && sp.row && !bad.length, JSON.stringify(sp) + ' ' + bad.slice(0, 5).join(' | '));
+      await W(pg, 400); await shot(pg, 'splash-1280x800');
+      await signIn(pg, PREFS);
+      await pg.evaluate(() => localStorage.setItem('bs:saved', JSON.stringify({ 'fts:tender:ocds-h6vhtk-07b602': { at: '2026-12-19', status: 'reviewing' } })));
+      await pg.reload(); await W(pg, 1300);
+      bad = await desk('overview');
+      const g = await pg.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const br = r('#briefing'), n = r('#ov-new'), bi = r('#ov-bids'), w = r('#ov-won'), pz = r('#ov-price'), cs = [...document.querySelectorAll('.ovcards .scard')].map(x => x.getBoundingClientRect()); return { main: Math.round(r('main').width), row1: Math.abs(br.top - n.top) < 2 && Math.abs(n.top - bi.top) < 2 && br.right <= n.left && n.right <= bi.left, row2: Math.abs(w.top - pz.top) < 2 && w.right <= pz.left, cards: cs.length === 3 && Math.abs(cs[0].top - cs[2].top) < 2 && cs[0].right <= cs[1].left }; });
+      ok('desktop 1280: overview is a real desktop layout (briefing, New and My bids in one row; Recently won beside the graph; three cards side by side)', g.main >= 1000 && g.row1 && g.row2 && g.cards && !bad.length, JSON.stringify(g) + ' ' + bad.slice(0, 5).join(' | '));
+      ok('desktop 1280: My bids tile counts the saved tender and names the next deadline', (await text(pg, '#bidcount')) === '1' && /Provision of Roofing Services/.test(await text(pg, '#ov-bids')));
+      await shot(pg, 'overview-1280x800');
+      await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 200);
+      const cover = await pg.evaluate(() => { const d = document.querySelector('.askdock').getBoundingClientRect(), out = []; document.querySelectorAll('#app main button, #app main a, #app main input, #app main p, #app main h2, #app main h3, #app main dd').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.height && b.top < d.bottom && b.bottom > d.top && b.left < d.right && b.right > d.left) out.push(e.tagName + ' ' + (e.innerText || '').slice(0, 20)); }); return out; });
+      ok('desktop 1280: the docked Ask Nudge strip covers nothing in the page, scrolled to the bottom', !cover.length, cover.slice(0, 4).join(' | '));
+      await ctx.close();
+    }
+
     // ════════ fit at 360, 390, 430, signed out and signed in ════════
     const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/account'];
     const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/account'];
@@ -527,6 +667,61 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('at ' + w + 'px every button, field and tab is at least 48px high', !small.length, small.slice(0, 8).join(' | '));
       ok('at ' + w + 'px every control has a name', !unlabelled.length, unlabelled.slice(0, 6).join(' | '));
       await ctx.close();
+    }
+
+    // ════════ simple5: card names, Nudge tab signed out, slim used-equipment row on Find work, placeholder fit ════════
+    {
+      const FUT = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) + 'T12:00:00Z';
+      const mk = (id, title, trades, description, buyer) => ({ id, title, buyer: buyer || 'Test Council', buyer_id: 'test-council', buyer_kind: 'Councils', regions: ['Scotland'], trades, value: 60000, deadline: FUT, published: new Date().toISOString().slice(0, 10), method: 'Open procedure', sme: null, lots: null, description, url: 'https://example.test/x', source: 'fts' });
+      const EXTRA = [
+        mk('fts:tender:ocds-zzzzzz-s1', 'The object of the contract is to plant trees on land at Hill Park, Glasgow and maintain them for five years', [], '', 'Glasgow Test Council'),
+        mk('fts:tender:ocds-zzzzzz-s2', 'The Council wishes to upgrade the central heating systems in its sheltered housing stock', [], '', 'Fife Test Council'),
+        mk('fts:tender:ocds-zzzzzz-s3', 'The Authority requires a company to provide general services across the estate', [], 'Nothing about the work.', 'Nameless Test Authority'),
+        mk('fts:tender:ocds-zzzzzz-t1', 'Boiler replacement at Whitehill Primary School and Nurs...', ['mechanical'], 'Boiler replacement at Whitehill Primary School and Nursery. The works include new flues.', 'Trunc Test Council'),
+        mk('fts:tender:ocds-zzzzzz-t2', 'Refurbishment of the east wing, including new roofing, windows, doors, heating and e...', ['building'], '', 'Long Test Council')
+      ];
+      for (const w of [360, 390, 430]) {
+        ({ ctx, pg } = await newPage(w, 800));
+        await ctx.route(/\/data\/tenders\.json(\?|$)/, async r => { const res = await r.fetch(); const j = JSON.parse(await res.text()); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j.concat(EXTRA)) }); });
+        await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+        await go(pg, '#/find', 700);
+        const cards = await pg.$$eval('main .scard', els => els.map(e => { const h = e.querySelector('h3'); return { h: h.innerText, sum: e.querySelector('.nsum').innerText, title: h.querySelector('a').getAttribute('title'), over: h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1, lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)) }; }));
+        const by = k => cards.find(c => c.title && c.title.indexOf(k) >= 0);
+        ok('at ' + w + ' Find work: sentence titles are not the card name', !cards.some(c => /^(The (object|Council|Authority)|This contract)/.test(c.h)), cards.map(c => c.h).join(' | '));
+        ok('at ' + w + ' Find work: "plant trees" sentence shows buyer and "Plant trees"', by('plant trees') && by('plant trees').h === 'Plant trees' && /Glasgow Test Council/.test(by('plant trees').sum), JSON.stringify(by('plant trees')));
+        ok('at ' + w + ' Find work: heating sentence is named from the notice', by('central heating') && /central heating/i.test(by('central heating').h) && by('central heating').h.length <= 60, JSON.stringify(by('central heating')));
+        ok('at ' + w + ' Find work: no readable trade says "Trade not stated"', by('general services') && by('general services').h === 'Nameless Test Authority' && /Trade not stated/.test(by('general services').sum) && !cards.some(c => /not clear from the notice/.test(c.sum)), JSON.stringify(by('general services')));
+        ok('at ' + w + ' Find work: a title ending "..." is shown whole (from the description) with no dots', by('Boiler replacement') && by('Boiler replacement').h === 'Boiler replacement at Whitehill Primary School and Nursery', JSON.stringify(by('Boiler replacement')));
+        const L = by('Refurbishment of the east');
+        ok('at ' + w + ' Find work: a very long cut-off title wraps in at most 3 lines, ends in one clean ellipsis, no "..." and no cut word', L && /\u2026$/.test(L.h) && !/\.\.\./.test(L.h) && L.lines <= 3 && !L.over && L.h.slice(0, -1).split(/[ ,]+/).filter(Boolean).every(x => /^(Refurbishment|of|the|east|wing|including|new|roofing|windows|doors|heating|and)$/.test(x)), JSON.stringify(L));
+        ok('at ' + w + ' Find work: no card heading ends in "..." or spills', !cards.some(c => /\.\.\.\s*$/.test(c.h) || c.over), cards.filter(c => c.over).map(c => c.h).join(' | '));
+        const order = await pg.evaluate(() => { const u = document.querySelector('main #used-promo'), cs = [...document.querySelectorAll('main .scard')], last = cs[cs.length - 1]; return { has: !!u, below: !!(u && last && (u.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING)), one: document.querySelectorAll('#used-promo').length }; });
+        ok('at ' + w + ' Find work: the slim used-equipment row sits under the tender list (one row only)', order.has && order.below && order.one === 1, JSON.stringify(order));
+        const fit = async h => { await go(pg, h, 600); return pg.evaluate(() => { const i = document.querySelector('#used-promo input'); if (!i) return null; const cs = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const tw = c.measureText(i.placeholder).width, avail = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const b = document.querySelector('#used-promo .btn').getBoundingClientRect(), r = document.querySelector('#used-promo').getBoundingClientRect(); return { ph: i.placeholder, tw: Math.round(tw), avail: Math.round(avail), size: cs.fontSize, h: Math.round(i.getBoundingClientRect().height), btnIn: b.right <= r.right + 0.5 }; }); };
+        const f1 = await fit('#/find'), f2 = await fit('#/'), f3 = await fit('#/more');
+        ok('at ' + w + ' the placeholder "Search used equipment" fits whole on Find work, Home and More', [f1, f2, f3].every(f => f && f.ph === 'Search used equipment' && f.tw <= f.avail && f.h >= 47.5 && f.btnIn), JSON.stringify([f1, f2, f3]));
+        await go(pg, '#/find', 500);
+        await pg.evaluate(() => { window.__opened = null; window.open = u => { window.__opened = u; return {}; }; });
+        await pg.fill('main #used-promo input', 'cement mixer'); await pg.click('main #used-promo button'); await W(pg, 200);
+        const opened = await pg.evaluate(() => window.__opened);
+        ok('at ' + w + ' Find work: the used-equipment search still opens its external site (new tab) with the words', !!opened && /earlyburd\.com/.test(opened) && /cement/.test(opened), String(opened));
+        await go(pg, '#/nudge', 600);
+        const nt = await text(pg, 'main'), btns = await pg.$$eval('#pubsugg [data-ask]', b => b.map(x => x.innerText));
+        ok('at ' + w + ' signed-out Nudge tab: count briefing from the data, not an empty box', /are \d+ open tenders|is 1 open tender/.test(nt) && /closing within 7 days/.test(nt) && /new this week/.test(nt), nt.slice(0, 300));
+        ok('at ' + w + ' signed-out Nudge tab: 4 to 6 tappable example questions and a short sign-up prompt below them', btns.length >= 4 && btns.length <= 6 && !!(await pg.$('#pubsugg + .lock a[href^="#/signup"]')) && !(await pg.$('#askbar')), btns.join(' | '));
+        const cnt = await pg.evaluate(() => { const m = /There (?:is|are) (\d+) open tender/.exec(document.querySelector('#pubbrief').innerText); return m ? +m[1] : -1; });
+        ok('at ' + w + ' signed-out briefing count matches Find work', await (async () => { await go(pg, '#/find?t=0&a=0', 600); const c = await text(pg, '#count'); await go(pg, '#/nudge', 500); return new RegExp('^' + cnt + ' open tender').test(c); })(), String(cnt));
+        await pg.click('#pubsugg [data-ask="Roofing under 150k in Scotland"]'); await W(pg, 900);
+        const a1 = await text(pg, '#chat');
+        ok('at ' + w + ' tapping "Roofing under 150k in Scotland" answers through the plain-code reader (no sign-up needed)', /open tenders? found/.test(a1) && /Roofing/.test(a1) && /Scotland/.test(a1) && /£150k/.test(a1), a1.slice(-300));
+        await pg.click('#pubsugg [data-ask="Closing this week"]'); await W(pg, 900);
+        await pg.click('#pubsugg [data-ask="Small jobs"]'); await W(pg, 900);
+        const a2 = await text(pg, '#chat');
+        ok('at ' + w + ' "Closing this week" and "Small jobs" are answered in the chat', !/I can’t answer that in plain code/.test(a2) && (await pg.$$('#chat .msg.nudge')).length >= 4, a2.slice(-400));
+        ok('at ' + w + ' the sign-up prompt is still there after asking, nothing overflows', !!(await pg.$('#pubsugg + .lock')) && await pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+        if (w === 390) await shot(pg, 'nudge-signed-out-390');
+        await ctx.close();
+      }
     }
 
     // ════════ contrast of the accent where it is drawn ════════
