@@ -57,7 +57,7 @@
   var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="' + ICON + '" alt="" width="22" height="22" decoding="async" referrerpolicy="no-referrer" onerror="' + HIDE + '"><span class="ebword"><b>early</b><i>burd</i></span></span>';
   /* One tidy card: bottom of Home. Nothing on it but the logo, the line, a search box and a button. */
   BS.usedBonus = function () {
-    return '<section class="usedc tidy slim" id="used-promo"><form class="usedq" role="search">' + LOGOSM + '<div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="Search EarlyBurd for used equipment" aria-label="Search EarlyBurd for used equipment"></div><button class="btn y" type="submit">Search</button></form></section>';
+    return '<section class="usedc tidy slim" id="used-promo"><form class="usedq" role="search">' + LOGOSM + '<div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="Search used equipment" aria-label="Search EarlyBurd for used equipment"></div><button class="btn y" type="submit">Search</button></form></section>';
   };
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form.usedq'); if (!f) return;

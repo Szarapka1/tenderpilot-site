@@ -1,0 +1,502 @@
+/* Bidly Simple: end-to-end checks in headless Chrome at phone sizes, signed out and signed in.
+   node app/simple/tests/e2e.js <folder served as the site root (holds simple/, js/, css/, data/)> <folder for screenshots and results>
+   Needs Playwright (PLAYWRIGHT path below) and Chrome. Serves the folder on a random local port. Nothing leaves the computer:
+   - EarlyBurd's logo is answered locally so the slim row can draw;
+   - the account service (Supabase: sign-up, sign-in, the Google address, user, user_state, delete_my_account) is answered by
+     a stand-in in this file, so a signed-in session is simulated exactly as a real one is kept (bs:session), with no network;
+   - the Nudge AI gateway is a stand-in at https://gateway.example.test (config.json is served with AI switched on only in
+     the AI checks; the shipped config has it off);
+   any other request to another host fails the run. Data: whatever is in <root>/data (the tests name the fixture tenders). */
+'use strict';
+const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
+const { chromium } = require(PLAYWRIGHT);
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'e2e-out');
+fs.mkdirSync(OUT, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png' };
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
+const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
+const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
+const lines = []; let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { const l = (cond ? 'PASS ' : 'FAIL ') + name + (cond || !extra ? '' : ' :: ' + extra); lines.push(l); console.log(l); cond ? pass++ : fail++; };
+
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; }
+  fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(b); } });
+});
+
+srv.listen(0, '127.0.0.1', async () => {
+  const port = srv.address().port, HOST = 'http://127.0.0.1:' + port, BASE = HOST + '/simple/';
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errors = [], foreign = [], googleHits = [];
+  const baseCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+  /* One browser context = one phone. acct: the stand-in account service; ai: the stand-in gateway and the config served. */
+  async function newPage(width, height, opt) {
+    opt = opt || {};
+    const st = { supa: [], gateway: [], signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
+    const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true });
+    await ctx.route(/earlyburd\.com\/icons/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
+    await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
+    await ctx.route(/supabase\.co\//, r => {
+      const u = r.request().url(), m = r.request().method(), body = r.request().postData() || '';
+      st.supa.push(m + ' ' + u.replace(/^https:\/\/[^/]+/, '') + (body ? ' ' + body : ''));
+      const json = (status, o) => r.fulfill({ status, contentType: 'application/json', body: o === undefined ? '' : JSON.stringify(o) });
+      const sess = e => ({ access_token: 'test-access-' + Date.now(), refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer', user: { id: 'u-test', email: e } });
+      if (/\/auth\/v1\/authorize/.test(u)) { googleHits.push(u); return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>caught</p>' }); }
+      if (/\/auth\/v1\/signup/.test(u)) { const b = JSON.parse(body); return st.signup === 'confirm' ? json(200, { id: 'u-new', email: b.email, confirmation_sent_at: new Date().toISOString() }) : json(200, sess(b.email)); }
+      if (/\/auth\/v1\/token\?grant_type=password/.test(u)) { const b = JSON.parse(body); return b.password === 'right-password-1' ? json(200, sess(b.email)) : json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
+      if (/\/auth\/v1\/user/.test(u)) return json(200, { id: 'u-test', email: st.email });
+      if (/\/auth\/v1\/(logout|otp)/.test(u)) return json(200, {});
+      if (/\/rest\/v1\/user_state/.test(u)) return m === 'GET' ? json(200, st.userState) : json(201);
+      if (/\/rest\/v1\/rpc\/delete_my_account/.test(u)) return json(200, null);
+      return json(404, { error: 'not in the stand-in' });
+    });
+    await ctx.route(/gateway\.example\.test/, r => {
+      const body = JSON.parse(r.request().postData() || '{}');
+      st.gateway.push({ auth: r.request().headers().authorization, body });
+      if (st.gatewayMode === 'busy') return r.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false}' });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, cached: false, text: 'Test note for ' + body.kind + ': the notice asks for CHAS. (written by the stand-in gateway)' }) });
+    });
+    const pg = await ctx.newPage();
+    /* A refused request to a stand-in (wrong password 400, busy gateway 503) is logged by Chrome as a failed resource; those are
+       expected answers, so only failures of this site's own files count (they are also caught by the response check below). */
+    pg.on('console', m => { const at = (m.location() && m.location().url) || ''; if (m.type() === 'error' && pg.url().includes('/simple/') && !(/Failed to load resource/.test(m.text()) && at && !at.startsWith(HOST))) errors.push(width + ' ' + pg.url().replace(HOST, '') + ' :: ' + m.text()); });
+    pg.on('pageerror', e => errors.push(width + ' pageerror ' + e.message));
+    pg.on('response', r => { if (r.status() >= 400 && r.url().startsWith(HOST) && pg.url().includes('/simple/')) errors.push(width + ' HTTP ' + r.status() + ' ' + r.url().replace(HOST, '')); });
+    pg.on('request', q => { const u = q.url(); if (!u.startsWith(HOST) && !/^data:|^blob:/.test(u) && !/earlyburd\.com\/icons|supabase\.co\/|gateway\.example\.test/.test(u)) foreign.push(u); });
+    return { ctx, pg, st };
+  }
+  const W = (pg, ms) => pg.waitForTimeout(ms || 350);
+  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); }
+  const shot = async (pg, name) => { await pg.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await pg.screenshot({ path: path.join(OUT, name + '.png') }); };
+  const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
+  const store = (pg, k) => pg.evaluate(k => JSON.parse(localStorage.getItem('bs:' + k) || 'null'), k);
+  /* A signed-in session, kept the way account.js keeps a real one. */
+  async function signIn(pg, prefs) {
+    await pg.goto(BASE + '#/find'); await W(pg, 500);
+    await pg.evaluate(a => {
+      localStorage.setItem('bs:session', JSON.stringify({ access_token: 'test-access', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u-test', email: a.me } }));
+      localStorage.setItem('bs:email', JSON.stringify(a.me)); localStorage.setItem('bs:seen', 'true');
+      if (a.prefs) localStorage.setItem('bs:prefs', JSON.stringify(a.prefs));
+    }, { me: ME, prefs: prefs || null });
+    await pg.goto(BASE + '#/'); await W(pg, 900);
+  }
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+  const want = data.filter(t => t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')) && t.value != null && t.value <= 150000 && Date.parse(t.deadline) > Date.now()).map(t => t.id).sort();
+  const openCount = data.filter(t => Date.parse(t.deadline) > Date.now()).length;
+
+  /* WCAG contrast of the accent on the drawn screen. Text: colour against the background it sits on (alpha layers
+     composited; the blueprint page counts as its lightest navy, #0c2a44, the worst case for light text). */
+  async function contrast(pg, items) {
+    return pg.evaluate(items => {
+      const rgb = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(x => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+      const over = (top, bot) => ({ r: top.r * top.a + bot.r * (1 - top.a), g: top.g * top.a + bot.g * (1 - top.a), b: top.b * top.a + bot.b * (1 - top.a), a: 1 });
+      const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const PAGE = { r: 12, g: 42, b: 68, a: 1 };
+      const bgOf = (e, skipSelf) => { const layers = []; for (let n = skipSelf ? e.parentElement : e; n && n !== document.documentElement; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c && c.a > 0) layers.push(c); if (c && c.a === 1) break; } let base = layers.length && layers[layers.length - 1].a === 1 ? layers.pop() : PAGE; for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base); return base; };
+      return items.map(it => {
+        const e = document.querySelector(it.sel); if (!e) return { sel: it.sel, missing: true };
+        const cs = getComputedStyle(e);
+        if (it.kind === 'text') { const fg = rgb(cs.color), bg = bgOf(e); return { sel: it.sel, kind: 'text', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 4.5 }; }
+        if (it.kind === 'fill') { const fg = rgb(cs.backgroundColor), bg = bgOf(e, true); return { sel: it.sel, kind: 'ui fill', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 3 }; }
+        const fg = rgb(cs.borderTopColor), bg = bgOf(e, true); return { sel: it.sel, kind: 'ui border', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 3 };
+      });
+    }, items);
+  }
+  const contrastAll = [];
+
+  try {
+    // ════════ SIGNED OUT ════════
+    let { ctx, pg, st } = await newPage(390);
+    await pg.goto(BASE); await W(pg, 900);
+    ok('signed out: first visit lands on the welcome page', /#\/welcome$/.test(pg.url()), pg.url());
+    ok('welcome shows the three promises', (await pg.$$eval('.welcome .prom', e => e.map(x => x.innerText))).join('|').replace(/\n/g, ' ').match(/Find the right work.*See who won similar jobs.*Price and prepare your bid/) !== null);
+    ok('welcome offers Get started free, Continue with Google, search without an account, an example and sign in', !!(await pg.$('#getstarted')) && !!(await pg.$('.welcome [data-google]')) && !!(await pg.$('#justsearch')) && /See an example first/.test(await text(pg, 'main')) && !!(await pg.$('#wsignin')));
+    await pg.click('.welcome [data-google]'); await W(pg, 600);
+    ok('Google sign-in goes to the account service with a /simple/ return address', googleHits.length === 1 && /provider=google/.test(googleHits[0]) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fsimple%2F/.test(googleHits[0]), googleHits[0]);
+    await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+    await pg.click('#justsearch'); await W(pg, 500);
+    // public Find work
+    let find = await text(pg, 'main');
+    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main input[type=search]')).length === 1 && /open tenders?, closing soonest first/.test(find), find.slice(0, 200));
+    ok('signed out: cards show the published facts but no fit check', (await pg.$$('main .scard')).length > 0 && (await pg.$$('main .scard .sstate')).length === 0 && !/Why it matches|Why not:/.test(find));
+    ok('signed out: My trades and My area are locked with a reason', (await pg.$$('main .schip.locked')).length === 2);
+    await pg.click('main .schip.locked'); await W(pg, 300);
+    ok('tapping a locked filter explains why and offers Sign up free and Sign in', /Sign up free to filter by your trade and area/.test(await text(pg, '#locksheet')) && !!(await pg.$('#locksheet a[href^="#/signup"]')) && !!(await pg.$('#locksheet a[href^="#/signin"]')));
+    await pg.click('#locksheet [data-close].sclose'); await W(pg, 200);
+    // Ask Nudge signed out
+    await pg.click('#askfab'); await W(pg);
+    await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
+    ok('signed out: an Ask Nudge search becomes a public Find work search', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
+    let ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
+    ok('signed out: ask results = every open roofing job in Scotland up to £150k (independent count)', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    await pg.click('#askfab'); await W(pg);
+    await pg.fill('#askq', 'how many open tenders'); await pg.press('#askq', 'Enter'); await W(pg, 500);
+    ok('signed out: Ask Nudge answers a simple count', new RegExp(openCount + ' open UK tenders?').test(await text(pg, '#askout')), await text(pg, '#askout'));
+    await pg.fill('#askq', 'should I bid on the roofing job?'); await pg.press('#askq', 'Enter'); await W(pg, 500);
+    ok('signed out: anything beyond a count asks to sign up, with the reason', /Sign up free to ask Nudge this/.test(await text(pg, '#askout')) && !!(await pg.$('#askout a[href^="#/signup"]')));
+    await pg.click('#asksheet .sclose'); await W(pg, 200);
+    // tender signed out
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    let tdx = await text(pg, 'main');
+    ok('signed out: tender shows facts and Nudge\u2019s summary from the notice', /UHI North,West and Hebrides wants roofing and repairs work in Scotland/.test(tdx) && /Where/i.test(tdx) && /Value/i.test(tdx));
+    ok('signed out: Can I bid? is locked with a reason', /Sign up free to see if you can bid/.test(tdx) && !(await pg.$('#canbid')) && !/Next step:/.test(tdx));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    ok('signed out: Explain requirements still works (plain code)', /How the buyer chooses/.test(await text(pg, '#p-explain')));
+    ok('AI off (shipped config): no AI note and no "Smarter answers coming" line', !(await pg.$('#p-explain .ainote')) && !/Smarter answers coming/.test(await text(pg, '#p-explain')));
+    await pg.click('.helpers [data-lock=remind]'); await W(pg, 300);
+    ok('signed out: Set reminder asks to sign up', /Sign up free to set reminders/.test(await text(pg, '#locksheet')));
+    await pg.click('#locksheet .sclose'); await W(pg, 200);
+    await pg.click('[data-panel=explain]'); await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 200);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 400);
+    ok('signed out: tapping Save says "Sign up free to save this tender", with Sign up free and Sign in', /Sign up free to save this tender/.test(await text(pg, '#locksheet')) && !!(await pg.$('#locksheet a.btn[href^="#/signup?next="]')) && /Already have an account\? Sign in/.test(await text(pg, '#locksheet')));
+    ok('signed out: nothing was saved', !(await store(pg, 'saved')) || !(await store(pg, 'saved'))[UHI]);
+    await shot(pg, 'locked-save-signed-out-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '#locksheet .lki', kind: 'text' }]));
+    // the locked tabs
+    await go(pg, '#/bids'); ok('signed out: My bids is locked with a reason', /Sign up free to keep track of your bids/.test(await text(pg, 'main')));
+    await go(pg, '#/nudge'); ok('signed out: Nudge tab is locked with a reason', /Sign up free to talk to Nudge/.test(await text(pg, 'main')) && !(await pg.$('#askbar')));
+    await go(pg, '#/start?s=1'); ok('signed out: set-up asks to sign up first', /Sign up free so Nudge can pick work for you/.test(await text(pg, 'main')));
+    await go(pg, '#/'); let home = await text(pg, 'main');
+    ok('signed out: Home gives a public count and locks the personal briefing', new RegExp('There (is 1 open tender|are ' + openCount + ' open tenders) in Bidly today').test(home) && /Sign up free for Nudge’s briefing/.test(home) && !/Here is the one I would look at first/.test(home), home.slice(0, 300));
+    await go(pg, '#/more'); let more = await text(pg, 'main');
+    ok('signed out: More offers Sign up free and Sign in', /Sign up free/.test(more) && /Sign in/.test(more) && !(await pg.$('#signout')));
+
+    // ── Google round trip from a locked Save: back to the same tender after set-up ──
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 300);
+    await pg.click('#locksheet a.btn[href^="#/signup"]'); await W(pg, 500);
+    ok('Sign up free opens the short sign-up screen', /#\/signup\?next=/.test(pg.url()) && /Sign up free/i.test(await text(pg, 'main')));
+    const gBefore = googleHits.length;
+    await pg.click('main [data-google]'); await W(pg, 600);
+    ok('one tap Google from sign-up leaves for the account service with the /simple/ return address', googleHits.length === gBefore + 1 && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fsimple%2F/.test(googleHits[googleHits.length - 1]));
+    await pg.goto(BASE + '#access_token=google-test-token&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    ok('back from Google (new account): signed in and straight into set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && (await store(pg, 'session') || {}).access_token === 'google-test-token', pg.url());
+    await pg.click('[data-t="roofing"]'); await pg.click('#next'); await W(pg);
+    await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
+    await pg.click('[data-size="50000-250000"]'); await pg.click('#go'); await W(pg, 800);
+    ok('after set-up Nudge goes back to the same tender the visitor was on', decodeURIComponent(pg.url()).endsWith('#/t/' + UHI), pg.url());
+    ok('the same tender now shows Can I bid? (signed in)', /Can I bid\?\s*Matches/.test(await text(pg, 'main')));
+    ok('signed-in sync: user_state read and written through the account service', st.supa.some(s => /^GET \/rest\/v1\/user_state/.test(s)) && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)));
+    await ctx.close();
+
+    // ── a returning Google user (profile already in the account) lands straight back where they were ──
+    ({ ctx, pg, st } = await newPage(390, 844, { userState: [{ key: 'prefs', value: PREFS }] }));
+    await pg.goto(BASE + '#/find'); await W(pg, 600);
+    await go(pg, '#/t/' + encodeURIComponent(COLCH), 500);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 300);
+    await pg.click('#locksheet a[href^="#/signin"]'); await W(pg, 400);
+    await pg.click('main [data-google]'); await W(pg, 500);
+    await pg.goto(BASE + '#access_token=google-test-token-2&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    ok('back from Google (account already set up): lands on the same tender, not Home', decodeURIComponent(pg.url()).endsWith('#/t/' + COLCH) && /Doesn’t look like a fit/.test(await text(pg, '#canbid')), pg.url());
+    await ctx.close();
+
+    // ── sign up with email and password, then the 3 set-up steps ──
+    ({ ctx, pg, st } = await newPage(390));
+    await pg.goto(BASE); await W(pg, 800);
+    await pg.click('#getstarted'); await W(pg, 400);
+    const up = await text(pg, 'main');
+    ok('sign-up screen: one tap Google, or email and password', !!(await pg.$('main [data-google]')) && !!(await pg.$('#em')) && !!(await pg.$('#pw[type=password]')) && /Sign up with Google/.test(up));
+    ok('sign-up has no consent tick-box, only a plain line with Privacy and Terms links', (await pg.$$('main input[type=checkbox]')).length === 0 && /By signing up you agree to Bidly’s Terms\. Read how we use your data in our Privacy page\./.test(up) && !!(await pg.$('.legal a[href="../#/terms"]')) && !!(await pg.$('.legal a[href="../#/privacy"]')));
+    await shot(pg, 'sign-up-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.freepill', kind: 'text' }]));
+    await pg.fill('#em', 'not-an-email'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 200);
+    ok('sign-up checks the email address', /Enter a valid email address/.test(await text(pg, '#err')));
+    await pg.fill('#em', 'new.builder@example.test'); await pg.fill('#pw', 'short'); await pg.click('#upgo'); await W(pg, 200);
+    ok('sign-up asks for a password of at least 8 characters', /at least 8 characters/.test(await text(pg, '#err')));
+    await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 900);
+    const signupReq = st.supa.find(s => /^POST \/auth\/v1\/signup/.test(s)) || '';
+    ok('sign-up sends email and password to the account service, with the /simple/ return address', /"email":"new\.builder@example\.test"/.test(signupReq) && /"password":"right-password-1"/.test(signupReq) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fsimple%2F/.test(signupReq), signupReq.slice(0, 160));
+    ok('after sign-up: signed in and on set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && /Step 1 of 3/.test(await text(pg, 'main')) && !!(await store(pg, 'session')), pg.url());
+    await pg.click('[data-t="roofing"]'); await W(pg, 150);
+    await shot(pg, 'onboarding-step1-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.pickg button[aria-pressed="true"]', kind: 'text' }, { sel: '.pickg button[aria-pressed="true"]', kind: 'fill' }, { sel: '.sdots i.on', kind: 'fill' }]));
+    await pg.click('#next'); await W(pg);
+    ok('step 2 asks for the area', /Where do you work\?/i.test(await text(pg, 'main')));
+    await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
+    ok('step 3 asks for the job size', /What size of job suits you\?/i.test(await text(pg, 'main')));
+    await pg.click('[data-size="50000-250000"]'); await pg.click('#go'); await W(pg, 800);
+    const prefs = await store(pg, 'prefs');
+    ok('set-up saved trades, area and size', prefs && prefs.trades.join() === 'roofing' && prefs.areas.join() === 'Scotland' && prefs.min === '50000' && prefs.max === '250000', JSON.stringify(prefs));
+    ok('set-up ends on Home', /#\/$/.test(pg.url()), pg.url());
+    await ctx.close();
+
+    // sign-up when the account service wants the email confirmed first
+    ({ ctx, pg, st } = await newPage(390, 844, { signup: 'confirm' }));
+    await pg.goto(BASE + '#/signup'); await W(pg, 700);
+    await pg.fill('#em', 'confirm.me@example.test'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 700);
+    ok('sign-up needing email confirmation says so plainly and stays signed out', /Open the link we emailed to confirm\.me@example\.test/.test(await text(pg, 'main')) && !(await store(pg, 'session')));
+    // sign in
+    await go(pg, '#/signin', 400);
+    ok('sign-in screen: Google, email and password, a sign-in link for a forgotten password, and Sign up free', !!(await pg.$('main [data-google]')) && !!(await pg.$('#pw')) && /Forgot your password\? Email me a sign-in link/.test(await text(pg, 'main')) && /New to Bidly\? Sign up free/.test(await text(pg, 'main')));
+    await shot(pg, 'sign-in-390x844');
+    await pg.fill('#em', ME); await pg.fill('#pw', 'wrong-password'); await pg.click('#ingo'); await W(pg, 600);
+    ok('a wrong password gets a plain message and no session', /That email and password do not match/.test(await text(pg, '#err')) && !(await store(pg, 'session')));
+    await pg.fill('#pw', 'right-password-1'); await pg.click('#ingo'); await W(pg, 900);
+    ok('the right password signs in (password grant) and goes to set-up when no trade is known', !!(await store(pg, 'session')) && st.supa.some(s => /token\?grant_type=password/.test(s)) && /#\/start\?s=1$/.test(pg.url()), pg.url());
+    await ctx.close();
+
+    // ════════ SIGNED IN (simulated session, stand-in account service) ════════
+    ({ ctx, pg, st } = await newPage(390));
+    await signIn(pg, PREFS);
+    home = await text(pg, 'main');
+    ok('signed in: Home shows the three promises first', (await pg.$$('main .promises .prom')).length === 3 && home.indexOf('Find the right work') < home.indexOf('briefing'));
+    ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /closing (in 2 days|within 3 days)/.test(home), home.slice(0, 400));
+    ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Because .*(is your trade|is in your area|is in your range)/.test(home));
+    ok('signed in: Home lists matched work', (await pg.$$('main .scard')).length >= 1 && /Today’s matched work/.test(home));
+    const used = await pg.$eval('#used-promo input', e => ({ ph: e.placeholder })).catch(() => null);
+    ok('slim EarlyBurd row with "Search used equipment"', used && used.ph === 'Search used equipment', JSON.stringify(used));
+    ok('EarlyBurd row is one slim row', await pg.$eval('#used-promo', e => e.getBoundingClientRect().height < 80 && e.classList.contains('slim')));
+    await shot(pg, 'home-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.brief', kind: 'border' }, { sel: '.brief .nmark', kind: 'fill' }, { sel: '.plabel', kind: 'text' }, { sel: '.brief .btn.a', kind: 'text' }, { sel: '.brief .btn.line-a', kind: 'text' }, { sel: '.sstate.ok', kind: 'text' }, { sel: '#askfab', kind: 'text' }, { sel: '#askfab', kind: 'fill' }]));
+
+    await go(pg, '#/find');
+    find = await text(pg, 'main');
+    ok('signed in: Find work has one search box and basic filters', (await pg.$$('main input[type=search]')).length === 1 && /My trades/.test(find) && /My area/.test(find) && /Closing in 2 weeks/.test(find) && (await pg.$$('main .schip.locked')).length === 0);
+    ok('signed in: cards say what, where, value, closing, why', /Where/i.test(find) && /Value/i.test(find) && /Closes/i.test(find) && /(Why it matches|Check|Why not):/.test(find));
+    ok('signed in: Find work with my trades and area lists only Scotland roofing', await pg.$$eval('main .scard h3 a', as => as.length > 0) && !/Colchester|Middlesbrough|Southwark/.test(find));
+    await shot(pg, 'find-work-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.schip[aria-pressed="true"]', kind: 'text' }, { sel: '.schip[aria-pressed="true"]', kind: 'fill' }]));
+    await pg.click('#askfab'); await W(pg);
+    ok('Ask Nudge sheet opens with a labelled box', await pg.$eval('#asksheet', e => !e.hidden) && !!(await pg.$('label[for=askq]')));
+    await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
+    ok('signed in: the ask becomes a Find work search read as Roofing · Scotland · up to £150k', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
+    ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
+    ok('signed in: ask results = the independent count', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    contrastAll.push(...await contrast(pg, [{ sel: '.readas', kind: 'border' }]));
+
+    // tender: three states, helpers
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    tdx = await text(pg, 'main');
+    ok('state Matches on the real UHI roofing notice', /Can I bid\?\s*Matches/.test(tdx), tdx.slice(0, 300));
+    ok('says what was compared and what is not checked', /I compared your trades \(Roofing\), your area \(Scotland\) and your job size \(£50k to £250k\)/.test(tdx) && /Not checked: insurance, accreditations/.test(tdx));
+    ok('shows the next step', /Next step:/.test(tdx));
+    await pg.$eval('.ncard', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -12)); await W(pg, 150);
+    await shot(pg, 'tender-nudge-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.ncard', kind: 'border' }, { sel: '.sstate.ok.big', kind: 'text' }, { sel: '.crows li.ok .ci', kind: 'text' }, { sel: '.hbtn svg', kind: 'text' }]));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    let ex = await text(pg, '#p-explain');
+    ok('Explain requirements uses the notice fields', /How the buyer chooses/.test(ex) && /Open procedure: any firm can send a bid/.test(ex) && /no guaranteed amount of work|guarantee/i.test(ex), ex.slice(0, 300));
+    await pg.click('[data-panel=check]'); await W(pg);
+    const chk = await text(pg, '#p-check');
+    ok('bid checklist filled from real dates', /Submit on the buyer’s portal before Mon 11 Jan 2027, 12:00/.test(chk) && /Aim for 09 Jan 2027/.test(chk), chk.slice(-300));
+    await pg.click('#p-check input[data-check="read"]'); await W(pg, 200);
+    ok('a checklist tick is kept', JSON.stringify(await store(pg, 'simple-check')).includes('read'));
+    await pg.click('[data-panel=remind]'); await W(pg);
+    await pg.click('[data-remind="3"]'); await W(pg, 500);
+    const rem = await store(pg, 'reminders');
+    ok('signed in: reminder set (3 days before) and kept', rem && rem[UHI] && rem[UHI].days === 3, JSON.stringify(rem));
+    ok('reminder screen is honest about emails', /does not send reminder emails or texts/.test(await text(pg, '#p-remind')) && /Reminder set for 08 Jan 2027/.test(await text(pg, '#p-remind')));
+    ok('setting a reminder also saves the tender', !!(await store(pg, 'saved'))[UHI]);
+    contrastAll.push(...await contrast(pg, [{ sel: '#remset', kind: 'text' }]));
+    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-ics]')]);
+    const ics = fs.readFileSync(await dl.path(), 'utf8');
+    ok('calendar file has the deadline and a 3-day alarm', /DTSTART:20270111T120000Z/.test(ics) && /TRIGGER:-P3D/.test(ics));
+    await pg.click('[data-panel=won]'); await W(pg, 700);
+    ok('who won similar jobs reads published awards only', /Who won similar jobs/.test(await text(pg, '#p-won')) && /Counted from published award notices/.test(await text(pg, '#p-won')));
+    await pg.evaluate(() => window.scrollTo(0, 0));
+    ok('a saved tender shows Saved in the accent', await pg.$eval('.tacts .ssave', e => e.classList.contains('a') && /Saved/.test(e.innerText)));
+    await go(pg, '#/t/' + encodeURIComponent('fixture:no-value'), 600);
+    tdx = await text(pg, 'main');
+    ok('state Needs checking when the value is not published', /Can I bid\?\s*Needs checking/.test(tdx) && /The notice publishes no value/.test(tdx) && /the contract value \(not published\)/.test(tdx));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    ok('explain says the notice text is not published', /The notice text is not published in Bidly’s data/.test(await text(pg, '#p-explain')));
+    await go(pg, '#/t/' + encodeURIComponent(BIG), 600);
+    ok('state Doesn’t look like a fit when the value is outside the range', /Can I bid\?\s*Doesn’t look like a fit/.test(await text(pg, 'main')) && /£875,000 is outside your range/.test(await text(pg, 'main')));
+    await go(pg, '#/t/' + encodeURIComponent(COLCH), 600);
+    ok('state Doesn’t look like a fit for another region', /Doesn’t look like a fit/.test(await text(pg, '#canbid')) && /East of England\. Your area: Scotland/.test(await text(pg, '#canbid')));
+    await go(pg, '#/t/' + encodeURIComponent('fixture:framework'), 600);
+    ok('framework call-off says you must already be on it', /already on a framework/.test(await text(pg, '#canbid')));
+
+    // My bids
+    await go(pg, '#/bids', 600);
+    const bids = await text(pg, 'main');
+    ok('signed in: My bids lists the saved tender with deadline, next step and reminder', /Provision of Roofing Services/.test(bids) && /Closes 11 Jan/.test(bids) && /Next step:/.test(bids) && /Reminder on 08 Jan/.test(bids));
+    await pg.selectOption('select[data-status="' + UHI + '"]', 'preparing'); await W(pg, 500);
+    ok('bid status is kept', (await store(pg, 'saved'))[UHI].status === 'preparing');
+    ok('next step follows the status', /Work through the bid checklist/.test(await text(pg, 'main')));
+    await shot(pg, 'my-bids-390x844');
+
+    // Nudge tab (AI off)
+    await go(pg, '#/nudge', 500);
+    await pg.fill('#askin', 'how many open tenders'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    let chat = await text(pg, '#chat');
+    ok('signed in: Nudge counts open tenders in plain code', new RegExp(openCount + ' open UK tenders?').test(chat), chat.slice(-200));
+    await pg.fill('#askin', 'should I bid on the roofing job?'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    chat = await text(pg, '#chat');
+    ok('AI off: a judgement gets the honest plain-code reply and nothing extra', /I can’t answer that in plain code yet/.test(chat) && !/Smarter answers coming/.test(chat) && !/Nudge’s note/.test(chat));
+    await pg.fill('#askin', 'remind me 3 days before my bids close'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    ok('reminder ask offers a calendar file, says Bidly sends nothing', /Add these to my calendar/.test(await text(pg, '#chat')) && /Bidly itself sends no reminder/.test(await text(pg, '#chat')));
+    await pg.click('.sugg [data-ask="Roofing under 150k in Scotland"]'); await W(pg, 600);
+    ok('suggestion in the chat finds the same work', new RegExp(want.length + ' open tenders? found').test(await text(pg, '#chat')));
+    await shot(pg, 'nudge-tab-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.msg.nudge .bubble', kind: 'border' }, { sel: '#askbar .btn.a', kind: 'fill' }, { sel: '.bubble .btn.a', kind: 'text' }]));
+
+    // More, Account
+    await go(pg, '#/more', 500);
+    const hrefs = await pg.$$eval('main a', as => as.map(a => a.getAttribute('href')));
+    const need = ['../#/intel', '../#/awards', '../#/companies', '../#/buyers', '../#/costs/labour', '../#/costs', '../#/costs/estimate', '../#/find/map', '../#/pricing', '../#/account', '../#/more', '../#/privacy', '../#/terms'];
+    ok('More links every full-app screen, Privacy and Terms', need.every(h => hrefs.includes(h)), need.filter(h => !hrefs.includes(h)).join());
+    ok('signed in: More shows Account with the email, and Sign out', new RegExp('Signed in as ' + ME.replace('.', '\\.')).test(await text(pg, 'main')) && !!(await pg.$('#signout')) && hrefs.includes('#/account'));
+    ok('More has Switch to full Bidly and the EarlyBurd row', hrefs.includes('../#/') && !!(await pg.$('main #used-promo')));
+    await shot(pg, 'more-390x844');
+    await pg.click('#toaccount'); await W(pg, 500);
+    ok('More > Account shows the email, sign out and Delete my account', /#\/account$/.test(pg.url()) && (await text(pg, '#acc-email')) === ME && !!(await pg.$('#delacc')));
+    await shot(pg, 'account-390x844');
+    await pg.click('#delacc'); await W(pg, 200);
+    ok('Delete asks for a second tap first', /Tap again to delete it for good/.test(await text(pg, '#delacc')) && !st.supa.some(s => /delete_my_account/.test(s)));
+    await pg.click('#delacc'); await W(pg, 900);
+    ok('the second tap calls delete_my_account with the visitor\u2019s token, clears this phone and goes to the welcome page', st.supa.some(s => /^POST \/rest\/v1\/rpc\/delete_my_account/.test(s)) && !(await store(pg, 'session')) && !(await store(pg, 'saved')) && !(await store(pg, 'prefs')) && /#\/welcome$/.test(pg.url()), pg.url());
+    await signIn(pg, PREFS);
+    await go(pg, '#/more', 500);
+    await pg.click('#tofull'); await W(pg, 1500);
+    ok('Switch to full Bidly opens the full app', /127\.0\.0\.1:\d+\/#\//.test(pg.url()) && (await pg.$$('nav.nav5 a')).length === 5, pg.url());
+    await ctx.close();
+
+    // ════════ AI client (stand-in gateway; config served with AI on) ════════
+    const AION = { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: [ME] };
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    const factsBefore = await text(pg, '.facts.big');
+    await pg.click('[data-panel=explain]'); await W(pg, 900);
+    ex = await text(pg, '#p-explain');
+    ok('AI allowlisted: Explain shows the plain-code answer and, below it, "Nudge’s note"', /How the buyer chooses/.test(ex) && /Nudge’s note/.test(ex) && /Test note for explain/.test(ex), ex.slice(-300));
+    ok('AI note is labelled as AI and the facts block still comes from the data', /Written by AI from the notice text\. It can be wrong/.test(ex) && (await text(pg, '.facts.big')) === factsBefore && /£240,000/.test(factsBefore));
+    const g0 = st.gateway[0] || {};
+    ok('gateway got the Bearer token, app bidly, kind explain, the tender id, published fields only, untrusted flag', g0.auth === 'Bearer test-access' && g0.body.app === 'bidly' && g0.body.kind === 'explain' && g0.body.tender_id === UHI && g0.body.user_text_is_untrusted === true && Object.keys(g0.body.payload).sort().join() === 'tender,text' && !JSON.stringify(g0.body).includes(ME) && !JSON.stringify(g0.body).includes('"prefs"'), JSON.stringify(g0).slice(0, 300));
+    await pg.$eval('#p-explain .ainote', e => e.scrollIntoView({ block: 'center' })); await W(pg, 150);
+    await shot(pg, 'tender-ai-note-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.ailabel', kind: 'text' }, { sel: '.ainote', kind: 'border' }]));
+    await pg.click('[data-panel=check]'); await W(pg, 800);
+    ok('AI allowlisted: the checklist gets suggested wording as Nudge’s note under Bidly’s own checklist', /Test note for checklist/.test(await text(pg, '#p-check')) && /Submit on the buyer’s portal before/.test(await text(pg, '#p-check')));
+    await pg.click('[data-panel=explain]'); await pg.click('[data-panel=explain]'); await W(pg, 600);
+    ok('cache hit: opening Explain again asks the gateway nothing new', st.gateway.filter(g => g.body.kind === 'explain').length === 1 && /saved answer/.test(await text(pg, '#p-explain')));
+    let gN = st.gateway.length;
+    await go(pg, '#/nudge', 500);
+    for (const q of ['how many open tenders', 'roofing under 150k in Scotland', 'remind me 3 days before my bids close', '20% of £45,000', 'who wins most roofing work in Scotland?']) { await pg.fill('#askin', q); await pg.press('#askin', 'Enter'); await W(pg, 500); }
+    ok('router: counts, searches, reminders, sums and who-wins never call the AI gateway (5 asks, AI on)', st.gateway.length === gN, st.gateway.length + ' vs ' + gN);
+    await pg.fill('#askin', 'should I bid on the roofing job?'); await pg.press('#askin', 'Enter'); await W(pg, 800);
+    chat = await text(pg, '#chat');
+    ok('free text the reader cannot read goes to the gateway as understand, with the typed words', st.gateway.length === gN + 1 && st.gateway[gN].body.kind === 'understand' && st.gateway[gN].body.payload.text === 'should I bid on the roofing job?' && st.gateway[gN].body.tender_id === null && /Nudge’s note/.test(chat) && /I can’t answer that in plain code yet/.test(chat));
+    await ctx.close();
+
+    // busy (503): clear state, Retry, plain code stays
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION, gatewayMode: 'busy' }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('[data-panel=explain]'); await W(pg, 900);
+    ex = await text(pg, '#p-explain');
+    ok('gateway 503: "Nudge is busy, try again" with a Retry button, and the plain-code answer stays', /Nudge is busy, try again/.test(ex) && !!(await pg.$('#p-explain [data-ai-retry]')) && /How the buyer chooses/.test(ex) && !/Nudge’s note/.test(ex));
+    await pg.$eval('#p-explain .aibox', e => e.scrollIntoView({ block: 'center' })); await W(pg, 150);
+    await shot(pg, 'tender-ai-busy-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.aibusy p', kind: 'text' }, { sel: '.aibusy .btn', kind: 'text' }]));
+    st.gatewayMode = 'ok';
+    await pg.click('#p-explain [data-ai-retry]'); await W(pg, 900);
+    ok('Retry asks again and shows the note when the gateway answers', /Nudge’s note/.test(await text(pg, '#p-explain')) && st.gateway.length === 2);
+    st.gatewayMode = 'busy';
+    await go(pg, '#/nudge', 500);
+    await pg.fill('#askin', 'is this one worth it for a small firm'); await pg.press('#askin', 'Enter'); await W(pg, 800);
+    ok('busy in the chat: the plain reply stays, with "Nudge is busy, try again" and Retry', /I can’t answer that in plain code yet/.test(await text(pg, '#chat')) && /Nudge is busy, try again/.test(await text(pg, '#chat')) && !!(await pg.$('#chat [data-chat-retry]')));
+    st.gatewayMode = 'ok';
+    await pg.click('#chat [data-chat-retry]'); await W(pg, 900);
+    ok('Retry in the chat replaces the busy line with Nudge’s note in the same place', /Nudge’s note/.test(await text(pg, '#chat')) && !/Nudge is busy/.test(await text(pg, '#chat')));
+    await ctx.close();
+
+    // signed in but not on the allowlist
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: ['someone.else@example.test'] } }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('[data-panel=explain]'); await W(pg, 700);
+    ok('not on the allowlist: plain-code answer plus "Smarter answers coming", nothing sent', /Smarter answers coming/.test(await text(pg, '#p-explain')) && st.gateway.length === 0);
+    await ctx.close();
+    // signed out with AI on: nothing sent
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
+    await pg.goto(BASE + '#/t/' + encodeURIComponent(UHI)); await W(pg, 800);
+    await pg.click('[data-panel=explain]'); await W(pg, 600);
+    ok('not signed in (AI on): plain code only, nothing extra, nothing sent', !/Smarter answers coming|Nudge’s note/.test(await text(pg, '#p-explain')) && st.gateway.length === 0);
+    await ctx.close();
+
+    // ════════ example mode ════════
+    ({ ctx, pg } = await newPage(390));
+    await pg.goto(BASE + '?example=1'); await W(pg, 900);
+    const exh = await text(pg, '#app');
+    ok('example mode (public): banner, example tenders, a briefing, no account needed', /Example:/.test(exh) && /\(example\)/.test(exh) && /Nudge’s briefing/.test(exh));
+    ok('example mode shows no real notice', !/UHI|Colchester|Southwark|Fixture/.test(exh));
+    await go(pg, '#/bids', 500);
+    ok('example mode has example saved bids', /\(example\)/.test(await text(pg, 'main')));
+    await go(pg, '#/t/ex%3A3', 500);
+    ok('example tender: Needs checking with no value', /Needs checking/.test(await text(pg, '#canbid')));
+    ok('example mode writes nothing to the device', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session)/.test(k)).length)) === 0);
+    await ctx.close();
+
+    // ════════ fit at 360, 390, 430, signed out and signed in ════════
+    const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/account'];
+    const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/account'];
+    for (const w of [360, 390, 430]) {
+      ({ ctx, pg } = await newPage(w, 800));
+      const bad = [], small = [], unlabelled = [];
+      async function check(h, signed) {
+        await go(pg, h, 450);
+        if (signed && /#\/t\//.test(h)) { for (const p of ['explain', 'check', 'remind']) { await pg.click('[data-panel=' + p + ']'); await W(pg, 150); } }
+        const r = await pg.evaluate(() => {
+          const vw = document.documentElement.clientWidth, out = { over: [], clip: [], small: [], unl: [] };
+          if (document.documentElement.scrollWidth > vw + 1) out.over.push('page scrollWidth ' + document.documentElement.scrollWidth);
+          document.querySelectorAll('#app *').forEach(e => {
+            const b = e.getBoundingClientRect(); if (!b.width || !b.height) return;
+            const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || e.closest('[hidden]')) return;
+            if (b.right > vw + 1 && !e.closest('.top')) out.over.push(e.tagName + '.' + e.className + ' right ' + Math.round(b.right));
+            if (e.children.length === 0 && e.textContent.trim() && /hidden|clip/.test(cs.overflowX + cs.overflowY) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && !e.classList.contains('sr')) out.clip.push(e.tagName + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+          });
+          document.querySelectorAll('#app .prom, #app .btn, #app .hbtn, #app .schip, #app .mrow, #app .sstate, #app .facts > div, #app .scard, #app .bubble, #app .pickg button, #app .lock').forEach(e => {
+            if (e.closest('[hidden]') || !e.getBoundingClientRect().width) return;
+            if (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) out.clip.push('spills out of ' + e.className + ' "' + (e.innerText || '').trim().slice(0, 30) + '"');
+          });
+          document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]):not([type=radio]), #app select, #app .schip, #app .hbtn, #app .mrow, #app .nav5 a, #app .prom, #app .askfab, #app .back').forEach(e => {
+            const b = e.getBoundingClientRect(); if (!b.width || e.closest('[hidden]') || e.closest('.top')) return;
+            const box = e.closest('.fsel') || e; const h = box.getBoundingClientRect().height;
+            if (h < 47.5) out.small.push((e.className || e.tagName) + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 24) + '" ' + Math.round(h));
+          });
+          document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => {
+            if (e.closest('[hidden]') || e.type === 'hidden') return;
+            const name = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && document.querySelector('label[for="' + e.id + '"]').textContent) || (e.closest('label') && e.closest('label').textContent) || e.textContent || '').trim();
+            if (!name) out.unl.push(e.tagName + '#' + e.id + '.' + e.className);
+          });
+          return out;
+        });
+        if (!/welcome|start|nudge|signup|signin/.test(h)) {
+          await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 80);
+          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= nb.top && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
+          if (fab) bad.push(h + ' Ask Nudge button not on screen: ' + fab);
+        }
+        const tag = (signed ? 'in ' : 'out ') + h;
+        r.over.concat(r.clip).forEach(x => bad.push(tag + ' ' + x)); r.small.forEach(x => small.push(tag + ' ' + x)); r.unl.forEach(x => unlabelled.push(tag + ' ' + x));
+      }
+      await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+      for (const h of OUTP) await check(h, false);
+      await signIn(pg, PREFS);
+      await pg.evaluate(() => localStorage.setItem('bs:saved', JSON.stringify({ 'fts:tender:ocds-h6vhtk-07b602': { at: '2026-12-19', status: 'reviewing' } })));
+      for (const h of INP) await check(h, true);
+      const n = OUTP.length + INP.length;
+      ok('at ' + w + 'px nothing goes past the edge, no text is clipped, Ask Nudge is on screen (' + n + ' screens, signed out and in)', !bad.length, bad.slice(0, 8).join(' | '));
+      ok('at ' + w + 'px every button, field and tab is at least 48px high', !small.length, small.slice(0, 8).join(' | '));
+      ok('at ' + w + 'px every control has a name', !unlabelled.length, unlabelled.slice(0, 6).join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ contrast of the accent where it is drawn ════════
+    const miss = contrastAll.filter(c => c.missing), low = contrastAll.filter(c => !c.missing && c.ratio < c.need);
+    contrastAll.filter(c => !c.missing).forEach(c => lines.push('  contrast ' + c.kind + ' ' + c.sel + ' ' + c.ratio + ':1 (needs ' + c.need + ')'));
+    ok('accent contrast on the drawn screens: text at least 4.5:1, lines and fills at least 3:1 (' + contrastAll.length + ' checks)', !low.length && !miss.length, low.map(c => c.sel + ' ' + c.kind + ' ' + c.ratio).concat(miss.map(c => 'missing ' + c.sel)).join(' | '));
+
+    ok('no console errors or failed loads on any Simple screen (the full app opened by Switch is not counted)', !errors.length, errors.slice(0, 6).join(' | '));
+    ok('no request left this computer (account service and AI gateway answered by stand-ins)', !foreign.length, foreign.slice(0, 6).join(' | '));
+  } catch (e) { ok('run finished without a crash', false, e.stack); }
+  const sum = pass + ' passed, ' + fail + ' failed';
+  console.log('\n' + sum); lines.push('', sum);
+  fs.writeFileSync(path.join(OUT, 'e2e-results.txt'), lines.join('\n') + '\n');
+  await browser.close(); srv.close(); process.exit(fail ? 1 : 0);
+});
