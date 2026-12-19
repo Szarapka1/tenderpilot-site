@@ -739,3 +739,39 @@ a.bidsum { text-decoration: none; }
   .r-pricing .plans { grid-template-columns: repeat(2, minmax(0, 420px)); gap: 20px; }
   .r-pricing .notice, .r-pricing .lede { max-width: 860px; }
 }
+/* n5 narrow-width fixes: nothing may poke past the right edge at 360-390 px (e2e "no element wider than #app").
+   Grid columns are minmax(0, 1fr) so long words wrap instead of pushing the column out. */
+.plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.plan { min-width: 0; }
+.plan li > span { min-width: 0; overflow-wrap: anywhere; }
+.plan .btn { white-space: normal; text-align: center; line-height: 1.2; padding: 8px 10px; }
+@media (max-width: 400px) { .plans { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+.stats3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat { min-width: 0; }
+.stat > span { min-width: 0; }
+@media (max-width: 380px) { .stat { padding: 8px 6px; gap: 5px; } .stat svg { width: 20px; height: 20px; } .stat .l { white-space: normal; line-height: 1.15; } }
+.pills3.four { grid-template-columns: repeat(4, minmax(0, auto)); }
+.pills3 a { min-width: 0; }
+@media (max-width: 420px) { .pills3.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cbtns .btn { min-width: 0; white-space: normal; text-align: center; line-height: 1.15; }
+/* Ask Bidly (n5): one typed request; plain-code answers are marked Calculated, the AI part says it is off */
+.askbox { margin: 12px 0; padding: 12px; }
+.askhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.askhead h2 { font-size: 17px; margin: 0; display: inline-flex; align-items: center; gap: 6px; }
+.askrow { display: flex; gap: 8px; margin-top: 8px; min-width: 0; }
+.askrow .field { min-width: 0; }
+.askrow .btn { flex: none; min-height: 44px; }
+.askout:empty { display: none; }
+.askout { margin-top: 10px; min-width: 0; overflow-wrap: anywhere; }
+.askmeta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; }
+.askhl { margin: 0 0 4px; font-size: 15px; line-height: 1.35; }
+.askread { margin: 0 0 6px; }
+.asknotes { margin: 0 0 8px; padding-left: 18px; }
+.asknotes .warnn { color: var(--yellow); }
+.askl { margin: 6px 0 8px; }
+.askbtns { gap: 8px; flex-wrap: wrap; }
+.askbtns .btn { white-space: normal; }
+.askans.worker { border: 1px dashed var(--line-2); border-radius: 8px; padding: 10px; }
+.askoff { margin: 0 0 4px; font-size: 15px; }
+.askans .link { text-align: left; }
+@media (min-width: 1024px) { .r-dash .askbox { max-width: none; } }

@@ -4,7 +4,7 @@
   'use strict';
   var BS = window.BS, esc = BS.esc, EX = window.EX;
   function winner(a) { return a.suppliers.length ? a.suppliers[0] + (a.suppliers.length > 1 ? ' +' + (a.suppliers.length - 1) + ' more' : '') : 'Not named in the notice'; }
-  function valueText(a) { return a.value ? BS.money(a.value) + (a.framework ? ' (framework ceiling)' : '') : 'View notice'; }
+  function valueText(a) { return a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') : 'View notice'; }
   function state(name) { return BS.get(name, {}) || {}; }
   function fsel(label, attrs, options, set, caret) { return '<label class="fsel' + (caret ? ' caret' : '') + (set ? ' set' : '') + '"><span>' + label + '</span><select ' + attrs + ' aria-label="' + label + '">' + options + '</select></label>'; }
   var awardsFrame = { tab: 'intel', tabs: function () { return BS.intelTabs('/awards'); } };
@@ -24,7 +24,7 @@
       return true;
     });
     if (f.sort === 'value') rows.sort(function (a, b) { return (b.value || 0) - (a.value || 0); });
-    else if (f.sort === 'oldest') rows.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    else if (f.sort === 'oldest') rows.sort(function (a, b) { return (a.date || '9999').localeCompare(b.date || '9999'); });
     return rows;
   }
   var kinds;
@@ -56,7 +56,7 @@
       }).join('');
       return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
         (rows.length ? pg.rows.map(function (a) {
-          return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.date(a.date), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
+          return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.awardDate(a), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
         }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>');
     },
     mount: function (el) {
@@ -95,14 +95,14 @@
       return top + '<article class="card adet"><div class="row top-align"><h2 class="grow">' + esc(a.title) + '</h2>' + BS.dataTag({ live: 'From the notice' }) + '</div><div class="kvs">' +
         kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
         kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
-        kv('coins', 'Award value', a.value ? BS.money(a.value) + (a.framework ? ' (framework ceiling)' : '') : '£—') + kv('cal', 'Awarded date', BS.date(a.date)) +
+        kv('coins', 'Award value', a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>' : '£—') + kv('cal', 'Awarded date', esc(BS.awardDate(a)) + (a.dateGiven ? ' ' + BS.prov('inf', 'Checked by Bidly') : '')) +
         kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
         kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', esc(a.method || 'Not given')) + '</div>' +
         (a.description ? '<p class="small muted" style="margin:10px 0 0">' + esc(a.description) + '</p>' : '') +
         '<a class="btn y block srcbtn" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
         '<button class="btn block thin" id="cmp" style="margin-top:10px">' + I('scales') + (inCmp ? 'In your comparison' : 'Add to comparison') + '</button></article>' +
         '<h2 class="rel">Related awards</h2><p class="small muted" style="margin:2px 0 10px">Other award notices with similar works, trade or area.</p>' +
-        (related.length ? related.map(function (x) { return '<a class="inforow rrow" href="#/award/' + BS.id(x.id) + '"><span class="grow"><b class="clip">' + esc(x.title) + '</b><span class="sub">' + esc(x.trades.map(BS.shortTrade).join(', ')) + ' | ' + esc(x.regions.join(', ')) + ' | Awarded: ' + BS.date(x.date) + '</span></span>' + I('chev', 'chev') + '</a>'; }).join('') : '<div class="empty small">No similar award found.</div>') +
+        (related.length ? related.map(function (x) { return '<a class="inforow rrow" href="#/award/' + BS.id(x.id) + '"><span class="grow"><b class="clip">' + esc(x.title) + '</b><span class="sub">' + esc(x.trades.map(BS.shortTrade).join(', ')) + ' | ' + esc(x.regions.join(', ')) + ' | Awarded: ' + BS.awardDate(x) + '</span></span>' + I('chev', 'chev') + '</a>'; }).join('') : '<div class="empty small">No similar award found.</div>') +
         '<a class="srcdet" href="#/sources">' + I('info') + '<span class="u">Source details</span>' + I('chev', 'ico-s') + '</a>';
     },
     mount: function (el, ctx) {
@@ -138,7 +138,7 @@
       }
       var sel = ''; for (var i = 0; i < slots; i++) sel += picker(i);
       var rowsDef = [['Scope', function (a) { return esc(a.title); }], ['Trade', function (a) { return esc(a.trades.map(BS.shortTrade).join(', ') || '—'); }], ['Region', function (a) { return esc(a.regions.join(', ')); }],
-        ['Award value (GBP)', function (a) { return a.value ? BS.money(a.value) : '£—'; }], ['Year', function (a) { return a.date.slice(0, 4) || '—'; }], ['Buyer', function (a) { return esc(a.buyer); }], ['Winner', function (a) { return esc(winner(a)); }]];
+        ['Award value (£, as published)', function (a) { return BS.awardMoney(a); }], ['Year', function (a) { return a.date ? a.date.slice(0, 4) : (a.dateGiven ? 'Not reliable' : '—'); }], ['Buyer', function (a) { return esc(a.buyer); }], ['Winner', function (a) { return esc(winner(a)); }]];
       var out = top + card(sel).replace('id="add">' + I('plus') + 'Add comparable', slots < 3 ? 'id="add">' + I('plus') + 'Add comparable' : 'id="less">' + I('x') + 'Remove Project C');
       if (chosen.length < 2) out += '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="empty small">Choose at least two awards above to compare them.</div></section>';
       else {
@@ -255,7 +255,7 @@
       var awardsCard = '<section class="card ahist"><h2>Award history</h2><p class="small muted" style="margin:2px 0 10px">Contract awards found in public award notices.</p>' +
         '<div class="grid-2"><select class="field slim" data-f="trade" aria-label="Trade">' + BS.options(myTrades.map(function (t) { return [t, 'Trade: ' + BS.shortTrade(t)]; }), f.trade, 'Trade: All') + '</select><select class="field slim" data-f="area" aria-label="Region">' + BS.options(myRegions.map(function (r) { return [r, 'Region: ' + r]; }), f.area, 'Region: All') + '</select></div>' +
         '<p class="rtitle"><b>Recent awards</b> <span class="muted">(' + shown.length + ')</span></p>' +
-        (shown.length ? '<div class="alist">' + shown.slice(0, 12).map(function (a) { return arow('#/award/' + BS.id(a.id), a.title, 'Awarded: ' + BS.date(a.date) + ' | Region: ' + a.regions.join(', '), a.value ? BS.moneyShort(a.value) : '£—', a.url); }).join('') + '</div>' : '<div class="empty small">No award matches these filters.</div>') + '</section>';
+        (shown.length ? '<div class="alist">' + shown.slice(0, 12).map(function (a) { return arow('#/award/' + BS.id(a.id), a.title, 'Awarded: ' + BS.awardDate(a) + ' | Region: ' + a.regions.join(', '), a.value ? BS.moneyShort(a.value) : '£—', a.url); }).join('') + '</div>' : '<div class="empty small">No award matches these filters.</div>') + '</section>';
       var buyersList = '<section class="card"><h3>Buyers worked with</h3><div class="list flat" style="margin-top:8px">' + s.buyers.map(function (b) { return '<a href="#/buyers?q=' + encodeURIComponent(b[0]) + '"><span class="grow"><b class="clip">' + esc(b[0]) + '</b></span><span class="small">' + b[1] + ' award' + (b[1] === 1 ? '' : 's') + '</span>' + I('chev', 'chev') + '</a>'; }).join('') + '</div></section>';
       var twoCards = two(s.buyers.length + (s.buyers.length >= 8 ? ' or more' : '') + ' buyer' + (s.buyers.length === 1 ? '' : 's'), esc(s.trades.slice(0, 4).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || '—'), esc(myRegions.slice(0, 4).join(', ') || '—'));
       var rc = rivalsCard(rivals.length ? rivals.slice(0, 2).map(function (r) { return '<a class="chip outline sm" href="#/company/' + BS.id(r.id) + '">' + esc(r.name) + '</a>'; }).join('') + (rivals.length > 2 ? '<span class="chip outline sm" title="' + esc(rivals.slice(2).map(function (r) { return r.name; }).join(', ')) + '">+' + (rivals.length - 2) + ' more</span>' : '') : '<span class="small muted">None found in the award notices.</span>', BS.prov('inf'));
@@ -343,10 +343,12 @@
       var awards = BS.data.awards.filter(function (a) { return a.buyer_id === b.id; }), open = BS.openTenders().filter(function (t) { return t.buyer_id === b.id; });
       var out = BS.back('/buyers', 'Buyers') + title(KIND_ICON[b.kind], b.name, BS.dataTag(), 'Public sector • ' + KIND_WORD[b.kind]) + tabs;
       var linksH = links(b.awards + ' past contract' + (b.awards === 1 ? '' : 's') + ' in public award notices.', open.length + ' open now' + (open.length ? '.' : '. Follow to see new ones first.'));
+      var yNow = BS.today().slice(0, 4), futureY = b.by_year.filter(function (p) { return p[0] > yNow; }); if (futureY.length) b = Object.assign({}, b, { by_year: b.by_year.filter(function (p) { return p[0] <= yNow; }), futureNote: 'Left out: ' + futureY.map(function (p) { return BS.moneyShort(p[1]) + ' dated ' + p[0]; }).join(', ') + ' (a date in the future, so not reliable).' });
       var chart = b.by_year.length >= 2 ? BS.lineChart(b.by_year, { h: 200, w: 340, dots: true, id: 'b', ylabel: 'Value (GBP)', xlabels: b.by_year.map(function (p) { return p[0]; }), label: 'Award value by year', loPad: 0.5 }) + '<p class="tiny muted" style="margin:4px 0 0">' + b.by_year.map(function (p) { return p[0] + ': ' + BS.moneyShort(p[1]); }).join(' · ') + '</p>'
         : '<div class="empty small">' + (b.by_year.length ? 'One year of values so far: ' + BS.moneyShort(b.by_year[0][1]) + ' in ' + b.by_year[0][0] + '.' : 'No award values published.') + '</div>';
+      if (b.futureNote) chart += '<p class="tiny muted fut-note" style="margin:4px 0 0">' + esc(b.futureNote) + '</p>';
       var charts = trend(chart, '<span class="tag live">By year</span>') + mix(BS.donut(b.trade_value.slice(0, 4).map(function (t) { return [BS.shortTrade(t[0]), t[1]]; })));
-      var awardTable = awards.length ? recent(awards.slice(0, 8).map(function (a) { return rrow('/award/' + BS.id(a.id), a.title, BS.date(a.date), winner(a), a.value ? BS.moneyShort(a.value) : '£—', a.url); }).join(''), BS.dataTag()) + (awards.length > 8 ? '<p class="tiny muted">Showing the latest 8 of ' + awards.length + '.</p>' : '')
+      var awardTable = awards.length ? recent(awards.slice(0, 8).map(function (a) { return rrow('/award/' + BS.id(a.id), a.title, BS.awardDate(a), winner(a), BS.awardMoney(a, true), a.url); }).join(''), BS.dataTag()) + (awards.length > 8 ? '<p class="tiny muted">Showing the latest 8 of ' + awards.length + '.</p>' : '')
         : '<section class="card recc"><h3>Recent awards</h3><div class="empty small" style="margin-top:8px">No award notices from this buyer yet.</div></section>';
       var tenderList = '<section class="card"><h3>Open tenders</h3>' + (open.length ? '<div class="list flat" style="margin-top:8px">' + open.map(function (t) { return '<a href="#/tender/' + BS.id(t.id) + '"><span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub">' + (t.deadline ? 'Closes ' + BS.date(t.deadline) : 'No closing date given') + '</span></span><b>' + (t.value ? BS.moneyShort(t.value) : 'See notice') + '</b>' + I('chev', 'chev') + '</a>'; }).join('') + '</div>' : '<div class="empty small" style="margin-top:8px">Nothing open from this buyer today. Follow them to see it here first.</div>') + '</section>';
       var avg = b.counted ? b.total / b.counted : null;

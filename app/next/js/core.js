@@ -71,6 +71,41 @@
     x.regions = [BS.OUTSIDE];
     return x;
   };
+  /* Award notices as the export gives them (audit 24, 25). Display-layer fixes until tools/export_data.py keeps the
+     notice's published date and currency:
+     - a date later than today cannot be an award date (2 notices: 26 Dec 2026, 8 Dec 2027). It is kept as dateGiven,
+       shown as "not reliable", and sorted after every dated award instead of first under "Latest first";
+     - the export carries no currency. Values are shown in £, labelled "currency not kept in Bidly's data"; work outside
+       the UK is marked "currency not confirmed". When the export adds a.currency, any non-GBP value is shown in its
+       own currency and left out of every £ total, median and guide price. */
+  BS.fixAward = function (a) {
+    if (a.date && a.date > BS.today()) { a.dateGiven = a.date; a.date = ''; }
+    if (a.currency && a.currency !== 'GBP') { a.foreign = a.currency; a.counted = false; }
+    return a;
+  };
+  BS.awardDate = function (a, short) {
+    if (a.date) return BS.date(a.date, short);
+    return a.dateGiven ? (short ? 'Date not reliable' : 'Not reliable: the notice gives ' + BS.date(a.dateGiven) + ', a date in the future') : 'Not given';
+  };
+  BS.awardMoney = function (a, short) {
+    if (!a.value) return '£—';
+    if (a.foreign) return a.foreign + ' ' + Math.round(a.value).toLocaleString('en-GB');
+    var v = short ? BS.moneyShort(a.value) : BS.money(a.value);
+    return a.overseas ? v + ' (currency not confirmed)' : v;
+  };
+  BS.CURRENCY_NOTE = 'Shown in £. Bidly\u2019s data does not yet keep the currency written on the notice; UK notices are normally in pounds.';
+  /* ONS ASHE labour file (audit 26): the file says edition "2026 provisional" but records a release date of
+     22 Oct 2025, before that edition could exist. Show the edition from the file, not a date that contradicts it,
+     and say the file is not refreshed automatically. */
+  BS.labourEdition = function (L) {
+    if (!L || L.editionText) return L;
+    var ed = L.edition || '', year = (/(20\d\d)/.exec(ed) || /(20\d\d)/.exec(L.table || '') || [])[1], rel = L.released || '';
+    var clash = year && rel && rel.slice(0, 4) < year;
+    L.editionText = 'ASHE ' + (ed || 'edition not stated') + (rel && !clash ? ', released ' + BS.date(rel) : '');
+    L.editionWarn = (clash ? 'The release date in Bidly\u2019s copy (' + BS.date(rel) + ') is earlier than this edition, so it is not shown. ' : '') +
+      (/provisional/i.test(ed) ? 'Provisional figures: ONS revises them a year later. ' : '') + 'Bidly\u2019s copy is not refreshed automatically; check the ONS page for a newer edition.';
+    return L;
+  };
   BS.inRegion = function (item, region) {
     if (!region) return true;
     if (item.overseas) return false;
@@ -236,6 +271,8 @@
     if (!loading[name]) {
       loading[name] = fetchJson(bases.map(function (b) { return b + name + '.json'; })).then(function (d) {
         if (name === 'tenders' || name === 'awards') d.forEach(BS.markAbroad);
+        if (name === 'awards') { d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); }); }
+        if (name === 'labour') BS.labourEdition(d);
         BS.data[name] = d;
         if (name === 'tenders') BS.data.latestPublished = d.reduce(function (m, t) { return t.published > m ? t.published : m; }, '');
         return d;

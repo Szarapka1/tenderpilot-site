@@ -1,6 +1,43 @@
 /* Bidly end-to-end checks for the redesigned app. They drive the real app in a browser, on the real data.
    Run: open the app, then in the page:  await (await import('./tests/e2e.js')).run()
    Every line starts PASS or FAIL; the last line counts the FAILs. It clears what it wrote on this device. */
+/* Nothing may poke past the right edge. #app clips sideways (overflow-x: hidden), so the page itself never scrolls
+   and a cut-off column (the Pricing Pro card at 390px, n5) is invisible to document.scrollWidth. Both are checked:
+   the page, #app, and every element inside #app that is not inside a deliberate scroller or clipped box. */
+export function overflowAt() {
+  const de = document.documentElement, app = document.getElementById('app'), vw = de.clientWidth, bad = [];
+  if (de.scrollWidth > de.clientWidth) bad.push('page ' + de.scrollWidth + '>' + de.clientWidth);
+  if (app && app.scrollWidth > app.clientWidth) bad.push('#app ' + app.scrollWidth + '>' + app.clientWidth);
+  if (app) app.querySelectorAll('*').forEach(e => {
+    if (bad.length > 6 || e.closest('[aria-hidden=true]')) return;
+    const r = e.getBoundingClientRect(); if (!r.width || (r.right <= vw + 1 && r.left >= -1)) return;
+    for (let a = e.parentElement; a && a !== app; a = a.parentElement) { if (getComputedStyle(a).overflowX !== 'visible') { const ar = a.getBoundingClientRect(); if (ar.right <= vw + 1 && ar.left >= -1) return; } }
+    bad.push(e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+  });
+  return bad;
+}
+export const ALL_ROUTES = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
+  '/intelligence', '/tender/example', '/tender/example/brief', '/tender/example/ask', '/award/example', '/company/example', '/buyer/example'];
+/* Every screen, both views, at the current width: nothing wider than the window. Run at 360:  await (await import('./tests/e2e.js')).runFit() */
+export async function runFit() {
+  const W = ms => new Promise(r => setTimeout(r, ms)), R = [], w = window.innerWidth;
+  const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
+  try {
+    localStorage.setItem('bs:seen', 'true');
+    location.hash = '#/awards'; await W(1800); location.hash = '#/companies'; await W(1500); location.hash = '#/buyers'; await W(800);
+    const t = BS.data.tenders.find(x => x.brief) || BS.data.tenders[0], routes = ALL_ROUTES.concat(['/tender/' + BS.id(t.id), '/tender/' + BS.id(t.id) + '/brief', '/award/' + BS.id(BS.data.awards[0].id), '/company/' + BS.id(BS.data.suppliers[0].id), '/buyer/' + BS.id(BS.data.buyers[0].id)]);
+    for (const mode of ['0', '1']) {
+      const wide = [];
+      for (const p of routes) { location.hash = '#' + p + (p.includes('?') ? '&' : '?') + 'example=' + mode; await W(380); const o = overflowAt(); if (o.length) wide.push(p + ': ' + o.slice(0, 2).join(', ')); }
+      ok(routes.length + ' screens fit ' + w + 'px with nothing cut off' + (mode === '1' ? ' (example view)' : ''), !wide.length); if (wide.length) R.push('     ' + wide.slice(0, 6).join(' | '));
+    }
+    location.hash = '#/pricing?example=0'; await W(400);
+    const pro = document.getElementById('pro-plan').getBoundingClientRect(); ok('Pricing: the Pro card is wholly inside the window at ' + w + 'px', pro.left >= 0 && pro.right <= document.documentElement.clientWidth && document.getElementById('pro').getBoundingClientRect().right <= document.documentElement.clientWidth);
+  } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
+  sessionStorage.removeItem('bs:ex');
+  return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
+}
+
 export async function run() {
   const W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), R = [];
   const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
@@ -27,7 +64,7 @@ export async function run() {
       for (const p of routes) {
         await go(p + (p.includes('?') ? '&' : '?') + 'example=' + mode, 350);
         if (!$('main') || $('main').innerText.trim().length < 20 || /could not load/.test($('main').innerText)) blank.push(p);
-        if (document.documentElement.scrollWidth > window.innerWidth + 1) wide.push(p);
+        { const o = overflowAt(); if (o.length) wide.push(p + ' (' + o.slice(0, 2).join(', ') + ')'); }
         const bt = badText(); if (bt) junk.push(p + ': ' + bt);
         // every in-page link: a hash that is not a route (such as #all or #notices) sends the visitor Home, so it counts as dead
         document.querySelectorAll('#app a[href^="#"]').forEach(a => { const h = a.getAttribute('href'); if (!h.startsWith('#/')) { dead.push(p + ' -> ' + h); return; } const path = h.slice(1).split('?')[0]; if (!known.some(re => re.test(path))) dead.push(p + ' -> ' + path); });
@@ -35,7 +72,7 @@ export async function run() {
       }
       const v = mode === '1' ? ' (example view)' : '';
       ok(routes.length + ' screens draw' + v, !blank.length); if (blank.length) R.push('     ' + blank.join(', '));
-      ok('no screen is wider than the window' + v, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
+      ok('no screen is wider than the window, nothing cut off at the right (page, #app and every element)' + v, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
       ok('no dead link or button' + v, !dead.length); if (dead.length) R.push('     ' + dead.slice(0, 8).join(' | '));
       ok('no "[object Object]", "undefined" or "NaN" on any screen' + v, !junk.length); if (junk.length) R.push('     ' + junk.slice(0, 6).join(' | '));
     }
@@ -211,6 +248,58 @@ export async function run() {
     let tj = []; for (const x of BS.data.tenders) { for (const suf of ['', '/brief']) { location.hash = '#/tender/' + BS.id(x.id) + suf; await W(60); const b = badText(); if (b) tj.push(x.id.slice(-8) + suf + ': ' + b); } }
     ok('all ' + BS.data.tenders.length + ' tenders and their briefs are free of [object Object]/undefined/NaN', !tj.length); if (tj.length) R.push('     ' + tj.slice(0, 4).join(' | '));
     wipe(); localStorage.setItem('bs:seen', 'true');
+    // ── n5: phone width ──
+    await go('/pricing?example=0', 400); { const vw = document.documentElement.clientWidth, pr = $('#pro-plan').getBoundingClientRect(); ok('Pricing: the Pro card and its button sit wholly inside the window (' + vw + 'px)', pr.left >= 0 && pr.right <= vw && $('#pro').getBoundingClientRect().right <= vw && !overflowAt().length); }
+    // ── n5: Ask Bidly. Ordinary requests: plain code on the loaded data, zero AI. Anything else: the Worker, which is off. ──
+    wipe(); localStorage.setItem('bs:seen', 'true');
+    const nets = []; const realFetch = window.fetch, realOpen = XMLHttpRequest.prototype.open, realBeacon = navigator.sendBeacon;
+    window.fetch = function (u) { nets.push(String(u && u.url || u)); return realFetch.apply(this, arguments); }; XMLHttpRequest.prototype.open = function (m, u) { nets.push(String(u)); return realOpen.apply(this, arguments); }; navigator.sendBeacon = function (u) { nets.push(String(u)); return false; };
+    const ask = async q => { $('#ask-q').value = q; sub('#ask-form'); await W(350); return $('#ask-out'); };
+    await go('/', 1200); ok('Home has the Ask Bidly box', !!$('#ask-form') && /Ask Bidly/.test($('#ask').innerText));
+    await go('/find', 600); ok('Find work has the Ask Bidly box', !!$('#ask-form'));
+    const open = BS.openTenders(), wk = (d) => { const n = BS.daysTo(d); return n != null && n <= 7; };
+    const want1 = open.filter(t => t.trades.includes('roofing') && BS.inRegion(t, 'Scotland') && t.value >= 100000 && wk(t.deadline)).length;
+    let o = await ask('roofing tenders in Scotland over £100k closing this week');
+    ok('"roofing tenders in Scotland over £100k closing this week": plain code, ' + want1 + ' found, says how it read it', o.querySelector('[data-route=code]') && new RegExp('^' + want1 + ' open UK tenders? match').test($('.askhl').innerText) && /Roofing/.test($('.askread').innerText) && /Scotland/.test($('.askread').innerText) && /£100k/.test($('.askread').innerText) && /7 days/.test($('.askread').innerText) && /No AI was used/.test(o.innerText));
+    o = await ask('how many open tenders'); ok('"how many open tenders" = Find work\u2019s count (' + open.length + ')', $('.askhl').innerText.startsWith(open.length + ' open UK tender') && o.querySelector('[data-intent=count]'));
+    const ev = BS.data.awards.filter(a => !a.overseas && a.trades.includes('electrical') && a.counted && a.value).map(a => a.value).sort((a, b) => a - b), med = ev.length % 2 ? ev[(ev.length - 1) / 2] : (ev[ev.length / 2 - 1] + ev[ev.length / 2]) / 2;
+    o = await ask('median award for electrical'); ok('"median award for electrical" = ' + BS.money(med) + ' from ' + ev.length + ' published values', $('.askhl').innerText.includes(BS.money(med)) && $('.askhl').innerText.includes(ev.length + ' published'));
+    o = await ask('electrical tenders in London under £500k'); $('#ask-find').click(); await W(600);
+    ok('"Show all in Find work" applies the same filters and Find work shows the same count', location.hash === '#/find' && $('#f-trade').value === 'electrical' && $('#f-area').value === 'London' && cnt() === BS.applyTenderFilters(BS.tenderFilters()).length && BS.tenderFilters().max === '500000');
+    o = await ask('20% of £45,000'); ok('a sum is worked out in code: 20% of £45,000 = £9,000', /£9,000/.test($('.askhl').innerText));
+    o = await ask('roofing tenders in Cornwall'); ok('a place Bidly cannot place is said, not silently dropped', /Not used: "cornwall"/i.test(o.innerText));
+    const tv2 = open.find(t => t.deadline); BS.toggleSaved(tv2.id); await go('/find', 500);
+    let dl = null; const realDl = BS.download; BS.download = (n, t) => { dl = { n, t }; };
+    o = await ask('remind me 3 days before my bids close'); $('#ask-ics') && $('#ask-ics').click(); BS.download = realDl;
+    ok('a reminder is a calendar file for the visitor\u2019s own calendar, 3 days before, and says Bidly sends nothing', !!dl && /BEGIN:VCALENDAR/.test(dl.t) && /TRIGGER:-P3D/.test(dl.t) && dl.t.includes('SUMMARY:Tender closes:') && /Bidly itself sends no reminder/.test(o.innerText));
+    o = await ask('how many bids am I tracking'); ok('"how many bids am I tracking" counts My bids', /You are tracking 1 tender/.test($('.askhl').innerText));
+    BS.toggleSaved(tv2.id);
+    for (const q of ['summarise the roofing tenders in Scotland', 'should I bid on this?', 'what is the weather in Leeds']) {
+      o = await ask(q);
+      ok('"' + q + '" goes to the Worker, which says exactly "The AI assistant is not switched on yet" and gives no answer', o.querySelector('[data-route=worker]') && $('.askoff').innerText.trim() === 'The AI assistant is not switched on yet' && !o.querySelector('[data-route=code], .askl, .askhl') && /nothing was sent anywhere/.test(o.innerText));
+    }
+    const wr = await BS.worker.ask('summarise everything', {});
+    ok('Worker stub: off by default (empty endpoint), sends nothing, answers nothing', BS.worker.CONFIG.endpoint === '' && !BS.worker.isOn() && wr.available === false && wr.sent === false && wr.answer === null && wr.text === BS.worker.UNAVAILABLE && Object.isFrozen(BS.worker.CONFIG));
+    ok('Ask Bidly made no network request at all (no AI service, no server)', !nets.length); if (nets.length) R.push('     ' + nets.slice(0, 3).join(' | '));
+    window.fetch = realFetch; XMLHttpRequest.prototype.open = realOpen; navigator.sendBeacon = realBeacon;
+    ok('Worker budget: per-visitor daily allowance below the global daily cap, both set', BS.worker.USER_DAILY_TOKENS > 0 && BS.worker.GLOBAL_DAILY_TOKENS > BS.worker.USER_DAILY_TOKENS && BS.worker.MAX_INPUT_TOKENS + BS.worker.MAX_OUTPUT_TOKENS <= BS.worker.USER_DAILY_TOKENS && wr.budget.userCap === BS.worker.USER_DAILY_TOKENS);
+    ok('Worker cache key: same question in other words/case = same key; new data = new key', BS.worker.cacheKey('Summarise the roofing tenders, please!') === BS.worker.cacheKey('summarise roofing tenders') && BS.worker.cacheKey('x', 'v1') !== BS.worker.cacheKey('x', 'v2') && BS.worker.cacheKey('q').includes(BS.data.meta.updated));
+    localStorage.setItem('nudge:family', JSON.stringify('PRIVATE-FAMILY-NOTE')); localStorage.setItem('bs:email', JSON.stringify('private@example.com')); BS.toggleSaved(tv2.id);
+    const cx = BS.worker.context('summarise this tender', { tenderId: tv2.id, awardIds: [BS.data.awards[0].id] }), cj = JSON.stringify(cx);
+    ok('Worker sees only Bidly\u2019s public notice fields and the visitor\u2019s own saved items and profile', Object.keys(cx).sort().join() === 'awards,data_version,my_profile,my_saved,question,tender' && Object.keys(cx.tender).every(k => BS.worker.TENDER_FIELDS.includes(k)) && cx.awards.every(a => Object.keys(a).every(k => BS.worker.AWARD_FIELDS.includes(k))) && Object.keys(cx.my_profile).every(k => BS.worker.PROFILE_FIELDS.includes(k)) && cx.my_saved.length === 1 && cx.my_saved[0].id === tv2.id);
+    ok('Worker never sees other device data: no email, no non-Bidly keys, nothing about Nudge', !/PRIVATE-FAMILY-NOTE|private@example\.com|nudge|shane/i.test(cj) && !/localStorage|sessionStorage|document\.cookie|BS\.config|auth/.test(BS.worker.context.toString()));
+    localStorage.removeItem('nudge:family'); localStorage.removeItem('bs:email'); BS.toggleSaved(tv2.id);
+    // ── n5: audit 24-26 in the display layer ──
+    const fut = BS.data.awards.filter(a => a.dateGiven);
+    ok('awards dated in the future (' + fut.length + ') are not shown as award dates and sort after every dated award', fut.every(a => !a.date && a.dateGiven > BS.today()) && BS.data.awards.every(a => !a.date || a.date <= BS.today()) && BS.data.awards.findIndex(a => !a.date) > BS.data.awards.findIndex(a => a.date) && (fut.length === 0 || BS.data.awards.slice(-50).some(a => a.dateGiven)));
+    await go('/awards', 800); ok('Award history "Latest first" starts with a real, past date', !document.querySelector('article[data-go]') || !/Date not reliable|Not given/.test(document.querySelector('article[data-go]').innerText));
+    if (fut[0]) { await go('/award/' + BS.id(fut[0].id), 500); ok('a future-dated award says its date is not reliable', /Not reliable: the notice gives .* a date in the future/.test($('main').innerText)); }
+    const va = BS.data.awards.find(a => a.value && !a.overseas); await go('/award/' + BS.id(va.id), 500);
+    ok('award value says the currency is not kept in the data (shown in £)', $('.cur-note') && /does not yet keep the currency/.test($('.cur-note').innerText));
+    const vo = BS.data.awards.find(a => a.value && a.overseas); if (vo) { await go('/award/' + BS.id(vo.id), 500); ok('an award outside the UK says its currency is not confirmed', /currency not confirmed/.test($('main').innerText)); }
+    ok('a non-GBP award (when the export gives one) is shown in its own currency and left out of £ figures', (() => { const x = BS.fixAward({ value: 1000, counted: true, currency: 'EUR', date: '2026-01-01' }); return x.counted === false && BS.awardMoney(x) === 'EUR 1,000'; })());
+    await go('/costs/labour', 600); { const L = BS.data.labour, t = $('#l-ed').innerText, clash = L.released && L.released.slice(0, 4) < (/(20\d\d)/.exec(L.edition) || [])[1];
+      ok('labour edition: shown from the file' + (clash ? ', the contradictory release date is not shown' : '') + ', and "not refreshed automatically" is said', t.includes(L.edition) && (!clash || !t.includes(BS.date(L.released) + '.') ) && /not refreshed automatically/.test(t) && (!clash || /earlier than this edition/.test(t))); }
     // safety: text from a notice can never run as code
     ok('notice text is escaped', BS.esc('<img src=x onerror=alert(1)>') === '&lt;img src=x onerror=alert(1)&gt;');
     ok('a spreadsheet formula in a notice is neutralised on export', BS.csv([['=HYPERLINK("x")']]).startsWith('"\'='));
@@ -234,8 +323,8 @@ export async function runWide() {
     await go('/find', 900);
     const nav = $('nav.nav5').getBoundingClientRect();
     ok('the five destinations are a left rail' + tag, nav.left === 0 && nav.height > 400 && nav.width < 260 && $('#app').getBoundingClientRect().left === 0 && $('main').getBoundingClientRect().left >= nav.width);
-    let wide = []; for (const p of ['/', '/find', '/bids', '/intel', '/awards', '/companies', '/buyers', '/costs', '/design', '/welcome', '/start']) { await go(p, 500); if (document.documentElement.scrollWidth > window.innerWidth + 1) wide.push(p); }
-    ok('no screen is wider than the window' + tag, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
+    let wide = []; await go('/awards', 1500); await go('/companies', 1200); for (const p of ALL_ROUTES) { await go(p + (p.includes('?') ? '&' : '?') + 'example=0', 450); const o = overflowAt(); if (o.length) wide.push(p + ' (' + o.slice(0, 2).join(', ') + ')'); }
+    ok('all ' + ALL_ROUTES.length + ' screens fit, nothing cut off at the right' + tag, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
     if (desk) {
       await go('/find', 900);
       ok('Find work is a split pane: list left, tender right', !!$('.split .pane-list article.tcard') && /Tender details|Can you bid/.test($('.pane-detail').innerText) && $('.pane-detail').getBoundingClientRect().left > $('.pane-list').getBoundingClientRect().right);

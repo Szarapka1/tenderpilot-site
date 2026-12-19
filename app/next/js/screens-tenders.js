@@ -251,7 +251,7 @@
       out = BS.head(has ? 'Work that fits you' : 'Your work dashboard', BS.dataTag({ cls: 'sm' })) + '<p class="lede">Open public-sector construction tenders, checked against what you told us.</p>' + greet +
         '<div class="grid-2 dsel"><label class="fsel' + (trade ? ' set' : '') + '"><span>Trade</span><select id="h-trade" aria-label="Trade">' + BS.tradeOptions(trade, 'All trades') + '</select></label>' +
         '<label class="fsel' + (area ? ' set' : '') + '"><span>Region</span><select id="h-area" aria-label="Region">' + BS.options([['England', 'England (UK)']].concat(BS.data.meta.regions.map(function (r) { return [r, r + ' (UK)']; })), area, 'All of the UK') + '</select></label></div>' +
-        statTiles([fresh.length, soon.length, tracked.length]);
+        statTiles([fresh.length, soon.length, tracked.length]) + BS.askBox('home');
       var left = '<div class="sechead"><h2>' + (has ? 'Best fits for you' : 'Latest open tenders') + '</h2><span class="small muted">' + mine.length + ' open match' + (mine.length === 1 ? '' : 'es') + '</span></div>';
       left += best.length ? '<div class="stack tight">' + best.map(function (t) {
         return '<a class="trow" href="#/tender/' + BS.id(t.id) + '">' + I(t.buyer_kind === 'NHS' ? 'hospital' : 'building') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="s1 clip">' + esc(t.buyer) + '</span>' +
@@ -274,6 +274,7 @@
     },
     mount: function (el) {
       if (BS.ex) return;
+      BS.mountAsk(el);
       function keep() {
         var p = BS.prefs(), t = el.querySelector('#h-trade').value, a = el.querySelector('#h-area').value;
         p.trades = t ? [t].concat(p.trades.filter(function (x) { return x !== t; })).slice(0, 3) : [];
@@ -322,7 +323,7 @@
       var closed = BS.data.tenders.filter(function (t) { return !BS.isOpen(t); }).length, abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; }).length;
       var aside = '<p class="tiny muted cntnote" id="cntnote">' + closed + ' closed notice' + (closed === 1 ? ' is' : 's are') + ' not listed.' +
         (abroad ? ' ' + abroad + ' open tender' + (abroad === 1 ? ' is' : 's are') + ' outside the UK' + (f.abroad ? ' and included below. ' : ' and not listed. ') + '<button class="link" type="button" id="abroad">' + (f.abroad ? 'Hide work outside the UK' : 'Show them') + '</button>' : '') + '</p>';
-      return out + '<div class="row cnt"><span>' + rows.length + ' open tender' + (rows.length === 1 ? '' : 's') + '</span>' + ((f.q || f.trades.length || f.regions.length || size || f.deadline || f.isNew || f.hasBrief || f.kind) ? '<button class="link small" id="clear">Clear</button>' : '') +
+      return out + BS.askBox('find') + '<div class="row cnt"><span>' + rows.length + ' open tender' + (rows.length === 1 ? '' : 's') + '</span>' + ((f.q || f.trades.length || f.regions.length || size || f.deadline || f.isNew || f.hasBrief || f.kind) ? '<button class="link small" id="clear">Clear</button>' : '') +
         '<a class="link small right" href="#/find/filters">' + I('filter', 'ico-xs') + 'All filters' + (extra ? ' (' + extra + ')' : '') + '</a></div>' + aside +
         (rows.length ? pg.rows.map(liveCard).join('') + BS.pager(pg, '/find')
           : '<div class="empty"><b>No open tenders match.</b><br>Try a wider area or fewer filters.<br><br><button class="btn y" id="clear2">Clear all filters</button></div>');
@@ -330,6 +331,7 @@
     mount: function (el, ctx) {
       var $ = function (s) { return el.querySelector(s); };
       if (BS.ex) { el.addEventListener('change', function () { BS.toast('Example data: the filters work on the real tenders'); }); $('#sf').addEventListener('submit', function (e) { e.preventDefault(); }); return; }
+      BS.mountAsk(el);
       function keep() {
         var f = filters();
         f.q = $('#q').value;

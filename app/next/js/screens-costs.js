@@ -133,7 +133,7 @@
         '<p class="note">' + I('info', 'ico-s') + '<span><b>Employee pay, not a charge-out rate.</b> These are the median gross earnings of full-time employees, before overtime. A firm\u2019s or a self-employed day rate is higher: it also carries overheads, travel, tools and profit.' + (type === 'day' ? ' A day here is 8 hours of that pay.' : '') + '</span></p>' +
         (allRow ? '<p class="note">' + I('info', 'ico-s') + '<span>All full-time employees in the UK, for comparison: ' + money(allRow.median) + ' / ' + unit + '.</span></p>' : '') +
         '<p class="note">' + I('info', 'ico-s') + '<span>Rates depend on location and source coverage. ONS does not publish these by region at this level of trade.</span></p>' +
-        '<p class="note">' + I('cal', 'ico-s') + '<span>Last updated: ' + esc(L.edition) + '. Your rates last changed: ' + (st.at ? BS.date(st.at) : '\u2014') + '</span></p>' +
+        '<p class="note" id="l-ed">' + I('cal', 'ico-s') + '<span>Official figures: ' + esc(BS.labourEdition(L).editionText) + '. ' + esc(L.editionWarn) + ' <a class="link" href="' + esc(L.url) + '" target="_blank" rel="noopener">ONS page</a>. Your rates last changed: ' + (st.at ? BS.date(st.at) : '\u2014') + '</span></p>' +
         '<a class="btn y block caps cmpbtn" href="#/costs/labour?cmp=1">' + I('scales') + 'Compare trades</a>';
       if (cmp) {
         var sorted = jobs.filter(function (r) { return r.median != null; }).sort(function (a, b) { return b.median - a.median; }), max = sorted[0].median;

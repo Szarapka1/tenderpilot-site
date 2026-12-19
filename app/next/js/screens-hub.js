@@ -47,7 +47,7 @@
         '<p class="tiny muted" style="margin:6px 0 12px">Counted by Bidly from published notices ' + BS.prov('calc') + '. ' + (med != null ? 'The middle value is the median of ' + vals.length + ' published award values; framework ceilings, one-off very large awards and work outside the UK are left out.' : 'Fewer than 5 published values, so no middle value is shown.') + '</p>';
       var sec = function (title, tag, body) { return '<section class="card isec"><div class="sechead" style="margin-top:0"><h2>' + title + '</h2>' + tag + '</div>' + body + '</section>'; };
       return head + scope + stats + '<div class="igrid">' +
-        sec('Recent awards', BS.prov('pub'), recent.length ? '<div class="list flat">' + recent.map(function (a) { return row('/award/' + BS.id(a.id), a.title, BS.date(a.date) + ' · ' + (a.suppliers[0] || 'Winner not named') + ' · ' + BS.regionsLabel(a.regions, a), a.value ? (a.framework ? 'Ceiling ' : '') + BS.moneyShort(a.value) : '£—'); }).join('') + '</div>' : '<div class="empty small">No dated awards yet.</div>') +
+        sec('Recent awards', BS.prov('pub'), recent.length ? '<div class="list flat">' + recent.map(function (a) { return row('/award/' + BS.id(a.id), a.title, BS.date(a.date) + ' · ' + (a.suppliers[0] || 'Winner not named') + ' · ' + BS.regionsLabel(a.regions, a), a.value ? (a.framework ? 'Ceiling ' : '') + BS.awardMoney(a, true) : '£—'); }).join('') + '</div>' : '<div class="empty small">No dated awards yet.</div>') +
         sec('Who wins this work', BS.prov('calc', 'Counted from notices'), winners.length ? '<div class="list flat">' + winners.map(function (w) { return row('/company/' + BS.id(w.id), w.name, w.n + ' award' + (w.n === 1 ? '' : 's') + (w.v ? ' · ' + BS.moneyShort(w.v) + ' published value' : ''), ''); }).join('') + '</div>' : '<div class="empty small">No winners named in these notices.</div>') +
         sec('Who buys it', BS.prov('calc', 'Counted from notices'), '<div class="list flat">' + buyers.map(function (b) { return row('/buyer/' + BS.id(b.id), b.name, b.n + ' award' + (b.n === 1 ? '' : 's') + (b.v ? ' · ' + BS.moneyShort(b.v) + ' published value' : ''), ''); }).join('') + '</div>') +
         (follow.length ? sec('Buyers you follow', BS.prov('you'), '<div class="list flat">' + follow.map(function (b) { return row('/buyer/' + BS.id(b.id), b.name, b.awards + ' awards · ' + BS.buyerOpen(b.id) + ' open now', ''); }).join('') + '</div>') : '') +
@@ -82,4 +82,45 @@
     },
     mount: function (el) { el.querySelector('#d-toast').addEventListener('click', function () { BS.toast('This is a toast'); }); }
   });
+  // ── Ask Bidly: a typed request, answered by plain code (js/router.js) or handed to the Worker (js/worker.js, off) ──
+  BS.askBox = function (where) {
+    if (BS.ex) return '';
+    return '<section class="card askbox" id="ask" aria-labelledby="ask-h"><div class="askhead"><h2 id="ask-h">' + I('search', 'ico-s') + 'Ask Bidly</h2><span class="tiny muted">Searches, counts, sums and reminders. No AI.</span></div>' +
+      '<form id="ask-form" class="askrow" autocomplete="off"><input class="field grow" id="ask-q" type="text" maxlength="300" enterkeyhint="go" placeholder="e.g. ' + esc(where === 'home' ? 'median award for electrical' : 'roofing tenders in Scotland over £100k closing this week') + '" aria-label="Ask Bidly a question">' +
+      '<button class="btn y s" type="submit">Ask</button></form><div id="ask-out" class="askout" aria-live="polite"></div></section>';
+  };
+  function list(items) {
+    return items.length ? '<div class="list flat askl">' + items.map(function (x) { return '<a href="' + x.href + '"><span class="grow"><b class="clip">' + esc(x.title) + '</b><span class="sub clip">' + esc(x.sub) + '</span></span>' + (x.right ? '<b class="nowrap small">' + esc(x.right) + '</b>' : '') + I('chev', 'chev') + '</a>'; }).join('') + '</div>' : '';
+  }
+  BS.askHtml = function (A) {
+    if (A.route === 'worker') {
+      return '<div class="askans worker" data-route="worker"><p class="askoff"><b>' + esc(A.worker.text) + '</b></p>' +
+        '<p class="small muted">' + esc(A.why || '') + ' ' + esc(A.worker.why || '') + '</p>' +
+        '<p class="tiny muted">Bidly can answer these in plain code: ' + BS.router.HELP.slice(0, 4).map(function (h) { return '<button type="button" class="link" data-ask="' + esc(h) + '">' + esc(h) + '</button>'; }).join(' \u00b7 ') + '</p></div>';
+    }
+    var notes = A.unknown.map(function (u) { return '<li class="warnn">Not used: ' + esc(u) + '</li>'; }).concat(A.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }));
+    return '<div class="askans code" data-route="code" data-intent="' + esc(A.intent) + '"><p class="askmeta">' + BS.prov(A.prov || 'calc', A.prov === 'you' ? 'Your entries' : 'Calculated') + '<span class="tiny muted">Worked out in plain code on Bidly\u2019s data. No AI was used.</span></p>' +
+      '<p class="askhl"><b>' + esc(A.headline || '') + '</b></p>' +
+      (A.read.length ? '<p class="small muted askread">' + (A.intent === 'calc' ? 'Sum: ' : 'Read as: ') + esc(A.read.join(' \u00b7 ')) + '</p>' : '') +
+      (notes.length ? '<ul class="tiny muted asknotes">' + notes.join('') + '</ul>' : '') + list(A.items) +
+      (A.examples ? '<p class="small">' + A.examples.map(function (h) { return '<button type="button" class="link" data-ask="' + esc(h) + '">' + esc(h) + '</button>'; }).join(' \u00b7 ') + '</p>' : '') +
+      '<div class="row askbtns">' + (A.ics ? '<button type="button" class="btn s y" id="ask-ics">' + I('cal', 'ico-s') + 'Download calendar reminders</button>' : '') +
+      (A.find ? '<button type="button" class="btn s thin" id="ask-find">Show all in Find work</button>' : A.more ? '<a class="btn s thin" href="' + A.more.href + '">' + esc(A.more.label) + '</a>' : '') + '</div></div>';
+  };
+  BS.mountAsk = function (el) {
+    var form = el.querySelector('#ask-form'); if (!form) return;
+    var out = el.querySelector('#ask-out'), input = el.querySelector('#ask-q');
+    function run(q) {
+      input.value = q; out.innerHTML = '<p class="tiny muted">Working it out\u2026</p>';
+      return BS.router.answer(q).then(function (A) {
+        out.innerHTML = BS.askHtml(A);
+        var f = out.querySelector('#ask-find'); if (f) f.addEventListener('click', function () { BS.set('filters', A.find); if (/^\/find/.test(location.hash.slice(1))) BS.redraw(); else BS.go('/find'); });
+        var c = out.querySelector('#ask-ics'); if (c) c.addEventListener('click', function () { BS.download('bidly-deadlines.ics', BS.router.ics(A.ics.tenders, A.ics.daysBefore), 'text/calendar'); BS.toast('Calendar file downloaded. Open it to add the reminders.'); });
+        return A;
+      }, function (e) { out.innerHTML = '<p class="small">This could not be worked out: ' + esc(e.message) + '</p>'; });
+    }
+    form.addEventListener('submit', function (e) { e.preventDefault(); run(input.value); });
+    out.addEventListener('click', function (e) { var b = e.target.closest('[data-ask]'); if (b) run(b.getAttribute('data-ask')); });
+    el.querySelector('#ask').askRun = run;
+  };
 })();
