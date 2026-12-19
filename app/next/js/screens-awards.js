@@ -7,7 +7,8 @@
   function valueText(a) { return a.value ? BS.money(a.value) + (a.framework ? ' (framework ceiling)' : '') : 'View notice'; }
   function state(name) { return BS.get(name, {}) || {}; }
   function fsel(label, attrs, options, set, caret) { return '<label class="fsel' + (caret ? ' caret' : '') + (set ? ' set' : '') + '"><span>' + label + '</span><select ' + attrs + ' aria-label="' + label + '">' + options + '</select></label>'; }
-  var awardsFrame = { tab: 'awards', nav: 'pill', tools: ['search', 'menu'] };
+  var awardsFrame = { tab: 'intel', tabs: function () { return BS.intelTabs('/awards'); } };
+  var AWARD_RE = /^\/award\/[^/]+$/, COMPANY_RE = /^\/company\/[^/]+$/, BUYER_RE = /^\/buyer\/[^/]+$/;
 
   // ── award history ──
   function awardRows(f) {
@@ -39,6 +40,7 @@
   }
   BS.route('/awards', Object.assign({
     title: 'Award history', needs: ['awards', 'buyers'], cls: 'awards',
+    split: { allow: [AWARD_RE], needs: ['awards'], empty: 'No award matches these filters.', first: function (ctx) { if (BS.ex) return '/award/example'; var r = BS.page(awardRows(state('awardFilters')), ctx, 25).rows[0]; return r ? '/award/' + BS.id(r.id) : ''; } },
     view: function (ctx) {
       var ex = BS.ex, f = ex ? {} : state('awardFilters'), rows = ex ? [] : awardRows(f), pg = BS.page(rows, ctx, 25);
       var o = function (opts, cur, first) { return ex ? '<option>' + first + '</option>' : BS.options(opts, cur, first); };
@@ -115,7 +117,7 @@
 
   // ── compare past awards ──
   BS.route('/awards/compare', {
-    title: 'Compare past awards', tab: 'awards', nav: 'pill', tools: ['search', 'user'], needs: ['awards'], cls: 'compare',
+    title: 'Compare past awards', tab: 'intel', tabs: function () { return BS.intelTabs('/awards/compare'); }, needs: ['awards'], cls: 'compare',
     view: function () {
       var ex = BS.ex, X = EX.compare;
       var top = BS.back('/awards', 'Awards', '', 'chevl') + BS.head('Compare past awards', BS.dataTag()) + '<p class="lede">Compare 2–3 comparable awarded projects to inform your bid approach and cost positioning.</p>';
@@ -163,7 +165,7 @@
   });
 
   // ── companies ──
-  var compTabs = function () { return BS.topTabs([['/tenders', 'Tenders'], ['/companies', 'Companies'], ['/awards', 'Awards'], ['/costs', 'Costs', true]], '/companies', 'even'); };
+  var compTabs = function () { return BS.intelTabs('/companies'); };
   function compCard(m) {
     return '<article class="card ccard"><div class="row top-align"><span class="itile">' + I('scaffold') + '</span><div class="grow"><div class="row top-align"><h3 class="grow">' + esc(m.name) + '</h3>' + (m.tag || '') + '</div>' +
       '<div class="cchips">' + m.chips.map(function (c) { return '<span class="chip outline sm">' + esc(c) + '</span>'; }).join('') + '<span class="cloc">' + I('pin', 'ico-s') + esc(m.loc) + '</span></div></div></div><hr class="rule">' +
@@ -177,7 +179,8 @@
     return r.every(function (x) { return BS.ENGLAND.indexOf(x) >= 0; }) ? 'England (Multiple regions)' : 'UK (Multiple regions)';
   }
   BS.route('/companies', {
-    title: 'Companies', tab: 'awards', nav: 'pill', tools: ['search', 'bell'], tabs: compTabs, needs: ['suppliers'], cls: 'companies',
+    title: 'Companies', tab: 'intel', tabs: compTabs, needs: ['suppliers'], cls: 'companies',
+    split: { allow: [COMPANY_RE], needs: ['awards'], empty: 'No supplier matches.' },
     view: function (ctx) {
       var ex = BS.ex, f = ex ? {} : state('companyFilters'), q = (f.q || '').trim().toLowerCase();
       var head = BS.head('Companies', BS.dataTag()) + '<p class="lede">Directory of contract-winning suppliers from public award notices.</p>' +
@@ -215,7 +218,7 @@
 
   // ── supplier profile ──
   BS.route('/company/:id', {
-    title: function (ctx) { var s = BS.byId('suppliers', ctx.params.id); return s ? s.name : 'Supplier profile'; }, tab: 'awards', nav: 'pill', tools: ['search', 'bell'], needs: ['suppliers', 'awards'], cls: 'supplier',
+    title: function (ctx) { var s = BS.byId('suppliers', ctx.params.id); return s ? s.name : 'Supplier profile'; }, tab: 'intel', needs: ['suppliers', 'awards'], cls: 'supplier',
     view: function (ctx) {
       var isEx = ctx.params.id === 'example', s = BS.byId('suppliers', ctx.params.id);
       if (!s && !isEx) return BS.back('/companies', 'Companies') + '<div class="empty"><b>This supplier is not in the directory.</b></div>';
@@ -268,7 +271,8 @@
       '<p class="small" style="margin:3px 0">' + m.meta + '</p><p class="small" style="margin:3px 0 10px"><b>Project categories:</b> ' + esc(m.cats) + '</p><a class="btn y s" href="#' + m.go + '">View buyer ' + I('chev') + '</a></div>' + I('chev', 'chev mid') + '</div></article>';
   }
   BS.route('/buyers', {
-    title: 'Buyers', tab: 'awards', nav: 'none', tools: ['search', 'menu'], needs: ['buyers'], cls: 'buyers',
+    title: 'Buyers', tab: 'intel', tabs: function () { return BS.intelTabs('/buyers'); }, needs: ['buyers'], cls: 'buyers',
+    split: { allow: [BUYER_RE], needs: ['awards'], empty: 'Choose a buyer on the left to see it here.' },
     view: function (ctx) {
       var ex = BS.ex, f = ex ? { kind: 'Councils' } : state('buyerFilters');
       if (ctx.query.q != null) { f = { q: ctx.query.q, kind: '' }; BS.set('buyerFilters', f); BS.go('/buyers'); return null; }
@@ -307,7 +311,7 @@
 
   // ── buyer profile ──
   BS.route('/buyer/:id', {
-    title: function (ctx) { var b = BS.byId('buyers', ctx.params.id); return b ? b.name : 'Buyer'; }, tab: 'awards', nav: 'plain', tools: ['search', 'menu'], needs: ['buyers', 'awards'], cls: 'buyer',
+    title: function (ctx) { var b = BS.byId('buyers', ctx.params.id); return b ? b.name : 'Buyer'; }, tab: 'intel', needs: ['buyers', 'awards'], cls: 'buyer',
     view: function (ctx) {
       var isEx = ctx.params.id === 'example', b = BS.byId('buyers', ctx.params.id);
       if (!b && !isEx) return BS.back('/buyers', 'Buyers') + '<div class="empty"><b>This buyer is not in the list.</b></div>';

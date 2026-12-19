@@ -586,3 +586,95 @@ table.est .field.name { font-size: 12px; text-overflow: ellipsis; }
 .fcard.c3 { width: 322px; margin-left: 38px; }
 .fc-head b { font-size: 13px; }
 .feats .sub { font-size: 11.5px; }
+
+/* ── Rebuild slice 1: onboarding, dashboard, My bids, Intelligence, design page, and the tablet and desktop layouts ── */
+.seg.three { border: 0; gap: 4px; }
+.seg.three > a { border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 4px; font-size: 13.5px; }
+.seg.three > a + a { border-left: 1px solid var(--line-2); }
+.seg.three > a[aria-current] { border-color: var(--yellow); }
+.steps { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.sdots { display: flex; gap: 6px; }
+.sdots i { width: 28px; height: 5px; border-radius: 3px; background: var(--line-2); }
+.sdots i.on { background: var(--yellow); }
+.pick.one button { min-width: 46%; text-align: left; padding: 12px 14px; font-size: 15px; }
+fieldset.reach { border: 0; padding: 0; margin: 18px 0 6px; }
+fieldset.reach legend { padding: 0; }
+.stbtns { margin: 22px 0 6px; gap: 10px; }
+.stbtns .btn:not(.y) { min-height: 52px; }
+.profline { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.profline b { font-size: 14px; margin-top: 2px; }
+.trow .s3 { display: block; margin-top: 4px; }
+.trow .closes { white-space: nowrap; }
+.bidsum { display: block; }
+.bs-row { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.bs-row:first-child { border-top: 0; }
+a.bidsum { text-decoration: none; }
+.tc-fit { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+.bstatus { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.bstatus > span { flex: none; }
+.bstatus select { flex: 1; min-width: 0; }
+.pills3.four { grid-template-columns: repeat(4, auto); }
+.pills3.four a { padding: 0 8px; font-size: 12.5px; }
+.bids-grid > aside { margin-top: 14px; }
+.alsum, .stsum { margin-top: 10px; }
+.istats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.istats .stat b { font-size: 20px; }
+.istats .stat .l { white-space: normal; }
+.isec { margin-top: 10px; }
+.list.flat { border: 0; background: none; }
+.list.flat > a { padding: 10px 2px; }
+.dsec h2 { margin-bottom: 10px; }
+.dsec + .dsec { margin-top: 10px; }
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px; }
+.swatch { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.swatch i { height: 36px; border-radius: 6px; border: 1px solid var(--line-2); }
+.spaces > div { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.spaces i { height: 12px; background: var(--yellow); border-radius: 2px; }
+.nav5.demo { position: static; height: auto; width: auto; flex-direction: row; padding: 6px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.nav5.demo a { flex: 1; }
+.split.demo { grid-template-columns: 1fr 1.4fr; gap: 10px; margin-bottom: 8px; }
+.split.demo .pane-detail { position: static; max-height: none; padding: 12px; }
+.split.demo .card + .card { margin-top: 8px; }
+.dgrid > section > .sechead:first-child { margin-top: 16px; }
+
+@media (min-width: 700px) {
+  .r-welcome main, .r-start main { max-width: none; }
+  .r-start .start { max-width: 640px; margin: 0 auto; }
+  .stats3 { gap: 10px; }
+  .istats { gap: 10px; }
+  .feats { display: grid; grid-template-columns: 1fr 1fr; }
+  .feats .sub { white-space: normal; }
+}
+@media (min-width: 1024px) {
+  /* Home: two columns, best fits at left; bids, awards and materials at right */
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .r-dash .stats3 { max-width: 720px; }
+  .r-dash .dsel { max-width: 720px; }
+  .r-dash .trow { padding: 10px 12px; }
+  .r-dash .trow b { font-size: 14px; }
+  .r-dash .trow .s1, .r-dash .trow .s2 { font-size: 12.5px; }
+  /* My bids: list at left, status and alerts at right */
+  .bids-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 28px; align-items: start; }
+  .bids-grid > aside { margin-top: 0; position: sticky; top: 12px; }
+  .bids-grid > aside > .card:first-child { margin-top: 0; }
+  /* Intelligence and the design page: cards in columns */
+  .igrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .igrid .isec { margin: 0; }
+  body:not(.split-on) .igrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dgrid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .dgrid2 .dsec + .dsec { margin-top: 0; }
+  /* Split panes: the list column keeps phone-sized cards; the detail column is roomy */
+  .split-on .pane-list .lede { font-size: 13.5px; }
+  .pane-detail .card { background: var(--card); }
+  .pane-detail h1 { font-size: 24px; }
+  /* Welcome: the hero and its preview cards side by side, features in a row */
+  .r-welcome main { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; column-gap: 32px; padding: 40px 40px 60px; }
+  .r-welcome .hero { padding: 40px 0 20px; min-height: 420px; }
+  .r-welcome .hero-h { font-size: 72px; }
+  .r-welcome .hero-p { font-size: 20px; max-width: 520px; }
+  .r-welcome .hero-art { right: -40px; width: 260px; height: 446px; opacity: .55; }
+  .r-welcome .floats { padding: 0; }
+  .r-welcome .feat-h, .r-welcome .feats, .r-welcome .closing { grid-column: 1 / -1; }
+  .r-welcome .feats { grid-template-columns: repeat(5, 1fr); padding: 0; }
+  .r-welcome .feats a { align-items: flex-start; padding: 12px; }
+}

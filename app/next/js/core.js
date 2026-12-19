@@ -82,8 +82,30 @@
     return {
       trades: p.trades || [], areas: p.areas || [], min: p.min || '', max: p.max || '', frequency: p.frequency || 'weekly',
       window: p.window != null ? p.window : '30', matchedOnly: p.matchedOnly !== false,
-      notify: Object.assign({ match: true, awards: false, product: true }, p.notify || {})
+      notify: Object.assign({ match: true, awards: false, product: true }, p.notify || {}),
+      home: p.home || (p.areas && p.areas[0]) || '', reach: p.reach || (p.areas && p.areas.length > 1 ? 'near' : 'region')
     };
+  };
+  /* Regions that share a land border (or, for Wales and the South West, the Severn crossings). Northern Ireland
+     shares none within the UK. Used only when the visitor chooses "my region and the ones next to it". */
+  BS.NEAR = { 'North East': ['North West', 'Yorkshire and the Humber', 'Scotland'], 'North West': ['North East', 'Yorkshire and the Humber', 'West Midlands', 'East Midlands', 'Wales', 'Scotland'],
+    'Yorkshire and the Humber': ['North East', 'North West', 'East Midlands'], 'East Midlands': ['Yorkshire and the Humber', 'North West', 'West Midlands', 'East of England', 'South East'],
+    'West Midlands': ['North West', 'East Midlands', 'South East', 'South West', 'Wales'], 'East of England': ['East Midlands', 'London', 'South East'], 'London': ['East of England', 'South East'],
+    'South East': ['London', 'East of England', 'East Midlands', 'West Midlands', 'South West'], 'South West': ['South East', 'West Midlands', 'Wales'], 'Wales': ['North West', 'West Midlands', 'South West'],
+    'Scotland': ['North East', 'North West'], 'Northern Ireland': [], 'England': [] };
+  /* The areas a profile covers: home region only, home plus neighbours, or the whole UK (no area limit). */
+  BS.areasFor = function (home, reach) {
+    if (!home || reach === 'uk') return [];
+    return reach === 'near' ? [home].concat(BS.NEAR[home] || []) : [home];
+  };
+  BS.REACH = [['region', 'My region only'], ['near', 'My region and the regions next to it'], ['uk', 'Anywhere in the UK']];
+  BS.SIZES = [['0-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m'], ['', 'Any size']];
+  BS.hasProfile = function (p) { p = p || BS.prefs(); return !!(p.trades.length || p.areas.length || p.min || p.max); };
+  BS.profileLine = function (p) {
+    p = p || BS.prefs();
+    var where = !p.areas.length ? 'Anywhere in the UK' : p.reach === 'near' && p.areas.length > 1 ? p.home + ' and next-door regions' : p.areas.join(', ');
+    var size = (p.min || p.max) ? (p.min ? BS.moneyShort(p.min) : '£0') + ' to ' + (p.max ? BS.moneyShort(p.max) : 'any size') : 'Any size';
+    return (p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' \u00b7 ' + where + ' \u00b7 ' + size;
   };
   BS.savePrefs = function (p) { BS.set('prefs', p); };
   BS.saved = function () { return BS.get('saved', {}) || {}; };
@@ -111,6 +133,47 @@
     return opts.live === false ? '' : BS.tag((opts.i ? I('info', 'ico-xs') : '') + (opts.live || 'Live data'), (opts.cls || '') + ' live');
   };
   BS.tag = function (html, cls) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + html + '</span>'; };
+  /* What kind of figure a line is: published fact, something the visitor entered, a sum Bidly worked out, or Bidly's reading. */
+  var PROV = { pub: 'Published', you: 'You entered', calc: 'Calculated', inf: 'Inferred' };
+  var PROV_TITLE = { pub: 'Published in an official notice or statistic', you: 'Entered by you; kept on this device and in your account if signed in', calc: 'Worked out by Bidly from published figures', inf: 'Bidly\u2019s reading of the notice text; check it' };
+  BS.prov = function (kind, text) { return '<span class="prov ' + kind + '" title="' + PROV_TITLE[kind] + '">' + esc(text || PROV[kind]) + '</span>'; };
+
+  /* Bid status: set by the visitor only. Bidly never changes it and never submits anything. */
+  BS.BID_STATUS = [['', 'No status yet'], ['reviewing', 'Reviewing'], ['preparing', 'Preparing a bid'], ['submitted', 'Submitted (on the buyer\u2019s portal)'], ['won', 'Won'], ['lost', 'Not won'], ['passed', 'Not bidding']];
+  BS.statusName = function (k) { var s = BS.BID_STATUS.filter(function (x) { return x[0] === (k || ''); })[0]; return s ? s[1] : 'No status yet'; };
+
+  /* Eligibility against the information available: only fields the notice publishes and the visitor's saved profile.
+     Anything either side does not give is "Needs checking". Bidly never checks insurance, accreditations or experience. */
+  BS.ELIG = { ok: 'Confirmed against the information available', check: 'Needs checking', no: 'Does not appear to meet' };
+  BS.eligibility = function (t, p) {
+    p = p || BS.prefs();
+    var rows = [], d = t.deadline;
+    if (!d) rows.push({ k: 'Still open', s: 'check', why: 'The notice gives no closing date.', src: 'pub' });
+    else if (!BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: 'It closed on ' + BS.date(d) + '.', src: 'pub' });
+    else rows.push({ k: 'Still open', s: 'ok', why: 'Closes ' + BS.date(d) + '.', src: 'pub' });
+    var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });
+    if (!p.areas.length) rows.push({ k: 'Area', s: 'check', why: p.home || p.reach === 'uk' ? 'You work anywhere in the UK. Check the place of work in the notice.' : 'You have not saved where you work.', src: p.reach === 'uk' ? 'you' : null });
+    else if (!named.length) rows.push({ k: 'Area', s: 'check', why: 'The notice names no region (listed as UK-wide). Check the place of work in the notice.', src: 'pub' });
+    else if (p.areas.some(function (a) { return BS.inRegion({ regions: named }, a); })) rows.push({ k: 'Area', s: 'ok', why: 'Notice region: ' + named.join(', ') + '. Your area includes it.', src: 'pub', src2: 'you' });
+    else rows.push({ k: 'Area', s: 'no', why: 'Notice region: ' + named.join(', ') + '. Your area: ' + p.areas.join(', ') + '.', src: 'pub', src2: 'you' });
+    if (!p.min && !p.max) rows.push({ k: 'Job size', s: 'check', why: 'You have not saved a typical job size.', src: null });
+    else if (!t.value) rows.push({ k: 'Job size', s: 'check', why: 'The notice publishes no value.', src: 'pub' });
+    else {
+      var inside = (!p.min || t.value >= +p.min) && (!p.max || t.value <= +p.max), range = (p.min ? BS.money(p.min) : '£0') + ' to ' + (p.max ? BS.money(p.max) : 'any size');
+      rows.push({ k: 'Job size', s: inside ? 'ok' : 'no', why: 'Buyer\u2019s estimate ' + BS.money(t.value) + (inside ? ' is within' : ' is outside') + ' your range (' + range + ').', src: 'pub', src2: 'you' });
+    }
+    if (!p.trades.length) rows.push({ k: 'Your trade', s: 'check', why: 'You have not saved your trades.', src: null });
+    else if (!t.trades.length) rows.push({ k: 'Your trade', s: 'check', why: 'Bidly could not tell the trade from the notice text. Read the scope.', src: 'inf' });
+    else {
+      var both = t.trades.filter(function (x) { return p.trades.indexOf(x) >= 0; });
+      rows.push(both.length ? { k: 'Your trade', s: 'ok', why: 'Bidly reads the notice as ' + both.map(BS.shortTrade).join(', ') + ', one of your trades.', src: 'inf' }
+        : { k: 'Your trade', s: 'check', why: 'Bidly reads the notice as ' + t.trades.map(BS.shortTrade).join(', ') + ', not one of your trades. Trade labels are read from the notice text, so check the scope.', src: 'inf' });
+    }
+    var overall = rows.some(function (r) { return r.s === 'no'; }) ? 'no' : rows.every(function (r) { return r.s === 'ok'; }) ? 'ok' : 'check';
+    return { overall: overall, label: BS.ELIG[overall], rows: rows };
+  };
+  /* short: for one line of the check, where the full sentence would repeat; the verdict always uses the full words. */
+  BS.eligBadge = function (state, sm, short) { return '<span class="elig-state ' + state + (sm ? ' sm' : '') + '">' + I(state === 'ok' ? 'check' : state === 'no' ? 'x' : 'info') + '<span>' + (short && state === 'ok' ? 'Confirmed' : BS.ELIG[state]) + '</span></span>'; };
 
   // ── matching a tender to what the visitor does ──
   BS.isOpen = function (t) { return !t.deadline || t.deadline.slice(0, 10) >= BS.today(); };
@@ -167,28 +230,39 @@
   // ── the shared frame ──
   /* Header tools differ by screen, as drawn: any of search, bell, user (profile), menu (hamburger). */
   var TOOL = {
-    search: function () { return '<a class="icon-btn" href="#/tenders?focus=1" aria-label="Search tenders">' + I('search') + '</a>'; },
+    search: function () { return '<a class="icon-btn" href="#/find?focus=1" aria-label="Search tenders">' + I('search') + '</a>'; },
     bell: function (dot) { return '<a class="icon-btn" href="#/alerts" aria-label="My tender alerts">' + I('bell') + (dot ? '<span class="dot"></span>' : '') + '</a>'; },
     user: function () { return '<a class="icon-btn" href="#/account" aria-label="Account and preferences">' + I('user') + '</a>'; },
     menu: function () { return '<a class="icon-btn" href="#/more" aria-label="Menu">' + I('menu') + '</a>'; }
   };
   function freshMatches() { var p = BS.prefs(); return (BS.data.tenders || []).some(function (t) { return BS.isOpen(t) && BS.isNew(t) && BS.matches(t, p); }); }
-  function header(def) {
-    var tools = (def.tools || []).map(function (k) {
-      if (k === 'bell') { var dot = def.dot === 'auto' ? (BS.ex ? true : freshMatches()) : !!def.dot; return TOOL.bell(dot); }
-      return TOOL[k] ? TOOL[k]() : '';
-    }).join('');
-    if (def.login) tools = '<a class="btn-login" href="#/join">Log in</a>' + TOOL.menu();
-    var tag = def.tagline ? '<span class="tagline">UK Scaffolding<br>Tenders &amp; Insights</span>' : '';
-    return '<header class="top' + (def.band ? ' band' : '') + (def.big ? ' big' : '') + '"><a class="brand" href="' + (def.bare ? '#/welcome' : '#/') + '">' + LOGO + '<span>Bidly</span></a>' + tag + '<div class="tools">' + tools + '</div></header>';
+  /* Account, notifications, plans and billing, and help sit in this menu, outside the five main destinations. */
+  function menu() {
+    var email = BS.get('email', ''), inn = BS.auth && BS.auth.signedIn();
+    var item = function (href, icon, label) { return '<a href="#' + href + '">' + I(icon) + '<span>' + label + '</span></a>'; };
+    return '<details class="hmenu"><summary class="icon-btn" aria-label="Account and help menu">' + I('menu') + '</summary><div class="hmenu-panel" role="menu">' +
+      '<div class="who">' + (inn ? 'Signed in as ' + esc(email) : email ? 'Alerts go to ' + esc(email) : 'Not signed in') + '</div>' +
+      item('/account', 'usercircle', 'Account &amp; preferences') + item('/account?n=1', 'bell', 'Notifications') + item('/pricing', 'coins', 'Plans &amp; billing') + item('/help', 'info', 'Help') +
+      '<hr>' + item('/more', 'more', 'All tools') + item('/sources', 'doc', 'Where the data comes from') + item('/design', 'layers', 'Design system') +
+      (inn ? '' : '<hr>' + item('/join', 'user', 'Sign in or join free')) + '</div></details>';
   }
-  var TABS = [['home', '/', 'Home', 'home'], ['tenders', '/tenders', 'Tenders', 'tenders'], ['awards', '/awards', 'Awards', 'trophy'], ['costs', '/costs', 'Costs', 'coins'], ['more', '/more', 'More', 'more']];
-  /* How the active tab is drawn differs by screen, as drawn: a yellow pill, yellow only, a bar under or over it, or none. */
-  function bottom(active, style) {
-    return '<nav class="bottom nav-' + (style || 'pill') + '" aria-label="Main">' + TABS.map(function (t) {
+  function header(def) {
+    var tools;
+    if (def.login) tools = '<a class="btn-login" href="#/join">Log in</a>' + menu();
+    else if (def.bare) tools = '';
+    else { var dot = BS.ex ? true : freshMatches(); tools = TOOL.search() + TOOL.bell(dot) + menu(); }
+    return '<header class="top' + (def.band ? ' band' : '') + (def.big ? ' big' : '') + '"><a class="brand" href="' + (def.bare ? '#/welcome' : '#/') + '">' + LOGO + '<span>Bidly</span></a><div class="tools">' + tools + '</div></header>';
+  }
+  /* The five destinations. Older screens name their section the old way; this maps them. */
+  var TABS = [['home', '/', 'Home', 'home'], ['find', '/find', 'Find work', 'search'], ['bids', '/bids', 'My bids', 'clipboard'], ['intel', '/intel', 'Intelligence', 'barchart'], ['costs', '/costs', 'Costs', 'coins']];
+  var OLD_TAB = { tenders: 'find', awards: 'intel', saved: 'bids', alerts: 'bids', more: '' };
+  function bottom(active) {
+    active = OLD_TAB[active] != null ? OLD_TAB[active] : active;
+    return '<nav class="nav5" aria-label="Main">' + TABS.map(function (t) {
       return '<a href="#' + t[1] + '"' + (t[0] === active ? ' aria-current="page"' : '') + '><span class="in">' + I(t[3]) + '<span>' + t[2] + '</span></span></a>';
     }).join('') + '</nav>';
   }
+  BS.isWide = function () { return window.matchMedia ? window.matchMedia('(min-width: 1024px)').matches : window.innerWidth >= 1024; };
   BS.topTabs = function (items, current, cls) {
     return '<nav class="tabs' + (cls ? ' ' + cls : '') + '" aria-label="Section">' + items.map(function (t) {
       return (t[2] ? '<i class="sep"></i>' : '') + '<a href="#' + t[0] + '"' + (t[0] === current ? ' aria-current="page"' : '') + '>' + esc(t[1]) + '</a>';
@@ -246,24 +320,70 @@
     }
     if (!hit) { BS.go('/'); return; }
     var def = hit.def, token = current = {};
+    // An old address: go to its new home, keeping what was asked, without leaving the old one in the history.
+    if (def.redirect) { var qs = (location.hash.split('?')[1] || ''); location.replace('#' + def.redirect + (qs ? (def.redirect.indexOf('?') >= 0 ? '&' : '?') + qs : '')); return; }
     var ctx = { params: params, query: loc.query, path: loc.path, redraw: render };
-    var slow = setTimeout(function () { busy(true); }, 180), back = wentBack; wentBack = false;
-    BS.need(['meta', 'tenders'].concat(def.needs || [])).then(function () {
+    var split = def.split && BS.isWide() ? def.split : null;
+    var slow = setTimeout(function () { busy(true); }, 180), back = wentBack, keep = BS.keepScrollOnce; wentBack = false; BS.keepScrollOnce = false;
+    BS.need(['meta', 'tenders'].concat(def.needs || [], split && split.needs || [])).then(function () {
       clearTimeout(slow); busy(false);
       if (token !== current) return;
       var body = def.view(ctx);
       if (body == null) return;                                  // the view sent the visitor elsewhere
-      var d = typeof def.frame === 'function' ? Object.assign({}, def, def.frame(ctx)) : def;
+      var d = typeof def.frame === 'function' ? Object.assign({}, def, def.frame(ctx)) : def, pane = null;
+      if (split) pane = paneFor(split, ctx, body);
       document.title = (def.title ? (typeof def.title === 'function' ? def.title(ctx) : def.title) + ' · ' : '') + 'Bidly';
-      document.body.className = 'r-' + (def.cls || 'page') + (BS.ex ? ' ex' : '');
+      document.body.className = 'r-' + (def.cls || 'page') + (BS.ex ? ' ex' : '') + (d.bare ? '' : ' has-nav') + (split ? ' split-on wide' : d.wide ? ' wide' : '');
+      if (pane) body = '<div class="split"><section class="pane-list">' + body + '</section><section class="pane-detail r-' + (pane.def.cls || 'page') + '" aria-label="Details">' + pane.body + '</section></div>';
       app.innerHTML = header(d) + (d.tabs ? d.tabs(ctx) : '') + '<main' + (d.bare ? ' class="bare"' : '') + ' id="main">' + body + '</main>' + (d.bare ? '' : bottom(d.tab, d.nav));
-      if (def.mount) def.mount(app.querySelector('main'), ctx);
+      var main = app.querySelector('main');
+      if (def.mount) def.mount(pane ? main.querySelector('.pane-list') : main, ctx);
+      if (pane) {
+        var pd = main.querySelector('.pane-detail');
+        if (pane.def.mount && pane.ctx) pane.def.mount(pd, pane.ctx);
+        if (pane.path) main.querySelectorAll('.pane-list a[href="#' + pane.path + '"]').forEach(function (a) { var c = a.closest('article, .trow, .inforow, li') || a; c.classList.add('is-sel'); });
+      }
       // Going back returns to where the visitor was in the list; a new page starts at the top.
-      if (back && scrolls[location.hash] != null) window.scrollTo(0, scrolls[location.hash]); else if (!ctx.keepScroll) window.scrollTo(0, 0);
+      if (back && scrolls[location.hash] != null) window.scrollTo(0, scrolls[location.hash]); else if (!ctx.keepScroll && !keep) window.scrollTo(0, 0);
     }).catch(function (e) {
       clearTimeout(slow); busy(false);
-      app.innerHTML = header({ tools: ['menu'] }) + '<main><div class="empty"><b>This page could not load.</b><br>' + esc(e.message) + '<br><br><button class="btn y" onclick="location.reload()">Try again</button></div></main>' + bottom('');
+      app.innerHTML = header({}) + '<main><div class="empty"><b>This page could not load.</b><br>' + esc(e.message) + '<br><br><button class="btn y" onclick="location.reload()">Try again</button></div></main>' + bottom('');
     });
+  }
+  /* The right-hand pane on a desktop: the item named in ?sel=, or the list's first item, drawn by its own page. */
+  function findRoute(path) {
+    for (var i = 0; i < BS.routes.length; i++) { var m = BS.routes[i].re.exec(path); if (m && !BS.routes[i].def.redirect) { var params = {}; BS.routes[i].keys.forEach(function (k, j) { params[k] = decodeURIComponent(m[j + 1]); }); return { def: BS.routes[i].def, params: params }; } }
+    return null;
+  }
+  function firstIn(html, allow) {
+    var re = /href="#(\/[^"?]+)"/g, m;
+    while ((m = re.exec(html))) if (allow.some(function (a) { return a.test(m[1]); })) return m[1];
+    return '';
+  }
+  function paneFor(split, ctx, html) {
+    var path = ctx.query.sel || (split.first ? split.first(ctx) : firstIn(html, split.allow));
+    var empty = '<div class="empty"><b>' + esc(split.empty || 'Choose an item on the left to see it here.') + '</b></div>';
+    if (!path) return { def: {}, body: empty };
+    var r = findRoute(path);
+    if (!r || !split.allow.some(function (re) { return re.test(path); })) return { def: {}, body: empty };
+    var pctx = { params: r.params, query: {}, path: path, redraw: render, pane: true };
+    var b = r.def.view(pctx);
+    return { def: r.def, ctx: pctx, path: path, body: (b == null ? empty : '<a class="pane-open link small" href="#' + path + '">' + I('ext', 'ico-s') + 'Open as a full page</a>' + b) };
+  }
+  BS.keepScrollOnce = false;
+  /* On a desktop, a tap on an item in the left list opens it in the right pane instead of a new page. */
+  function splitClick(e) {
+    if (!document.body.classList.contains('split-on')) return;
+    var list = e.target.closest('.pane-list'); if (!list) return;
+    if (e.target.closest('button, input, select, label, [data-save]')) return;
+    var a = e.target.closest('a[href^="#/"]'), path = a ? a.getAttribute('href').slice(1) : null;
+    if (!a) { var g = e.target.closest('[data-go]'); if (g) path = g.getAttribute('data-go'); }
+    if (!path) return;
+    var loc = parse(), r = BS.routes.filter(function (x) { return x.re.test(loc.path); })[0], split = r && r.def.split;
+    if (!split || !split.allow.some(function (re) { return re.test(path.split('?')[0]); })) return;
+    e.preventDefault(); e.stopPropagation();
+    var q = Object.assign({}, loc.query, { sel: path.split('?')[0] }), qs = Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
+    BS.keepScrollOnce = true; BS.go(loc.path + '?' + qs);
   }
   BS.redraw = function (keepScroll) { var y = window.scrollY; render(); if (keepScroll) setTimeout(function () { window.scrollTo(0, y); }, 0); };
 
@@ -274,7 +394,7 @@
       e.preventDefault();
       if (BS.ex) { BS.toast('Example data: open the real tenders to save one'); return; }
       var on = BS.toggleSaved(el.getAttribute('data-save'));
-      BS.toast(on ? 'Saved to your tenders' : 'Removed from saved');
+      BS.toast(on ? 'Tracking it in My bids' : 'No longer tracked');
       BS.redraw(true);
       return;
     }
@@ -286,7 +406,13 @@
 
   BS.start = function () {
     app = document.getElementById('app');
+    document.addEventListener('click', splitClick, true);
     document.addEventListener('click', shared);
+    // A tap outside the header menu closes it.
+    document.addEventListener('click', function (e) { document.querySelectorAll('details.hmenu[open]').forEach(function (d) { if (!d.contains(e.target) || e.target.closest('.hmenu-panel a')) d.removeAttribute('open'); }); });
+    // Crossing the desktop width redraws, so the split panes appear or go.
+    var wasWide = BS.isWide();
+    window.addEventListener('resize', function () { var w = BS.isWide(); if (w !== wasWide) { wasWide = w; BS.redraw(true); } });
     window.addEventListener('popstate', function () { wentBack = true; });
     window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
     window.addEventListener('hashchange', render);

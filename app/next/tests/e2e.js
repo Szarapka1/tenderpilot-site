@@ -13,7 +13,7 @@ export async function run() {
   try {
     wipe(); sessionStorage.removeItem('bs:ex'); localStorage.setItem('bs:seen', 'true');
     // every screen draws, fits the width, and has no dead in-app link, in the real view and in the pictured example view
-    const routes = ['/welcome', '/start', '/join', '/', '/more', '/tenders', '/tenders/map', '/tenders/filters', '/alerts', '/saved', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
+    const routes = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
       '/tender/example', '/tender/example/brief', '/tender/example/ask', '/award/example', '/company/example', '/buyer/example'];
     const t = BS.data.tenders.find(x => x.brief) || BS.data.tenders[0];
     await go('/awards', 1800); await go('/companies', 1500); await go('/buyers', 800);
@@ -30,15 +30,15 @@ export async function run() {
       }
       const v = mode === '1' ? ' (example view)' : '';
       ok(routes.length + ' screens draw' + v, !blank.length); if (blank.length) R.push('     ' + blank.join(', '));
-      ok('no screen is wider than the phone' + v, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
+      ok('no screen is wider than the window' + v, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
       ok('no dead link or button' + v, !dead.length); if (dead.length) R.push('     ' + dead.slice(0, 8).join(' | '));
     }
-    await go('/tenders?example=1'); ok('example view labels its examples', /Example data/.test($('main').innerText) && /3 example tenders/.test($('main').innerText));
-    await go('/tenders?example=0'); ok('real view shows real tenders, labelled', /Live data/.test($('main').innerText) && /open tender/.test($('main').innerText) && sessionStorage.getItem('bs:ex') == null);
+    await go('/find?example=1'); ok('example view labels its examples', /Example data/.test($('main').innerText) && /3 example tenders/.test($('main').innerText));
+    await go('/find?example=0'); ok('real view shows real tenders, labelled', /Live data/.test($('main').innerText) && /open tender/.test($('main').innerText) && sessionStorage.getItem('bs:ex') == null);
     // tenders
-    await go('/more'); await go('/tenders'); const n0 = cnt();
+    await go('/more'); await go('/find'); const n0 = cnt();
     ok('first page holds 20 at most', document.querySelectorAll('article.tcard').length === Math.min(20, n0));
-    if (n0 > 20) { $('.pager a').click(); await W(400); ok('next page shows page 2', /Page 2 of/.test($('.pager').innerText)); await go('/tenders'); }
+    if (n0 > 20) { $('.pager a').click(); await W(400); ok('next page shows page 2', /Page 2 of/.test($('.pager').innerText)); await go('/find'); }
     ch($('#f-area'), 'Scotland'); await W(300); const n1 = cnt(); ok('area filter narrows ' + n0 + '->' + n1, n1 < n0 && n1 > 0);
     ok('every listed tender is in Scotland or UK-wide', Array.from(document.querySelectorAll('article.tcard')).every(a => /Scotland|UK-wide/.test(a.innerText)));
     ch($('#f-brief'), true); await W(300); ok('has-brief box narrows', cnt() <= n1);
@@ -49,15 +49,25 @@ export async function run() {
     ok('each card links to its source notice', Array.from(document.querySelectorAll('article.tcard .srcl')).every(a => /^https:\/\//.test(a.getAttribute('href'))));
     document.querySelector('article.tcard .tc-line').click(); await W(400); ok('tapping a card opens the tender', /^#\/tender\//.test(location.hash) && /Source notice/.test($('main').innerText) && /Scope \(summary\)/.test($('main').innerText)); window.scrollTo(0, 0); history.back(); await W(500);
     $('[data-save]').click(); await W(300); ok('save marks the bookmark', $('[data-save]').getAttribute('aria-pressed') === 'true');
-    await go('/saved'); ok('saved lists 1', /All \(1\)/.test($('main').innerText)); ok('export button present', !!$('#csv'));
+    await go('/bids'); ok('My bids lists 1', /All \(1\)/.test($('main').innerText)); ok('export button present', !!$('#csv'));
     $('[data-short]').click(); await W(200); ok('shortlist toggles', /Shortlist: Yes/.test($('main').innerText));
     $('[data-arch]').click(); await W(200); ok('archive moves it', /All \(0\)/.test($('main').innerText) && /Archived \(1\)/.test($('main').innerText));
-    await go('/tenders/filters'); ch($('[data-add=trades]'), 'roofing'); await W(300); ch($('[data-add=regions]'), 'Scotland'); await W(300); ch($('#kind'), 'Education'); $('#min').value = '£50,000'; sub('#ff'); await W(500);
-    ok('filter page applies its filters', location.hash === '#/tenders' && /All filters \(1\)/.test($('main').innerText) && $('#f-trade').value === 'roofing' && $('#f-area').value === 'Scotland'); $('#clear') && $('#clear').click(); await W(300);
-    await go('/tenders/map?r=Scotland', 700); ok('map draws the UK with 12 region pins', document.querySelectorAll('.ukmap .land path').length === 12 && document.querySelectorAll('.ukmap .pin').length === 12); ok('map loads nothing from outside', !performance.getEntriesByType('resource').some(e => /openstreetmap|tile|fonts\.g/.test(e.name))); document.querySelector('.ukmap a[aria-label^="London"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await W(400); ok('tapping a pin selects the region', /Selected region: London/.test($('main').innerText)); await go('/tenders/map?r=Scotland', 400); ok('map lists the region', /Selected region: Scotland/.test($('main').innerText));
+    await go('/find/filters'); ch($('[data-add=trades]'), 'roofing'); await W(300); ch($('[data-add=regions]'), 'Scotland'); await W(300); ch($('#kind'), 'Education'); $('#min').value = '£50,000'; sub('#ff'); await W(500);
+    ok('filter page applies its filters', location.hash === '#/find' && /All filters \(1\)/.test($('main').innerText) && $('#f-trade').value === 'roofing' && $('#f-area').value === 'Scotland'); $('#clear') && $('#clear').click(); await W(300);
+    await go('/find/map?r=Scotland', 700); ok('map draws the UK with 12 region pins', document.querySelectorAll('.ukmap .land path').length === 12 && document.querySelectorAll('.ukmap .pin').length === 12); ok('map loads nothing from outside', !performance.getEntriesByType('resource').some(e => /openstreetmap|tile|fonts\.g/.test(e.name))); document.querySelector('.ukmap a[aria-label^="London"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await W(400); ok('tapping a pin selects the region', /Selected region: London/.test($('main').innerText)); await go('/find/map?r=Scotland', 400); ok('map lists the region', /Selected region: Scotland/.test($('main').innerText));
     // first-time set-up
-    wipe(); await go('/start'); document.querySelector('[data-t=roofing]').click(); document.querySelector('[data-t=scaffolding]').click(); ch($('#area'), 'London'); $('#go').click(); await W(1500);
-    ok('set-up saves trade and area and lands on the dashboard', location.hash === '#/' && BS.prefs().trades.join() === 'roofing,scaffolding' && $('#h-area').value === 'London' && !/Tell us your trade/.test($('main').innerText)); wipe(); localStorage.setItem('bs:seen', 'true');
+    wipe(); await go('/start'); ok('set-up is step 1 of 3 and skippable', /Step 1 of 3/.test($('main').innerText) && !!$('#skip'));
+    document.querySelector('[data-t=roofing]').click(); document.querySelector('[data-t=scaffolding]').click(); $('#next').click(); await W(500);
+    ok('step 2 asks where and how far', location.hash === '#/start?s=2' && !!$('#area') && document.querySelectorAll('input[name=reach]').length === 3 && /not an exact site/.test($('main').innerText));
+    ch($('#area'), 'London'); document.querySelector('input[name=reach][value=near]').click(); $('#next').click(); await W(500);
+    ok('step 3 asks the usual job size', location.hash === '#/start?s=3' && document.querySelectorAll('[data-size]').length === 5);
+    document.querySelector('[data-size="50000-250000"]').click(); $('#go').click(); await W(1500);
+    const sp = BS.prefs();
+    ok('set-up saves trades, area with neighbours and size, then lands on Home', location.hash === '#/' && sp.trades.join() === 'roofing,scaffolding' && sp.home === 'London' && sp.reach === 'near' && sp.areas.join() === 'London,East of England,South East' && sp.min === '50000' && sp.max === '250000' && JSON.parse(localStorage.getItem('bs:prefs')).home === 'London' && $('#h-area').value === 'London');
+    ok('Home is personalised from the saved profile', /Work that fits you/.test($('main').innerText) && /Roofing, Scaffolding/.test($('.profline').innerText) && /You entered/.test($('.profline').innerText) && /Best fits for you/.test($('main').innerText));
+    ok('Home only lists open tenders that match the profile', Array.from(document.querySelectorAll('.dgrid a.trow[href^="#/tender/"]')).every(a => { const t = BS.byId('tenders', decodeURIComponent(a.getAttribute('href').slice(9))); return t && BS.isOpen(t) && BS.matches(t, sp); }));
+    wipe(); await go('/start?s=2'); $('#skip').click(); await W(800); ok('skip leaves the profile empty and still lands on Home', location.hash === '#/' && !BS.hasProfile() && /Personalise Bidly in 3 steps/.test($('main').innerText));
+    wipe(); localStorage.setItem('bs:seen', 'true');
     // alerts and dashboard
     await go('/alerts'); ch($('#add-trade'), 'roofing'); await W(300); ch($('#area'), 'Scotland'); await W(300); ch($('#min'), '250000'); await W(200); ch($('#max'), '50000'); await W(300);
     const p = JSON.parse(localStorage.getItem('bs:prefs')); ok('alert choices saved, sizes put in order', p.trades[0] === 'roofing' && p.areas[0] === 'Scotland' && p.min === '50000' && p.max === '250000');
@@ -77,6 +87,55 @@ export async function run() {
     const sel = $('#p1'); sel.value = sel.options[2].value; sel.dispatchEvent(new Event('change', { bubbles: true })); await W(500); ok('comparison table drawn', !!$('table.grid') && /Project B/.test($('main').innerText));
     await go('/buyers', 700); ok('buyers start on Councils, as drawn', $('[data-kind=Councils]').getAttribute('aria-pressed') === 'true'); $('[data-kind=NHS]').click(); await W(400); ok('NHS chip filters', /NHS/.test($('article').innerText)); location.hash = $('article a.btn').getAttribute('href'); await W(900); $('#follow').click(); await W(400); ok('follow buyer', $('#follow').innerText.includes('Following'));
     await go('/companies', 700); $('#q').value = 'roof'; sub('#cs'); await W(500); const fs = BS.data.suppliers.find(x => x.name === $('article h3').innerText.trim()); ok('company search by name or trade', !!fs && (/roof/i.test(fs.name) || fs.trades.some(x => x[0] === 'roofing')));
+    // navigation: five destinations; account, notifications, billing and help in the header menu
+    await go('/find', 500);
+    ok('five main destinations in order', Array.from(document.querySelectorAll('nav.nav5 a')).map(a => a.innerText.trim()).join('|') === 'Home|Find work|My bids|Intelligence|Costs');
+    ok('header menu holds account, notifications, plans and billing, help', ['Account', 'Notifications', 'Plans & billing', 'Help'].every(x => Array.from(document.querySelectorAll('.hmenu-panel a')).some(a => a.textContent.includes(x))) && !Array.from(document.querySelectorAll('nav.nav5 a')).some(a => /Account|Help|Billing/.test(a.innerText)));
+    const act = p => { const a = document.querySelector('nav.nav5 a[aria-current]'); return a ? a.innerText.trim() : ''; };
+    const tabs = [['/', 'Home'], ['/find/map', 'Find work'], ['/bids', 'My bids'], ['/alerts', 'My bids'], ['/intel', 'Intelligence'], ['/awards', 'Intelligence'], ['/companies', 'Intelligence'], ['/buyers', 'Intelligence'], ['/costs/labour', 'Costs']];
+    let wrongTab = []; for (const [p, want] of tabs) { await go(p, 400); if (act() !== want) wrongTab.push(p + '=' + act()); }
+    ok('each screen lights its destination', !wrongTab.length); if (wrongTab.length) R.push('     ' + wrongTab.join(', '));
+    // old addresses keep working
+    await go('/tenders', 400); ok('old /tenders goes to Find work', location.hash === '#/find' && /Find work/.test($('main h1').innerText));
+    await go('/saved', 400); ok('old /saved goes to My bids', location.hash === '#/bids');
+    await go('/tenders/map?r=Wales', 500); ok('old map address keeps its query', location.hash === '#/find/map?r=Wales' && /Selected region: Wales/.test($('main').innerText));
+    // splash
+    await go('/welcome', 400); const wt = $('main').innerText.replace(/\s+/g, ' ');
+    ok('splash headline, sub and two buttons as specified', /Win the work, not the paperwork\./.test(wt) && wt.includes('Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.') && $('.hb1').innerText.trim().startsWith('Find work') && $('.hb1').getAttribute('href') === '#/find' && $('.hb2').innerText.trim() === 'Get free tender alerts' && $('.hb2').getAttribute('href') === '#/join');
+    // tender details: requirements are text, eligibility has three honest states, Bidly does not submit
+    ok('a brief\u2019s named lists become text', BS.prepareLines({ insurance: ['Public liability £5m'], accreditations: [], documents: ['Register on the portal', { name: 'Form A' }] }).join('|') === 'Insurance: Public liability £5m|Register on the portal|Name: Form A');
+    let objBug = []; for (const x of BS.data.tenders.filter(x => x.brief)) { await go('/tender/' + BS.id(x.id), 250); if (/\[object Object\]/.test(document.body.innerText)) objBug.push(x.id); }
+    ok('no tender shows [object Object] (' + BS.data.tenders.filter(x => x.brief).length + ' with briefs checked)', !objBug.length); if (objBug.length) R.push('     ' + objBug.slice(0, 3).join(', '));
+    const tb = BS.data.tenders.find(x => x.brief && x.brief.prepare); if (tb) { await go('/tender/' + BS.id(tb.id), 300); ok('brief requirements are labelled as Bidly\u2019s reading', /From Bidly.s brief/.test($('main').innerText) && /Inferred/.test($('main').innerText)); }
+    const tv = BS.data.tenders.find(x => BS.isOpen(x) && x.value && x.trades.length && x.regions.some(r => r !== 'UK-wide') && x.deadline);
+    wipe(); localStorage.setItem('bs:seen', 'true'); await go('/tender/' + BS.id(tv.id) + '?x=0', 400);
+    ok('with no profile, eligibility is Needs checking', $('#elig .elig-head').innerText.includes('Needs checking') && /Set up in 3 steps/.test($('#elig').innerText));
+    ok('Bidly says it does not submit to portals and links the official notice', /Bidly does not submit bids to procurement portals/.test($('.portal-note').innerText) && $('.portal-note a').getAttribute('href') === tv.url);
+    const reg = tv.regions.find(r => r !== 'UK-wide');
+    BS.savePrefs(Object.assign(BS.prefs(), { trades: [tv.trades[0]], areas: [reg], home: reg, reach: 'region', min: String(Math.floor(tv.value / 2)), max: String(Math.ceil(tv.value * 2)) })); await go('/tender/' + BS.id(tv.id) + '?x=1', 400);
+    ok('a full match is Confirmed against the information available', $('#elig .elig-head').innerText.includes('Confirmed against the information available') && document.querySelectorAll('#elig .elig-row').length === 4);
+    ok('each eligibility line says where it came from', Array.from(document.querySelectorAll('#elig .elig-row')).every(r => r.querySelector('.prov')));
+    const other = BS.data.meta.regions.find(r => !BS.inRegion({ regions: tv.regions.filter(x => x !== 'UK-wide') }, r) && r !== 'England');
+    BS.savePrefs(Object.assign(BS.prefs(), { areas: [other], home: other })); await go('/tender/' + BS.id(tv.id) + '?x=2', 400);
+    ok('another region gives Does not appear to meet', $('#elig .elig-head').innerText.includes('Does not appear to meet'));
+    const nv = BS.data.tenders.find(x => BS.isOpen(x) && !x.value);
+    if (nv) { BS.savePrefs(Object.assign(BS.prefs(), { areas: [], home: '', reach: 'uk' })); ok('no published value means Needs checking, not a guess', BS.eligibility(nv).rows.find(r => r.k === 'Job size').s === 'check'); }
+    ok('only the three states exist', ['ok', 'check', 'no'].every(k => BS.ELIG[k]) && Object.keys(BS.ELIG).length === 3);
+    // my bids: status set by the visitor
+    wipe(); localStorage.setItem('bs:seen', 'true'); BS.toggleSaved(tv.id); await go('/bids', 400);
+    const st = $('[data-status]'); st.value = 'preparing'; st.dispatchEvent(new Event('change', { bubbles: true })); await W(400);
+    ok('a bid status is set by the visitor and kept', BS.saved()[tv.id].status === 'preparing' && /Preparing a bid/.test($('.stsum').innerText) && /You entered/.test($('main').innerText));
+    ok('My bids holds the alerts summary', /Tender alerts/.test($('.alsum').innerText) && !!document.querySelector('.alsum a[href="#/alerts"]'));
+    await go('/', 800); ok('Home counts tracked bids by your status', /Preparing a bid/.test($('main').innerText));
+    // intelligence
+    await go('/intel', 900); const n = +$('.istats .stat b').innerText.replace(/,/g, '');
+    ok('Intelligence counts every award notice (' + n + ')', n === BS.data.awards.length && /Who wins this work/.test($('main').innerText) && /Who buys it/.test($('main').innerText));
+    BS.savePrefs(Object.assign(BS.prefs(), { trades: ['roofing'], areas: ['Scotland'] })); await go('/intel?x=1', 600);
+    const sc = BS.data.awards.filter(a => a.trades.includes('roofing') && BS.inRegion(a, 'Scotland')).length;
+    ok('Intelligence narrows to your trades and area (' + sc + ')', +$('.istats .stat b').innerText.replace(/,/g, '') === sc);
+    await go('/intel?example=1', 400); ok('Intelligence example view is labelled', /Example data/.test($('main').innerText)); await go('/bids?example=1', 400); ok('My bids example view is labelled', /Example data/.test($('main').innerText)); await go('/intel?example=0', 300);
+    await go('/design', 300); ok('design page lists the components', ['Colour', 'Type scale', 'Spacing', 'Buttons', 'Chips', 'Badges', 'Cards', 'Inputs', 'Toast', 'Nav item', 'Split pane'].every(x => $('main').innerText.includes(x)));
+    wipe(); localStorage.setItem('bs:seen', 'true');
     // account
     await go('/join'); ok('sign-up offers Continue with Google', /Continue with Google/.test($('#google').innerText) && typeof BS.auth.google === 'function');
     $('#em').value = 'nope'; sub('#join'); await W(200); ok('join rejects a bad email', /valid email/.test($('#err').innerText));
@@ -91,5 +150,35 @@ export async function run() {
     ok('no page error was thrown', !errors.length); if (errors.length) R.push('     ' + errors.slice(0, 3).join(' | '));
   } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
   window.removeEventListener('error', onerr); wipe(); sessionStorage.removeItem('bs:ex');
+  return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
+}
+
+/* Tablet and desktop checks. Run at 820 and 1366 wide:  await (await import('./tests/e2e.js')).runWide() */
+export async function runWide() {
+  const W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), R = [];
+  const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
+  const go = async (p, ms) => { location.hash = '#' + p; await W(ms || 600); };
+  const w = window.innerWidth, desk = w >= 1024, tag = ' (' + w + 'px)';
+  try {
+    sessionStorage.removeItem('bs:ex'); localStorage.setItem('bs:seen', 'true');
+    await go('/find', 900);
+    const nav = $('nav.nav5').getBoundingClientRect();
+    ok('the five destinations are a left rail' + tag, nav.left === 0 && nav.height > 400 && nav.width < 260 && $('#app').getBoundingClientRect().left === 0 && $('main').getBoundingClientRect().left >= nav.width);
+    let wide = []; for (const p of ['/', '/find', '/bids', '/intel', '/awards', '/companies', '/buyers', '/costs', '/design', '/welcome', '/start']) { await go(p, 500); if (document.documentElement.scrollWidth > window.innerWidth + 1) wide.push(p); }
+    ok('no screen is wider than the window' + tag, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
+    if (desk) {
+      await go('/find', 900);
+      ok('Find work is a split pane: list left, tender right', !!$('.split .pane-list article.tcard') && /Tender details|Can you bid/.test($('.pane-detail').innerText) && $('.pane-detail').getBoundingClientRect().left > $('.pane-list').getBoundingClientRect().right);
+      const second = document.querySelectorAll('.pane-list article.tcard h3 a')[1]; const href = second.getAttribute('href');
+      second.click(); await W(700);
+      ok('a tap in the list opens the tender at right and stays on Find work', location.hash.startsWith('#/find?') && location.hash.includes('sel=') && $('.pane-detail').innerText.includes(BS.byId('tenders', decodeURIComponent(href.slice(9))).title) && !!$('.pane-list .is-sel'));
+      await go('/awards', 1500); ok('Intelligence awards are a split pane', !!$('.split .pane-detail .adet'));
+      await go('/intel', 1500); ok('Intelligence hub shows the chosen item at right', !!$('.split .pane-detail') && $('.pane-detail').innerText.length > 50);
+      await go('/', 1200); const cols = $('.dgrid') && getComputedStyle($('.dgrid')).gridTemplateColumns.split(' ').length; ok('Home uses two columns', cols === 2);
+      await go('/bids', 500); ok('My bids uses two columns', getComputedStyle($('.bids-grid')).gridTemplateColumns.split(' ').length === 2);
+    } else {
+      await go('/find', 800); ok('no split pane below 1024px' + tag, !$('.split'));
+    }
+  } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
   return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
 }
