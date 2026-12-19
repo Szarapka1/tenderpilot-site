@@ -1,0 +1,23 @@
+name: patch-live9
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          test -f bidly-live9.tgz.b64.txt
+          base64 -d bidly-live9.tgz.b64.txt | tar xz
+          test -f app/js/used.js
+          grep -q "config.json?v=6" app/js/core.js
+          grep -q "used.js?v=9" app/index.html
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git rm -q bidly-live9.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: Search EarlyBurd for used equipment banner on Home (bottom) and Costs, on the main site"
+          git push
