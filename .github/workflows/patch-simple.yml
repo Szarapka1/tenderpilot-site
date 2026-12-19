@@ -1,0 +1,30 @@
+name: patch-simple
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -e
+          test -f bidly-simple1.tgz.b64.txt
+          test -f bidly-simple2.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git tag -f rollback-before-simple-2026-12-19
+          git push -f origin rollback-before-simple-2026-12-19
+          base64 -d bidly-simple1.tgz.b64.txt | tar xz
+          base64 -d bidly-simple2.tgz.b64.txt | tar xz
+          test -f app/simple/index.html
+          test -f app/simple/js/ai-client.js
+          grep -q "used.js?v=12" app/index.html
+          grep -q "config.json?v=6" app/js/core.js
+          git rm -q bidly-simple1.tgz.b64.txt bidly-simple2.tgz.b64.txt
+          git add app
+          git commit -m "Bidly Simple: Nudge-first simple app at /simple/, mint-teal accent, sign-up gating, AI client (off)"
+          git push
