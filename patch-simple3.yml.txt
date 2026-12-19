@@ -1,0 +1,28 @@
+name: patch-simple3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -e
+          test -f bidly-simple3.tgz.b64.txt
+          test -f bidly-root4.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git tag -f rollback-before-root-2026-12-19
+          git push -f origin rollback-before-root-2026-12-19
+          base64 -d bidly-simple3.tgz.b64.txt | tar xz
+          base64 -d bidly-root4.tgz.b64.txt | tar xz
+          test -f app/simple/index.html
+          grep -q "front door" app/index.html
+          git rm -q bidly-simple3.tgz.b64.txt bidly-root4.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: simple app is the front door at bidly.guru; fixes for overlap and duplicate tenders"
+          git push
