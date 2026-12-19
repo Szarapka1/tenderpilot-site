@@ -1,0 +1,30 @@
+name: switch-live6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -e
+          test -f bidly-live6.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          # 1. the way back: a tag and a branch holding the old live app exactly as it is now
+          git tag -f bidly-old-live-2026-12-19 HEAD
+          git push -f origin bidly-old-live-2026-12-19
+          git push -f origin HEAD:refs/heads/backup/old-live-app-2026-12-19
+          # 2. swap the app folder (keep the generated data files, which are not in git)
+          base64 -d bidly-live6.tgz.b64.txt | tar xz -C /tmp
+          git rm -rq app/css app/js app/tests app/index.html app/config.json app/next
+          cp -r /tmp/app/. app/
+          test -f app/index.html && test -f app/css/system.css && test -f app/next/index.html
+          git rm -q bidly-live6.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: the new app replaces the old one at bidly.guru (old one kept at tag bidly-old-live-2026-12-19); /next/ now redirects to /; header menu fixed"
+          git push
