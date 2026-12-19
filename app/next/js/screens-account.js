@@ -1,0 +1,117 @@
+/* Screens: more, pricing, account and preferences, help, privacy, terms, contact, sources. */
+(function () {
+  'use strict';
+  var BS = window.BS, esc = BS.esc, EX = window.EX;
+  function row(href, icon, title, sub, cls) { return '<a href="#' + href + '">' + I(icon, 'ico' + (cls ? ' ' + cls : '')) + '<span class="grow"><b>' + title + '</b><span class="sub">' + sub + '</span></span>' + I('chev', 'chev') + '</a>'; }
+  function summary() { var p = BS.prefs(); return esc((p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' | ' + (p.areas[0] ? p.areas[0] + ' (UK)' : 'All of the UK')); }
+  function logout() {
+    if (BS.ex) { BS.toast('Example data: you are not signed in'); return; }
+    var done = function () { ['email', 'signup'].forEach(function (k) { try { localStorage.removeItem('bs:' + k); } catch (e) { /* nothing kept */ } }); BS.toast('Signed out on this device'); BS.go('/welcome'); };
+    (BS.auth ? BS.auth.signOut() : Promise.resolve()).then(done, done);
+  }
+  function signedIn() { return !!(BS.auth && BS.auth.signedIn()); }
+
+  BS.route('/more', {
+    title: 'More', tab: 'more', nav: 'plain', tools: [], cls: 'more',
+    view: function () {
+      var ex = BS.ex, email = BS.get('email', ''), e = function (s) { return ex ? s + ' (examples)' : s; };
+      return '<h1>More</h1><p class="lede">Tools, data and account settings for your work on Bidly.</p>' +
+        '<a class="card prow" href="#/account">' + I('usercircle', 'ico avatar') + '<span class="grow"><b>' + (ex || !email ? 'Trade member' : esc(email)) + '</b><span class="sub">' + (ex ? 'Scaffolding &amp; access | South East (UK)' : summary()) + '</span></span>' + I('chev', 'chev') + '</a>' +
+        '<div class="list mgroup">' + row('/alerts', 'bell', 'Tender alerts', 'Manage your tender notifications', 'y') + row('/saved', 'bookmark', 'Saved tenders', 'View and organise your saved opportunities', 'y') +
+        row('/saved', 'clipboard', 'Bid briefs', 'Plan, note and track your bids', 'y') + row('/awards', 'trophy', 'Award history', e('Review past awards'), 'y') + '</div>' +
+        '<div class="list mgroup">' + row('/companies', 'building', 'Companies', e('Search and manage companies'), 'y') + row('/buyers', 'people', 'Buyers', 'View buyer profiles and typical requirements', 'y') + '</div>' +
+        '<div class="list mgroup">' + row('/costs', 'bricks', 'Materials costs', ex ? 'Check indicative materials prices (examples)' : 'Check indicative materials price trends', 'y') + row('/costs/labour', 'hat', 'Labour rates', e('See indicative labour rates'), 'y') + row('/costs/estimate', 'calc', 'Pricing', 'Build and save pricing calculations', 'y') + '</div>' +
+        '<div class="list mgroup">' + row('/account', 'gear', 'Account &amp; preferences', 'Your details, trade, region and alert settings', 'y') + '</div>' +
+        '<button type="button" class="btn block thin logoutb" id="out">' + I('logout') + '<span class="grow">Log out</span></button>';
+    },
+    mount: function (el) { el.querySelector('#out').addEventListener('click', logout); }
+  });
+
+  BS.route('/pricing', {
+    title: 'Pricing', tab: '', nav: 'none', tools: [], tagline: true, cls: 'pricing',
+    tabs: function () { return BS.topTabs([['/', 'Home'], ['/tenders', 'Tenders'], ['/awards', 'Awards'], ['/costs', 'Costs'], ['/pricing', 'Pricing']], '/pricing', 'even'); },
+    view: function () {
+      var asked = !BS.ex && BS.get('pro', false);
+      var li = function (on, a, b) { return '<li class="' + on + '">' + (on === 'soon' ? '<span class="clk">' + I('clock') + '</span>' : I('check')) + '<span><b>' + a + '</b>' + (b ? '<span class="sub">' + b + '</span>' : '') + '</span></li>'; };
+      return BS.head('Pricing', '<span class="tag">Example data</span>') + '<p class="lede body">Choose the plan that fits your tendering needs. Access scaffolding tenders, award insights, and cost intelligence for the UK trade industry.</p>' +
+        '<div class="plans"><section class="card plan"><h2>Free</h2><button type="button" class="ppill" data-example="Free: £0. Nothing is charged.">See plan pricing</button><ul>' +
+        li('ck-y', 'Weekly matching alerts (email)') + li('ck-y', 'Tender previews (key details)') + li('ck-w', 'Browse example data and insights') + li('ck-w', 'Upgrade anytime to unlock full access') + '</ul>' +
+        '<a class="btn y block" href="#/join">Get free alerts</a></section>' +
+        '<section class="card plan pro"><span class="rec">Recommended</span><h2>Pro</h2><button type="button" class="ppill" data-example="Pro: the price is not set yet. Pro is not on sale and nothing is charged.">See plan pricing</button><ul>' +
+        li('ck-y', 'Full tender details', '(with documents where available)') + li('ck-y', 'Award history', '(past contract outcomes)') + li('ck-y', 'Bid briefs', '(key requirements, dates and considerations)') +
+        li('ck-y', 'Cost intelligence', '(scaffolding cost insights and benchmarks)') + li('soon', 'Tender questions — planned', '(ask and track questions when available)') + '</ul>' +
+        '<button class="btn y block" id="pro">' + (asked ? 'On the Pro list' : 'Choose Pro') + '</button></section></div>' +
+        '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>' + (BS.ex ? '' : 'Pro is not on sale yet and nothing is charged: choosing it puts you on the list to hear first. ') + 'Access and features are provided on a best-efforts basis. We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +
+        BS.infoRow('#/sources', 'Source notice', '', { icon: 'doc' });
+    },
+    mount: function (el) {
+      el.querySelector('#pro').addEventListener('click', function () {
+        if (BS.ex) { BS.toast('Example data: Pro is not on sale and nothing is charged'); return; }
+        BS.set('pro', true);
+        if (!BS.get('email', '')) { BS.toast('Add your email so we can tell you'); BS.go('/join'); return; }
+        BS.toast('You are on the Pro list. Nothing is charged.'); BS.redraw(true);
+      });
+    }
+  });
+
+  BS.route('/account', {
+    title: 'Account & preferences', tab: 'more', nav: 'pill', tools: [], tagline: true, cls: 'account',
+    view: function () {
+      var ex = BS.ex, X = EX.account, p = BS.prefs(), email = BS.get('email', ''), saved = Object.keys(BS.saved()).length, briefs = (BS.get('briefs', []) || []).length, n = ex ? { match: true, awards: false, product: true } : p.notify;
+      var sw = function (k, label) { return '<label class="row swr"><span class="grow">' + label + '</span>' + BS.toggle('', n[k], ' data-n="' + k + '"') + '</label>'; };
+      var r = function (href, icon, title, sub) { return '<a class="arow2" href="#' + href + '">' + I(icon) + '<span class="grow"><b>' + title + '</b><span class="sub">' + sub + '</span></span>' + I('chev', 'chev') + '</a>'; };
+      var out = BS.head('Account & preferences', BS.dataTag()) + '<p class="lede">Manage your account, alerts, subscription and app settings.</p><div class="acc">' +
+        r('/join', 'user', 'Email', ex ? X.email : signedIn() ? esc(email) + ' · signed in' : email ? esc(email) + ' · not signed in here' : 'Not added yet. Sign in to keep your tenders on every device.') +
+        r('/alerts', 'building', 'Company / Trades', ex ? esc(X.trades) : esc(p.trades.map(BS.tradeName).join(', ') || 'All trades')) +
+        r('/alerts', 'pin', 'Areas', ex ? X.areas : esc(p.areas.join(', ') || 'All of the UK')) +
+        '<div class="arow2 tall"><a class="row plain" href="#/alerts">' + I('bell') + '<span class="grow"><b>Notification settings</b><span class="sub">Choose what alerts you receive</span></span>' + I('chev', 'chev') + '</a>' +
+        '<div class="sws">' + sw('match', 'Matching tender alerts (' + (ex ? 'weekly' : p.frequency) + ')') + sw('awards', 'Award alerts') + sw('product', 'Product &amp; feature updates') + '</div></div>' +
+        r('/pricing', 'layers', 'Subscription', ex ? 'Pro • See plan pricing • Manage' : (BS.get('pro', false) ? 'Free (on the Pro list)' : 'Free') + ' • See plan pricing • Manage') +
+        r('/saved', 'bookmark', 'Saved data', ex ? 'Saved tenders, awards and briefs' : saved + ' saved tender' + (saved === 1 ? '' : 's') + ', ' + briefs + ' brief' + (briefs === 1 ? '' : 's')) +
+        r('/help', 'help', 'Help', 'FAQs and app support') + r('/privacy', 'shield', 'Privacy', 'How we use your data') +
+        '<button type="button" class="arow2" id="out">' + I('logout') + '<span class="grow"><b>Log out</b><span class="sub">Sign out of your Bidly account</span></span>' + I('chev', 'chev') + '</button></div>';
+      if (!ex) out += '<h2 class="sec" style="margin-top:18px">More options</h2><div class="list" style="margin-top:8px">' + row('/contact', 'mail', 'Contact', 'Get in touch with us') + row('/terms', 'doc', 'Terms', 'The terms for using Bidly') +
+        '<button type="button" id="exp">' + I('download') + '<span class="grow"><b>Download my data</b><span class="sub">Everything Bidly keeps on this device, as one file</span></span></button><button type="button" id="wipe">' + I('trash') + '<span class="grow"><b>Delete my ' + (signedIn() ? 'account' : 'data') + '</b><span class="sub">' + (signedIn() ? 'Remove your account and everything kept for it, here and on our servers' : 'Remove everything Bidly keeps on this device') + '</span></span></button></div>';
+      return out;
+    },
+    mount: function (el) {
+      el.querySelector('#out').addEventListener('click', logout);
+      if (BS.ex) { el.addEventListener('change', function () { BS.toast('Example data: nothing is saved'); }); return; }
+      el.addEventListener('change', function (e) { var k = e.target.getAttribute('data-n'); if (!k) return; var p = BS.prefs(); p.notify[k] = e.target.checked; BS.savePrefs(p); BS.toast('Saved'); });
+      var mine = function () { var o = {}; Object.keys(localStorage).forEach(function (k) { if (k.indexOf('bs:') === 0) o[k.slice(3)] = BS.get(k.slice(3), null); }); delete o.session; return o; };
+      el.querySelector('#exp').addEventListener('click', function () { BS.download('bidly-my-data.json', JSON.stringify(mine(), null, 2), 'application/json'); BS.toast('Downloaded'); });
+      var armed = false;
+      el.querySelector('#wipe').addEventListener('click', function (e) {
+        if (!armed) { armed = true; e.currentTarget.querySelector('.sub').textContent = 'Tap again to delete it all. This cannot be undone.'; return; }
+        var wipe = function () { Object.keys(mine()).forEach(function (k) { localStorage.removeItem('bs:' + k); }); BS.toast('Deleted'); BS.go('/welcome'); };
+        if (signedIn()) BS.auth.deleteAccount().then(wipe, function () { BS.toast('Could not delete the account just now. Nothing was removed.'); armed = false; }); else wipe();
+      });
+    }
+  });
+
+  function page(path, title, body, needs) { BS.route(path, { title: title, needs: needs || [], tab: 'more', nav: 'pill', tools: ['menu'], cls: 'textpage', view: function () { return BS.back('/account', 'Account') + '<h1>' + esc(title) + '</h1><div style="height:12px"></div>' + (typeof body === 'function' ? body() : body); } }); }
+  var qa = function (q, a) { return '<details class="card qa"><summary><b>' + q + '</b></summary><p>' + a + '</p></details>'; };
+  page('/help', 'Help', function () {
+    return qa('Where do the tenders come from?', 'From the two official UK notice services, Find a Tender and Contracts Finder. Every tender and award links to its source notice.') +
+      qa('Why does a value show as a dash?', 'The buyer did not publish it. We never fill in a figure the notice does not give.') +
+      qa('What is the guide price range?', 'The middle half of past award values for similar work. It shows only when there are at least 8 past awards to draw on. It is a guide, not a quote.') +
+      qa('Where are my saved tenders kept?', 'On this device, in this browser. When you sign in they are also kept in your account, so they follow you.') +
+      qa('How do I stop the emails?', 'Every alert email has a link to stop them at once.') +
+      '<p class="center" style="margin-top:14px"><a class="btn" href="mailto:' + esc(BS.config.contact || '') + '?subject=Bidly%20help">' + I('mail') + 'Email support</a></p>';
+  });
+  page('/privacy', 'Privacy', '<section class="card"><ul class="dots"><li>Until you sign in, your trades, areas, saved tenders, rates and estimates are kept on this device only.</li><li>When you sign in (with Google or an email link), they are also kept in your Bidly account so they follow you to other devices. Only you can read them.</li><li>Your email address is used to sign you in and to send the alerts you asked for. Signing in with Google shares only your name and email address with us.</li><li>You can download or delete everything from Account at any time. Deleting your account removes it from our servers.</li><li>There are no advertising trackers.</li><li>You can stop the emails from any alert, and ask us to delete your address.</li></ul></section>');
+  page('/contact', 'Contact', function () {
+    var c = esc(BS.config.contact || '');
+    return '<section class="card"><p style="margin-top:0">Questions, a wrong figure, or a tender we missed: tell us and a person will answer.</p><p><a class="btn y block" href="mailto:' + c + '?subject=Bidly">' + I('mail') + 'Email us</a></p><p class="small muted">To have your email address removed from our list, say so in the email and we will delete it.</p></section>';
+  });
+  page('/terms', 'Terms', '<section class="card"><ul class="dots"><li>Bidly shows public procurement notices and official statistics. Each links to its source, and the source is the authority.</li><li>Guide prices, comparisons and estimates are aids to your own judgment. They are not quotes or advice, and we do not guarantee a contract award or any business outcome.</li><li>Check the source notice and the tender pack before you bid. Deadlines and details can change after we read them.</li><li>Possible competitors are firms that won similar public work. It is not a statement that they will bid.</li><li>The free plan is free. Paid plans are not on sale yet and nothing is charged.</li><li>Public sector information is used under the Open Government Licence v3.0.</li></ul></section>');
+  page('/sources', 'Source notice', function () {
+    var m = BS.data.meta;
+    return '<section class="card"><p style="margin-top:0">Tenders and awards are taken from the official UK public notice services. Each one links back to its own notice.</p><div class="list flat">' +
+      m.sources.map(function (s) { return '<a href="' + esc(s[1]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b></span>' + I('ext', 'chev') + '</a>'; }).join('') +
+      '<a href="https://www.ons.gov.uk/" target="_blank" rel="noopener"><span class="grow"><b>Office for National Statistics</b><span class="sub">Construction output price indices, earnings by trade</span></span>' + I('ext', 'chev') + '</a>' +
+      (BS.data.materials ? '<a href="' + esc(BS.data.materials.url) + '" target="_blank" rel="noopener"><span class="grow"><b>Department for Business and Trade</b><span class="sub">' + esc(BS.data.materials.release) + '</span></span>' + I('ext', 'chev') + '</a>' : '') + '</div>' +
+      '<p class="small muted">' + esc(m.licence) + '</p><table class="kv2"><tr><th>Open and recent tenders</th><td>' + m.counts.tenders + '</td></tr><tr><th>Award notices</th><td>' + m.counts.awards.toLocaleString('en-GB') + '</td></tr><tr><th>Buyers</th><td>' + m.counts.buyers.toLocaleString('en-GB') + '</td></tr><tr><th>Suppliers</th><td>' + m.counts.suppliers.toLocaleString('en-GB') + '</td></tr><tr><th>Last updated</th><td>' + esc(BS.date(String(m.updated).slice(0, 10))) + '</td></tr></table>' +
+      '<p class="small muted">Pages opened with ?example=1 show the design\u2019s example content, labelled as examples. Guide prices are guides, not quotes. Check the source notice before you bid.</p></section>';
+  }, ['materials']);
+})();
