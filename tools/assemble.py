@@ -8,7 +8,7 @@ nothing usable, if the app or its data is missing, so a broken build is never pu
 """
 import argparse, json, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json", "robots.txt"]  # status.json is what the health check reads
+KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json"]  # status.json is what the health check reads
 NEEDED = ["index.html", "config.json", "css/core.css", "css/screens.css", "js/core.js", "js/account.js", "data/meta.json", "data/tenders.json",
           "data/awards.json", "data/buyers.json", "data/suppliers.json", "data/series.json", "data/materials.json", "data/labour.json", "data/regions.json"]
 
