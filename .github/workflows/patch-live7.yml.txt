@@ -1,0 +1,21 @@
+name: patch-live7
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          test -f bidly-patch7.tgz.b64.txt
+          base64 -d bidly-patch7.tgz.b64.txt | tar xz
+          grep -q "config.json?v=6" app/js/core.js
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git rm -q bidly-patch7.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: ask for config.json with a version so a phone's cached copy of the old file is not used (Google sign-in went to the old database)"
+          git push
