@@ -3,6 +3,8 @@
      buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that needs it.
    - Tenders are cleaned once on load: work abroad is marked (BS.markAbroad) and several notices of the same tender
      become one (BS.dedupe); an old notice id still opens the tender it was merged into (BS.aliases).
+   - Awards dated after today are left out on load (BS.futureAward). awards.json is about 3 MB, so only the screens
+     that show awards ask for it; Home and the splash ask only when their award tiles come on screen (BS.ui.whenSeen).
    - Example mode (?example=1, left with ?example=0) uses made-up tenders from examples.js and never loads the real
      tender list. Everything else (awards, buyers, costs) is always the published data. */
 (function (root) {
@@ -69,7 +71,12 @@
       if (name === 'meta' && BS.ex) get = get.catch(function () { return BS.example.meta; });
       loading[name] = get.then(function (d) {
         if (name === 'tenders') return useTenders(d);
-        if (name === 'awards') { d.forEach(BS.markAbroad); d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); }); }
+        if (name === 'awards') {
+          var all = d.length;
+          d = d.filter(function (a) { return !BS.futureAward(a); });   // dated after today: not awarded yet, left out everywhere
+          BS.data.awardsLeftOut = all - d.length;
+          d.forEach(BS.markAbroad); d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); });
+        }
         if (name === 'labour') BS.labourEdition(d);
         BS.data[name] = d;
         return d;

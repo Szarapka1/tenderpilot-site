@@ -11,7 +11,7 @@
   var BS = window.BS, esc = BS.esc, U = BS.ui;
   /* The one build version (index.html data-version); also on every file address there, so a new build is fetched fresh. */
   BS.VERSION = document.documentElement.getAttribute('data-version') || '';
-  var app, current, wentBack = false, scrolls = {}, keepOnce = false;
+  var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null;
   BS.routes = [];
 
   // ── routes ──
@@ -44,7 +44,7 @@
   function header(def) {
     var tools = def.splash ? '<div class="tools">' + (U.signedIn() ? '<a class="toplink" href="#/" id="topover">My overview</a>' : '<a class="toplink" href="#/signin" id="topsignin">Sign in</a>') + '</div>'
       : def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Account and more">' + I('user') + '</a></div>';
-    return '<header class="top"><a class="brand" href="#/welcome" aria-label="Bidly: about Bidly (welcome page)">' + LOGO + '<span>Bidly</span></a>' + tools + '</header>';
+    return '<header class="top"><button type="button" class="skip" id="skip">Skip to content</button><a class="brand" href="#/welcome" aria-label="Bidly: about Bidly (welcome page)">' + LOGO + '<span>Bidly</span></a>' + tools + '</header>';
   }
   function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved.</span><a class="link y" href="?example=0#/">Use real data</a></div>' : ''; }
   var ASK = '<div class="askdock"><button type="button" class="askfab" id="askfab" aria-haspopup="dialog" aria-controls="asksheet">' + I('chat') + '<span>Ask Nudge</span></button></div>';
@@ -72,6 +72,10 @@
       app.innerHTML = header(def) + exBanner() + '<main id="main" class="' + (def.bare ? 'bare' : '') + (def.wide || split ? ' wide' : '') + (def.splash ? ' splash' : '') + '">' + (def.tabs ? def.tabs(ctx) : '') + body + '</main>' +
         (def.bare ? '' : (def.ask === false ? '' : ASK) + nav(def.tab));
       var main = app.querySelector('main');
+      /* A new screen (not a redraw, a filter or a page of the same list) moves keyboard and screen-reader focus to its
+         heading, so they hear that the page changed. The first screen after a load keeps the browser's own focus. */
+      if (!keep && lastPath !== null && lastPath !== loc.path) { var h = main.querySelector('h1') || main; h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+      lastPath = loc.path;
       if (def.mount) def.mount(pane ? main.querySelector('.pane-list') : main, ctx);
       if (pane) {
         var pd = main.querySelector('.pane-detail');
@@ -82,7 +86,11 @@
       if (back && scrolls[location.hash] != null) window.scrollTo(0, scrolls[location.hash]); else if (!keep) window.scrollTo(0, 0);
     }).catch(function (e) {
       clearTimeout(slow); busy(false);
-      app.innerHTML = header({}) + '<main><div class="empty"><b>Bidly could not load this page.</b><br>' + esc(e.message) + '<br><br><button class="btn y big" type="button" onclick="location.reload()">Try again</button></div></main>';
+      var off = navigator.onLine === false;
+      app.innerHTML = header({}) + '<main id="main"><div class="empty" role="alert" id="loaderr"><b>' + (off ? 'You are offline.' : 'Bidly could not load this page.') + '</b><br>' +
+        esc(off ? 'Bidly needs an internet connection to load tenders. Connect, then try again.' : e.message + '. Check your connection, then try again.') +
+        '<br><br><button class="btn y big" type="button" id="retry">Try again</button></div></main>';
+      app.querySelector('#retry').addEventListener('click', function () { location.reload(); });
     });
   }
   /* Draw the same screen again, keeping the scroll position (after a save, a filter or a status change). */
@@ -134,10 +142,18 @@
     }
     if (e.target.closest('[data-google]')) { BS.set('seen', true); if (!(BS.auth && BS.auth.google())) BS.toast('Google sign-in is not available just now. Use your email instead.'); return; }
     if (e.target.closest('#askfab')) { U.openAsk(); return; }
+    if (e.target.closest('#skip')) { var m = document.querySelector('main h1') || document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } return; }
     var lk = e.target.closest('button[data-lock]'); if (lk) { U.lock(lk.getAttribute('data-lock')); return; }
     if (e.target.closest('[data-back]') && history.length > 1) { e.preventDefault(); history.back(); return; }
     var g = e.target.closest('[data-go]');
     if (g && !e.target.closest('a,button,input,select,label')) BS.go(g.getAttribute('data-go'));
+  }
+
+  /* Offline: a plain line stays at the top until the connection is back (what is on screen keeps working). */
+  function offline() {
+    var bar = document.getElementById('offbar'), off = navigator.onLine === false;
+    if (off && !bar) { bar = document.createElement('div'); bar.id = 'offbar'; bar.setAttribute('role', 'status'); bar.textContent = 'You are offline. What is on screen still works; new pages and data need a connection.'; document.body.insertBefore(bar, document.body.firstChild); }
+    if (bar) bar.hidden = !off;
   }
 
   /* A signed-out visitor lands on the splash page; once they go into the app in this tab, a reload of Home stays on Home. */
@@ -150,6 +166,7 @@
     var wasWide = BS.isWide();   // crossing the desktop width redraws, so the split panes appear or go
     window.addEventListener('resize', function () { var w = BS.isWide(); if (w !== wasWide) { wasWide = w; BS.redraw(); } });
     window.addEventListener('popstate', function () { wentBack = true; });
+    window.addEventListener('offline', offline); window.addEventListener('online', offline); offline();
     window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
     window.addEventListener('hashchange', function () { if (/^#\/?(access_token|error)/.test(location.hash)) return; render(); });
     var back = /access_token=/.test(location.hash || '');   // coming back from Google or an emailed link
@@ -167,4 +184,7 @@
       if (BS.note) { BS.toast(BS.note); BS.note = ''; }
     });
   };
+  /* Every script is loaded by now (index.html loads them in order, none async), so every screen has registered its route.
+     There is no inline script in index.html: its Content-Security-Policy allows only files from this site. */
+  document.addEventListener('DOMContentLoaded', BS.start);
 })();

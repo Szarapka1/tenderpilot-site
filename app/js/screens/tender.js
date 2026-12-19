@@ -30,7 +30,7 @@
       '<section class="panel" id="p-check" hidden>' + checkPanel(t) + '</section>' +
       '<section class="panel" id="p-remind" hidden>' + remindPanel(t) + '</section>' +
       '<section class="panel" id="p-won" hidden><p class="small muted">Loading published awards\u2026</p></section>';
-    html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + esc(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' +
+    html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' +
       '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>Guide price from past awards, and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
       '<a class="mrow" href="#/costs/estimate?t=' + encodeURIComponent(t.id) + '" id="toestimate"><span class="pi">' + I('calc') + '</span><span class="pt"><b>Price it up</b><span>Start an estimate for this job</span></span>' + I('chev', 'chev') + '</a></div>';
     return html;
@@ -76,7 +76,7 @@
   function checkPanel(t) {
     var items = N.checklist(t), done = (BS.get('checks', {}) || {})[t.id] || [];
     return '<h3 class="s-h3">Bid checklist</h3><p class="small muted" id="checkn">' + done.filter(function (d) { return items.some(function (i) { return i.id === d; }); }).length + ' of ' + items.length + ' done</p><ul class="checklist">' + items.map(function (i) {
-      return '<li><label><input type="checkbox" data-check="' + i.id + '"' + (done.indexOf(i.id) >= 0 ? ' checked' : '') + '><span>' + esc(i.text) + (i.link ? ' <a class="link y" href="' + i.link + '">' + esc(i.linkText) + '</a>' : '') + '</span></label></li>'; }).join('') + '</ul><p class="tiny muted">Ticks are kept on this phone.</p><div class="aibox" aria-live="polite"></div>';
+      return '<li><label><input type="checkbox" data-check="' + i.id + '"' + (done.indexOf(i.id) >= 0 ? ' checked' : '') + '><span>' + esc(i.text) + (i.link ? ' <a class="link y" href="' + BS.href(i.link) + '">' + esc(i.linkText) + '</a>' : '') + '</span></label></li>'; }).join('') + '</ul><p class="tiny muted">Ticks are kept on this phone.</p><div class="aibox" aria-live="polite"></div>';
   }
   function remindPanel(t) {
     if (!t.deadline) return '<p>No closing date is published, so I cannot set a reminder.</p>';

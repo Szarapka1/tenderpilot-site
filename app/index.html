@@ -1,9 +1,14 @@
 <!doctype html>
 <!-- Bidly. One app at bidly.guru. data-version is the one build version; every file address below carries it (tests check). -->
-<html lang="en-GB" data-version="20261219-1">
+<html lang="en-GB" data-version="20261219-2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Content-Security-Policy: scripts, styles and fonts only from this site (no inline script anywhere); data only from this site and
+     the Supabase account service in config.json; images also from EarlyBurd (its logo). Turning the AI on means adding its gateway to
+     connect-src (tests/unit.test.js checks both addresses in config.json are allowed here). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.earlyburd.com; font-src 'self'; connect-src 'self' https://yshqpizlwajqiwuozdcd.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; worker-src 'none'; manifest-src 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b1d33">
 <title>Bidly</title>
 <link rel="canonical" href="https://bidly.guru/">
@@ -14,53 +19,52 @@
 <meta property="og:type" content="website">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/tokens.css?v=20261219-1">
-<link rel="stylesheet" href="css/base.css?v=20261219-1">
-<link rel="stylesheet" href="css/tools.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/overview.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/find.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/tender.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/nudge.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/auth.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/used.css?v=20261219-1">
-<link rel="stylesheet" href="css/screens/splash.css?v=20261219-1">
+<link rel="stylesheet" href="css/tokens.css?v=20261219-2">
+<link rel="stylesheet" href="css/base.css?v=20261219-2">
+<link rel="stylesheet" href="css/tools.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/overview.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/find.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/tender.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/nudge.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/auth.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/used.css?v=20261219-2">
+<link rel="stylesheet" href="css/screens/splash.css?v=20261219-2">
 </head>
 <body>
 <div id="app"><div class="loading">Loading Bidly</div></div>
 <noscript><p class="loading">Bidly needs JavaScript switched on.</p></noscript>
-<script src="js/icons.js?v=20261219-1"></script>
-<script src="js/core.js?v=20261219-1"></script>
-<script src="js/examples.js?v=20261219-1"></script>
-<script src="js/data.js?v=20261219-1"></script>
-<script src="js/nudge/fit.js?v=20261219-1"></script>
-<script src="js/nudge/text.js?v=20261219-1"></script>
-<script src="js/nudge/market.js?v=20261219-1"></script>
-<script src="js/nudge/ask.js?v=20261219-1"></script>
-<script src="js/reader.js?v=20261219-1"></script>
-<script src="js/ai.js?v=20261219-1"></script>
-<script src="js/account.js?v=20261219-1"></script>
-<script src="js/ui.js?v=20261219-1"></script>
-<script src="js/charts.js?v=20261219-1"></script>
-<script src="js/art.js?v=20261219-1"></script>
-<script src="js/app.js?v=20261219-1"></script>
-<script src="js/screens/splash.js?v=20261219-1"></script>
-<script src="js/screens/overview.js?v=20261219-1"></script>
-<script src="js/screens/find.js?v=20261219-1"></script>
-<script src="js/screens/tender.js?v=20261219-1"></script>
-<script src="js/screens/brief.js?v=20261219-1"></script>
-<script src="js/screens/bids.js?v=20261219-1"></script>
-<script src="js/screens/chat.js?v=20261219-1"></script>
-<script src="js/screens/more.js?v=20261219-1"></script>
-<script src="js/screens/auth.js?v=20261219-1"></script>
-<script src="js/screens/setup.js?v=20261219-1"></script>
-<script src="js/screens/intel.js?v=20261219-1"></script>
-<script src="js/screens/awards.js?v=20261219-1"></script>
-<script src="js/screens/companies.js?v=20261219-1"></script>
-<script src="js/screens/buyers.js?v=20261219-1"></script>
-<script src="js/screens/costs.js?v=20261219-1"></script>
-<script src="js/screens/used.js?v=20261219-1"></script>
-<script src="js/screens/map.js?v=20261219-1"></script>
-<script src="js/screens/pages.js?v=20261219-1"></script>
-<script>BS.start();</script>
+<script src="js/icons.js?v=20261219-2"></script>
+<script src="js/core.js?v=20261219-2"></script>
+<script src="js/examples.js?v=20261219-2"></script>
+<script src="js/data.js?v=20261219-2"></script>
+<script src="js/nudge/fit.js?v=20261219-2"></script>
+<script src="js/nudge/text.js?v=20261219-2"></script>
+<script src="js/nudge/market.js?v=20261219-2"></script>
+<script src="js/nudge/ask.js?v=20261219-2"></script>
+<script src="js/reader.js?v=20261219-2"></script>
+<script src="js/ai.js?v=20261219-2"></script>
+<script src="js/account.js?v=20261219-2"></script>
+<script src="js/ui.js?v=20261219-2"></script>
+<script src="js/charts.js?v=20261219-2"></script>
+<script src="js/art.js?v=20261219-2"></script>
+<script src="js/app.js?v=20261219-2"></script>
+<script src="js/screens/splash.js?v=20261219-2"></script>
+<script src="js/screens/overview.js?v=20261219-2"></script>
+<script src="js/screens/find.js?v=20261219-2"></script>
+<script src="js/screens/tender.js?v=20261219-2"></script>
+<script src="js/screens/brief.js?v=20261219-2"></script>
+<script src="js/screens/bids.js?v=20261219-2"></script>
+<script src="js/screens/chat.js?v=20261219-2"></script>
+<script src="js/screens/more.js?v=20261219-2"></script>
+<script src="js/screens/auth.js?v=20261219-2"></script>
+<script src="js/screens/setup.js?v=20261219-2"></script>
+<script src="js/screens/intel.js?v=20261219-2"></script>
+<script src="js/screens/awards.js?v=20261219-2"></script>
+<script src="js/screens/companies.js?v=20261219-2"></script>
+<script src="js/screens/buyers.js?v=20261219-2"></script>
+<script src="js/screens/costs.js?v=20261219-2"></script>
+<script src="js/screens/used.js?v=20261219-2"></script>
+<script src="js/screens/map.js?v=20261219-2"></script>
+<script src="js/screens/pages.js?v=20261219-2"></script>
 </body>
 </html>

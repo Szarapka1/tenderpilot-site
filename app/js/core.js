@@ -10,6 +10,12 @@
   // ── helpers ──
   BS.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var esc = BS.esc;
+  /* Links that come from the data (notice, source and statistics addresses) go through BS.href: only http(s), mailto
+     and the app's own #/ addresses are kept, so a javascript: or data: address in a notice can never be clicked.
+     Anything else opens the Sources page. BS.href returns the address escaped for an href="..." attribute. */
+  BS.safeUrl = function (u) { u = String(u == null ? '' : u).trim(); return /^(https?:\/\/|mailto:)/i.test(u) || /^#\//.test(u) ? u : ''; };
+  BS.href = function (u) { return esc(BS.safeUrl(u) || '#/sources'); };
+  BS.isExt = function (u) { return /^https?:\/\//i.test(BS.safeUrl(u)); };
   BS.money = function (v) {
     if (v == null || v === '' || isNaN(v)) return '£—';
     return '£' + Math.round(Number(v)).toLocaleString('en-GB');
@@ -72,22 +78,18 @@
     x.regions = [BS.OUTSIDE];
     return x;
   };
-  /* Award notices as the export gives them (audit 24, 25). Display-layer fixes until tools/export_data.py keeps the
-     notice's published date and currency:
-     - a date later than today cannot be an award date (2 notices: 26 Dec 2026, 8 Dec 2027). It is kept as dateGiven,
-       shown as "not reliable", and sorted after every dated award instead of first under "Latest first";
+  /* Award notices as the export gives them (audit 24, 25):
+     - an award dated after today cannot have been awarded yet (2 notices in Dec 2026: 26 Dec 2026, 8 Dec 2027). BS.futureAward
+       finds them; data.js leaves them out of the award list, so no list, count, chart or price guide shows them;
      - the export carries no currency. Values are shown in £, labelled "currency not kept in Bidly's data"; work outside
        the UK is marked "currency not confirmed". When the export adds a.currency, any non-GBP value is shown in its
        own currency and left out of every £ total, median and guide price. */
+  BS.futureAward = function (a) { return !!(a && a.date && String(a.date).slice(0, 10) > BS.today()); };
   BS.fixAward = function (a) {
-    if (a.date && a.date > BS.today()) { a.dateGiven = a.date; a.date = ''; }
     if (a.currency && a.currency !== 'GBP') { a.foreign = a.currency; a.counted = false; }
     return a;
   };
-  BS.awardDate = function (a, short) {
-    if (a.date) return BS.date(a.date, short);
-    return a.dateGiven ? (short ? 'Date not reliable' : 'Not reliable: the notice gives ' + BS.date(a.dateGiven) + ', a date in the future') : 'Not given';
-  };
+  BS.awardDate = function (a, short) { return a.date ? BS.date(a.date, short) : 'Not given'; };
   BS.awardMoney = function (a, short) {
     if (!a.value) return '£—';
     if (a.foreign) return a.foreign + ' ' + Math.round(a.value).toLocaleString('en-GB');
@@ -95,9 +97,10 @@
     return a.overseas ? v + ' (currency not confirmed)' : v;
   };
   BS.CURRENCY_NOTE = 'Shown in £. Bidly\u2019s data does not yet keep the currency written on the notice; UK notices are normally in pounds.';
-  /* ONS ASHE labour file (audit 26): the file says edition "2026 provisional" but records a release date of
-     22 Oct 2025, before that edition could exist. Show the edition from the file, not a date that contradicts it,
-     and say the file is not refreshed automatically. */
+  /* ONS ASHE labour file (audit 26). ONS's own page metadata gives the "2026 provisional" edition a release date of
+     22 Oct 2025, a year before it came out (it was published on 22 Oct 2026); app/data/labour.json now says 2026-10-22.
+     tools/fetch_labour.py copies that metadata, so a release date earlier than the edition's year is still never shown.
+     The file is not refreshed automatically, and the note says so. */
   BS.labourEdition = function (L) {
     if (!L || L.editionText) return L;
     var ed = L.edition || '', year = (/(20\d\d)/.exec(ed) || /(20\d\d)/.exec(L.table || '') || [])[1], rel = L.released || '';
@@ -286,8 +289,8 @@
   /* An outlined row with an info icon, a bold label, an optional line under it and a chevron. */
   BS.infoRow = function (href, label, sub, opts) {
     opts = opts || {};
-    var ext = /^https?:/.test(href);
-    return '<a class="inforow' + (opts.cls ? ' ' + opts.cls : '') + '" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + I(opts.icon || 'info') + '<span class="grow"><b' + (opts.u ? ' class="u"' : '') + '>' + esc(label) + '</b>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span>' + (opts.nochev ? '' : I('chev', 'chev')) + '</a>';
+    var ext = BS.isExt(href);
+    return '<a class="inforow' + (opts.cls ? ' ' + opts.cls : '') + '" href="' + BS.href(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + I(opts.icon || 'info') + '<span class="grow"><b' + (opts.u ? ' class="u"' : '') + '>' + esc(label) + '</b>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span>' + (opts.nochev ? '' : I('chev', 'chev')) + '</a>';
   };
   /* How long is left to bid, in the words a person would use. */
   BS.left = function (t) {

@@ -63,7 +63,7 @@
       var view = ctx.query.v || 'awards', base = '/company/' + BS.id(ctx.params.id), f = state('profileFilters');
       var tabs = '<div class="seg four ptabs">' + [['overview', 'Overview'], ['awards', 'Awards'], ['buyers', 'Buyers'], ['trades', 'Trades & regions']].map(function (t) { return '<a href="#' + base + '?v=' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</div>';
       var stats = function (v, n, first) { return '<div class="stats"><div><span class="l">Awarded value (total)</span><b class="n">' + v + '</b></div><div><span class="l">Awards count</span><b class="n">' + n + '</b></div><div><span class="l">First award</span><b class="n">' + first + '</b></div></div>'; };
-      var arow = function (href, t, meta, v, src) { return '<div class="arow">' + I('doc') + '<a class="grow plain" href="' + href + '"><b class="clip">' + esc(t) + '</b><span class="sub">' + esc(meta) + '</span></a><span class="aval"><b>' + esc(v) + '</b><a class="u" href="' + esc(src) + '"' + (/^http/.test(src) ? ' target="_blank" rel="noopener"' : '') + '>Source details ' + I('chev', 'ico-xs') + '</a></span></div>'; };
+      var arow = function (href, t, meta, v, src) { return '<div class="arow">' + I('doc') + '<a class="grow plain" href="' + href + '"><b class="clip">' + esc(t) + '</b><span class="sub">' + esc(meta) + '</span></a><span class="aval"><b>' + esc(v) + '</b><a class="u" href="' + BS.href(src) + '"' + (BS.isExt(src) ? ' target="_blank" rel="noopener"' : '') + '>Source details ' + I('chev', 'ico-xs') + '</a></span></div>'; };
       var two = function (buyersLine, trades, regions) { return '<div class="grid-2 two"><section class="card tight">' + I('people', 'ico') + '<b>Buyers worked with</b><span class="small">' + buyersLine + '</span></section><section class="card tight">' + I('pin', 'ico') + '<b>Trades &amp; regions</b><span class="small"><b>Trades:</b> ' + trades + '</span><span class="small"><b>Regions:</b> ' + regions + '</span></section></div>'; };
       var basis = 'Based on similar public awards; not a prediction of who will bid.';
       var rivalsCard = function (chips, tag) { return '<section class="card hl rivals"><div class="row top-align">' + I('barchart', 'ico y') + '<div class="grow"><div class="row"><b class="grow">Likely competitors</b>' + tag + '</div><p class="small" style="margin:4px 0 8px">' + basis + '</p><div class="cchips">' + chips + '</div></div></div></section>'; };
@@ -86,7 +86,7 @@
       else if (view === 'buyers') out += buyersList;
       else if (view === 'trades') out += tradesCard;
       else out += awardsCard + twoCards + rc;
-      return out + (won[0] ? '<a class="btn y block big srcbtn" href="' + esc(won[0].url) + '" target="_blank" rel="noopener">' + I('doc') + 'View source notice</a>' : '');
+      return out + (won[0] ? '<a class="btn y block big srcbtn" href="' + BS.href(won[0].url) + '" target="_blank" rel="noopener">' + I('doc') + 'View source notice</a>' : '');
     },
     mount: function (el) {
       el.addEventListener('change', function (e) { var k = e.target.getAttribute('data-f'); if (!k) return; var f = state('profileFilters'); f[k] = e.target.value; BS.set('profileFilters', f); BS.redraw(); });

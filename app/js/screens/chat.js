@@ -62,7 +62,7 @@
       }
       var h = '<p><b>' + esc(A.headline || '') + '</b></p>';
       if (A.read && A.read.length) h += '<p class="tiny muted">Read as: ' + esc(A.read.join(' \u00b7 ')) + '</p>';
-      if (A.items && A.items.length) h += '<ul class="alist">' + A.items.slice(0, 5).map(function (i) { return '<li><a href="' + esc(i.href) + '">' + esc(i.title) + '</a><span class="tiny muted">' + esc(i.sub) + (i.right ? ' \u00b7 ' + esc(i.right) : '') + '</span></li>'; }).join('') + '</ul>';
+      if (A.items && A.items.length) h += '<ul class="alist">' + A.items.slice(0, 5).map(function (i) { return '<li><a href="' + BS.href(i.href) + '">' + esc(i.title) + '</a><span class="tiny muted">' + esc(i.sub) + (i.right ? ' \u00b7 ' + esc(i.right) : '') + '</span></li>'; }).join('') + '</ul>';
       (A.notes || []).forEach(function (n) { h += '<p class="tiny muted">' + esc(n) + '</p>'; });
       if (A.unknown && A.unknown.length) h += '<p class="tiny muted">Not used: ' + esc(A.unknown.join('; ')) + '.</p>';
       if (A.examples) h += '<p class="small">Try: ' + A.examples.map(function (x) { return '\u201c' + esc(x) + '\u201d'; }).join(', ') + '</p>';

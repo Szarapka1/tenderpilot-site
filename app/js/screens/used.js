@@ -48,8 +48,10 @@
   var NOTE = 'This opens EarlyBurd; only your search words are sent.';
   var CHECK = 'Buying used can lower what you spend, but check the condition and the safety standards yourself before you buy or use it. Bidly does not check listings and does not claim any saving.';
   var ICON = 'https://www.earlyburd.com/icons/icon-192.png';
-  var HIDE = "this.style.display='none'";
-  var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="' + ICON + '" alt="" width="22" height="22" decoding="async" referrerpolicy="no-referrer" onerror="' + HIDE + '"><span class="ebword"><b>early</b><i>burd</i></span></span>';
+  var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="' + ICON + '" alt="" width="22" height="22" decoding="async" referrerpolicy="no-referrer"><span class="ebword"><b>early</b><i>burd</i></span></span>';
+  /* EarlyBurd's logo did not load (offline, or their site is down): hide it and keep the word mark. One listener, no
+     inline handler (the Content-Security-Policy in index.html allows no inline script). */
+  document.addEventListener('error', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('eblogo')) t.hidden = true; }, true);
   /* One tidy card: bottom of Home. Nothing on it but the logo, the line, a search box and a button. */
   BS.usedBonus = function () {
     return '<section class="usedc tidy slim" id="used-promo"><form class="usedq" role="search">' + LOGOSM + '<div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="Search used equipment" aria-label="Search EarlyBurd for used equipment"></div><button class="btn y" type="submit">Search</button></form></section>';
@@ -73,10 +75,10 @@
         '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search EarlyBurd</button>' +
         '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' EarlyBurd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +
         '<h2 class="sec">Searches that have worked</h2><div class="chips" id="uproven">' +
-        PROVEN.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + esc(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
+        PROVEN.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
         '<h2 class="sec">More ideas for ' + (BS.prefs().trades.length ? 'your trades' : 'most trades') + '</h2><p class="tiny muted" style="margin:0">Results depend on what is listed near you. Some words may show none.</p><div class="chips" id="usug">' +
-        sug.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + esc(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
-        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place EarlyBurd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + esc(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="ladder" href="' + esc(BS.usedUrl('ladder')) + '">ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + esc(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
+        sug.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
+        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place EarlyBurd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + BS.href(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="ladder" href="' + BS.href(BS.usedUrl('ladder')) + '">ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + BS.href(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
     },
     mount: function (el) {
       var f = el.querySelector('#uf'); if (!f) return;

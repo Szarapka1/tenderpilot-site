@@ -57,8 +57,8 @@ button { cursor: pointer; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
 
 /* Section tabs across the top (text items; the current one in a yellow pill) */
-.tabs { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
-.tabs::-webkit-scrollbar { display: none; }
+/* The items wrap onto a second line on a narrow phone, so every one (Compare too) stays in view and reachable. */
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--hair); }
 .tabs a { flex: none; text-decoration: none; font-weight: 600; font-size: 14px; padding: 7px 11px; border-radius: 8px; color: var(--white); }
 .tabs a[aria-current] { background: var(--yellow); color: var(--ink); font-weight: 700; }
 .tabs .sep { width: 1px; height: 18px; background: var(--line-2); margin: 0 4px; flex: none; }
@@ -103,6 +103,13 @@ b, strong { font-weight: 700; }
 hr.rule { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 
 #busy { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 99; background: linear-gradient(90deg, transparent, var(--yellow), transparent); background-size: 50% 100%; animation: slide 1s linear infinite; }
+/* Skip to content: the first thing a keyboard reaches; out of sight until it has focus. */
+.skip { position: absolute; left: 8px; top: -80px; z-index: 70; min-height: 48px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--yellow); color: var(--ink); font-weight: 700; }
+.skip:focus { top: 4px; }
+/* A heading given focus on a new screen (app.js) shows no ring: it is not a control. */
+main [tabindex="-1"]:focus, main[tabindex="-1"]:focus { outline: none; }
+/* Offline: a plain line at the top while the connection is gone; it pushes the page down, never covers the header. */
+#offbar { position: sticky; top: 0; z-index: 98; padding: 8px var(--pad); background: var(--check-bg); color: var(--check); border-bottom: 1px solid var(--check-line); font-size: 14px; font-weight: 600; text-align: center; }
 #busy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @keyframes slide { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .pager { margin-top: 14px; }

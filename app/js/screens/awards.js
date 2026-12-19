@@ -36,7 +36,7 @@
     return '<article class="card acard"' + (m.go ? ' data-go="' + m.go + '"' : '') + '><div class="row top-align"><h3 class="grow"><a class="plain" href="#' + m.go + '">' + esc(m.title) + '</a></h3>' + (m.tag || '') + '</div>' +
       '<div class="meta">' + I('building') + '<span>Winner: <b>' + esc(m.winner) + '</b></span></div><div class="meta">' + I('coins') + '<span>Award value: <b>' + esc(m.value) + '</b></span></div>' +
       '<div class="meta">' + I('cal') + '<span>Awarded: ' + esc(m.date) + '</span></div><hr class="rule">' +
-      '<div class="row afoot">' + I('pin', 'ico-s') + '<span class="grow">Trade: ' + esc(m.trade) + ' | Area: ' + esc(m.area) + '</span><a class="u nowrap" href="' + esc(m.src) + '"' + (/^http/.test(m.src) ? ' target="_blank" rel="noopener"' : '') + '>Source notice</a>' + I('chev', 'ico-s') + '</div></article>';
+      '<div class="row afoot">' + I('pin', 'ico-s') + '<span class="grow">Trade: ' + esc(m.trade) + ' | Area: ' + esc(m.area) + '</span><a class="u nowrap" href="' + BS.href(m.src) + '"' + (BS.isExt(m.src) ? ' target="_blank" rel="noopener"' : '') + '>Source notice</a>' + I('chev', 'ico-s') + '</div></article>';
   }
   BS.route('/awards', Object.assign({
     title: 'Award history', needs: ['awards', 'buyers'], cls: 'awards',
@@ -82,11 +82,11 @@
       return top + '<article class="card adet"><div class="row top-align"><h2 class="grow">' + esc(a.title) + '</h2>' + BS.dataTag({ live: 'From the notice' }) + '</div><div class="kvs">' +
         kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
         kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
-        kv('coins', 'Award value', a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>' : '£—') + kv('cal', 'Awarded date', esc(BS.awardDate(a)) + (a.dateGiven ? ' ' + BS.prov('inf', 'Checked by Bidly') : '')) +
+        kv('coins', 'Award value', a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>' : '£—') + kv('cal', 'Awarded date', esc(BS.awardDate(a))) +
         kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
         kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', esc(a.method || 'Not given')) + '</div>' +
         (a.description ? '<p class="small muted" style="margin:10px 0 0">' + esc(a.description) + '</p>' : '') +
-        '<a class="btn y block srcbtn" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
+        '<a class="btn y block srcbtn" href="' + BS.href(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
         '<button class="btn block thin" id="cmp" style="margin-top:10px">' + I('scales') + (inCmp ? 'In your comparison' : 'Add to comparison') + '</button></article>' +
         '<h2 class="rel">Related awards</h2><p class="small muted" style="margin:2px 0 10px">Other award notices with similar works, trade or area.</p>' +
         (related.length ? related.map(function (x) { return '<a class="inforow rrow" href="#/award/' + BS.id(x.id) + '"><span class="grow"><b class="clip">' + esc(x.title) + '</b><span class="sub">' + esc(x.trades.map(BS.shortTrade).join(', ')) + ' | ' + esc(x.regions.join(', ')) + ' | Awarded: ' + BS.awardDate(x) + '</span></span>' + I('chev', 'chev') + '</a>'; }).join('') : '<div class="empty small">No similar award found.</div>') +
@@ -109,7 +109,7 @@
       var top = BS.back('/awards', 'Awards', '', 'chevl') + BS.head('Compare past awards', BS.dataTag()) + '<p class="lede">Compare 2–3 comparable awarded projects to inform your bid approach and cost positioning.</p>';
       var card = function (selects) { return '<section class="card cmpsel"><h3>Select comparable awarded projects (2–3)</h3>' + selects + '<div class="row cbtns"><button class="btn line-y s2" type="button" id="add">' + I('plus') + 'Add comparable</button><button class="btn thin s2" type="button" data-srcs aria-controls="notices">' + I('doc') + 'View source notices</button></div></section>'; };
       var table = function (cols, rows) { return '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="scroll-x"><table class="grid"><thead><tr><th>Item</th>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr><th>' + r[0] + '</th>' + r.slice(1).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></section>'; };
-      var strip = function (text, href) { return '<section class="istrip" id="notices">' + I('info') + '<span class="grow">' + text + '</span><a class="btn thin s" href="' + href + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + I('doc') + 'Source details</a></section>'; };
+      var strip = function (text, href) { return '<section class="istrip" id="notices">' + I('info') + '<span class="grow">' + text + '</span><a class="btn thin s" href="' + BS.href(href) + '"' + (BS.isExt(href) ? ' target="_blank" rel="noopener"' : '') + '>' + I('doc') + 'Source details</a></section>'; };
       var st = state('compareState'), trade = BS.prefs().trades[0] || '';
       var pool = BS.data.awards.filter(function (a) { return a.value && a.counted && !a.overseas && (!trade || a.trades.indexOf(trade) >= 0); }).slice(0, 150);
       var picks = (BS.get('compare', null) || pool.slice(0, 3).map(function (a) { return a.id; })).slice(0, 3);
@@ -122,7 +122,7 @@
       }
       var sel = ''; for (var i = 0; i < slots; i++) sel += picker(i);
       var rowsDef = [['Scope', function (a) { return esc(a.title); }], ['Trade', function (a) { return esc(a.trades.map(BS.shortTrade).join(', ') || '—'); }], ['Region', function (a) { return esc(a.regions.join(', ')); }],
-        ['Award value (£, as published)', function (a) { return BS.awardMoney(a); }], ['Year', function (a) { return a.date ? a.date.slice(0, 4) : (a.dateGiven ? 'Not reliable' : '—'); }], ['Buyer', function (a) { return esc(a.buyer); }], ['Winner', function (a) { return esc(winner(a)); }]];
+        ['Award value (£, as published)', function (a) { return BS.awardMoney(a); }], ['Year', function (a) { return a.date ? a.date.slice(0, 4) : '—'; }], ['Buyer', function (a) { return esc(a.buyer); }], ['Winner', function (a) { return esc(winner(a)); }]];
       var out = top + card(sel).replace('id="add">' + I('plus') + 'Add comparable', slots < 3 ? 'id="add">' + I('plus') + 'Add comparable' : 'id="less">' + I('x') + 'Remove Project C');
       if (chosen.length < 2) out += '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="empty small">Choose at least two awards above to compare them.</div></section>';
       else {
@@ -131,7 +131,7 @@
         if (vals.length >= 2) out += '<p class="small" style="margin:10px 2px 0">Spread: <b>' + BS.money(Math.min.apply(null, vals)) + '</b> to <b>' + BS.money(Math.max.apply(null, vals)) + '</b>. Average: <b>' + BS.money(vals.reduce(function (s, v) { return s + v; }, 0) / vals.length) + '</b>.</p>';
       }
       out += strip('Figures as published in each award notice. Check the relevant source notices for full contract details.', chosen[0] ? chosen[0].url : '#/sources');
-      if (chosen.length) out += '<div class="small cmp-srcs" id="cmp-srcs" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + esc(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
+      if (chosen.length) out += '<div class="small cmp-srcs" id="cmp-srcs" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + BS.href(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
       return out;
     },
     mount: function (el) {

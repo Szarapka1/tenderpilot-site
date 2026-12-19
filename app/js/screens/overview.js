@@ -6,8 +6,8 @@
   var all = U.all, openList = U.openList, tlink = U.tlink, nmark = U.nmark, unlocked = U.unlocked, lockHtml = U.lockHtml, closes = U.closes, whereText = U.whereText, valueText = U.valueText, cardHead = U.cardHead;
 
   /* Signed out it is the same overview with public counts and a sign-up prompt where it would be personal. Every number is
-     counted from the data on screen; award tiles and the graph come from published award notices only (awards.json,
-     loaded after the page is drawn). */
+     counted from the data on screen; award tiles and the graph come from published award notices only (awards.json, about
+     3 MB, fetched only when one of those tiles comes on screen: see BS.ui.whenSeen). */
   function hello() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
   BS.route('/', { cls: 'home', tab: 'home', title: 'Overview', wide: true, view: function () {
     var open = unlocked(), p = open ? BS.prefs() : null, prof = open && BS.hasProfile(p);
@@ -87,7 +87,9 @@
     if (!won || !pr) return;
     var put = function (box, html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; };
     if (BS.ex) { put(won, '<p class="small">Example mode has no award notices. Use real data to see who won.</p>'); put(pr, '<p class="small">Example mode has no award notices, so there is no price graph.</p>'); return; }
-    BS.need(['awards']).then(function () {
+    var started = false, load = function () { if (!started) { started = true; awards(); } };
+    U.whenSeen(won, load); U.whenSeen(pr, load);
+    function awards() { BS.need(['awards']).then(function () {
       if (!document.body.contains(won)) return;
       var p = unlocked() ? BS.prefs() : null, aw = BS.data.awards || [];
       put(won, wonHtml(N.recentWins(aw, p, 3)));
@@ -95,7 +97,7 @@
     }).catch(function () {
       if (!document.body.contains(won)) return;
       put(won, '<p class="small">The award notices could not load. Check your connection.</p>'); put(pr, '<p class="small">The award notices could not load, so there is no price graph.</p>');
-    });
+    }); }
   }
   function wonHtml(w) {
     var html = BS.scopeNote(w, 'awards');

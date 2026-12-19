@@ -7,7 +7,10 @@
      a stand-in in this file, so a signed-in session is simulated exactly as a real one is kept (bs:session), with no network;
    - the Nudge AI gateway is a stand-in at https://gateway.example.test (config.json is served with AI switched on only in
      the AI checks; the shipped config has it off);
-   any other request to another host fails the run. Data: whatever is in <root>/data (the tests name the fixture tenders). */
+   any other request to another host fails the run. Data: whatever is in <root>/data (the tests name the fixture tenders).
+   index.html carries a Content-Security-Policy. Every page runs under it; a refused script, style, font or request is a
+   console error, and "no console errors" below fails on it. Only the AI checks serve index.html with the stand-in gateway
+   added to connect-src, exactly as switching the AI on in config.json would require (tests/unit.test.js checks that). */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -61,6 +64,10 @@ srv.listen(0, '127.0.0.1', async () => {
       if (st.gatewayMode === 'busy') return r.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false}' });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, cached: false, text: 'Test note for ' + body.kind + ': the notice asks for CHAS. (written by the stand-in gateway)' }) });
     });
+    if (st.ai && st.ai.ai_gateway_url) {
+      const gw = new URL(st.ai.ai_gateway_url).origin, page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+      await ctx.route(u => u.origin === HOST && (u.pathname === '/' || u.pathname === '/index.html'), r => r.fulfill({ status: 200, contentType: 'text/html', body: page.replace("connect-src 'self'", "connect-src 'self' " + gw) }));
+    }
     const pg = await ctx.newPage();
     /* A refused request to a stand-in (wrong password 400, busy gateway 503) is logged by Chrome as a failed resource; those are
        expected answers, so only failures of this site's own files count (they are also caught by the response check below). */
@@ -120,6 +127,11 @@ srv.listen(0, '127.0.0.1', async () => {
     }
     return { pts: last, enough: false };
   }
+  /* The award tiles on Home and the splash fetch awards.json only when they come on screen: scroll there and wait. */
+  async function seeAwards(pg, sel) {
+    await pg.$eval(sel, e => e.scrollIntoView({ block: 'center' })).catch(() => {});
+    await pg.waitForFunction(s => { const e = document.querySelector(s); return e && !/Loading published award notices/.test(e.innerText); }, sel, { timeout: 8000 }).catch(() => {});
+  }
   async function barsOn(pg, sel) {
     return pg.$$eval(sel + ' rect.pbar', rs => rs.map(r => [r.dataset.month, +r.dataset.median, +r.dataset.n, +r.getAttribute('height')]));
   }
@@ -168,7 +180,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const exT = await pg.$eval('#ex-tender h3 a', a => decodeURIComponent(a.getAttribute('href').slice(4))).catch(() => '');
       const rec = data.find(t => t.id === exT);
       ok('splash: the example tender is a real open notice from the data file, with value and location, labelled with its source', !!rec && rec.source !== 'fixture' && !/^Fixture/.test(rec.title) && rec.value > 0 && Date.parse(rec.deadline) > Date.now() && (await text(pg, '#ex-tender')).includes(rec.regions.filter(r => r !== 'UK-wide')[0]) && /Source: (Find a Tender|Contracts Finder|Public Contracts Scotland)/.test(await text(pg, '#ex-tender')), exT);
-      await W(pg, 500);
+      await seeAwards(pg, '#ex-award');
       const winner = await text(pg, '#ex-award .sp-win b');
       const newest = awardsRaw.filter(a => a.date && a.date <= TODAY && a.suppliers && a.suppliers[0]).sort((a, b) => b.date.localeCompare(a.date))[0];
       ok('splash: the example award is the newest published award with a named winner (independent pick), with its source', newest && winner === newest.suppliers[0] && /Source: .*award notice/.test(await text(pg, '#ex-award')), winner + ' vs ' + (newest && newest.suppliers[0]));
@@ -193,6 +205,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('public overview: New, My bids, Recently won, the price card and Look at first, with sign-up prompts where it would be personal', !!(await pg.$('#ov-new')) && /Sign up free to keep track of your bids/.test(await text(pg, '#ov-bids')) && !!(await pg.$('#ov-won')) && !!(await pg.$('#ov-price')) && (await pg.$$('.ovcards .scard')).length === 3 && /Sign up free/.test(await text(pg, '#ov-new')));
     ok('public overview: New counts the open tenders published in the last 7 days of the data (independent count)', +(await text(pg, '#newcount')) === newOpen, (await text(pg, '#newcount')) + ' vs ' + newOpen);
     {
+      await seeAwards(pg, '#ov-price');
       const ep = expectPrice(awardsRaw, null), bp = await barsOn(pg, '#ov-price');
       ok('public overview: price graph bars = the independent all-UK computation (month, median, count, height), nothing extra', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
       ok('public overview: price graph names its source and says "calculated from published notices"', /Source: published award notices/.test(await text(pg, '#ov-price')) && /Calculated from published notices/.test(await text(pg, '#ov-price')));
@@ -282,7 +295,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('#getstarted'); await W(pg, 400);
     const up = await text(pg, 'main');
     ok('sign-up screen: one tap Google, or email and password', !!(await pg.$('main [data-google]')) && !!(await pg.$('#em')) && !!(await pg.$('#pw[type=password]')) && /Sign up with Google/.test(up));
-    ok('sign-up has no consent tick-box, only a plain line with Privacy and Terms links', (await pg.$$('main input[type=checkbox]')).length === 0 && /By signing up you agree to Bidly’s Terms\. Read how we use your data in our Privacy page\./.test(up) && !!(await pg.$('.legal a[href="#/terms"]')) && !!(await pg.$('.legal a[href="#/privacy"]')));
+    ok('sign-up has no consent tick-box, only a plain line with Privacy and Terms links', (await pg.$$('main input[type=checkbox]')).length === 0 && /By signing up you agree to the Terms and Privacy Notice\. We only email you what you ask for\./.test(await text(pg, '#legal')) && await pg.$eval('#upgo', b => { const l = document.querySelector('#legal'); return !!l && b.compareDocumentPosition(l) === Node.DOCUMENT_POSITION_FOLLOWING; }) && !!(await pg.$('.legal a[href="#/terms"]')) && !!(await pg.$('.legal a[href="#/privacy"]')));
     await shot(pg, 'sign-up-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.freepill', kind: 'text' }]));
     await pg.fill('#em', 'not-an-email'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 200);
@@ -334,7 +347,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('signed in: My bids tile counts the saved tenders (none yet) and says how to add one', (await text(pg, '#bidcount')) === '0' && /Nothing saved yet/.test(await text(pg, '#ov-bids')));
     ok('signed in: New tile names the top new match, a roofing job in Scotland', await pg.$eval('#ov-new .ovitem', a => a.getAttribute('href')).then(h => { const t = data.find(x => x.id === decodeURIComponent(h.slice(4))); return !!t && t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')); }).catch(() => false));
     {
-      await W(pg, 400);
+      await seeAwards(pg, '#ov-price');
       const ep = expectPrice(awardsRaw, PREFS), bp = await barsOn(pg, '#ov-price');
       ok('signed in: price graph bars = the independent computation for roofing / Scotland (widened as it says), nothing invented', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
       ok('signed in: price graph says which scope it shows', /Roofing in Scotland|Scotland, all trades|Roofing, all of the UK|All UK construction awards/.test(await text(pg, '#ov-price')));
@@ -561,7 +574,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const few = awardsRaw.filter(a => a.counted && a.value && a.date).slice(0, 3).map((a, i) => Object.assign({}, a, { date: '2026-0' + (i + 1) + '-10' }));
       ({ ctx, pg } = await newPage(390));
       await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(few) }));
-      await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 900);
+      await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 900); await seeAwards(pg, '#ov-price');
       ok('price graph with fewer than 4 months: says there are not enough published awards and draws no bar', /Not enough published awards to draw a fair trend/.test(await text(pg, '#ov-price')) && (await barsOn(pg, '#ov-price')).length === 0 && !(await pg.$('#ov-price svg.pchart')), await text(pg, '#ov-price'));
       await ctx.close();
     }
@@ -816,7 +829,7 @@ srv.listen(0, '127.0.0.1', async () => {
         await go('/find/map', 900);
         const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.regions.indexOf(rg) >= 0).length; });
         ok('map: each region badge is the count of open UK tenders naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
-        await go('/pricing', 500); ok('pricing: Pro is shown as not available, switched off, with the reason, and no alert emails are claimed', $('#pro').disabled && /not available yet/i.test($('#pro').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
+        await go('/pricing', 500); ok('pricing: Pro is shown as not available, in words (no switched-off button), and no alert emails are claimed', !$('#pro') && /Pro is not available yet/.test($('#pro-why').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
         await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert emails/.test($('main').textContent));
         await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
         const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
@@ -855,6 +868,129 @@ srv.listen(0, '127.0.0.1', async () => {
       await go(pg, '#/t/' + encodeURIComponent(UHI), 700); await shot(pg, 'tender-1280x800');
       await go(pg, '#/more', 600); await shot(pg, 'more-1280x800');
       ok('desktop 1280: every app screen fits, nothing past the right edge (18 screens, signed out and in)', !wide.length, wide.slice(0, 6).join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ batch A: CSP, safe links, lazy awards, awards dated after today, legal pages, offline, focus, tabs, Ask Nudge strip ════════
+    {
+      // The policy is real: an injected inline script, eval and a request to a host it does not name are all refused.
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(BASE + '#/find'); await W(pg, 700);
+      const before = errors.length;   // the three refusals below are meant to happen; their console lines are not app errors
+      ok('CSP: an inline script added to the page does not run', await pg.evaluate(() => new Promise(res => { const s = document.createElement('script'); s.textContent = 'window.__inl = 1'; document.body.appendChild(s); setTimeout(() => res(!window.__inl), 80); })));
+      /* Code typed into DevTools may always eval, so the page itself is asked to run a string (a string timer is eval). */
+      ok('CSP: running a string as code (eval) is refused', await pg.evaluate(() => new Promise(res => { try { setTimeout('window.__ev = 1', 0); } catch (e) { /* refused at once */ } setTimeout(() => res(window.__ev === undefined), 120); })));
+      ok('CSP: a request to a host the policy does not name is refused inside the browser', await pg.evaluate(() => fetch('https://not-allowed.example.test/x').then(() => false, () => true)));
+      await W(pg, 200); errors.length = before;
+      // The app itself runs under it (every screen of this run counts: a refusal is a console error, see "no console errors").
+      ok('CSP is in force on the app page (meta tag read by Chrome)', await pg.evaluate(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') && document.querySelectorAll('main .scard, main .empty').length > 0));
+      // Phone: awards.json (about 3 MB) is not fetched when the splash or Home is drawn, only when its award tiles come on screen.
+      await ctx.close();
+      ({ ctx, pg } = await newPage(390));
+      const hits = []; pg.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) hits.push(q.url()); });
+      await pg.goto(BASE + '#/welcome'); await W(pg, 1200);
+      const splashFirst = hits.length;
+      await seeAwards(pg, '#ex-award');
+      ok('phone splash: awards.json is not fetched on first paint, only once the examples come on screen', splashFirst === 0 && hits.length === 1 && /Won by/.test(await text(pg, '#ex-award')), splashFirst + ' then ' + hits.length);
+      await ctx.close();
+      ({ ctx, pg } = await newPage(390));
+      const hits2 = []; pg.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) hits2.push(q.url()); });
+      await pg.goto(BASE + '#/find'); await W(pg, 600); await go(pg, '#/', 1200);
+      const homeFirst = hits2.length, wonTop = await pg.$eval('#ov-won', e => Math.round(e.getBoundingClientRect().top));
+      await seeAwards(pg, '#ov-won');
+      ok('phone Home: awards.json is not fetched while the award tiles are below the screen, and loads when they come into view', (wonTop < 844 || homeFirst === 0) && hits2.length === 1 && !!(await pg.$('#ov-won .won, #ov-won .small')), 'tile at ' + wonTop + 'px, ' + homeFirst + ' then ' + hits2.length);
+      await ctx.close();
+
+      // Planted data: markup in a title and a javascript: address never run or open.
+      const planted = JSON.parse(JSON.stringify(data)), pt = planted.find(t => t.id === UHI);
+      pt.title = '<img src=x onerror="window.__xss=1">Planted roof'; pt.url = 'javascript:window.__xss=2';
+      const plantedAw = JSON.parse(JSON.stringify(awardsRaw)), future = Object.assign({}, plantedAw.find(a => a.suppliers && a.suppliers[0] && a.value) || plantedAw[0]);
+      Object.assign(future, { id: 'test:award:future', title: 'Planted award dated in the future', date: '2099-06-01', suppliers: ['Future Winner Ltd'], supplier_ids: ['future-winner-ltd'], value: 999999, counted: true });
+      plantedAw[0] = Object.assign({}, plantedAw[0], { url: 'javascript:window.__xss=3' }); plantedAw.unshift(future);
+      ({ ctx, pg } = await newPage(390));
+      await ctx.route(/\/data\/tenders\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(planted) }));
+      await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plantedAw) }));
+      await pg.goto(BASE + '#/find'); await W(pg, 600);
+      await go(pg, '#/t/' + encodeURIComponent(UHI), 700);
+      ok('planted markup in a tender title is shown as text and never runs', /<img src=x onerror=/.test(await text(pg, 'h1.t-title')) && !(await pg.$('main h1 img')) && (await pg.evaluate(() => window.__xss)) === undefined);
+      ok('a javascript: notice address becomes the Sources page, not a link that runs', await pg.$$eval('main a', as => as.every(a => !/^javascript:/i.test(a.getAttribute('href') || ''))) && (await pg.$$eval('.tacts a.btn', as => as.map(a => a.getAttribute('href')))).includes('#/sources'));
+      await go(pg, '#/award/' + encodeURIComponent(plantedAw[1].id), 900);
+      ok('an award with a javascript: source address: "View source notice" opens Sources', (await pg.$eval('.srcbtn', a => a.getAttribute('href'))) === '#/sources');
+      await go(pg, '#/awards', 900);
+      const shownCount = +(await text(pg, '.acount .grow')).replace(/[^0-9]/g, ''), expectCount = plantedAw.filter(a => !(a.date && a.date.slice(0, 10) > TODAY)).length;
+      ok('awards dated after today are left out of the award list and its count (' + expectCount + ' of ' + plantedAw.length + ')', shownCount === expectCount && !/Planted award dated in the future/.test(await text(pg, 'main')), shownCount + ' vs ' + expectCount);
+      await go(pg, '#/award/' + encodeURIComponent('test:award:future'), 700);
+      ok('an award dated after today does not open as an award', /This award is not in the list/.test(await text(pg, 'main')));
+      await go(pg, '#/intel', 900);
+      ok('Intelligence leaves it out of its counts and winners', !/Future Winner Ltd|Planted award dated/.test(await text(pg, 'main')) && (await text(pg, '.istats')).includes(String(expectCount).replace(/\B(?=(\d{3})+(?!\d))/g, ',')));
+      await go(pg, '#/welcome', 900); await seeAwards(pg, '#ex-award');
+      ok('the splash example award is never the one dated after today', !/Future Winner Ltd/.test(await text(pg, '#ex-award')) && /Won by/.test(await text(pg, '#ex-award')));
+      await ctx.close();
+
+      // Legal pages and the sign-in line
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(BASE + '#/privacy'); await W(pg, 800);
+      const pv = await text(pg, 'main');
+      ok('Privacy Notice on screen: operator, contact, what is kept, password and Google, processors, transfers, retention, rights, ICO', /Privacy Notice/.test(pv) && /EarlyBurd Corp/.test(pv) && pv.includes(baseCfg.contact) && /password/.test(pv) && /Continue with Google/.test(pv) && /Supabase/.test(pv) && /GitHub Pages/.test(pv) && /United States/.test(pv) && /until you delete your account/.test(pv) && /Information Commissioner/.test(pv), pv.slice(0, 300));
+      ok('Privacy Notice: no cookies, device storage listed, no marketing without opt-in, no download claim', /no cookies/i.test(pv) && /storage on this device/.test(pv) && /unless you opt in separately/.test(pv) && !/download or delete|can download/i.test(pv) && /There is no download button/.test(pv));
+      ok('Privacy Notice links to Account for deletion and to the ICO', !!(await pg.$('main a[href="#/account"]')) && !!(await pg.$('main a[href^="https://ico.org.uk/"]')) && !!(await pg.$('main a[href^="mailto:"]')));
+      await shot(pg, 'privacy-390x844');
+      await go(pg, '#/terms', 700);
+      const tm = await text(pg, 'main');
+      ok('Terms on screen: operator, OGL, check before you bid, 18 or over, delete any time, liability', /EarlyBurd Corp/.test(tm) && /Open Government Licence/.test(tm) && /Check the source notice/.test(tm) && /18 or over/.test(tm) && /As far as the law allows/.test(tm));
+      await go(pg, '#/signin', 600);
+      ok('sign-in says that continuing with Google makes an account, with Terms and Privacy Notice links', /Continuing with Google makes a free account/.test(await text(pg, '#legal')) && !!(await pg.$('#legal a[href="#/privacy"]')));
+      await go(pg, '#/pricing', 600);
+      ok('Pricing: no switched-off button that does nothing; Pro says plainly it is not available', !(await pg.$('main button[disabled]')) && /Pro is not available yet/.test(await text(pg, 'main')));
+      await go(pg, '#/costs/labour', 800);
+      ok('labour note shows the 2026 edition released 22 Oct 2026', /2026 provisional, released 22 Oct 2026/.test(await text(pg, '#l-ed')), await text(pg, '#l-ed'));
+      await ctx.close();
+
+      // Offline: a plain message, never a blank page
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(BASE + '#/find'); await W(pg, 800);
+      await ctx.setOffline(true); await W(pg, 300);
+      ok('offline: a plain line says so while the connection is gone', await pg.$eval('#offbar', e => !e.hidden && /You are offline/.test(e.innerText)).catch(() => false));
+      await go(pg, '#/intel', 900);
+      ok('offline: a screen whose data has not loaded says "You are offline" with Try again', /You are offline/.test(await text(pg, '#loaderr')) && !!(await pg.$('#loaderr #retry')), await text(pg, 'main'));
+      await shot(pg, 'offline-390x844');
+      await ctx.setOffline(false); await W(pg, 300);
+      ok('offline line goes when the connection is back', await pg.$eval('#offbar', e => e.hidden));
+      errors.splice(0, errors.length, ...errors.filter(e => !/intel|ERR_INTERNET_DISCONNECTED|Failed to fetch|Failed to load resource/.test(e)));   // the offline loads above fail on purpose
+      await ctx.close();
+
+      // Keyboard: Skip to content first, and a new screen moves focus to its heading
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(BASE + '#/more'); await W(pg, 800);
+      await pg.keyboard.press('Tab');
+      ok('the first Tab reaches "Skip to content", which is then visible', await pg.evaluate(() => document.activeElement && document.activeElement.id === 'skip' && document.activeElement.getBoundingClientRect().top >= 0));
+      await pg.keyboard.press('Enter'); await W(pg, 100);
+      ok('"Skip to content" moves focus to the page heading', await pg.evaluate(() => document.activeElement && document.activeElement.tagName === 'H1' && !!document.activeElement.closest('main')));
+      await pg.click('main a[href="#/help"]'); await W(pg, 600);
+      ok('opening a new screen moves focus to its heading (screen readers hear the change)', await pg.evaluate(() => document.activeElement && document.activeElement.tagName === 'H1' && /Help/.test(document.activeElement.innerText)));
+      await go(pg, '#/awards', 900);
+      await pg.selectOption('select[data-f="sort"]', 'value'); await W(pg, 600);
+      ok('a filter change on the same screen keeps focus where it was (not thrown to the heading)', await pg.evaluate(() => !document.activeElement || document.activeElement.tagName !== 'H1'));
+      // Intelligence tabs: Compare is on screen at 360 and 390
+      for (const w of [360, 390]) {
+        await pg.setViewportSize({ width: w, height: 800 }); await go(pg, '#/intel', 900);
+        const tabs = await pg.$$eval('nav.tabs a', as => as.map(a => { const r = a.getBoundingClientRect(); return [a.innerText.trim(), Math.round(r.left), Math.round(r.right), r.height > 0]; }));
+        ok('Intelligence tabs at ' + w + ': all five, Compare included, fully on screen', tabs.length === 5 && tabs.some(t => t[0] === 'Compare') && tabs.every(t => t[1] >= 0 && t[2] <= w && t[3]), JSON.stringify(tabs));
+      }
+      await shot(pg, 'intel-tabs-390x800');
+      // The docked Ask Nudge strip never covers content: at the bottom of each page the last line clears the strip
+      await pg.setViewportSize({ width: 390, height: 844 });
+      const covered = [];
+      for (const h of ['#/', '#/find', '#/more', '#/privacy', '#/terms', '#/intel', '#/awards', '#/t/' + encodeURIComponent(UHI), '#/costs/labour', '#/help']) {
+        await go(pg, h, 800);
+        const r = await pg.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight); const dock = document.querySelector('.askdock'); if (!dock) return null;
+          const top = dock.getBoundingClientRect().top, els = [...document.querySelectorAll('main *')].filter(e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]'); });
+          const bottom = Math.max(...els.map(e => e.getBoundingClientRect().bottom)); return { bottom: Math.round(bottom), top: Math.round(top) };
+        });
+        if (r && r.bottom > r.top) covered.push(h + ' ' + r.bottom + '>' + r.top);
+      }
+      ok('the Ask Nudge strip never covers content: scrolled to the end, every page\u2019s last line sits above it (10 screens)', !covered.length, covered.join(' | '));
       await ctx.close();
     }
 

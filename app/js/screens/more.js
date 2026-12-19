@@ -24,7 +24,7 @@
       '<h2 class="s-h2">Used equipment</h2>' + BS.usedBonus() +
       '<div class="mlist">' + (BS.ex ? row('refresh', 'Back to real data', 'Leave the example', '?example=0#/') : row('layers', 'See an example', 'Tap through with made-up tenders', '?example=1#/')) +
       row('help', 'Help', '', '#/help') + row('mail', 'Contact', '', '#/contact') + row('doc', 'Where the data comes from', '', '#/sources') +
-      row('shield', 'Privacy', '', '#/privacy') + row('doclines', 'Terms', '', '#/terms') + '</div>';
+      row('shield', 'Privacy Notice', '', '#/privacy') + row('doclines', 'Terms', '', '#/terms') + '</div>';
   }, mount: function (el) {
     var so = el.querySelector('#signout');
     if (so) so.addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.redraw(); }); });

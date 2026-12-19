@@ -2,7 +2,9 @@
    Run: node app/tests/unit.test.js
    1. Nudge (js/nudge/*.js), the data layer's dedupe (js/data.js), the Ask reader (js/reader.js) and the AI client (js/ai.js)
       with a stand-in gateway.
-   2. The one codebase: colours only in css/tokens.css, one build version, every file in app/ used, no old trees or flags. */
+   2. The one codebase: colours only in css/tokens.css, one build version, every file in app/ used, no old trees or flags.
+   3. Batch A: the Content-Security-Policy, safe links from the data, awards dated after today, the labour release date,
+      the Privacy Notice and Terms against the code, and tools/assemble.py (run with python3 in a temporary folder). */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -442,7 +444,7 @@ const before = () => fetches;
     ok('the data files the app ships are the ones it loads', ['labour', 'materials', 'regions'].every(n => new RegExp("'" + n + "'").test(js)));
     // no second app, no shims, no leftover flags
     ok('no app/simple, app/next or nudge-config.json', !fs.existsSync(path.join(APP, 'simple')) && !fs.existsSync(path.join(APP, 'next')) && !files.some(f => /nudge-config/.test(f)));
-    ok('index.html is the app itself: no redirect script, one BS.start()', !/location\.replace|location\.href\s*=/.test(html) && (html.match(/BS\.start\(\)/g) || []).length === 1);
+    ok('index.html is the app itself: no redirect script', !/location\.replace|location\.href\s*=/.test(html));
     ok('no "full Bidly", "Simple", retired or legacy wording, and no ../ paths to another app', !/full Bidly|Bidly Simple|BS\.simple|retired|legacy|\.\.\/#|\.\.\/js|\.\.\/css|\.\.\/config/i.test(js) && !/body\.simple/.test(css));
     ok('no old full-app routes are linked (#/tender/, #/join, #/alerts, #/design, #/intelligence)', !/#\/(tender|join|alerts|design|intelligence|confirm|saved)\b/.test(js));
     // every in-app link has a route
@@ -461,6 +463,95 @@ const before = () => fetches;
     const page = read('404.html'), code = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
     const run = (pathName, search, hash) => { let to = null; new Function('location', code)({ pathname: pathName, search, hash, replace: u => { to = u; } }); return to; };
     ok('404.html sends /simple/#/t/<id> to /#/t/<id>, /next/?example=1#/find to /?example=1#/find, and /simple/ to /', run('/simple/', '', '#/t/abc') === '/#/t/abc' && run('/next/', '?example=1', '#/find') === '/?example=1#/find' && run('/simple/', '', '') === '/');
+  }
+
+  // ── batch A (19 Dec 2026): security, data correctness, legal text, publishing ──
+  {
+    const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const html = read('index.html'), page404 = read('404.html'), cfg = JSON.parse(read('config.json'));
+    const jsFiles = allJs().map(f => path.relative(APP, f).split(path.sep).join('/')), js = jsFiles.map(read).join('\n');
+    // Content-Security-Policy
+    const cspOf = h => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(h); return m ? m[1] : ''; };
+    const dir = (csp, name) => { const d = csp.split(';').map(x => x.trim()).filter(x => x.indexOf(name + ' ') === 0)[0]; return d ? d.split(/\s+/).slice(1) : null; };
+    const csp = cspOf(html);
+    ok('index.html has a Content-Security-Policy: scripts only from this site (no inline, no eval), no plugins, no <base>, no frames', !!csp && dir(csp, 'script-src').join(' ') === "'self'" &&
+      dir(csp, 'object-src').join() === "'none'" && dir(csp, 'base-uri').join() === "'none'" && dir(csp, 'frame-src').join() === "'none'" && dir(csp, 'default-src').join() === "'self'", csp);
+    const origin = u => { try { return new (require('url').URL)(u).origin; } catch (e) { return ''; } };
+    const conn = dir(csp, 'connect-src') || [];
+    ok('CSP connect-src allows the account service named in config.json (' + origin(cfg.supabase_url) + ') and nothing else off-site', conn.indexOf(origin(cfg.supabase_url)) >= 0 && conn.every(x => x === "'self'" || x === origin(cfg.supabase_url) || (cfg.ai_gateway_url && x === origin(cfg.ai_gateway_url))), conn.join(' '));
+    ok('switching the AI on needs its gateway in CSP connect-src (none set today)', !cfg.ai_gateway_url || conn.indexOf(origin(cfg.ai_gateway_url)) >= 0);
+    const icon = /var ICON = '([^']+)'/.exec(read('js/screens/used.js'))[1];
+    ok('CSP img-src allows EarlyBurd\u2019s logo host and fonts only from this site', (dir(csp, 'img-src') || []).indexOf(origin(icon)) >= 0 && (dir(csp, 'font-src') || []).join() === "'self'");
+    ok('no inline script in index.html: every <script> has a src', !/<script(?![^>]*\ssrc=)[^>]*>/.test(html) && (html.match(/<script /g) || []).length > 20);
+    ok('the app starts once, from js/app.js when the page has loaded (no BS.start() in index.html)', !/BS\.start/.test(html) && (js.match(/addEventListener\('DOMContentLoaded', BS\.start\)/g) || []).length === 1);
+    ok('no inline event handler (onclick=, onerror= ...) and no javascript: address anywhere in the app', !/\son[a-z]+=["\\]/.test(js + html + page404) && !/javascript:/i.test(js.replace(/\/\*[\s\S]*?\*\//g, '') + html));
+    ok('referrer policy no-referrer on index.html and 404.html', /<meta name="referrer" content="no-referrer">/.test(html) && /<meta name="referrer" content="no-referrer">/.test(page404));
+    const code404 = /<script>([\s\S]*?)<\/script>/.exec(page404)[1], hash = require('crypto').createHash('sha256').update(code404, 'utf8').digest('base64'), csp404 = cspOf(page404);
+    ok('404.html: its CSP allows exactly its one script, by sha256 hash', (dir(csp404, 'script-src') || []).join() === "'sha256-" + hash + "'" && dir(csp404, 'default-src').join() === "'none'", csp404);
+    // links from data
+    const bad = ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:x', '//evil.example/x', 'evil.html', 'java\nscript:alert(1)', ''];
+    const good = ['https://www.find-tender.service.gov.uk/Notice/1', 'http://www.contractsfinder.service.gov.uk/x', 'mailto:a@b.co', '#/t/abc'];
+    ok('BS.safeUrl keeps only http(s), mailto and #/ addresses', bad.every(u => BS.safeUrl(u) === '') && good.every(u => BS.safeUrl(u) === u.trim()));
+    ok('BS.href: an unsafe address opens Sources; quotes are escaped', BS.href('javascript:alert(1)') === '#/sources' && BS.href('https://x.test/?a="b"') === 'https://x.test/?a=&quot;b&quot;' && BS.isExt('https://x.test') && !BS.isExt('javascript:x'));
+    ok('every address from the data goes through BS.href (no href="\' + esc( ... left)', !/href="' \+ esc\(/.test(js) && !/href="' \+ [a-z.]*\.url\b/i.test(js), (js.match(/href="' \+ esc\([^)]*\)/g) || []).join());
+    ok('every icon-only button has a name (aria-label)', (js.match(/<button[^>]*class="icon-btn[^"]*"[^>]*>/g) || []).every(b => /aria-label="[^"]+"/.test(b)) && (js.match(/<a class="icon-btn"[^>]*>/g) || []).every(b => /aria-label="[^"]+"/.test(b)));
+    ok('a Skip to content control is the first thing in the header', /<header class="top"><button type="button" class="skip" id="skip">Skip to content<\/button>/.test(read('js/app.js')));
+    ok('section tabs wrap (Compare stays reachable on a phone)', /\.tabs \{[^}]*flex-wrap: wrap/.test(read('css/base.css')));
+    // awards dated after today, and the awards file
+    const futureList = [{ id: 'f1', date: '2099-01-01', title: 'Future', regions: ['Scotland'], trades: [], suppliers: [], value: 1 }, { id: 'p1', date: '2025-05-01', title: 'Past', regions: ['Scotland'], trades: [], suppliers: [], value: 2 },
+      { id: 'p2', date: BS.today(), title: 'Today', regions: ['Scotland'], trades: [], suppliers: [], value: 3 }, { id: 'n1', date: '', title: 'No date', regions: ['Scotland'], trades: [], suppliers: [], value: 4 }];
+    delete BS.data.awards;
+    gateway = (url) => /data\/awards\.json$/.test(url) ? Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(futureList))) }) : Promise.reject(new Error('no network'));
+    const aw = await BS.load('awards'); gateway = null;
+    ok('awards dated after today are left out on load (kept: today, past, undated), newest first', aw.map(a => a.id).join() === 'p2,p1,n1' && BS.data.awardsLeftOut === 1, aw.map(a => a.id).join());
+    ok('BS.awardDate: no "not reliable" wording left (future awards are gone, not relabelled)', BS.awardDate({ date: '2025-05-01' }) === '01 May 2025' && BS.awardDate({ date: '' }) === 'Not given' && !/dateGiven|Not reliable/.test(js));
+    delete BS.data.awards;
+    const needsOf = p => { const m = new RegExp("BS\\.route\\('" + p.replace(/\//g, '\\/') + "', \\{([^}]*)").exec(js); return m ? m[1] : ''; };
+    ok('Home and the splash do not ask for awards.json when drawn: only when their award tiles come on screen', !/needs:[^\]]*awards/.test(needsOf('/')) && !/needs:[^\]]*awards/.test(needsOf('/welcome')) &&
+      /U\.whenSeen\(won, load\); U\.whenSeen\(pr, load\)/.test(read('js/screens/overview.js')) && /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards'\]\)/.test(read('js/screens/splash.js')) &&
+      (read('js/screens/overview.js').match(/BS\.need\(/g) || []).length === 1 && (read('js/screens/splash.js').match(/BS\.need\(/g) || []).length === 1);
+    // labour release date
+    const L1 = BS.labourEdition({ edition: '2026 provisional', released: '2026-10-22', table: 'x 2026' }), L2 = BS.labourEdition({ edition: '2026 provisional', released: '2025-10-22', table: 'x 2026' });
+    ok('labour: the 2026 edition shows "released 22 Oct 2026"; a release date before the edition\u2019s year is never shown', /released 22 Oct 2026/.test(L1.editionText) && !/earlier/.test(L1.editionWarn) && !/released/.test(L2.editionText), L1.editionText + ' | ' + L2.editionText);
+    const lab = JSON.parse(read('data/labour.json'));
+    ok('data/labour.json: release date ' + lab.released + ' is not before its edition (' + lab.edition + ')', !!lab.released && lab.released.slice(0, 4) >= ((/(20\d\d)/.exec(lab.edition) || [])[1] || '0'));
+    // the Privacy Notice and Terms say what the code does
+    const pages = read('js/screens/pages.js'), priv = pages.slice(pages.indexOf("page('/privacy'"), pages.indexOf("page('/contact'")), terms = pages.slice(pages.indexOf("page('/terms'"), pages.indexOf("page('/sources'"));
+    ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, EarlyBurd)', /EarlyBurd Corp/.test(priv) && /BS\.config\.contact/.test(pages) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
+    ok('Privacy Notice: password sign-in, no cookies, device storage, retention, rights, ICO and the Canadian regulator', /password/i.test(priv) && /no cookies/i.test(priv) && /storage/.test(priv) && /until you delete your account/.test(priv) && /ico\.org\.uk/.test(priv) && /priv\.gc\.ca/.test(priv) && /under 18/.test(priv));
+    ok('Privacy Notice makes no download claim (there is no download button) and points deletion at Account', !/download/i.test(priv.replace(/There is no download button in the app/g, '')) && /There is no download button in the app/.test(priv) && /#\/account/.test(priv));
+    ok('deletion is really wired: Account > Delete calls delete_my_account and clears this browser', /BS\.auth\.deleteAccount\(\)/.test(read('js/screens/more.js')) && /rpc\/delete_my_account/.test(read('js/account.js')) && /localStorage\.removeItem\(k\)/.test(read('js/screens/more.js')));
+    ok('no marketing email without a separate opt-in; Bidly sends only what was asked for', /unless you opt in separately/.test(priv) && /We only email you what you ask for/.test(priv) && /We only email you what you ask for/.test(terms));
+    ok('Privacy Notice says nothing typed goes to an AI service, and the shipped config keeps AI off', /not sent to us or to any AI service/.test(priv) && cfg.ai_enabled === false && cfg.ai_gateway_url === '');
+    ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /EarlyBurd Corp/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
+    const auth = read('js/screens/auth.js');
+    ok('sign-up: no tick-box, one plain line under the button linking Terms and Privacy Notice', !/type="checkbox"/.test(auth) && /By signing up you agree to the <a class="link y" href="#\/terms">Terms<\/a> and <a class="link y" href="#\/privacy">Privacy Notice<\/a>\. We only email you what you ask for\./.test(auth) && /id="upgo">Sign up<\/button><\/form>' \+ LEGAL/.test(auth));
+    ok('the emailed sign-in link never makes an account (create_user false)', /create_user: false/.test(read('js/account.js')) && !/create_user: true/.test(js));
+    ok('no disabled do-nothing button on Pricing (Pro is plain text)', !/id="pro"/.test(pages) && /Pro is not available yet/.test(pages));
+    // tools/assemble.py (lives beside app/ in the repository): publishes the app's own 404.html, checks the real file names
+    const ASM = path.join(APP, '..', 'tools', 'assemble.py');
+    ok('tools/assemble.py is beside app/', fs.existsSync(ASM));
+    if (fs.existsSync(ASM)) {
+      const os = require('os'), cp = require('child_process');
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bidly-asm-'));
+      const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { if (e.name === 'tests' || e.name === 'data') continue; const a = path.join(from, e.name), b = path.join(to, e.name); e.isDirectory() ? copy(a, b) : fs.copyFileSync(a, b); } };
+      copy(APP, path.join(tmp, 'app')); fs.mkdirSync(path.join(tmp, 'tools')); fs.copyFileSync(ASM, path.join(tmp, 'tools', 'assemble.py'));
+      fs.mkdirSync(path.join(tmp, 'app', 'data'));
+      for (const n of ['meta', 'tenders', 'awards', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
+      const svc = path.join(tmp, 'svc'); fs.mkdirSync(path.join(svc, 'confirm'), { recursive: true }); fs.mkdirSync(path.join(svc, 'unsubscribe'));
+      fs.writeFileSync(path.join(svc, 'confirm', 'index.html'), 'confirm page'); fs.writeFileSync(path.join(svc, 'unsubscribe', 'index.html'), 'unsubscribe page'); fs.writeFileSync(path.join(svc, 'status.json'), '{"ok":true}');
+      fs.writeFileSync(path.join(svc, '404.html'), 'the service\u2019s own 404 that must not be published');
+      const run = () => cp.spawnSync('python3', [path.join(tmp, 'tools', 'assemble.py'), '--service-site', svc, '--out', path.join(tmp, 'out')], { encoding: 'utf8' });
+      let r = run();
+      ok('assemble.py publishes the app with the real file names (css/tokens.css, base.css, tools.css, every file index.html loads)', r.status === 0 && /site assembled: 1 tenders/.test(r.stdout) && ['css/tokens.css', 'css/base.css', 'css/tools.css', 'js/app.js', 'js/screens/pages.js', '.nojekyll'].every(f => fs.existsSync(path.join(tmp, 'out', f))), r.stderr + r.stdout);
+      ok('assemble.py keeps the app\u2019s own 404.html (never writes its own)', r.status === 0 && fs.readFileSync(path.join(tmp, 'out', '404.html'), 'utf8') === page404);
+      ok('assemble.py keeps the service\u2019s /confirm/, /unsubscribe/ and status.json, and leaves tests/ out', fs.existsSync(path.join(tmp, 'out', 'confirm', 'index.html')) && fs.existsSync(path.join(tmp, 'out', 'unsubscribe', 'index.html')) && fs.existsSync(path.join(tmp, 'out', 'status.json')) && !fs.existsSync(path.join(tmp, 'out', 'tests')));
+      fs.unlinkSync(path.join(tmp, 'app', 'css', 'tools.css')); r = run();
+      ok('assemble.py refuses to publish when a file index.html loads is missing', r.status !== 0 && /missing css\/tools\.css/.test(r.stderr), r.stderr);
+      fs.copyFileSync(path.join(APP, 'css', 'tools.css'), path.join(tmp, 'app', 'css', 'tools.css')); fs.unlinkSync(path.join(tmp, 'app', '404.html')); r = run();
+      ok('assemble.py refuses to publish without the app\u2019s 404.html', r.status !== 0 && /missing 404\.html/.test(r.stderr), r.stderr);
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

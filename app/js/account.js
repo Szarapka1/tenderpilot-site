@@ -45,10 +45,15 @@
     return renewing;
   };
 
-  /* Sends the sign-in link. The same link makes the account the first time. */
+  /* Sends a sign-in link to an existing account. It never makes an account: sign-up is its own screen, with the Terms line. */
   A.sendLink = function (email) {
-    return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(back()), { method: 'POST', body: { email: email, create_user: true } }).then(function () { return { ok: true, state: 'link' }; },
-      function (e) { return { ok: false, error: e.status === 429 ? 'Too many sign-in emails just now. Wait a few minutes and try again.' : e.message }; });
+    return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(back()), { method: 'POST', body: { email: email, create_user: false } }).then(function () { return { ok: true, state: 'link' }; },
+      function (e) {
+        var m = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
+        if (e.status === 429) return { ok: false, error: 'Too many sign-in emails just now. Wait a few minutes and try again.' };
+        if (/signups? not allowed|otp_disabled|user not found|not found/i.test(m)) return { ok: false, error: 'No Bidly account uses that email. Sign up free first.' };
+        return { ok: false, error: plain(e, 'That did not work. Try again.') };
+      });
   };
 
   /* Sign in with Google, through the same account service. Google sends the member back here with the

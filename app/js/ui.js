@@ -170,6 +170,17 @@
     out.querySelectorAll('[data-lock-go]').forEach(function (a) { a.addEventListener('click', function () { U.closeAsk(); }); });
   };
 
+  /* Runs fn once, when the box first comes on screen. Home and the splash use it for their award tiles, so the
+     awards file (about 3 MB) is fetched only when a visitor gets that far down, never on the first paint of a phone. */
+  U.whenSeen = function (box, fn) {
+    if (!('IntersectionObserver' in window)) { fn(); return; }
+    var done = false, io = new IntersectionObserver(function (es) {
+      if (done || !es.some(function (x) { return x.isIntersecting; })) return;
+      done = true; io.disconnect(); fn();
+    });
+    io.observe(box);
+  };
+
   /* A new screen closes both sheets. */
   U.closeSheets = function () { U.closeLock(); var d = document.getElementById('asksheet'); if (d && !d.hidden) U.closeAsk(); };
 

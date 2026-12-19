@@ -6,7 +6,10 @@
   var signedIn = U.signedIn;
 
   function authTop(back) { return '<a class="back" href="' + back + '">' + I('chevl') + '<span>Back</span></a>'; }
-  var LEGAL = '<p class="small muted legal">By signing up you agree to Bidly\u2019s <a class="link y" href="#/terms">Terms</a>. Read how we use your data in our <a class="link y" href="#/privacy">Privacy</a> page.</p>';
+  /* No tick-box (Shane's choice): one plain line under the button. Making an account is a contract; it is not consent to
+     marketing, and Bidly sends none (see the Privacy Notice). */
+  var LEGAL = '<p class="small muted legal" id="legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>';
+  var LEGAL_IN = '<p class="small muted legal" id="legal">New to Bidly? Continuing with Google makes a free account, and you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>.</p>';
   function noAuth(title) { return '<h1 class="w-h1">' + title + '</h1><div class="empty"><b>Accounts are not available just now.</b><br>You can still search open tenders.</div><a class="btn y big block" href="#/find">Find work</a>'; }
   /* After signing up or in: set-up first if Nudge does not know the trade yet, then back to where they were. */
   function afterSignIn() {
@@ -52,7 +55,7 @@
       '<label class="flabel" for="pw">Password</label><input class="field big" id="pw" type="password" autocomplete="current-password" placeholder="Your password">' +
       '<p class="err" id="err" role="alert"></p><button class="btn y big block" type="submit" id="ingo">Sign in</button>' +
       '<button class="link center-link" type="button" id="maillink">Forgot your password? Email me a sign-in link</button></form>' +
-      '<p class="center">New to Bidly? <a class="link y" href="#/signup">Sign up free</a></p></section>';
+      LEGAL_IN + '<p class="center">New to Bidly? <a class="link y" href="#/signup">Sign up free</a></p></section>';
   }, mount: function (el, ctx) {
     if (BS.auth && ctx.query.next) BS.auth.rememberPlace(ctx.query.next);
     var f = el.querySelector('#inf'); if (!f) return;

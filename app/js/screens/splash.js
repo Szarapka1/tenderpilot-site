@@ -40,7 +40,7 @@
     html += '<article class="sp-card lt" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
-        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Get free alerts</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button>' : '') +
+        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Get free alerts</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
           '<p class="small muted">Bidly does not send alert emails yet. With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
           (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '')) +
       '<p class="center"><a class="link y" href="?example=1#/">See an example first</a></p></section>';
@@ -52,7 +52,7 @@
     var aw = el.querySelector('#ex-award'), pr = el.querySelector('#ex-price');
     var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; };
     if (BS.ex) { put(aw, '<p class="small">Example mode has no award notices.</p>'); put(pr, '<p class="small">Example mode has no award notices.</p>'); return; }
-    BS.need(['awards']).then(function () {
+    U.whenSeen(aw, function () { BS.need(['awards']).then(function () {   // awards.json (about 3 MB) only once the examples are on screen
       if (!document.body.contains(aw)) return;
       var w = N.recentWins(BS.data.awards || [], null, 1), a = w.list[0];
       put(aw, a ? '<h3><a href="#/award/' + encodeURIComponent(a.id) + '">' + esc(N.clip(a.title || 'Award', 70)) + '</a></h3><p class="sp-win">Won by <b>' + esc(a.suppliers[0]) + '</b></p>' +
@@ -62,6 +62,6 @@
     }).catch(function () {
       if (!document.body.contains(aw)) return;
       put(aw, '<p class="small">The award notices could not load just now.</p>'); put(pr, '<p class="small">The award notices could not load just now.</p>');
-    });
+    }); });
   } });
 })();
