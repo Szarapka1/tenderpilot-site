@@ -1,4 +1,4 @@
-/* Bidly accounts: sign in by a link sent to the member's email, and keep what they set across devices.
+/* Bidly accounts: sign in with Google or by a link sent to the member's email, and keep what they set across devices.
    Talks to the Bidly database service directly. The key in config.json is the public one, made for browsers:
    every table behind it is closed except to the signed-in member's own rows. */
 (function () {
@@ -47,6 +47,15 @@
     var back = location.origin + location.pathname;
     return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email: email, create_user: true } }).then(function () { return { ok: true, state: 'link' }; },
       function (e) { return { ok: false, error: e.status === 429 ? 'Too many sign-in emails just now. Wait a few minutes and try again.' : e.message }; });
+  };
+
+  /* Sign in with Google, through the same account service. Google sends the member back here with the
+     session in the address, which boot() below reads exactly as it reads a sign-in link. */
+  A.google = function () {
+    if (!A.ready()) return false;
+    var back = location.origin + location.pathname;
+    location.href = base() + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
+    return true;
   };
 
   A.signOut = function () {
