@@ -1,0 +1,23 @@
+name: patch-live11
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          test -f bidly-live11.tgz.b64.txt
+          base64 -d bidly-live11.tgz.b64.txt | tar xz
+          test -f app/js/used.js
+          grep -q "config.json?v=6" app/js/core.js
+          grep -q "used.js?v=11" app/index.html
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git rm -q bidly-live11.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: Slim EarlyBurd row on Home and a used-equipment row in the More menu"
+          git push
