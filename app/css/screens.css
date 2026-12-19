@@ -793,3 +793,10 @@ a.bidsum { text-decoration: none; }
 .tidyhead h3 { margin: 0; font-size: 16px; line-height: 1.2; }
 .usedc.tidy .ebmark.sm { margin-right: 0; }
 @media (max-width: 420px) { .usedc.tidy form.usedq .btn { padding-left: 14px; padding-right: 14px; } }
+
+.usedc.tidy.slim { padding: 6px 8px; border: 1px solid var(--yellow); border-radius: 10px; background: transparent; }
+.usedc.tidy.slim form.usedq { align-items: center; gap: 8px; }
+.usedc.tidy.slim .ebword { display: none; }
+.usedc.tidy.slim .ebmark.sm { padding: 2px; margin: 0; }
+.usedc.tidy.slim .search .field { font-size: 13px; min-height: 36px; }
+.usedc.tidy.slim .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
