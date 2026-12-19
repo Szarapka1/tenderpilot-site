@@ -1,0 +1,20 @@
+name: unpack-next2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -f bidly-next2.tgz.b64.txt
+          base64 -d bidly-next2.tgz.b64.txt | tar xz
+          test -f app/next/index.html
+          git rm -q bidly-next2.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git add app/next
+          git commit -m "Bidly preview: read its own config"
+          git push
