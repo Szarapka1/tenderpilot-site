@@ -55,13 +55,10 @@
   var HIDE = "this.style.display='none'";
   var LOGOIMG = '<span class="ebmark" role="img" aria-label="EarlyBurd"><img class="eblogo" src="' + ICON + '" alt="" width="44" height="44" decoding="async" referrerpolicy="no-referrer" onerror="' + HIDE + '"><span class="ebword"><b>early</b><i>burd</i></span></span>';
   var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="' + ICON + '" alt="" width="22" height="22" decoding="async" referrerpolicy="no-referrer" onerror="' + HIDE + '"><span class="ebword"><b>early</b><i>burd</i></span></span>';
-  /* A promotional card with its own search box, for Home and the top of Costs. */
+  /* One tidy card: bottom of Home. Nothing on it but the logo, the line, a search box and a button. */
   BS.usedBonus = function () {
-    return '<section class="card usedc promo big" id="used-promo"><div class="promohead">' + LOGOIMG + '<span class="promotag">Used kit, one search</span></div>' +
-      '<h3 class="promoh">Search EarlyBurd for used equipment</h3>' +
-      '<p class="promop">Cut your costs: see used listings from every marketplace at once before you buy new.</p>' +
-      '<form class="usedq" role="search"><div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="e.g. scaffold tube, ladder" aria-label="What used equipment do you need"></div><button class="btn y" type="submit">Search EarlyBurd</button></form>' +
-      '<p class="promonote">' + NOTE + '</p></section>';
+    return '<section class="card usedc tidy" id="used-promo"><div class="tidyhead">' + LOGOSM + '<h3>Search EarlyBurd for used equipment</h3></div>' +
+      '<form class="usedq" role="search"><div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="e.g. ladder" aria-label="What used equipment do you need"></div><button class="btn y" type="submit">Search</button></form></section>';
   };
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form.usedq'); if (!f) return;
@@ -70,14 +67,14 @@
     if (!window.open(u, '_blank', 'noopener,noreferrer')) location.assign(u);
   }, true);
   BS.usedCard = function () {
-    return '<a class="inforow estlink" href="#/costs/used">' + LOGOSM + '<span class="grow"><b>Search EarlyBurd for used equipment</b><span class="sub">Cut your costs. Opens EarlyBurd.</span></span>' + I('chev', 'chev') + '</a>';
+    return '<a class="inforow estlink" href="#/costs/used">' + LOGOSM + '<span class="grow"><b>Search EarlyBurd for used equipment</b></span>' + I('chev', 'chev') + '</a>';
   };
   BS.route('/costs/used', {
     title: 'Search EarlyBurd for used equipment', tab: 'costs', nav: 'plain', tools: ['search', 'bell'], cls: 'used', wide: true,
     view: function (ctx) {
       var sug = BS.usedSuggestions(), q = ctx.query.q || '';
       return BS.back('/costs', 'Costs', '', 'chevl') + '<p class="eyebrow">Costs</p>' + BS.head('Search EarlyBurd for used equipment', '', { caps: true }) +
-        '<div class="promohead" style="margin:0 0 10px">' + LOGOIMG + '</div><p class="lede">Kit is a big part of a job. Search used listings across the marketplaces EarlyBurd covers and see what is out there before you buy new.</p>' +
+        '<p class="lede">Kit is a big part of a job. Search used listings across the marketplaces EarlyBurd covers and see what is out there before you buy new.</p>' +
         '<section class="card"><form id="uf" role="search"><label class="f" for="uq">What do you need?</label><div class="search">' + I('search') + '<input class="field it" id="uq" type="search" placeholder="e.g. scaffold tube, ladder, cement mixer" maxlength="80" value="' + esc(q) + '" aria-label="What used equipment do you need"></div>' +
         '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search EarlyBurd</button>' +
         '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' EarlyBurd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +

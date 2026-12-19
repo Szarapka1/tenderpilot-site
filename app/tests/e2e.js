@@ -149,8 +149,8 @@ export async function run() {
       ok('a typed search is cleaned and encoded', BS.usedUrl('cement mixer') === 'https://www.earlyburd.com/app?q=cement%20mixer' && (u => /ladder/.test(u) && !/%3C|%3E|<|>/.test(u))(BS.usedUrl('<b>ladder</b> tools')) && BS.usedUrl('  ') === '');
       ok('page says only search words are sent, and to check condition and safety', /only your search words are sent/.test($('main').innerText) && /condition/.test($('main').innerText) && /safety/.test($('main').innerText));
       ok('no "Bonus" wording on the used page, Home, Costs or estimator', !/bonus/i.test(document.body.innerText) && (await (async () => { for (const r of ['/', '/costs', '/costs/estimate', '/more', '/welcome']) { await go(r, 500); if (/bonus/i.test(document.body.innerText)) return false; } return true; })()));
-      await go('/costs', 500); ok('Costs has the EarlyBurd card at the top, with logo', !!document.querySelector('.usedc.promo form.usedq') && !!document.querySelector('.usedc.promo img.eblogo'));
-      await go('/more', 500); ok('More menu has Find used equipment', !!document.querySelector('a[href="#/costs/used"]'));
+      await go('/costs', 500); ok('Costs has one plain EarlyBurd line, no big card', !!document.querySelector('a[href="#/costs/used"]') && !document.querySelector('.usedc'));
+      await go('/more', 500); ok('More menu has no extra used-equipment entry', !document.querySelector('a[href="#/costs/used"]'));
       await go('/costs/estimate', 600); const fl = document.querySelector('a[data-used-row]'); ok('estimator line has a Search EarlyBurd link and note', !!fl && /only the item name/.test($('main').innerText));
       wipe(); }
     const act = p => { const a = document.querySelector('nav.nav5 a[aria-current]'); return a ? a.innerText.trim() : ''; };

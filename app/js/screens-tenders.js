@@ -71,7 +71,7 @@
     title: 'Win the work, not the paperwork', bare: true, login: true, big: true, cls: 'welcome', wide: true,
     view: function () {
       var feats = [['bell', 'Tender alerts', 'Matched to your trade, area and contract size', '/alerts'], ['trophy', 'Award intelligence', 'See who won past contracts and the award value', '/awards'],
-        ['doclines', 'Bid briefs', 'Guide price ranges from comparable awards', '/find'], ['layers', 'Materials & labour', 'Track cost trends and pricing benchmarks', '/costs'], ['search', 'Search EarlyBurd for used equipment', 'Cut your costs: used kit across every marketplace', '/costs/used'], ['pin', 'Buyer insights', 'Explore past awards by buyer, trade and area', '/buyers']];
+        ['doclines', 'Bid briefs', 'Guide price ranges from comparable awards', '/find'], ['layers', 'Materials & labour', 'Track cost trends and pricing benchmarks', '/costs'], ['pin', 'Buyer insights', 'Explore past awards by buyer, trade and area', '/buyers']];
       return '<section class="hero">' + ART.hero() +
         '<h1 class="hero-h">Win the work, not<br>the paperwork.</h1>' + ART.swoosh(160) +
         '<p class="hero-p">Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.</p>' +
