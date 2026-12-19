@@ -13,13 +13,13 @@
  "last_good": {
   "awards": 3991,
   "open_tenders": 58,
-  "run_at": "2026-12-19T10:38:05Z",
+  "run_at": "2026-12-19T10:45:13Z",
   "stored": 4228
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-19T10:38:05Z",
- "seconds": 13.5,
+ "run_at": "2026-12-19T10:45:13Z",
+ "seconds": 13.7,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -41,7 +41,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:38:05Z",
+     "high": "2026-12-19T10:45:13Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -54,7 +54,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:38:05Z",
+     "high": "2026-12-19T10:45:13Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -67,7 +67,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:38:05Z",
+     "high": "2026-12-19T10:45:13Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -80,7 +80,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:38:05Z",
+     "high": "2026-12-19T10:45:13Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -93,7 +93,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:38:05Z",
+     "high": "2026-12-19T10:45:13Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
