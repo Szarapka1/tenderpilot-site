@@ -1,0 +1,92 @@
+name: deploy-app-b
+# Bidly batch A (19 Dec 2026). Replaces app/ wholesale with bidly-onecode-b.tgz.b64.txt (uploaded to the repo root) and
+# replaces tools/assemble.py with the one in the archive. app/data stays exactly as the repo has it (the daily data job
+# writes there), except one correction: data/labour.json's release date 2025-10-22 -> 2026-10-22 (ONS published the
+# 2026 provisional edition on 22 Oct 2026; ONS's own page metadata says 2025, which fetch_labour.py copied).
+# The rollback tag is made only if it does not exist yet; a tag is never moved. Rollback: see design/bidly/ARCHITECTURE.md.
+# Run it once. After it pushes, it starts the service workflow as a dry run (publishes the site, sends no email).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Replace app/ and tools/assemble.py, check, commit, push
+        run: |
+          set -e
+          test -f bidly-onecode-b.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          TAG=rollback-before-onecode-b-2026-12-19
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          # keep the data files exactly as the repo has them
+          rm -rf /tmp/keepdata && mkdir -p /tmp/keepdata
+          if [ -d app/data ]; then cp -a app/data/. /tmp/keepdata/; fi
+          git ls-files app tools | sort > /tmp/before.txt
+          # replace the tree wholesale (everything in app/ except app/data), and tools/assemble.py
+          git rm -r -q app
+          rm -rf app
+          base64 -d bidly-onecode-b.tgz.b64.txt | tar xz
+          test ! -e app/data
+          mkdir -p app/data && cp -a /tmp/keepdata/. app/data/
+          # the one data correction: the labour file's release date
+          python3 - <<'PY'
+          import json, re
+          p = "app/data/labour.json"
+          s = open(p, encoding="utf-8").read()
+          d = json.loads(s)
+          if d.get("edition") == "2026 provisional" and d.get("released") == "2025-10-22":
+              s2 = re.sub(r'("released":\s*)"2025-10-22"', r'\1"2026-10-22"', s, count=1)
+              assert json.loads(s2)["released"] == "2026-10-22"
+              open(p, "w", encoding="utf-8").write(s2)
+              print("labour.json: released 2025-10-22 -> 2026-10-22")
+          else:
+              print("labour.json: left as it is (edition", d.get("edition"), "released", d.get("released"), ")")
+          PY
+          # checks: the new file names, no old names, no shims, the CSP, AI off, assemble.py keeps the app's 404.html
+          for f in app/index.html app/404.html app/config.json app/js/app.js app/js/core.js app/js/data.js app/js/account.js \
+                   app/css/tokens.css app/css/base.css app/css/tools.css app/tests/unit.test.js app/tests/e2e.js tools/assemble.py \
+                   app/data/labour.json app/data/materials.json app/data/regions.json; do
+            test -s "$f" || { echo "missing $f"; exit 1; }
+          done
+          test ! -e app/css/core.css
+          test ! -e app/css/screens.css
+          test ! -e app/simple
+          test ! -e app/next
+          for c in css/tokens.css css/base.css css/tools.css js/app.js; do grep -q "$c?v=" app/index.html || { echo "index.html does not load $c"; exit 1; }; done
+          grep -q 'http-equiv="Content-Security-Policy"' app/index.html
+          grep -q 'http-equiv="Content-Security-Policy"' app/404.html
+          if grep -q "<script>" app/index.html; then echo "inline script in index.html"; exit 1; fi
+          if grep -q "location.replace" app/index.html; then echo "redirect shim in index.html"; exit 1; fi
+          grep -q '"ai_enabled": false' app/config.json
+          if grep -q 'os.path.join(a.out, "404.html"), "w"' tools/assemble.py; then echo "assemble.py still writes 404.html"; exit 1; fi
+          grep -q '"released":"2026-10-22"\|"released": "2026-10-22"' app/data/labour.json
+          if grep -rqi --exclude-dir=tests "5ED6B5\|19856D\|1FA588" app; then echo "mint left"; exit 1; fi
+          # unit tests (they also run tools/assemble.py on a copy of the app in a temporary folder)
+          node app/tests/unit.test.js > /tmp/unit.txt || { tail -40 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          git rm -q bidly-onecode-b.tgz.b64.txt
+          git add -A app tools
+          git ls-files app tools | sort > /tmp/after.txt
+          echo "Removed:"; comm -23 /tmp/before.txt /tmp/after.txt || true
+          echo "Added:"; comm -13 /tmp/before.txt /tmp/after.txt || true
+          git commit -m "Bidly batch A: Privacy Notice and Terms, CSP and safe links, awards dated after today left out, awards loaded only when needed, labour release date, assemble.py keeps the app's 404.html"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
