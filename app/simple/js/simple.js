@@ -39,7 +39,8 @@
   // ── small pieces ──
   function all() { return BS.data.tenders || []; }
   function openList() { return all().filter(function (t) { return BS.isOpen(t) && !t.overseas; }); }
-  S.byId = function (id) { return all().filter(function (t) { return t.id === id; })[0]; };
+  S.aliases = {};   // notice ids dropped as duplicates of a newer notice of the same tender -> the id kept (so old saved links still open)
+  S.byId = function (id) { id = S.aliases[id] || id; return all().filter(function (t) { return t.id === id; })[0]; };
   function href(path) { return '#' + path; }
   function tlink(t) { return '#/t/' + encodeURIComponent(t.id); }
   function badge(state, big) { return '<span class="sstate ' + state + (big ? ' big' : '') + '">' + I(state === 'ok' ? 'check' : state === 'no' ? 'x' : 'info') + '<span>' + N.STATE[state] + '</span></span>'; }
@@ -659,7 +660,7 @@
       (def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Account and more">' + I('user') + '</a></div>') + '</header>';
   }
   function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved.</span><a class="link y" href="?example=0#/">Use real data</a></div>' : ''; }
-  var FAB = '<button type="button" class="askfab" id="askfab" aria-haspopup="dialog" aria-controls="asksheet">' + I('chat') + '<span>Ask Nudge</span></button>';
+  var FAB = '<div class="askdock"><button type="button" class="askfab" id="askfab" aria-haspopup="dialog" aria-controls="asksheet">' + I('chat') + '<span>Ask Nudge</span></button></div>';
   function sheet() {
     if (document.getElementById('asksheet')) return;
     var d = document.createElement('div');
@@ -712,6 +713,8 @@
     });
   }
   S.redraw = function () { S.keep = true; var y = window.scrollY; render(); setTimeout(function () { window.scrollTo(0, y); }, 0); };
+  /* One tender, one card: several notices of the same tender collapse to the latest (see N.dedupe). */
+  function dedupeTenders() { var d = N.dedupe(BS.data.tenders || []); S.aliases = d.aliases; BS.data.tenders = d; }
   var loaded = null;
   S.load = function () {
     if (loaded) return loaded;
@@ -719,8 +722,8 @@
       loaded = BS.load('meta').catch(function () { BS.data.meta = EX.meta; }).then(function () {
         BS.data.tenders = EX.tenders.map(function (t) { return BS.markAbroad(Object.assign({}, t)); });
         BS.data.latestPublished = BS.data.tenders.reduce(function (mx, t) { return t.published > mx ? t.published : mx; }, '');
-      });
-    } else loaded = BS.need(['meta', 'tenders']);
+      }).then(dedupeTenders);
+    } else loaded = BS.need(['meta', 'tenders']).then(dedupeTenders);
     loaded.catch(function () { loaded = null; });
     return loaded;
   };

@@ -433,10 +433,30 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('example mode writes nothing to the device', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session)/.test(k)).length)) === 0);
     await ctx.close();
 
+    // ════════ the same tender published as several notices shows once ════════
+    {
+      const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+      const base = real.find(t => t.id === UHI);
+      const dup1 = Object.assign({}, base, { id: 'fts:tender:ocds-h6vhtk-dup001', published: '2026-11-20' });
+      const dup2 = Object.assign({}, base, { id: 'fts:tender:ocds-h6vhtk-dup002', published: '2026-12-02', title: base.title.toUpperCase() });
+      ({ ctx, pg } = await newPage(390));
+      await ctx.route(/\/data\/tenders\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(real.concat([dup1, dup2])) }));
+      await pg.goto(BASE + '#/find'); await W(pg, 900);
+      const cards = await pg.$$eval('main .scard h3', e => e.map(x => x.innerText.trim().toLowerCase()));
+      const want = base.title.trim().toLowerCase(), cnt = await text(pg, '#count');
+      ok('duplicate notices: Find work lists the tender once', cards.filter(c => c === want).length === 1, cards.join(' | '));
+      ok('duplicate notices: the open-tender count is the deduped number', cnt.indexOf(cards.length + ' open tender') === 0 && cards.length === new Set(cards).size, cnt + ' / ' + cards.length);
+      await go(pg, '#/', 600);
+      ok('duplicate notices: Home count equals Find work count', new RegExp('\\b' + cards.length + ' open tenders').test(await text(pg, 'main')), (await text(pg, 'main')).slice(0, 200));
+      await go(pg, '#/t/' + encodeURIComponent(dup1.id), 600);
+      ok('duplicate notices: an older notice link still opens the kept tender', /Can I bid\?|Official notice/.test(await text(pg, 'main')) && new RegExp(base.title.slice(0, 20), 'i').test(await text(pg, 'main')));
+      await ctx.close();
+    }
+
     // ════════ fit at 360, 390, 430, signed out and signed in ════════
     const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/account'];
     const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/account'];
-    for (const w of [360, 390, 430]) {
+    for (const w of (process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [360, 390, 430])) {
       ({ ctx, pg } = await newPage(w, 800));
       const bad = [], small = [], unlabelled = [];
       async function check(h, signed) {
@@ -469,8 +489,30 @@ srv.listen(0, '127.0.0.1', async () => {
         });
         if (!/welcome|start|nudge|signup|signin/.test(h)) {
           await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 80);
-          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= nb.top && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
+          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= nb.top && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f.closest('.askdock') || f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
           if (fab) bad.push(h + ' Ask Nudge button not on screen: ' + fab);
+        }
+        if (!/welcome|start|nudge|signup|signin/.test(h)) {
+          /* scrolled to the bottom, the Ask button's box must not touch any button, link, field or line of text */
+          await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 120);
+          const hit = await pg.evaluate(() => {
+            const f = document.querySelector('#askfab'); if (!f) return ['missing'];
+            const a = f.getBoundingClientRect(), out = [];
+            const meets = b => b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+            const live = e => !e.closest('[hidden], .sr') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+            document.querySelectorAll('#app main button, #app main a, #app main input, #app main select, #app main textarea, #app main label, #app main summary').forEach(e => {
+              if (live(e) && meets(e.getBoundingClientRect())) out.push('control ' + e.tagName + '.' + e.className + ' "' + (e.innerText || '').trim().slice(0, 24) + '"');
+            });
+            const w = document.createTreeWalker(document.querySelector('#app main'), NodeFilter.SHOW_TEXT);
+            for (let n; (n = w.nextNode());) {
+              if (!n.textContent.trim() || !n.parentElement || !live(n.parentElement)) continue;
+              const r = document.createRange(); r.selectNodeContents(n);
+              for (const b of r.getClientRects()) if (meets(b)) { out.push('text "' + n.textContent.trim().slice(0, 24) + '" at y ' + Math.round(b.top) + '-' + Math.round(b.bottom) + ' (button ' + Math.round(a.top) + '-' + Math.round(a.bottom) + ', page y ' + Math.round(scrollY) + '/' + document.documentElement.scrollHeight + ', in ' + n.parentElement.className + ')'); break; }
+            }
+            return out;
+          });
+          if (hit.length) bad.push((signed ? 'in ' : 'out ') + h + ' Ask Nudge button covers ' + hit.slice(0, 3).join(', '));
+          await pg.evaluate(() => window.scrollTo(0, 0));
         }
         const tag = (signed ? 'in ' : 'out ') + h;
         r.over.concat(r.clip).forEach(x => bad.push(tag + ' ' + x)); r.small.forEach(x => small.push(tag + ' ' + x)); r.unl.forEach(x => unlabelled.push(tag + ' ' + x));
@@ -481,7 +523,7 @@ srv.listen(0, '127.0.0.1', async () => {
       await pg.evaluate(() => localStorage.setItem('bs:saved', JSON.stringify({ 'fts:tender:ocds-h6vhtk-07b602': { at: '2026-12-19', status: 'reviewing' } })));
       for (const h of INP) await check(h, true);
       const n = OUTP.length + INP.length;
-      ok('at ' + w + 'px nothing goes past the edge, no text is clipped, Ask Nudge is on screen (' + n + ' screens, signed out and in)', !bad.length, bad.slice(0, 8).join(' | '));
+      ok('at ' + w + 'px nothing goes past the edge, no text is clipped, Ask Nudge is on screen and, scrolled to the bottom, covers no button, link or text (' + n + ' screens, signed out and in)', !bad.length, bad.slice(0, 8).join(' | '));
       ok('at ' + w + 'px every button, field and tab is at least 48px high', !small.length, small.slice(0, 8).join(' | '));
       ok('at ' + w + 'px every control has a name', !unlabelled.length, unlabelled.slice(0, 6).join(' | '));
       await ctx.close();

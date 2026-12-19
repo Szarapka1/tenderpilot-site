@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en-GB">
 <head>
+<script>/* Bidly Simple is the front door: plain visits go to /simple/; full-app links (#/route) or ?full=1 stay on the full app. */(function(){try{var h=location.hash||"";if(!/^#\//.test(h)&&!/[?&]full=1/.test(location.search)&&!/[?&]example=1/.test(location.search)){location.replace("simple/"+location.search+h);}}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 

@@ -208,10 +208,41 @@
     if (m.s === 'ok') out.push('anyone can bid (open procedure)');
     return { because: out, check: w.unsure.filter(function (x) { return !/^closes/.test(x); }) };
   };
+  /* One tender, one card. The same tender can arrive as several notices (an amendment, a corrigendum, a republication,
+     each with its own notice id). Two records are the same tender when they share an ocid, or the same buyer and the same
+     title (title compared without case, spacing, punctuation or a leading "GB-Town:" prefix). The latest notice
+     (published, then deadline, then the one listed last) is kept. The returned array has .aliases, a map of each dropped id to the kept id. */
+  N.ocidOf = function (t) { var m = /(ocds-[a-z0-9]+-[a-z0-9-]+)/i.exec(String((t && (t.ocid || t.id)) || '')); return m ? m[1].toLowerCase() : ''; };
+  function norm(x) { return String(x || '').toLowerCase().replace(/^\s*[a-z]{2}-[^:]{1,40}:\s*/, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  N.tenderKeys = function (t) {
+    var k = [], o = N.ocidOf(t), ti = norm(t.title);
+    if (o) k.push('o:' + o);
+    if (ti) k.push('t:' + norm(t.buyer) + '|' + ti);
+    return k.length ? k : ['i:' + t.id];
+  };
+  N.dedupe = function (tenders) {
+    var list2 = tenders || [], parent = list2.map(function (_, i) { return i; }), seen = {};
+    function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+    list2.forEach(function (t, i) { N.tenderKeys(t).forEach(function (k) { if (k in seen) parent[find(i)] = find(seen[k]); else seen[k] = i; }); });
+    var best = {};
+    list2.forEach(function (t, i) {
+      var r = find(i), b = best[r];
+      if (b == null) { best[r] = i; return; }
+      var a = list2[b], ka = String(a.published || '') + '|' + String(a.deadline || ''), kt = String(t.published || '') + '|' + String(t.deadline || '');
+      if (kt >= ka) best[r] = i;
+    });
+    var keep = {}, aliases = {};
+    Object.keys(best).forEach(function (r) { keep[best[r]] = true; });
+    list2.forEach(function (t, i) { if (!keep[i]) aliases[t.id] = list2[best[find(i)]].id; });
+    var out = list2.filter(function (_, i) { return keep[i]; });
+    out.aliases = aliases;
+    return out;
+  };
+
   /* The daily briefing. Every number is a count of the data on screen; every reason is a field of the notice. */
   N.briefing = function (tenders, p, saved) {
     p = p || BS.prefs(); saved = saved || {};
-    var open = tenders.filter(function (t) { return BS.isOpen(t) && !t.overseas; });
+    var open = N.dedupe(tenders).filter(function (t) { return BS.isOpen(t) && !t.overseas; });
     var out = { open: open.length, lines: [], pick: null, matches: [], fresh: [], soon: [], savedSoon: [], due: N.dueReminders(open) };
     out.savedSoon = open.filter(function (t) { var s = saved[t.id]; var d = N.days(t); return s && !s.archived && d != null && d <= 3; });
     if (!BS.hasProfile(p)) {
@@ -288,7 +319,7 @@
   N.filter = function (tenders, f, p) {
     p = p || BS.prefs();
     var q = (f.q || '').toLowerCase();
-    return tenders.filter(function (t) {
+    return N.dedupe(tenders).filter(function (t) {
       if (!BS.isOpen(t) || t.overseas) return false;
       if (q && (t.title + ' ' + t.buyer + ' ' + (t.description || '')).toLowerCase().indexOf(q) < 0) return false;
       if (f.trades && f.trades.length && !t.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;

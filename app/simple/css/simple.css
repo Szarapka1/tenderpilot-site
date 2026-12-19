@@ -19,7 +19,7 @@
   --accent-line: rgba(94, 214, 181, .6);
 }
 body.simple { font-size: 16px; line-height: 1.45; }
-body.simple main.s-main { padding: 16px var(--pad) 156px; max-width: 640px; margin: 0 auto; width: 100%; }
+body.simple main.s-main { padding: 16px var(--pad) calc(var(--nav-h) + 64px + 24px + env(safe-area-inset-bottom)); max-width: 640px; margin: 0 auto; width: 100%; }
 body.simple main.s-main.bare { padding-bottom: 40px; }
 body.simple .btn { min-height: 48px; font-size: 16px; white-space: normal; text-align: center; line-height: 1.2; }
 body.simple .btn.big { min-height: 54px; font-size: 17px; }
@@ -178,8 +178,9 @@ button.mrow { cursor: pointer; }
 .askbar .btn { padding: 0; }
 
 /* Ask Nudge: the button on every screen, and its sheet */
-.askfab { position: fixed; right: 14px; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)); z-index: 55; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); cursor: pointer; }
-#app > .askfab { position: fixed; align-self: auto; }
+/* The button lives in its own opaque strip above the tab bar, so it never sits on top of a card, a Save button or text; content scrolls behind the strip like it does behind the tab bar, and main has padding for both. */
+body.simple #app .askdock { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); height: 64px; z-index: 48; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; background: #0a2238; border-top: 1px solid var(--hair); }
+body.simple #app .askfab { position: static; z-index: 55; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); cursor: pointer; }
 .askfab svg { width: 22px; height: 22px; }
 .nsheet { position: fixed; inset: 0; z-index: 90; }
 .nsheet-bg { position: absolute; inset: 0; background: rgba(2, 10, 20, .7); }
@@ -228,7 +229,7 @@ body.simple .nav5 .in { min-width: 0; padding: 6px 4px 5px; }
 body.simple .nav5 .in span { font-size: 12px; }
 body.simple .nav5 a { min-height: 48px; }
 @media (max-width: 380px) { .s-h1 { font-size: 30px; } .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .facts > div:last-child { grid-column: 1 / -1; } .rbtns { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 700px) { .askbar { left: var(--rail); } .askfab { bottom: 24px; right: 24px; } body.simple main.s-main { padding-bottom: 120px; } }
+@media (min-width: 700px) { .askbar { left: var(--rail); } body.simple #app .askdock { display: contents; } body.simple #app .askfab { position: fixed; bottom: 24px; right: 24px; } body.simple main.s-main { padding-bottom: 120px; } }
 
 /* Locked screens: a plain reason, Sign up free, and a link to sign in */
 .lock { margin: 10px 0 4px; padding: 16px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: rgba(94, 214, 181, .05); }

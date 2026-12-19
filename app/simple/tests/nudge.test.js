@@ -115,7 +115,7 @@ p = N.parseAsk('should I bid on this?', BS.data.meta);
 ok('ask: a judgement goes to the AI route', p.route === 'worker');
 p = N.parseAsk('roof bath refurbishment', BS.data.meta);
 ok('ask: "bath" is not read as a town', !p.f.regions.length, JSON.stringify(p.f));
-const rows = N.filter([T({ id: 'u', value: 95000 }), T({ id: 'v', value: 240000 }), T({ id: 'w', value: 95000, regions: ['London'] }), T({ id: 'n', value: null })], N.parseAsk('roofing under 150k in Scotland').f);
+const rows = N.filter([T({ id: 'u', title: 'Job u', value: 95000 }), T({ id: 'v', title: 'Job v', value: 240000 }), T({ id: 'w', title: 'Job w', value: 95000, regions: ['London'] }), T({ id: 'n', title: 'Job n', value: null })], N.parseAsk('roofing under 150k in Scotland').f);
 ok('ask filter: only the £95k Scotland roofing job', rows.map(t => t.id).join() === 'u', rows.map(t => t.id).join());
 
 // ── router: who answers what ──
@@ -206,6 +206,34 @@ const before = () => fetches;
   const u = AI.usageToday(), raw = JSON.stringify(AI.usage());
   ok('usage counter counts sent, ok, cached, busy, timeout, refused, not-allowed', u.sent >= 5 && u.ok >= 1 && u.cached >= 2 && u.busy >= 3 && u.timeout >= 1 && u.refused >= 1 && u.not_allowed >= 2, JSON.stringify(u));
   ok('usage counter holds numbers only (no text, email or tender)', !/tester|someone|t1|CHAS|slow/.test(raw) && Object.values(AI.usage()).every(d => Object.values(d).every(v => typeof v === 'number')));
+  // one tender, one card (duplicate notices of the same tender)
+  {
+    const title = 'PKC14238 Central Heating Upgrade Phase 6';
+    const d1 = T({ id: 'fts:tender:ocds-h6vhtk-aaa111', title, buyer: 'Perth and Kinross Council', published: '2026-12-01', deadline: at(10) });
+    const d2 = T({ id: 'fts:tender:ocds-h6vhtk-bbb222', title: title.toUpperCase() + '  ', buyer: 'Perth and Kinross Council', published: '2026-12-10', deadline: at(12) });
+    const d3 = T({ id: 'fts:tender:ocds-h6vhtk-ccc333', title: 'GB-Perth: ' + title, buyer: 'Perth & Kinross Council', published: '2026-12-05', deadline: at(12) });
+    const other = T({ id: 'fts:tender:ocds-h6vhtk-ddd444', title: 'PKC14239 Central Heating Upgrade Phase 7', buyer: 'Perth and Kinross Council', published: '2026-12-10' });
+    const sameTitleOtherBuyer = T({ id: 'cf:tender:ocds-b5fd17-eee555', title, buyer: 'Another Council', published: '2026-12-10' });
+    let r = N.dedupe([d1, d2, d3, other]);
+    ok('three notices of one tender become one card, the other tender stays', r.length === 2 && r.some(x => x.id === d2.id) && r.some(x => x.id === other.id), JSON.stringify(r.map(x => x.id)));
+    ok('the latest notice (by published date) is the one kept', r.filter(x => /heating upgrade phase 6/i.test(x.title))[0].id === d2.id);
+    ok('dropped ids point at the kept id (so saved tenders still open)', r.aliases[d1.id] === d2.id && r.aliases[d3.id] === d2.id && !(d2.id in r.aliases));
+    ok('the same title at a different buyer is a different tender', N.dedupe([d2, sameTitleOtherBuyer]).length === 2);
+    const o1 = T({ id: 'fts:tender:ocds-h6vhtk-zzz999', title: 'Roof A', buyer: 'B1', published: '2026-11-01' }), o2 = T({ id: 'x', ocid: 'ocds-h6vhtk-zzz999', title: 'Roof A renamed', buyer: 'B1', published: '2026-12-01' });
+    r = N.dedupe([o1, o2]);
+    ok('the same ocid is one tender even if the title changed', r.length === 1 && r[0].id === 'x');
+    r = N.dedupe([d2, d1]);
+    ok('input order does not decide which notice is kept', r.length === 1 && r[0].id === d2.id);
+    ok('nothing to merge: same list back, no aliases', N.dedupe([other, sameTitleOtherBuyer]).length === 2 && Object.keys(N.dedupe([other]).aliases).length === 0);
+    ok('empty and missing lists are fine', N.dedupe([]).length === 0 && N.dedupe(null).length === 0);
+    const bp = P({ trades: [], areas: [], min: '', max: '' });
+    ok('briefing: the open count is the deduped number', N.briefing([d1, d2, d3, other], bp, {}).open === 2);
+    ok('briefing: matches list the tender once', N.briefing([d1, d2, d3, other], P(), {}).matches.filter(x => /phase 6/i.test(x.t.title)).length === 1);
+    ok('Find work filter: the tender is listed once', N.filter([d1, d2, d3, other], {}, P()).filter(t => /phase 6/i.test(t.title)).length === 1 && N.filter([d1, d2, d3, other], {}, P()).length === 2);
+    const closed = T({ id: 'fts:tender:ocds-h6vhtk-old', title, buyer: 'Perth and Kinross Council', published: '2026-12-15', deadline: at(-3) });
+    ok('a closed newer notice does not hide itself: the latest notice decides, and a closed tender is not counted', N.briefing([d1, closed], bp, {}).open === 0);
+  }
+
   // shipped switch and code
   const cfg = JSON.parse(fs.readFileSync(path.join(APP, 'config.json'), 'utf8'));
   ok('shipped config.json: ai_enabled false, no gateway, empty allowlist', cfg.ai_enabled === false && cfg.ai_gateway_url === '' && Array.isArray(cfg.ai_allowlist) && cfg.ai_allowlist.length === 0);
