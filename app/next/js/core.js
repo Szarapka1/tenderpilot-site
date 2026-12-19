@@ -290,7 +290,7 @@
     window.addEventListener('popstate', function () { wentBack = true; });
     window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
     window.addEventListener('hashchange', render);
-    fetchJson(['../config.json', 'config.json']).catch(function () { return {}; }).then(function (c) {
+    fetchJson(['config.json', '../config.json']).catch(function () { return {}; }).then(function (c) {
       BS.config = c || {};
       return BS.auth ? BS.auth.boot() : null;
     }).then(function () {
