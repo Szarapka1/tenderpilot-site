@@ -1,0 +1,28 @@
+name: patch-simple6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -e
+          test -f bidly-simple5.tgz.b64.txt
+          test -f bidly-simple6.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git tag -f rollback-before-simple6-2026-12-19
+          git push -f origin rollback-before-simple6-2026-12-19
+          base64 -d bidly-simple5.tgz.b64.txt | tar xz
+          base64 -d bidly-simple6.tgz.b64.txt | tar xz
+          grep -q "accent-deep" app/simple/css/simple.css
+          if grep -rqi "5ED6B5\|19856D\|1FA588" app/simple/css app/simple/js; then echo mint left; exit 1; fi
+          git rm -q bidly-simple5.tgz.b64.txt bidly-simple6.tgz.b64.txt
+          git add app
+          git commit -m "Bidly: splash, overview dashboard, beige accent and two-tone cards, card titles, Nudge tab"
+          git push
