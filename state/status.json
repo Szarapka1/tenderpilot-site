@@ -13,13 +13,13 @@
  "last_good": {
   "awards": 3991,
   "open_tenders": 58,
-  "run_at": "2026-12-19T10:51:31Z",
+  "run_at": "2026-12-19T10:55:21Z",
   "stored": 4228
  },
- "mode": "dry-run",
+ "mode": "normal",
  "problems": [],
- "run_at": "2026-12-19T10:51:31Z",
- "seconds": 13.9,
+ "run_at": "2026-12-19T10:55:21Z",
+ "seconds": 16.7,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -41,7 +41,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:51:31Z",
+     "high": "2026-12-19T10:55:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -54,7 +54,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:51:31Z",
+     "high": "2026-12-19T10:55:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -67,7 +67,7 @@
     "fts:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:51:31Z",
+     "high": "2026-12-19T10:55:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -80,7 +80,7 @@
     "fts:planning": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:51:31Z",
+     "high": "2026-12-19T10:55:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -93,7 +93,7 @@
     "fts:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T10:51:31Z",
+     "high": "2026-12-19T10:55:21Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -107,15 +107,28 @@
   },
   "members": {
    "awards": 300,
+   "awards_sent": 300,
    "briefs": 8,
+   "chunks": 6,
+   "geocode": {
+    "asked": 0,
+    "errors": [],
+    "found": 0,
+    "left_for_next_run": 0,
+    "requests": 0,
+    "unknown": 0
+   },
    "jobs": 58,
+   "jobs_sent": 58,
    "no_pin": 11,
    "ok": true,
+   "packed_chars": 45988,
    "pins_area": 43,
    "pins_postcode": 4,
-   "published": false,
-   "total": 58,
-   "why": "dry run"
+   "published": true,
+   "storage_bytes": 86158,
+   "storage_limit": 450000,
+   "total": 58
   },
   "send": {
    "carried_over": 0,
@@ -123,7 +136,7 @@
    "dry_run": 0,
    "due": 0,
    "failed": 0,
-   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
+   "gate": "closed: SEND_ENABLED is not 'true'",
    "live": false,
    "sent": 0,
    "skipped_nothing_new": 0,
