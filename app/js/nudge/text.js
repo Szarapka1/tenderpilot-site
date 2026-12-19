@@ -1,0 +1,176 @@
+/* Nudge part 2 of 4 (see nudge/fit.js): card names, the one-line summary, next step, explain requirements, the bid
+   checklist and reminders. Plain code from the notice fields only. */
+(function (root) {
+  'use strict';
+  var BS = root.BS, N = BS.nudge;
+  var DAY = 864e5;
+  function list(words) { return N.list(words); }
+  function lowTrade(slug) { return N.lowTrade(slug); }
+
+  // ── the one-line Nudge summary ──
+  N.what = function (t) {
+    var tr = (t.trades || []).map(lowTrade);
+    return (t.buyer || 'A public buyer') + (tr.length ? ' wants ' + list(tr) + ' work' : ' \u00b7 Trade not stated');
+  };
+
+  // ── card names: the full short name, never a sentence, never a cut-off word ──
+  var VERBS = 'plant|install|replace|refurbish|upgrade|repair|construct|build|demolish|resurface|renew|remove|improve|extend|renovate|clean|paint|decorate|maintain|erect|convert|redevelop|re-roof|reroof|strip out|clear|survey|insulate|refit|rewire|fence|landscape|service|test|inspect|supply and install|supply|fit';
+  var NOUNS = 'installation|replacement|refurbishment|upgrade|upgrades|repair|repairs|renewal|removal|construction|demolition|resurfacing|maintenance|renovation|extension|redevelopment|decoration|cleaning|painting|testing|servicing|inspection|improvement|improvements|rebuild|conversion|retrofit|re-roofing|refit|rewire|surveying|clearance|fencing';
+  var OBJ_STOP = /^(contractor|contractors|company|companies|supplier|suppliers|provider|providers|framework|contract|contracts|service|services|works|work|tender|bidder|bidders|organisation|firm|firms|consultant|consultants|team|one|two|three|number|range|list|panel|dps|agreement)$/;
+  var STOPW = /^(the|a|an|some|new|existing|all|of|our|its|their|various|suitable|suitably|qualified|experienced|and|or|to|for|at|in|on|by|with)$/;
+  function words(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function capFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /* Cut at a whole word, with a clean ellipsis only when something was cut. */
+  N.clip = function (s, max) {
+    s = words(s); if (s.length <= max) return s;
+    var cut = s.slice(0, max + 1), i = cut.lastIndexOf(' ');
+    cut = (i > max * 0.5 ? cut.slice(0, i) : s.slice(0, max)).replace(/[\s,;:\-\u2013(\/&]+$/, '');
+    cut = cut.replace(/\s+(of|the|and|for|to|at|in|on|a|an|with|by|or)$/i, '');
+    return cut + '\u2026';
+  };
+  function cleanTitle(t) {
+    return words(String(t.title || '').replace(/^GB-[^:]{1,40}:\s*/i, '').replace(/^[A-Z0-9]{2,6}[-\/][A-Z0-9\-\/]{1,12}\s+[-\u2013]\s+/, ''));
+  }
+  /* A title that reads as a sentence (a notice's first line) and not as a name. */
+  N.isSentenceTitle = function (title) {
+    var s = words(title), n = s ? s.split(' ').length : 0;
+    if (n < 5) return false;
+    if (/^(the (object|purpose|aim|intention|scope|requirement|council|authority|trust|college|university|board|contract|client|buyer|association|school|academy|organisation|company|service|trustees|governors|landlord|housing)\b|this (is|contract|tender|procurement|opportunity|notice|framework)\b|we (are|wish|would|intend|seek|require|need|invite)\b|our\b|it is\b|there (is|are)\b|to (appoint|provide|supply|carry|deliver|undertake|carry out|procure|install|replace)\b|tenders? (is|are)\b|bids? (is|are)\b)/i.test(s)) return true;
+    if (/\b(wishes|wish|intends?|seeks?|invites?|requires?|would like|is looking|are looking|is seeking|are seeking|is inviting|are inviting|will be|has been|have been)\b/i.test(s) && n >= 6) return true;
+    if (/[a-z)]\.$/.test(s) && n >= 7) return true;
+    return false;
+  };
+  function nameFrom(text) {
+    var s = ' ' + words(text).replace(/[\u2018\u2019]/g, "'") + ' ', m;
+    var objRe = '((?:[a-z][a-z\\-\']*)(?: (?:and )?[a-z][a-z\\-\']*){0,3}?)(?= (?:for|at|in|on|within|across|by|which|that|from|to|as|under|with|throughout|around|near|located|following|further|including|over|into|via|where|when|during|owned|managed|adjacent|between|within)\\b|[,.;:()]| \\d|\\s*$)';
+    var re1 = new RegExp('\\b(' + NOUNS + ') of (?:the |a |an |some |new |existing |all |various )*' + objRe, 'i');
+    var re2 = new RegExp('\\b(?:to|will|wishes to|intends to|seeks to|wish to|require to|need to|would like to|looking to) (' + VERBS + ') (?:the |a |an |some |new |existing |all |various )*' + objRe, 'i');
+    var low = s.toLowerCase();
+    function okObj(o) { var w = o.trim().split(' '); return w.length && !OBJ_STOP.test(w[0]) && !OBJ_STOP.test(w[w.length - 1]) && !STOPW.test(w[w.length - 1]) && o.trim().length >= 3; }
+    if ((m = re1.exec(low)) && okObj(m[2])) return capFirst(words(m[2]) + ' ' + m[1].toLowerCase());
+    if ((m = re2.exec(low)) && okObj(m[2])) return capFirst(m[1] + ' ' + words(m[2]));
+    return '';
+  }
+  /* {name, buyer, derived}: what a card shows as its heading. */
+  N.cardName = function (t) {
+    var title = cleanTitle(t), buyer = t.buyer || 'A public buyer', desc = words(t.description);
+    var trade = (t.trades || []).length ? BS.shortTrade(t.trades[0]) + ' work' : '';
+    var trunc = /(\.{3}|\u2026)\s*$/.test(title);
+    if (N.isSentenceTitle(title) || (!title)) {
+      var n = nameFrom(title) || nameFrom(desc.slice(0, 600)) || trade;
+      return { name: n ? N.clip(capFirst(n), 60) : '', buyer: buyer, derived: true, notStated: !n };
+    }
+    if (trunc) {
+      var stem = title.replace(/\s*(\.{3}|\u2026)\s*$/, ''), key = stem.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), full = '';
+      var dnorm = desc.replace(/[^A-Za-z0-9]+/g, ' ');
+      if (key.length > 8 && dnorm.toLowerCase().indexOf(key) === 0) {
+        var m = /^(.{0,120}?)(?:[.;:]| - |\n|$)/.exec(desc);
+        if (m && m[1].toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().indexOf(key) === 0 && m[1].length >= stem.length) full = m[1];
+      }
+      var nm;
+      if (full) nm = words(full);
+      else {
+        nm = stem.replace(/[\s,;:\-\u2013(\/&]+$/, '');
+        var parts = nm.split(' '), lw = parts[parts.length - 1].replace(/[^A-Za-z0-9]/g, '');
+        var whole = lw.length > 0 && new RegExp('(^|[^A-Za-z0-9])' + lw + '([^A-Za-z0-9]|$)', 'i').test(desc);
+        if (parts.length > 1 && !whole) nm = parts.slice(0, -1).join(' ');
+      }
+      var c = N.clip(nm, 70);
+      return { name: full && c === nm ? c : c.replace(/\u2026$/, '') + '\u2026', buyer: buyer, derived: !!full, notStated: false };
+    }
+    return { name: N.clip(title, 70), buyer: buyer, derived: false, notStated: false };
+  };
+  N.where = function (t) {
+    if (t.overseas) return 'outside the UK (' + t.overseas + ')';
+    var named = (t.regions || []).filter(function (x) { return x !== 'UK-wide'; });
+    return named.length ? 'in ' + list(named.map(N.place)) : 'with no region named';
+  };
+  N.summary = function (t) {
+    var d = N.days(t), open = BS.isOpen(t);
+    var val = t.value ? 'worth about ' + BS.moneyShort(t.value) + ' by the buyer\u2019s estimate' : 'value not published';
+    var close = !t.deadline ? 'No closing date is published.' : !open ? 'It closed on ' + BS.date(t.deadline) + '.' : 'Closes ' + BS.date(t.deadline, true) + ', ' + N.daysText(d) + '.';
+    return N.what(t) + ' ' + N.where(t) + ', ' + val + '. ' + close;
+  };
+
+  // ── next step ──
+  N.nextStep = function (t, c, rec) {
+    c = c || N.canBid(t); rec = rec || null;
+    var d = N.days(t), st = rec && rec.status;
+    if (!BS.isOpen(t)) return 'It has closed. Nothing to do.';
+    if (st === 'submitted') return 'Bid sent. Wait for the buyer\u2019s decision and note the result here.';
+    if (st === 'won' || st === 'lost' || st === 'passed') return 'Done. Nothing more to do on this one.';
+    if (c.state === 'no') return 'Skip it unless you know something the notice does not say: ' + (N.why(t, c).bad[0] || 'it does not fit') + '.';
+    if (d != null && d <= 2) return 'Very little time. Only go for it if your papers are ready today.';
+    if (st === 'preparing') return 'Work through the bid checklist, then submit on the buyer\u2019s portal before ' + BS.date(t.deadline, true) + '.';
+    if (!rec) return c.state === 'ok' ? 'Save it to My bids, then read the full notice.' : 'Read the full notice to check ' + (N.why(t, c).unsure[0] || 'the details') + ', then decide.';
+    return 'Read the notice and the tender pack, then decide whether to bid.';
+  };
+
+  // ── explain requirements: only from published fields ──
+  var FLAGS = [
+    [/constructionline/i, 'Constructionline membership'], [/\bCHAS\b/, 'CHAS'], [/\bSSIP\b/, 'SSIP health and safety accreditation'],
+    [/safecontractor/i, 'SafeContractor'], [/ISO\s?9001/i, 'ISO 9001 (quality)'], [/ISO\s?14001/i, 'ISO 14001 (environment)'], [/ISO\s?45001/i, 'ISO 45001 (health and safety)'],
+    [/cyber essentials/i, 'Cyber Essentials'], [/\bturnover\b/i, 'a minimum turnover'], [/insurance|indemnity/i, 'insurance cover'],
+    [/\b(PQQ|SQ|ESPD|selection questionnaire|single procurement document)\b/i, 'a selection questionnaire'], [/site visit/i, 'a site visit'],
+    [/\bNICEIC|NAPIT|Gas Safe|CSCS|SMSTS|IPAF|PASMA|NFRC|CITB\b/i, 'trade cards or scheme membership'], [/\bTUPE\b/, 'TUPE (staff transfer)'],
+    [/no (?:specific )?guarantee|not guarantee|no guarantee of work/i, 'no guaranteed amount of work']
+  ];
+  function sentences(text) { return String(text || '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z0-9£])/); }
+  N.flags = function (t) {
+    var out = [], ss = sentences(t.description);
+    FLAGS.forEach(function (f) {
+      for (var i = 0; i < ss.length; i++) if (f[0].test(ss[i])) { out.push({ what: f[1], quote: ss[i].trim().slice(0, 240) }); break; }
+    });
+    return out;
+  };
+  N.explain = function (t) {
+    var items = [], m = N.method(t);
+    items.push({ k: 'How the buyer chooses', text: m.why });
+    items.push({ k: 'Value', text: t.value ? 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' : 'Not published.' });
+    items.push({ k: 'Closing', text: t.deadline ? BS.dateTime(t.deadline) + '.' : 'Not published.' });
+    items.push({ k: 'Small firms', text: t.sme === true ? 'The notice says it is suitable for small firms.' : t.sme === false ? 'The notice says it is not aimed at small firms.' : 'Not published.' });
+    items.push({ k: 'Lots', text: t.lots > 1 ? 'Split into ' + t.lots + ' lots: you can bid for part of it.' : t.lots === 1 ? 'One lot.' : 'Not published.' });
+    var flags = N.flags(t);
+    return {
+      items: items, flags: flags,
+      noText: !String(t.description || '').trim(),
+      missing: !String(t.description || '').trim() ? 'The notice text is not published in Bidly\u2019s data, so I cannot list what it asks for. Open the official notice.' : '',
+      never: 'Bidly does not check insurance, accreditations, experience or turnover. Those are set in the tender pack.'
+    };
+  };
+
+  // ── bid checklist: a fixed template filled from the notice ──
+  var PORTALS = [[/find-tender/, 'Find a Tender'], [/contractsfinder/, 'Contracts Finder'], [/publiccontractsscotland/, 'Public Contracts Scotland'], [/sell2wales/, 'Sell2Wales'], [/etendersni/, 'eTendersNI']];
+  N.portal = function (t) { var u = String(t.url || ''); for (var i = 0; i < PORTALS.length; i++) if (PORTALS[i][0].test(u)) return PORTALS[i][1]; return ''; };
+  N.checklist = function (t) {
+    var out = [], m = N.method(t), flags = N.flags(t), portal = N.portal(t);
+    out.push({ id: 'read', text: 'Read the full notice' + (portal ? ' on ' + portal : '') + '.' });
+    out.push({ id: 'portal', text: 'Register on the buyer\u2019s e-tendering portal named in the notice and download the tender pack.' });
+    out.push({ id: 'questions', text: 'Find the deadline for questions in the tender pack (it is not in Bidly\u2019s data).' });
+    if (m.s === 'check' && /shortlist/i.test(m.short)) out.push({ id: 'sq', text: 'Fill in the selection questionnaire first: the buyer shortlists before asking for prices.' });
+    if (m.s === 'no') out.push({ id: 'fw', text: 'Check you are on the framework or purchasing system. If not, you cannot bid on this one.' });
+    if (t.lots > 1) out.push({ id: 'lots', text: 'Choose which of the ' + t.lots + ' lots you will bid for.' });
+    flags.forEach(function (f, i) { if (f.what !== 'no guaranteed amount of work') out.push({ id: 'flag' + i, text: 'Have proof of ' + f.what + ' ready. The notice says: \u201c' + f.quote + '\u201d', quote: true }); });
+    out.push({ id: 'docs', text: 'Gather your insurance certificates and any accreditations the pack asks for.' });
+    out.push({ id: 'price', text: 'Work out your price, including materials, labour and your margin.', link: '#/costs/estimate?t=' + encodeURIComponent(t.id), linkText: 'Open the estimator' });
+    if (t.deadline) {
+      var aim = new Date(Date.parse(t.deadline) - 2 * DAY).toISOString().slice(0, 10);
+      out.push({ id: 'submit', text: 'Submit on the buyer\u2019s portal before ' + BS.dateTime(t.deadline) + '. Aim for ' + BS.date(aim) + ' so a portal problem does not stop you.' });
+    } else out.push({ id: 'submit', text: 'Submit on the buyer\u2019s portal. The closing date is not published in Bidly\u2019s data: check the notice.' });
+    return out;
+  };
+
+  // ── reminders: kept on this device; the calendar file does the reminding ──
+  N.reminders = function () { return BS.get('reminders', {}) || {}; };
+  N.setReminder = function (t, daysBefore) {
+    var r = N.reminders(); r[t.id] = { days: daysBefore, at: BS.today(), deadline: t.deadline || '' }; BS.set('reminders', r); return r[t.id];
+  };
+  N.clearReminder = function (id) { var r = N.reminders(); delete r[id]; BS.set('reminders', r); };
+  N.remindAt = function (t, daysBefore) { return t.deadline ? new Date(Date.parse(t.deadline) - daysBefore * DAY).toISOString().slice(0, 10) : ''; };
+  /* Reminders whose day has come, for tenders still open. */
+  N.dueReminders = function (tenders) {
+    var r = N.reminders(), today = BS.today();
+    return (tenders || []).filter(function (t) { var x = r[t.id]; return x && t.deadline && BS.isOpen(t) && N.remindAt(t, x.days) <= today; });
+  };
+
+})(typeof window !== 'undefined' ? window : globalThis);

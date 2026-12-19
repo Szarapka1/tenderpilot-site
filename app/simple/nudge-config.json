@@ -1,1 +1,0 @@
-{"retired": true, "note": "No longer read. The Nudge AI switch is in ../config.json: ai_enabled, ai_gateway_url, ai_allowlist. See design/bidly/NUDGE-AI-SPEC.md."}

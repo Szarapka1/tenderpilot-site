@@ -1,0 +1,156 @@
+/* Award history, award details and compare past awards (More > Past awards). Values a notice does not publish stay
+   masked. Shared by companies.js and buyers.js: BS.winner, BS.awardState, BS.buyerKind. */
+(function () {
+  'use strict';
+  var BS = window.BS, esc = BS.esc;
+  var winner = BS.winner = function (a) { return a.suppliers.length ? a.suppliers[0] + (a.suppliers.length > 1 ? ' +' + (a.suppliers.length - 1) + ' more' : '') : 'Not named in the notice'; };
+  function valueText(a) { return a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') : 'View notice'; }
+  var state = BS.awardState = function (name) { return BS.get(name, {}) || {}; };
+  function fsel(label, attrs, options, set, caret) { return '<label class="fsel' + (caret ? ' caret' : '') + (set ? ' set' : '') + '"><span>' + label + '</span><select ' + attrs + ' aria-label="' + label + '">' + options + '</select></label>'; }
+  var awardsFrame = { tab: 'more', tabs: function () { return BS.intelTabs('/awards'); } };
+  var AWARD_RE = /^\/award\/[^/]+$/;
+
+  // ── award history ──
+  function awardRows(f) {
+    var q = (f.q || '').trim().toLowerCase(), since = f.date ? new Date(Date.now() - (+f.date) * 864e5).toISOString().slice(0, 10) : '';
+    var band = (f.value || '').split('-');
+    var rows = BS.data.awards.filter(function (a) {
+      if (q && (a.title + ' ' + a.buyer + ' ' + a.suppliers.join(' ')).toLowerCase().indexOf(q) < 0) return false;
+      if (f.trade && a.trades.indexOf(f.trade) < 0) return false;
+      if (f.area && !BS.inRegion(a, f.area)) return false;
+      if (f.kind && BS.buyerKind(a.buyer_id) !== f.kind) return false;
+      if (since && a.date < since) return false;
+      if (f.value && (!a.value || a.value < +band[0] || (band[1] && a.value > +band[1]))) return false;
+      return true;
+    });
+    if (f.sort === 'value') rows.sort(function (a, b) { return (b.value || 0) - (a.value || 0); });
+    else if (f.sort === 'oldest') rows.sort(function (a, b) { return (a.date || '9999').localeCompare(b.date || '9999'); });
+    return rows;
+  }
+  var kinds;
+  BS.buyerKind = function (id) {
+    if (!kinds) { kinds = {}; (BS.data.buyers || []).forEach(function (b) { kinds[b.id] = b.kind; }); }
+    return kinds[id] || 'Other';
+  };
+  function awardCard(m) {
+    return '<article class="card acard"' + (m.go ? ' data-go="' + m.go + '"' : '') + '><div class="row top-align"><h3 class="grow"><a class="plain" href="#' + m.go + '">' + esc(m.title) + '</a></h3>' + (m.tag || '') + '</div>' +
+      '<div class="meta">' + I('building') + '<span>Winner: <b>' + esc(m.winner) + '</b></span></div><div class="meta">' + I('coins') + '<span>Award value: <b>' + esc(m.value) + '</b></span></div>' +
+      '<div class="meta">' + I('cal') + '<span>Awarded: ' + esc(m.date) + '</span></div><hr class="rule">' +
+      '<div class="row afoot">' + I('pin', 'ico-s') + '<span class="grow">Trade: ' + esc(m.trade) + ' | Area: ' + esc(m.area) + '</span><a class="u nowrap" href="' + esc(m.src) + '"' + (/^http/.test(m.src) ? ' target="_blank" rel="noopener"' : '') + '>Source notice</a>' + I('chev', 'ico-s') + '</div></article>';
+  }
+  BS.route('/awards', Object.assign({
+    title: 'Award history', needs: ['awards', 'buyers'], cls: 'awards',
+    wide: true, split: { allow: [AWARD_RE], needs: ['awards'], empty: 'No award matches these filters.', first: function (ctx) { var r = BS.page(awardRows(state('awardFilters')), ctx, 25).rows[0]; return r ? '/award/' + BS.id(r.id) : ''; } },
+    view: function (ctx) {
+      var f = state('awardFilters'), rows = awardRows(f), pg = BS.page(rows, ctx, 25);
+      var o = BS.options;
+      var out = BS.head('Award history', BS.dataTag({ cls: 'outline' })) + '<p class="lede">Past public contract award notices for construction and trade work, as published.</p>' +
+        '<form id="as" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards (e.g. school, roof, scaffold)" value="' + esc(f.q || '') + '" aria-label="Search awards"></div></form>' +
+        '<div class="grid-3 afil">' + fsel('Trade', 'data-f="trade"', o(BS.data.meta.trades, f.trade, 'All trades'), f.trade, 1) + fsel('Area', 'data-f="area"', o(BS.data.meta.regions, f.area, 'All areas'), f.area, 1) +
+        fsel('Buyer', 'data-f="kind"', o([['Councils', 'Councils'], ['NHS', 'NHS'], ['Education', 'Education'], ['Housing', 'Housing'], ['Other', 'Other']], f.kind, 'All buyers'), f.kind, 1) + '</div>' +
+        '<div class="grid-2 afil">' + fsel('Date', 'data-f="date"', o([['90', 'Last 3 months'], ['365', 'Last 12 months'], ['730', 'Last 2 years']], f.date, 'Any time'), f.date, 1) +
+        fsel('Contract value', 'data-f="value"', o([['1-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m']], f.value, 'Any value'), f.value, 1) + '</div>' +
+        '<div class="row asort"><select class="field slim caret sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Latest first'], ['oldest', 'Sort: Oldest first'], ['value', 'Sort: Highest value']], f.sort) + '</select><button class="link right" type="button" id="clear">Clear filters</button></div>';
+      return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
+        (rows.length ? pg.rows.map(function (a) {
+          return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.awardDate(a), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
+        }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>');
+    },
+    mount: function (el) {
+      function keep() { var f = state('awardFilters'); f.q = el.querySelector('#q').value; el.querySelectorAll('[data-f]').forEach(function (s) { f[s.getAttribute('data-f')] = s.value; }); BS.set('awardFilters', f); BS.refilter('/awards'); }
+      el.addEventListener('change', function (e) { if (e.target.hasAttribute('data-f')) keep(); });
+      el.querySelector('#as').addEventListener('submit', function (e) { e.preventDefault(); keep(); });
+      el.querySelector('#clear').addEventListener('click', function () { BS.set('awardFilters', {}); BS.refilter('/awards'); });
+      el.querySelector('#csv').addEventListener('click', function () {
+        var rows = awardRows(state('awardFilters')).slice(0, 2000), out = [['Title', 'Buyer', 'Winner', 'Value (GBP)', 'Framework ceiling', 'Awarded', 'Region', 'Trades', 'Source notice']];
+        rows.forEach(function (a) { out.push([a.title, a.buyer, a.suppliers.join('; '), a.value || '', a.framework ? 'Yes' : 'No', a.date, a.regions.join('; '), a.trades.map(BS.shortTrade).join('; '), a.url]); });
+        BS.download('bidly-awards.csv', BS.csv(out)); BS.toast('Exported ' + rows.length + ' awards');
+      });
+    }
+  }, awardsFrame));
+
+  // ── award details ──
+  BS.route('/award/:id', Object.assign({
+    title: 'Award details', needs: ['awards'], cls: 'award',
+    view: function (ctx) {
+      var a = BS.byId('awards', ctx.params.id);
+      if (!a) return BS.back('/awards', 'Award history', '', 'chevl') + '<div class="empty"><b>This award is not in the list.</b></div>';
+      var kv = function (icon, k, v) { return '<div class="kvr">' + I(icon) + '<span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; };
+      var top = BS.back('/awards', 'Award history', BS.dataTag({ cls: 'outline' }), 'chevl') + '<h1>Award details</h1><p class="lede">Contract award notice information as published.</p>';
+      var related = BS.data.awards.filter(function (x) { return x.id !== a.id && x.trades.some(function (t) { return a.trades.indexOf(t) >= 0; }) && x.regions.some(function (r) { return a.regions.indexOf(r) >= 0; }); }).slice(0, 3);
+      var cmp = BS.get('compare', []) || [], inCmp = cmp.indexOf(a.id) >= 0;
+      return top + '<article class="card adet"><div class="row top-align"><h2 class="grow">' + esc(a.title) + '</h2>' + BS.dataTag({ live: 'From the notice' }) + '</div><div class="kvs">' +
+        kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
+        kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
+        kv('coins', 'Award value', a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>' : '£—') + kv('cal', 'Awarded date', esc(BS.awardDate(a)) + (a.dateGiven ? ' ' + BS.prov('inf', 'Checked by Bidly') : '')) +
+        kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
+        kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', esc(a.method || 'Not given')) + '</div>' +
+        (a.description ? '<p class="small muted" style="margin:10px 0 0">' + esc(a.description) + '</p>' : '') +
+        '<a class="btn y block srcbtn" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
+        '<button class="btn block thin" id="cmp" style="margin-top:10px">' + I('scales') + (inCmp ? 'In your comparison' : 'Add to comparison') + '</button></article>' +
+        '<h2 class="rel">Related awards</h2><p class="small muted" style="margin:2px 0 10px">Other award notices with similar works, trade or area.</p>' +
+        (related.length ? related.map(function (x) { return '<a class="inforow rrow" href="#/award/' + BS.id(x.id) + '"><span class="grow"><b class="clip">' + esc(x.title) + '</b><span class="sub">' + esc(x.trades.map(BS.shortTrade).join(', ')) + ' | ' + esc(x.regions.join(', ')) + ' | Awarded: ' + BS.awardDate(x) + '</span></span>' + I('chev', 'chev') + '</a>'; }).join('') : '<div class="empty small">No similar award found.</div>') +
+        '<a class="srcdet" href="#/sources">' + I('info') + '<span class="u">Source details</span>' + I('chev', 'ico-s') + '</a>';
+    },
+    mount: function (el, ctx) {
+      var b = el.querySelector('#cmp'); if (!b) return;
+      b.addEventListener('click', function () {
+        var c = BS.get('compare', []) || [], id = ctx.params.id;
+        if (c.indexOf(id) < 0) { c.push(id); c = c.slice(-3); BS.set('compare', c); }
+        BS.go('/awards/compare');
+      });
+    }
+  }, awardsFrame));
+
+  // ── compare past awards ──
+  BS.route('/awards/compare', {
+    title: 'Compare past awards', tab: 'more', tabs: function () { return BS.intelTabs('/awards/compare'); }, needs: ['awards'], cls: 'compare',
+    view: function () {
+      var top = BS.back('/awards', 'Awards', '', 'chevl') + BS.head('Compare past awards', BS.dataTag()) + '<p class="lede">Compare 2–3 comparable awarded projects to inform your bid approach and cost positioning.</p>';
+      var card = function (selects) { return '<section class="card cmpsel"><h3>Select comparable awarded projects (2–3)</h3>' + selects + '<div class="row cbtns"><button class="btn line-y s2" type="button" id="add">' + I('plus') + 'Add comparable</button><button class="btn thin s2" type="button" data-srcs aria-controls="notices">' + I('doc') + 'View source notices</button></div></section>'; };
+      var table = function (cols, rows) { return '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="scroll-x"><table class="grid"><thead><tr><th>Item</th>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr><th>' + r[0] + '</th>' + r.slice(1).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></section>'; };
+      var strip = function (text, href) { return '<section class="istrip" id="notices">' + I('info') + '<span class="grow">' + text + '</span><a class="btn thin s" href="' + href + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + I('doc') + 'Source details</a></section>'; };
+      var st = state('compareState'), trade = BS.prefs().trades[0] || '';
+      var pool = BS.data.awards.filter(function (a) { return a.value && a.counted && !a.overseas && (!trade || a.trades.indexOf(trade) >= 0); }).slice(0, 150);
+      var picks = (BS.get('compare', null) || pool.slice(0, 3).map(function (a) { return a.id; })).slice(0, 3);
+      var slots = Math.max(2, Math.min(3, st.slots || picks.length || 3));
+      var chosen = picks.slice(0, slots).map(function (id) { return BS.byId('awards', id); }).filter(Boolean);
+      function picker(i) {
+        var cur = picks[i] || '', list = pool.slice(), have = BS.byId('awards', cur);
+        if (have && list.indexOf(have) < 0) list.unshift(have);
+        return '<div><label class="f" for="p' + i + '">Project ' + 'ABC'[i] + ' (awarded)</label><select class="field" id="p' + i + '" data-slot="' + i + '">' + BS.options(list.map(function (a) { return [a.id, a.title.slice(0, 60) + ' – ' + BS.moneyShort(a.value)]; }), cur, 'Choose an award') + '</select></div>';
+      }
+      var sel = ''; for (var i = 0; i < slots; i++) sel += picker(i);
+      var rowsDef = [['Scope', function (a) { return esc(a.title); }], ['Trade', function (a) { return esc(a.trades.map(BS.shortTrade).join(', ') || '—'); }], ['Region', function (a) { return esc(a.regions.join(', ')); }],
+        ['Award value (£, as published)', function (a) { return BS.awardMoney(a); }], ['Year', function (a) { return a.date ? a.date.slice(0, 4) : (a.dateGiven ? 'Not reliable' : '—'); }], ['Buyer', function (a) { return esc(a.buyer); }], ['Winner', function (a) { return esc(winner(a)); }]];
+      var out = top + card(sel).replace('id="add">' + I('plus') + 'Add comparable', slots < 3 ? 'id="add">' + I('plus') + 'Add comparable' : 'id="less">' + I('x') + 'Remove Project C');
+      if (chosen.length < 2) out += '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="empty small">Choose at least two awards above to compare them.</div></section>';
+      else {
+        out += table(chosen.map(function (a, i) { return 'Project ' + 'ABC'[i]; }), rowsDef.map(function (r) { return [r[0]].concat(chosen.map(r[1])); }));
+        var vals = chosen.filter(function (a) { return a.value && !a.framework; }).map(function (a) { return a.value; });
+        if (vals.length >= 2) out += '<p class="small" style="margin:10px 2px 0">Spread: <b>' + BS.money(Math.min.apply(null, vals)) + '</b> to <b>' + BS.money(Math.max.apply(null, vals)) + '</b>. Average: <b>' + BS.money(vals.reduce(function (s, v) { return s + v; }, 0) / vals.length) + '</b>.</p>';
+      }
+      out += strip('Figures as published in each award notice. Check the relevant source notices for full contract details.', chosen[0] ? chosen[0].url : '#/sources');
+      if (chosen.length) out += '<div class="small cmp-srcs" id="cmp-srcs" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + esc(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
+      return out;
+    },
+    mount: function (el) {
+      /* "View source notices": go to the strip with each project's own notice link. */
+      el.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-srcs]')) return;
+        e.preventDefault(); e.stopPropagation();
+        var to = el.querySelector('#cmp-srcs') || el.querySelector('#notices'); to.scrollIntoView({ block: 'center' });
+        var first = to.querySelector('a'); if (first) first.focus();
+      }, true);
+      var st = state('compareState');
+      el.addEventListener('change', function (e) {
+        var slot = e.target.getAttribute('data-slot'); if (slot == null) return;
+        var picks = Array.prototype.map.call(el.querySelectorAll('[data-slot]'), function (s) { return s.value; });
+        picks[+slot] = e.target.value; BS.set('compare', picks.filter(Boolean)); BS.redraw();
+      });
+      var add = el.querySelector('#add'), less = el.querySelector('#less');
+      if (add) add.addEventListener('click', function () { st.slots = 3; BS.set('compareState', st); BS.redraw(); });
+      if (less) less.addEventListener('click', function () { st.slots = 2; BS.set('compareState', st); var picks = Array.prototype.map.call(el.querySelectorAll('[data-slot]'), function (s) { return s.value; }).slice(0, 2); BS.set('compare', picks.filter(Boolean)); BS.redraw(); });
+    }
+  });
+})();

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bidly: page not found</title>
+<script>
+/* GitHub Pages serves this file for any address that does not exist. Bidly is one app at the root, so an old address
+   (bidly.guru/simple/..., bidly.guru/next/... or any other) goes to the root, keeping ?example and the screen after #
+   (so /simple/#/t/<id> opens that tender). This is the only redirect in the site. */
+location.replace('/' + location.search + location.hash);
+</script>
+</head>
+<body>
+<p>This page has moved. <a href="/">Open Bidly</a>.</p>
+</body>
+</html>

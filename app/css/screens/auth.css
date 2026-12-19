@@ -1,0 +1,33 @@
+/* Sign up, sign in and set-up. */
+.start { max-width: 520px; margin: 0 auto; }
+.w-h1 { font-family: var(--cond); text-transform: uppercase; font-size: 38px; line-height: 1; margin: 4px 0 8px; }
+.gbtn { min-height: 50px; border: 1px solid var(--white); font-weight: 600; font-size: 16px; gap: 12px; background: var(--white); color: var(--google-text); }
+.gbtn .g-logo { width: 22px; height: 22px; flex: none; }
+.steps { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; margin: 6px 0 14px; }
+.sdots { display: inline-flex; gap: 6px; } .sdots i { width: 28px; height: 6px; border-radius: 3px; background: var(--line-2); } .sdots i.on { background: var(--accent); }
+.pickg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pickg.one { grid-template-columns: minmax(0, 1fr); }
+.pickg button { min-height: 54px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line-3); background: var(--card); color: var(--white); font: inherit; font-weight: 700; font-size: 16px; text-align: left; cursor: pointer; }
+.pickg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cbig { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 12px; cursor: pointer; font-size: 16px; }
+.cbig input { width: 24px; height: 24px; accent-color: var(--accent); flex: none; margin: 0; }
+.stbtns { display: grid; gap: 10px; margin: 20px 0 6px; }
+.stbtns .btn:not(.y) { min-height: 52px; }
+/* The set-up buttons stay at the bottom of the screen (fixed: #app clips sideways, so sticky would not hold) */
+.start { padding-bottom: 210px; }
+#app .start .stbtns { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; padding: 18px var(--pad) calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--bg-end-clear), var(--bg-end) 18px); }
+@media (min-width: 560px) { #app .start .stbtns { left: 50%; width: 520px; margin-left: -260px; padding-left: 0; padding-right: 0; } }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); margin: 16px 0; font-size: 14px; }
+.or i { flex: 1; height: 1px; background: var(--line-2); }
+.auth { max-width: 520px; margin: 0 auto; }
+.auth form { display: grid; gap: 6px; }
+.auth .flabel { font-weight: 700; margin-top: 8px; }
+.auth form .btn { margin-top: 10px; }
+.auth .err:empty { display: none; }
+.auth .err { color: var(--no); font-weight: 600; margin: 4px 0 0; }
+.auth .center .link { display: inline-flex; }
+.auth button.link.center-link { min-height: 48px; }
+.legal { margin: 14px 0 6px; }
+.legal .link { min-height: 0; display: inline; }
+.freepill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; vertical-align: 2px; }
+.auth .okline { margin-top: 14px; padding: 12px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }

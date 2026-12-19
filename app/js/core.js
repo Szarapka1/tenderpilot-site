@@ -1,9 +1,10 @@
-/* Bidly core: data, what is kept on this device, page switching, the shared frame and small helpers.
-   Every figure shown comes from a published notice or an official statistic. A value a notice does not
-   give is shown as a dash and never filled in. The pictured examples (?example=1) are labelled as examples. */
-(function () {
+/* Bidly core: small helpers shared by every screen (escaping, money, dates, regions, what is kept on this device,
+   the profile, saved tenders, the eligibility check, open/closed, and the small page-building helpers).
+   Every figure shown comes from a published notice or an official statistic. A value a notice does not give is shown
+   as "Not published" or a dash and never filled in. Data loading is in data.js; the router and frame are in app.js. */
+(function (root) {
   'use strict';
-  var BS = window.BS = { routes: [], data: {}, config: {} };
+  var BS = root.BS = { data: {}, config: {}, ex: false };
   var KEY = 'bs:';
 
   // ── helpers ──
@@ -126,17 +127,23 @@
   BS.buyerType = function (kind) { return KIND_TYPE[kind] || 'Public sector'; };
   BS.buyerTypeLong = function (kind) { return KIND_LONG[kind] || 'Public sector'; };
 
+
   // ── kept on this device ──
+  /* Example mode (?example=1, see data.js) writes nothing: a change to anything a visitor keeps is refused with a note. */
+  var KEPT = /^(prefs|saved|reminders|checks|seen|setup|briefs|follow|watch|labour|estimate|compare)$/;
   BS.get = function (name, fallback) {
     try { var v = localStorage.getItem(KEY + name); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
   };
-  BS.set = function (name, value) { try { localStorage.setItem(KEY + name, JSON.stringify(value)); } catch (e) { /* private mode: nothing is kept */ } if (BS.auth) BS.auth.changed(name); };
+  BS.set = function (name, value) {
+    if (BS.ex && KEPT.test(name)) { BS.toast('Example: nothing is saved. Use real data to keep it.'); return; }
+    try { localStorage.setItem(KEY + name, JSON.stringify(value)); } catch (e) { /* private mode: nothing is kept */ }
+    if (BS.auth) BS.auth.changed(name);
+  };
+  /* The visitor's trades, area and usual job size. In example mode: the example's own profile. */
   BS.prefs = function () {
-    var p = BS.get('prefs', {}) || {};
+    var p = BS.ex ? BS.example.prefs : BS.get('prefs', {}) || {};
     return {
-      trades: p.trades || [], areas: p.areas || [], min: p.min || '', max: p.max || '', frequency: p.frequency || 'weekly',
-      window: p.window != null ? p.window : '30', matchedOnly: p.matchedOnly !== false,
-      notify: Object.assign({ match: true, awards: false, product: true }, p.notify || {}),
+      trades: (p.trades || []).slice(), areas: (p.areas || []).slice(), min: p.min || '', max: p.max || '',
       home: p.home || (p.areas && p.areas[0]) || '', reach: p.reach || (p.areas && p.areas.length > 1 ? 'near' : 'region')
     };
   };
@@ -152,7 +159,6 @@
     if (!home || reach === 'uk') return [];
     return reach === 'near' ? [home].concat(BS.NEAR[home] || []) : [home];
   };
-  BS.REACH = [['region', 'My region only'], ['near', 'My region and the regions next to it'], ['uk', 'Anywhere in the UK']];
   BS.SIZES = [['0-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m'], ['', 'Any size']];
   BS.hasProfile = function (p) { p = p || BS.prefs(); return !!(p.trades.length || p.areas.length || p.min || p.max); };
   BS.profileLine = function (p) {
@@ -162,7 +168,7 @@
     return (p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' \u00b7 ' + where + ' \u00b7 ' + size;
   };
   BS.savePrefs = function (p) { BS.set('prefs', p); };
-  BS.saved = function () { return BS.get('saved', {}) || {}; };
+  BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.get('saved', {}) || {}; };
   BS.isSaved = function (id) { var s = BS.saved()[id]; return !!s && !s.archived; };
   BS.toggleSaved = function (id) {
     var s = BS.saved();
@@ -170,20 +176,9 @@
     BS.set('saved', s); return !!s[id];
   };
 
-  /* The pictured examples. Open any page with ?example=1 to see the screens exactly as drawn, filled with the
-     drawings' own example content (every item labelled as an example); ?example=0 goes back to the real data. */
-  BS.ex = false;
-  function exampleMode(q) {
-    try {
-      if (q.example === '1') sessionStorage.setItem('bs:ex', '1');
-      else if (q.example === '0') sessionStorage.removeItem('bs:ex');
-      BS.ex = sessionStorage.getItem('bs:ex') === '1';
-    } catch (e) { BS.ex = q.example === '1'; }
-  }
   /* The label in the corner of a page: what the figures on it are. */
   BS.dataTag = function (opts) {
     opts = opts || {};
-    if (BS.ex) return BS.tag((opts.i ? I('info', 'ico-xs') : '') + (opts.example || 'Example data'), opts.cls);
     return opts.live === false ? '' : BS.tag((opts.i ? I('info', 'ico-xs') : '') + (opts.live || 'Live data'), (opts.cls || '') + ' live');
   };
   BS.tag = function (html, cls) { return '<span class="tag' + (cls ? ' ' + cls : '') + '">' + html + '</span>'; };
@@ -227,8 +222,6 @@
     var overall = rows.some(function (r) { return r.s === 'no'; }) ? 'no' : rows.every(function (r) { return r.s === 'ok'; }) ? 'ok' : 'check';
     return { overall: overall, label: BS.ELIG[overall], rows: rows };
   };
-  /* short: for one line of the check, where the full sentence would repeat; the verdict always uses the full words. */
-  BS.eligBadge = function (state, sm, short) { return '<span class="elig-state ' + state + (sm ? ' sm' : '') + '">' + I(state === 'ok' ? 'check' : state === 'no' ? 'x' : 'info') + '<span>' + (short && state === 'ok' ? 'Confirmed' : BS.ELIG[state]) + '</span></span>'; };
 
   // ── matching a tender to what the visitor does ──
   /* Open until the closing time itself (a date with no time stays open to the end of that day). */
@@ -258,81 +251,8 @@
     return t.published && (Date.parse(latest) - Date.parse(t.published)) <= 7 * 864e5;
   };
 
-  // ── data ──
-  /* The preview lives one folder down from the live app and reads the live app's data, refreshed daily.
-     Served on its own it reads a data folder beside it. */
-  var loading = {}, bases = ['../data/', 'data/'];
-  function fetchJson(paths) {
-    var p = paths.shift();
-    return fetch(p).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(function (e) { if (paths.length) return fetchJson(paths); throw e; });
-  }
-  BS.load = function (name) {
-    if (BS.data[name]) return Promise.resolve(BS.data[name]);
-    if (!loading[name]) {
-      loading[name] = fetchJson(bases.map(function (b) { return b + name + '.json'; })).then(function (d) {
-        if (name === 'tenders' || name === 'awards') d.forEach(BS.markAbroad);
-        if (name === 'awards') { d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); }); }
-        if (name === 'labour') BS.labourEdition(d);
-        BS.data[name] = d;
-        if (name === 'tenders') BS.data.latestPublished = d.reduce(function (m, t) { return t.published > m ? t.published : m; }, '');
-        return d;
-      }, function () { delete loading[name]; throw new Error('Could not load ' + name); });
-    }
-    return loading[name];
-  };
-  BS.need = function (names) { return Promise.all(names.map(BS.load)); };
-  BS.byId = function (name, id) { return (BS.data[name] || []).filter(function (x) { return x.id === id; })[0]; };
 
-  // ── routes ──
-  BS.route = function (pattern, def) {
-    var keys = [];
-    var re = new RegExp('^' + pattern.replace(/:[a-z]+/g, function (k) { keys.push(k.slice(1)); return '([^/]+)'; }) + '$');
-    BS.routes.push({ re: re, keys: keys, def: def });
-  };
-  BS.go = function (path) { location.hash = '#' + path; };
-  BS.link = function (path) { return '#' + path; };
-  BS.id = function (id) { return encodeURIComponent(id); };
-  function parse() {
-    var raw = (location.hash || '#/').slice(1) || '/', q = {}, i = raw.indexOf('?');
-    if (i >= 0) { raw.slice(i + 1).split('&').forEach(function (kv) { var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); }); raw = raw.slice(0, i); }
-    return { path: raw, query: q };
-  }
-
-  // ── the shared frame ──
-  /* Header tools differ by screen, as drawn: any of search, bell, user (profile), menu (hamburger). */
-  var TOOL = {
-    search: function () { return '<a class="icon-btn" href="#/find?focus=1" aria-label="Search tenders">' + I('search') + '</a>'; },
-    bell: function (dot) { return '<a class="icon-btn" href="#/alerts" aria-label="My tender alerts">' + I('bell') + (dot ? '<span class="dot"></span>' : '') + '</a>'; },
-    user: function () { return '<a class="icon-btn" href="#/account" aria-label="Account and preferences">' + I('user') + '</a>'; },
-    menu: function () { return '<a class="icon-btn" href="#/more" aria-label="Menu">' + I('menu') + '</a>'; }
-  };
-  function freshMatches() { var p = BS.prefs(); return BS.openTenders().some(function (t) { return BS.isNew(t) && BS.matches(t, p); }); }
-  /* Account, notifications, plans and billing, and help sit in this menu, outside the five main destinations. */
-  function menu() {
-    var email = BS.get('email', ''), inn = BS.auth && BS.auth.signedIn();
-    var item = function (href, icon, label) { return '<a href="#' + href + '">' + I(icon) + '<span>' + label + '</span></a>'; };
-    return '<details class="hmenu"><summary class="icon-btn" aria-label="Account and help menu">' + I('menu') + '</summary><div class="hmenu-panel" role="menu">' +
-      '<div class="who">' + (inn ? 'Signed in as ' + esc(email) : email ? 'Saved email: ' + esc(email) : 'Not signed in') + '</div>' +
-      item('/account', 'user', 'Account &amp; preferences') + item('/account?n=1', 'bell', 'Notifications') + item('/pricing', 'coins', 'Plans &amp; billing') + item('/help', 'info', 'Help') +
-      '<hr>' + item('/more', 'more', 'All tools') + item('/sources', 'doc', 'Where the data comes from') + item('/design', 'layers', 'Design system') +
-      (inn ? '' : '<hr>' + item('/join', 'user', 'Sign in or join free')) + '</div></details>';
-  }
-  function header(def) {
-    var tools;
-    if (def.login) tools = '<a class="btn-login" href="#/join">Log in</a>' + menu();
-    else if (def.bare) tools = '';
-    else { var dot = BS.ex ? true : freshMatches(); tools = TOOL.search() + TOOL.bell(dot) + menu(); }
-    return '<header class="top' + (def.band ? ' band' : '') + (def.big ? ' big' : '') + '"><a class="brand" href="' + (def.bare ? '#/welcome' : '#/') + '">' + LOGO + '<span>Bidly</span></a><div class="tools">' + tools + '</div></header>';
-  }
-  /* The five destinations. Older screens name their section the old way; this maps them. */
-  var TABS = [['home', '/', 'Home', 'home'], ['find', '/find', 'Find work', 'search'], ['bids', '/bids', 'My bids', 'clipboard'], ['intel', '/intel', 'Intelligence', 'barchart'], ['costs', '/costs', 'Costs', 'coins']];
-  var OLD_TAB = { tenders: 'find', awards: 'intel', saved: 'bids', alerts: 'bids', more: '' };
-  function bottom(active) {
-    active = OLD_TAB[active] != null ? OLD_TAB[active] : active;
-    return '<nav class="nav5" aria-label="Main">' + TABS.map(function (t) {
-      return '<a href="#' + t[1] + '"' + (t[0] === active ? ' aria-current="page"' : '') + '><span class="in">' + I(t[3]) + '<span>' + t[2] + '</span></span></a>';
-    }).join('') + '</nav>';
-  }
+  // ── small page-building helpers ──
   BS.isWide = function () { return window.matchMedia ? window.matchMedia('(min-width: 1024px)').matches : window.innerWidth >= 1024; };
   BS.topTabs = function (items, current, cls) {
     return '<nav class="tabs' + (cls ? ' ' + cls : '') + '" aria-label="Section">' + items.map(function (t) {
@@ -352,7 +272,7 @@
     return '<nav class="row pager" aria-label="Pages">' + a(pg.p - 1, 'Previous', pg.p === 1) + '<span class="grow center">Page ' + pg.p + ' of ' + pg.n + '</span>' + a(pg.p + 1, 'Next', pg.p === pg.n) + '</nav>';
   };
   /* After a filter changes, go back to page one. */
-  BS.refilter = function (path) { if (location.hash.indexOf('?') >= 0) BS.go(path); else BS.redraw(true); };
+  BS.refilter = function (path) { if (location.hash.indexOf('?') >= 0) BS.go(path); else BS.redraw(); };
   BS.download = function (name, text, type) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/csv' })); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -369,7 +289,6 @@
     var ext = /^https?:/.test(href);
     return '<a class="inforow' + (opts.cls ? ' ' + opts.cls : '') + '" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + I(opts.icon || 'info') + '<span class="grow"><b' + (opts.u ? ' class="u"' : '') + '>' + esc(label) + '</b>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span>' + (opts.nochev ? '' : I('chev', 'chev')) + '</a>';
   };
-  BS.toggle = function (id, on, attrs) { return '<span class="switch"><input type="checkbox"' + (id ? ' id="' + id + '"' : '') + (on ? ' checked' : '') + (attrs || '') + '><i></i></span>'; };
   /* How long is left to bid, in the words a person would use. */
   BS.left = function (t) {
     if (!t.deadline) return { text: 'No closing date given', cls: 'none' };
@@ -377,168 +296,5 @@
     if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
     return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
   };
-  BS.sourceRow = function (label, sub, href) { return BS.infoRow(href || '#/sources', label || 'Source notice', sub); };
 
-  // ── drawing a page ──
-  var app, current, wentBack = false, scrolls = {};
-  function busy(on) { var b = document.getElementById('busy'); if (!b && on) { b = document.createElement('div'); b.id = 'busy'; b.setAttribute('role', 'status'); b.innerHTML = '<span>Loading\u2026</span>'; document.body.appendChild(b); } if (b) b.hidden = !on; }
-  function render() {
-    var loc = parse(), hit = null, params = {};
-    exampleMode(loc.query);
-    for (var i = 0; i < BS.routes.length; i++) {
-      var m = BS.routes[i].re.exec(loc.path);
-      if (m) { hit = BS.routes[i]; hit.keys.forEach(function (k, j) { params[k] = decodeURIComponent(m[j + 1]); }); break; }
-    }
-    if (!hit) { BS.go('/'); return; }
-    var def = hit.def, token = current = {};
-    // An old address: go to its new home, keeping what was asked, without leaving the old one in the history.
-    if (def.redirect) { var qs = (location.hash.split('?')[1] || ''); location.replace('#' + def.redirect + (qs ? (def.redirect.indexOf('?') >= 0 ? '&' : '?') + qs : '')); return; }
-    var ctx = { params: params, query: loc.query, path: loc.path, redraw: render };
-    var split = def.split && BS.isWide() ? def.split : null;
-    var slow = setTimeout(function () { busy(true); }, 180), back = wentBack, keep = BS.keepScrollOnce; wentBack = false; BS.keepScrollOnce = false;
-    BS.need(['meta', 'tenders'].concat(def.needs || [], split && split.needs || [])).then(function () {
-      clearTimeout(slow); busy(false);
-      if (token !== current) return;
-      var body = def.view(ctx);
-      if (body == null) return;                                  // the view sent the visitor elsewhere
-      var d = typeof def.frame === 'function' ? Object.assign({}, def, def.frame(ctx)) : def, pane = null;
-      if (split) pane = paneFor(split, ctx, body);
-      document.title = (def.title ? (typeof def.title === 'function' ? def.title(ctx) : def.title) + ' · ' : '') + 'Bidly';
-      document.body.className = 'r-' + (def.cls || 'page') + (BS.ex ? ' ex' : '') + (d.bare ? '' : ' has-nav') + (split ? ' split-on wide' : d.wide ? ' wide' : '');
-      if (pane) body = '<div class="split"><section class="pane-list">' + body + '</section><section class="pane-detail r-' + (pane.def.cls || 'page') + '" aria-label="Details">' + pane.body + '</section></div>';
-      app.innerHTML = header(d) + (d.tabs ? d.tabs(ctx) : '') + '<main' + (d.bare ? ' class="bare"' : '') + ' id="main">' + body + '</main>' + (d.bare ? '' : bottom(d.tab, d.nav));
-      var main = app.querySelector('main');
-      if (def.mount) def.mount(pane ? main.querySelector('.pane-list') : main, ctx);
-      if (pane) {
-        var pd = main.querySelector('.pane-detail');
-        if (pane.def.mount && pane.ctx) pane.def.mount(pd, pane.ctx);
-        if (pane.path) main.querySelectorAll('.pane-list a[href="#' + pane.path + '"]').forEach(function (a) { var c = a.closest('article, .trow, .inforow, li') || a; c.classList.add('is-sel'); });
-      }
-      // Going back returns to where the visitor was in the list; a new page starts at the top.
-      if (back && scrolls[location.hash] != null) window.scrollTo(0, scrolls[location.hash]); else if (!ctx.keepScroll && !keep) window.scrollTo(0, 0);
-    }).catch(function (e) {
-      clearTimeout(slow); busy(false);
-      app.innerHTML = header({}) + '<main><div class="empty"><b>This page could not load.</b><br>' + esc(e.message) + '<br><br><button class="btn y" onclick="location.reload()">Try again</button></div></main>' + bottom('');
-    });
-  }
-  /* The right-hand pane on a desktop: the item named in ?sel=, or the list's first item, drawn by its own page. */
-  function findRoute(path) {
-    for (var i = 0; i < BS.routes.length; i++) { var m = BS.routes[i].re.exec(path); if (m && !BS.routes[i].def.redirect) { var params = {}; BS.routes[i].keys.forEach(function (k, j) { params[k] = decodeURIComponent(m[j + 1]); }); return { def: BS.routes[i].def, params: params }; } }
-    return null;
-  }
-  function firstIn(html, allow) {
-    var re = /href="#(\/[^"?]+)"/g, m;
-    while ((m = re.exec(html))) if (allow.some(function (a) { return a.test(m[1]); })) return m[1];
-    return '';
-  }
-  function paneFor(split, ctx, html) {
-    var path = ctx.query.sel || (split.first ? split.first(ctx) : firstIn(html, split.allow));
-    var empty = '<div class="empty"><b>' + esc(split.empty || 'Choose an item on the left to see it here.') + '</b></div>';
-    if (!path) return { def: {}, body: empty };
-    var r = findRoute(path);
-    if (!r || !split.allow.some(function (re) { return re.test(path); })) return { def: {}, body: empty };
-    var pctx = { params: r.params, query: {}, path: path, redraw: render, pane: true };
-    var b = r.def.view(pctx);
-    return { def: r.def, ctx: pctx, path: path, body: (b == null ? empty : '<a class="pane-open link small" href="#' + path + '">' + I('ext', 'ico-s') + 'Open as a full page</a>' + b) };
-  }
-  BS.keepScrollOnce = false;
-  /* On a desktop, a tap on an item in the left list opens it in the right pane instead of a new page. */
-  function splitClick(e) {
-    if (!document.body.classList.contains('split-on')) return;
-    var list = e.target.closest('.pane-list'); if (!list) return;
-    if (e.target.closest('button, input, select, label, [data-save]')) return;
-    var a = e.target.closest('a[href^="#/"]'), path = a ? a.getAttribute('href').slice(1) : null;
-    if (!a) { var g = e.target.closest('[data-go]'); if (g) path = g.getAttribute('data-go'); }
-    if (!path) return;
-    var loc = parse(), r = BS.routes.filter(function (x) { return x.re.test(loc.path); })[0], split = r && r.def.split;
-    if (!split || !split.allow.some(function (re) { return re.test(path.split('?')[0]); })) return;
-    e.preventDefault(); e.stopPropagation();
-    var q = Object.assign({}, loc.query, { sel: path.split('?')[0] }), qs = Object.keys(q).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(q[k]); }).join('&');
-    BS.keepScrollOnce = true; BS.go(loc.path + '?' + qs);
-  }
-  BS.redraw = function (keepScroll) { var y = window.scrollY; render(); if (keepScroll) setTimeout(function () { window.scrollTo(0, y); }, 0); };
-
-  /* One listener for the things every page shares: save a tender, open a link kept in data-go, example-only controls. */
-  function shared(e) {
-    var el = e.target.closest('[data-save]');
-    if (el) {
-      e.preventDefault();
-      if (BS.ex) { BS.toast('Example data: open the real tenders to save one'); return; }
-      var on = BS.toggleSaved(el.getAttribute('data-save'));
-      BS.toast(on ? 'Tracking it in My bids' : 'No longer tracked');
-      BS.redraw(true);
-      return;
-    }
-    el = e.target.closest('[data-example]');
-    if (el) { e.preventDefault(); BS.toast(el.getAttribute('data-example') || 'This is example data'); return; }
-    el = e.target.closest('[data-go]');
-    if (el && !e.target.closest('a,button,input,select,label')) BS.go(el.getAttribute('data-go'));
-  }
-
-  BS.start = function () {
-    app = document.getElementById('app');
-    document.addEventListener('click', splitClick, true);
-    document.addEventListener('click', shared);
-    // A tap outside the header menu closes it.
-    document.addEventListener('click', function (e) { document.querySelectorAll('details.hmenu[open]').forEach(function (d) { if (!d.contains(e.target) || e.target.closest('.hmenu-panel a')) d.removeAttribute('open'); }); });
-    // Crossing the desktop width redraws, so the split panes appear or go.
-    var wasWide = BS.isWide();
-    window.addEventListener('resize', function () { var w = BS.isWide(); if (w !== wasWide) { wasWide = w; BS.redraw(true); } });
-    window.addEventListener('popstate', function () { wentBack = true; });
-    window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
-    window.addEventListener('hashchange', render);
-    fetchJson(['config.json?v=6', '../config.json?v=6']).catch(function () { return {}; }).then(function (c) {
-      BS.config = c || {};
-      return BS.auth ? BS.auth.boot() : null;
-    }).then(function () {
-      // A first-time visitor lands on the welcome page; anyone who has been in goes straight to their dashboard.
-      if ((!location.hash || location.hash === '#/') && !BS.get('seen', false)) location.hash = '#/welcome';
-      render();
-      if (BS.note) { BS.toast(BS.note); BS.note = ''; }
-    });
-  };
-
-  // ── small charts (drawn here, no library) ──
-  /* A yellow line over a fading yellow area. opts: h, w, dots, xlabels (array), ylabel, id, label, pad, flat (no axes). */
-  BS.lineChart = function (points, opts) {
-    opts = opts || {};
-    var w = opts.w || 460, h = opts.h || 170, padL = opts.ylabel ? 30 : 6, padB = opts.xlabels ? 24 : 6, padT = opts.padT || 12, padR = opts.padR || 10;
-    if (!points.length) return '<div class="empty small">No figures to draw yet.</div>';
-    var ys = points.map(function (p) { return p[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
-    if (hi === lo) { hi += 1; lo -= 1; }
-    var span = hi - lo; lo -= span * (opts.loPad != null ? opts.loPad : 0.15); hi += span * 0.1;
-    var X = function (i) { return padL + 8 + (points.length === 1 ? 0 : i * (w - padL - 8 - padR - 8) / (points.length - 1)); };
-    var Yf = function (v) { return padT + (hi - v) * (h - padT - padB) / (hi - lo); };
-    var line;
-    if (opts.smooth && points.length > 2) {
-      line = 'M' + X(0).toFixed(1) + ' ' + Yf(ys[0]).toFixed(1);
-      for (var i = 0; i < points.length - 1; i++) {
-        var x0 = X(i), y0 = Yf(ys[i]), x1 = X(i + 1), y1 = Yf(ys[i + 1]), mx = (x0 + x1) / 2;
-        line += ' C' + mx.toFixed(1) + ' ' + y0.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
-      }
-    } else line = points.map(function (p, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Yf(p[1]).toFixed(1); }).join(' ');
-    var base = h - padB;
-    var area = line + ' L' + X(points.length - 1).toFixed(1) + ' ' + base + ' L' + X(0).toFixed(1) + ' ' + base + ' Z';
-    var gid = 'g' + (opts.id || Math.random().toString(36).slice(2, 7));
-    var out = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="' + esc(opts.label || 'Chart') + '">' +
-      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc907" stop-opacity="' + (opts.areaTop || '.42') + '"/><stop offset="1" stop-color="#ffc907" stop-opacity=".03"/></linearGradient></defs>';
-    if (opts.ylabel) out += '<path d="M' + padL + ' ' + padT + 'V' + base + 'H' + (w - 4) + '" stroke="#5d7c99" fill="none" stroke-width="1"/><text x="12" y="' + ((padT + base) / 2) + '" fill="#b8c7d9" font-size="12" text-anchor="middle" transform="rotate(-90 12 ' + ((padT + base) / 2) + ')">' + esc(opts.ylabel) + '</text>';
-    else out += '<path d="M0 ' + (base + .5) + 'H' + w + '" stroke="#3e6285" stroke-width="1"/>';
-    if (opts.xlabels) opts.xlabels.forEach(function (l, i) { out += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" fill="#b8c7d9" font-size="12" text-anchor="middle">' + esc(l) + '</text>'; });
-    out += '<path d="' + area + '" fill="url(#' + gid + ')"/><path d="' + line + '" fill="none" stroke="#ffc907" stroke-width="' + (opts.stroke || 2.6) + '" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
-    if (opts.dots) points.forEach(function (p, i) { out += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Yf(p[1]).toFixed(1) + '" r="5" fill="#ffc907"/>'; });
-    return out + '</svg>';
-  };
-  var DONUT = ['#ffc907', '#4a86e0', '#8ec5f0', '#9aa3ae', '#5fb3a1', '#e58a5b'];
-  BS.donut = function (parts) {
-    var total = parts.reduce(function (s, p) { return s + p[1]; }, 0);
-    if (!total) return '<div class="empty small">No values published.</div>';
-    var r = 30, c = 2 * Math.PI * r, off = 0;
-    var rings = parts.map(function (p, i) {
-      var len = c * p[1] / total, seg = '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + DONUT[i % DONUT.length] + '" stroke-width="20" stroke-dasharray="' + len.toFixed(2) + ' ' + (c - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 50 50)"/>';
-      off += len; return seg;
-    }).join('');
-    var legend = parts.map(function (p, i) { return '<li><i style="background:' + DONUT[i % DONUT.length] + '"></i>' + esc(p[0]) + ' (' + Math.round(100 * p[1] / total) + '%)</li>'; }).join('');
-    return '<div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="Share by trade">' + rings + '</svg><ul>' + legend + '</ul></div>';
-  };
-})();
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,55 @@
+/* Home: the overview. */
+.s-h1.hello { font-size: 28px; margin-bottom: 6px; }
+.ovhead .profile { margin-bottom: 10px; }
+.ovgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 4px; }
+.ovgrid > .ovc { grid-column: 1 / -1; }
+.ovgrid > .tile { grid-column: auto; }
+.ovc { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; margin: 0; }
+.ovgrid > .brief { margin: 0; border-width: 1.5px; }
+.ovgrid > .brief .bline { margin: 4px 0; }
+.ovt { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.ovt h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .7px; font-weight: 800; margin: 0; }
+.ovi { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--yellow-soft-2); color: var(--yellow); flex: none; }
+.lt .ovi { background: var(--bg); color: var(--yellow); }
+.ovi svg { width: 18px; height: 18px; }
+.big-n { margin: 2px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.big-n b { font-family: var(--cond); font-size: 42px; line-height: 1; }
+.big-n > span { font-size: 14px; font-weight: 600; line-height: 1.25; }
+.big-n .ovsoon { flex-basis: 100%; color: var(--muted); }
+.big-n .ovsoon.urgent { color: var(--no); }
+.ovlab { margin: 8px 0 0; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; }
+.ovitem { display: flex; flex-direction: column; gap: 2px; min-height: 48px; padding: 6px 0; text-decoration: none; }
+.ovitem b { font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.ovitem .small { overflow-wrap: anywhere; }
+.ovmore { min-height: 48px; display: inline-flex; align-items: center; }
+.ovsign { margin: 2px 0 0; }
+.ovsign .link, .ovscope .link { display: inline; min-height: 0; }
+.ovscope { margin: 0 0 4px; }
+.ovwait { margin: 6px 0; }
+.ovwon li:first-child { border-top: 0; }
+.ovwon a { padding: 8px 0; }
+.ovwon a .small { overflow-wrap: anywhere; }
+.tile .lock { margin: 4px 0 0; padding: 0; border: 0; background: none; }
+.tile .lock .lki, .tile .lock > p.small:not(.lk2) { display: none; }
+.tile .lock .s-h3 { font-size: 15.5px; margin: 2px 0 4px; }
+.tile .lock .btn { margin-top: 8px; padding: 0 10px; }
+.brief .lock { margin-top: 12px; padding: 12px; border-color: var(--accent-line); background: var(--white-45); }
+.brief .lock .lki { display: none; }
+.pchart text { fill: var(--muted); } .pchart .pgrid { stroke: var(--line-2); } .pchart .pbase { stroke: var(--line-3); }
+.lt .pchart .pbar { fill: var(--bg); }
+.facts.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .facts.two > div:last-child { grid-column: 1 / -1; }
+.pchart { display: block; width: 100%; height: auto; max-height: 240px; margin: 6px 0 4px; }
+.ovlook { margin-top: 8px; }
+.ovlook > .small { margin: -4px 0 0; }
+.ovcards .scard .bpick { margin: 10px 0 0; padding-top: 10px; }
+.ovcards .scard .plabel { margin-bottom: 4px; }
+.ovcards .scard .pwhy { font-size: 15px; margin-top: 4px; }
+@media (max-width: 380px) { .big-n b { font-size: 36px; } .ovc { padding: 12px; } .ovgrid { gap: 10px; } }
+@media (min-width: 1024px) {
+  .ovgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .ovgrid > .brief, .ovgrid > #ov-won, .ovgrid > #ov-price { grid-column: span 2; }
+  .ovcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .ovcards .scard { margin-top: 12px; }
+  .ovlook .more { max-width: 420px; margin-left: auto; margin-right: auto; }
+}
+

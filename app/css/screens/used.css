@@ -1,0 +1,38 @@
+/* Used equipment (EarlyBurd): the /costs/used page, the line on Costs and the estimator, and the slim row at the bottom of
+   Home, Find work and More. Only the search words leave Bidly, in a link to EarlyBurd's site. */
+.usedlk { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--yellow); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.chips .chip { text-decoration: none; }
+.estlink + .estlink { margin-top: 8px; }
+.usedc { margin: 12px 0 16px; }
+.usedc form.usedq { display: flex; gap: 8px; align-items: stretch; }
+.usedc form.usedq .search { flex: 1; min-width: 0; }
+.ebmark { display: inline-flex; align-items: center; gap: 8px; background: var(--white); border-radius: 14px; padding: 6px 12px 6px 6px; box-shadow: 0 2px 8px var(--shadow-4); }
+.ebword { font: 800 24px/1 Quicksand, Comfortaa, 'Nunito', 'Trebuchet MS', Inter, sans-serif; letter-spacing: -.01em; }
+.ebword b { color: var(--eb-ink); font-weight: 800; } .ebword i { color: var(--eb-teal); font-style: normal; font-weight: 800; }
+.ebmark.sm { padding: 3px 8px 3px 3px; border-radius: 10px; margin-right: 10px; flex: none; background: var(--white); }
+.ebmark.sm .eblogo { height: 22px; width: 22px; border-radius: 6px; } .ebmark.sm .ebword { font-size: 14px; }
+.usedc.tidy { margin: 22px 0 18px; padding: 14px; border: 1.5px solid var(--yellow); border-radius: 12px; }
+.usedc.tidy .ebmark.sm { margin-right: 0; }
+@media (max-width: 420px) { .usedc.tidy form.usedq .btn { padding-left: 14px; padding-right: 14px; } }
+
+.usedc.tidy.slim { padding: 6px 8px; border: 1px solid var(--yellow); border-radius: 10px; background: transparent; }
+.usedc.tidy.slim form.usedq { align-items: center; gap: 8px; }
+.usedc.tidy.slim .ebword { display: none; }
+.usedc.tidy.slim .ebmark.sm { padding: 2px; margin: 0; }
+.usedc.tidy.slim .search .field { font-size: 13px; min-height: 36px; }
+.usedc.tidy.slim .btn { min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* The slim row, at phone-size touch targets */
+.usedc.tidy.slim form.usedq .search .field { min-height: 48px; font-size: 15px; }
+.usedc.tidy.slim form.usedq .btn { min-height: 48px; font-size: 15px; }
+/* Narrow phones: the whole placeholder "Search used equipment" must show (smaller text, tighter padding) */
+@media (max-width: 440px) {
+  .usedc.tidy.slim { padding: 6px; }
+  .usedc.tidy.slim form.usedq { gap: 6px; }
+  .usedc.tidy.slim form.usedq .search > svg { left: 9px; width: 16px; height: 16px; }
+  .usedc.tidy.slim form.usedq .search .field { font-size: 14px; padding-left: 31px; padding-right: 4px; text-overflow: clip; }
+  .usedc.tidy.slim form.usedq .search .field::placeholder { font-size: 14px; }
+  .usedc.tidy.slim form.usedq .btn { padding: 0 10px; font-size: 14px; }
+}
+@media (max-width: 380px) { .usedc.tidy.slim form.usedq .search .field, .usedc.tidy.slim form.usedq .search .field::placeholder { font-size: 13px; padding-left: 10px; } .usedc.tidy.slim form.usedq .search > svg { display: none; } }

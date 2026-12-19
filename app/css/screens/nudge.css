@@ -1,0 +1,17 @@
+/* The Nudge tab: the chat, and the tab without an account. */
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.msg { display: flex; gap: 8px; align-items: flex-start; }
+.msg.me { justify-content: flex-end; }
+.bubble { max-width: 86%; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.msg.nudge .bubble { border-color: var(--accent-deep); border-top-left-radius: 4px; }
+.msg.me .bubble { background: var(--yellow); color: var(--ink); border-color: var(--yellow); border-top-right-radius: 4px; font-weight: 600; }
+.bubble p { margin: 0 0 6px; } .bubble p:last-child { margin-bottom: 0; }
+.bubble .btn { margin-top: 8px; }
+.alist { list-style: none; margin: 6px 0; padding: 0; } .alist li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.alist a { color: var(--white); font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.askbar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 45; display: grid; grid-template-columns: minmax(0, 1fr) 56px; gap: 8px; padding: 8px var(--pad); background: var(--bar); border-top: 1px solid var(--hair); }
+.askbar .btn { padding: 0; }
+#pubbrief .bubble p { margin: 0 0 6px; }
+#pubsugg { margin-bottom: 4px; }
+#pubsugg + .lock { margin-top: 14px; }
+@media (min-width: 700px) { .askbar { left: var(--rail); } }

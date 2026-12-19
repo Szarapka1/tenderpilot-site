@@ -1,0 +1,95 @@
+/* Nudge part 4 of 4 (see nudge/fit.js): Ask Nudge. The Ask reader in reader.js, plus towns and plain size words, and
+   who answers what. Pure: no data, no network. */
+(function (root) {
+  'use strict';
+  var BS = root.BS, N = BS.nudge;
+  function plural(n, one, many) { return N.plural(n, one, many); }
+
+  // ── Ask Nudge: the router's reader, plus towns and plain size words ──
+  /* Towns and counties to the region a notice would give. Notices give regions, not towns, so this is a lookup. */
+  var PLACES = {
+    'Scotland': 'glasgow|edinburgh|aberdeen|dundee|inverness|stirling|perth|fife|highlands|ayrshire|lanarkshire|dumfries|galloway|scottish borders|hebrides|orkney|shetland',
+    'Wales': 'cardiff|swansea|newport|wrexham|gwynedd|powys|pembrokeshire|carmarthenshire|ceredigion|anglesey|bangor',
+    'Northern Ireland': 'belfast|derry|londonderry|lisburn|newry|armagh|antrim|county down|tyrone|fermanagh',
+    'North East': 'newcastle|sunderland|durham|gateshead|middlesbrough|teesside|northumberland|darlington|hartlepool',
+    'North West': 'manchester|liverpool|preston|bolton|wigan|blackpool|lancashire|cumbria|carlisle|cheshire|chester|merseyside|warrington|stockport|salford',
+    'Yorkshire and the Humber': 'leeds|sheffield|bradford|york|hull|wakefield|doncaster|huddersfield|rotherham|barnsley|harrogate',
+    'East Midlands': 'nottingham|leicester|derby|lincoln|northampton|lincolnshire|derbyshire|nottinghamshire|leicestershire|northamptonshire',
+    'West Midlands': 'birmingham|coventry|wolverhampton|stoke|worcester|hereford|shropshire|staffordshire|warwickshire|walsall|dudley',
+    'East of England': 'norwich|cambridge|ipswich|colchester|peterborough|luton|chelmsford|norfolk|suffolk|essex|hertfordshire|bedfordshire|cambridgeshire',
+    'London': 'westminster|camden|hackney|islington|southwark|lambeth|croydon|greenwich|ealing|barnet',
+    'South East': 'brighton|southampton|portsmouth|oxford|kent|sussex|surrey|hampshire|berkshire|oxfordshire|buckinghamshire|milton keynes|canterbury|isle of wight',
+    'South West': 'bristol|plymouth|exeter|gloucester|cornwall|devon|somerset|dorset|wiltshire|gloucestershire|swindon|bournemouth|cheltenham'
+  };
+  N.parseAsk = function (text, meta) {
+    var raw = String(text == null ? '' : text), s = raw, notes = [];
+    Object.keys(PLACES).forEach(function (region) {
+      s = s.replace(new RegExp('\\b(' + PLACES[region] + ')\\b', 'gi'), function (w) { notes.push('\u201c' + w + '\u201d read as ' + region + ': notices give regions, not towns.'); return region; });
+    });
+    s = s.replace(/\bsmall jobs?\b/gi, function () { notes.push('\u201csmall jobs\u201d read as up to £50k.'); return 'jobs under £50k'; });
+    s = s.replace(/\bbig jobs?\b|\blarge jobs?\b/gi, function () { notes.push('\u201cbig jobs\u201d read as over £1m.'); return 'jobs over £1m'; });
+    s = s.replace(/\bnear me\b|\bround here\b|\blocal\b/gi, function () { return 'in my area'; });
+    var p = BS.reader.parse(s, meta);
+    p.raw = raw; p.notes = notes.concat(p.notes);
+    return p;
+  };
+  /* What the reader understood, in words. */
+  N.readAs = function (p) {
+    var f = p.f, bits = [];
+    if (f.mine) bits.push('your trades and area');
+    if (f.trades.length) bits.push(f.trades.map(BS.shortTrade).join(' or '));
+    if (f.regions.length) bits.push(f.regions.join(' or '));
+    if (f.kind) bits.push(BS.buyerType(f.kind) + ' buyers');
+    if (f.min && f.max) bits.push(BS.moneyShort(+f.min) + ' to ' + BS.moneyShort(+f.max));
+    else if (f.min) bits.push('over ' + BS.moneyShort(+f.min));
+    else if (f.max) bits.push('up to ' + BS.moneyShort(+f.max));
+    if (f.today) bits.push('closing today'); else if (f.days != null) bits.push('closing within ' + plural(f.days, 'day'));
+    if (f.isNew) bits.push('new this week');
+    if (f.sme) bits.push('for small firms');
+    if (f.q) bits.push('mentioning \u201c' + f.q + '\u201d');
+    return bits;
+  };
+  N.isSearch = function (p) {
+    if (p.route !== 'code' || p.subject !== 'tenders' || p.intent !== 'list') return false;
+    var f = p.f; return !!(f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.q || f.mine || f.sort);
+  };
+  /* Open tenders for a parsed request (same rules as Find work in the full app). */
+  N.filter = function (tenders, f, p) {
+    p = p || BS.prefs();
+    var q = (f.q || '').toLowerCase();
+    return BS.dedupe(tenders).filter(function (t) {
+      if (!BS.isOpen(t) || t.overseas) return false;
+      if (q && (t.title + ' ' + t.buyer + ' ' + (t.description || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (f.trades && f.trades.length && !t.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;
+      if (f.regions && f.regions.length && !f.regions.some(function (r) { return BS.inRegion(t, r); })) return false;
+      if (f.min && (t.value == null || t.value < +f.min)) return false;
+      if (f.max && (t.value == null || t.value > +f.max)) return false;
+      if (f.days != null && f.days !== '') { var d = N.days(t); if (d == null || d > +f.days) return false; }
+      if (f.today && (!t.deadline || t.deadline.slice(0, 10) !== BS.today())) return false;
+      if (f.kind && t.buyer_kind !== f.kind) return false;
+      if (f.isNew && !BS.isNew(t)) return false;
+      if (f.sme && t.sme !== true) return false;
+      if (f.mine && !BS.matches(t, p)) return false;
+      return true;
+    });
+  };
+
+  // ── who answers what (pure: no data, no network) ──
+  /* N.route(text, meta) -> { route, intent, parsed }
+       'search'  a search: Find work lists it (plain code)
+       'code'    a count, statistic, who-wins, reminder, sum or help: plain code (reader.js)
+       'ai'      the plain-code reader could not turn it into any of those: the only case that may go to
+                 nudgeAI('understand', ...), and only for an allowlisted, signed-in visitor with AI switched on
+       'empty'   nothing typed
+     Counts, filters, matching, reminders and calculations are never 'ai'. */
+  N.route = function (text, meta) {
+    var p = N.parseAsk(text, meta);
+    if (p.route === 'empty') return { route: 'empty', intent: 'empty', parsed: p };
+    if (N.isSearch(p)) return { route: 'search', intent: 'list', parsed: p };
+    if (p.route === 'code') return { route: 'code', intent: p.intent, parsed: p };
+    return { route: 'ai', intent: p.intent, parsed: p };
+  };
+  /* A simple count of open tenders (or "help"), the only Nudge answer open to visitors who are not signed in. */
+  N.isSimpleCount = function (r) { return r.route === 'code' && ((r.intent === 'count' && r.parsed.subject === 'tenders') || r.intent === 'help'); };
+
+})(typeof window !== 'undefined' ? window : globalThis);

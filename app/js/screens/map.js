@@ -1,0 +1,67 @@
+/* The map (More > Map): open UK tenders counted by region on the official region outlines. Notices name regions, not
+   sites, so there are no pins; work that names no single region and work abroad are listed beside the map. */
+(function () {
+  'use strict';
+  var BS = window.BS, esc = BS.esc;
+
+  // ── the map: regional totals on the official region outlines. Notices name regions, not sites, so there are no pins. ──
+  var SHORT = { 'Yorkshire and the Humber': 'Yorkshire', 'East of England': 'East', 'Northern Ireland': 'N. Ireland', 'East Midlands': 'E. Midlands' };
+  /* Where each region's total sits [x, y] in map units, and its label [dx, dy, anchor], so neighbours never collide. */
+  var POS = { 'Scotland': [176, 290, 0, 30, 'middle'], 'Northern Ireland': [72, 415, 0, 30, 'middle'], 'North East': [262, 382, 22, 5, 'start'], 'North West': [222, 458, -22, 5, 'end'],
+    'Yorkshire and the Humber': [292, 452, 22, 5, 'start'], 'East Midlands': [305, 516, 0, 30, 'middle'], 'West Midlands': [240, 558, 0, 30, 'middle'], 'Wales': [178, 538, -22, 5, 'end'],
+    'East of England': [362, 550, 0, 30, 'middle'], 'London': [330, 620, 0, 30, 'middle'], 'South East': [275, 662, 0, 30, 'middle'], 'South West': [192, 662, -22, 5, 'end'] };
+  /* counts: region -> number. Each region is shaded by its total; the total sits in a badge. */
+  function drawMap(counts, region, trade) {
+    var viewOnly = false, tq = trade ? '&trade=' + encodeURIComponent(trade) : '';
+    var g = BS.data.regions, nums = Object.keys(counts).map(function (k) { return +counts[k] || 0; }), max = Math.max.apply(null, nums.concat([1]));
+    var shade = function (n) { return viewOnly || !n ? 0 : Math.min(4, 1 + Math.floor(3 * (+n) / max)); };
+    var out = '<svg class="ukmap" viewBox="0 92 412 652" role="group" aria-label="Map of the UK: open tenders counted by region"><g class="land">' + g.regions.map(function (r) { return '<path class="sh' + shade(counts[r.name]) + (r.name === region ? ' on' : '') + '" d="' + r.d + '"/>'; }).join('') + '</g>';
+    out += g.regions.map(function (r) {
+      var P = POS[r.name]; if (!P || counts[r.name] == null) return '';
+      var x = P[0], y = P[1], on = r.name === region, n = String(counts[r.name]), w = Math.max(30, 12 + n.length * 10);
+      var body = '<rect class="rb" x="' + (x - w / 2) + '" y="' + (y - 13) + '" width="' + w + '" height="26" rx="13"/><text class="rn" x="' + x + '" y="' + (y + 5.5) + '" text-anchor="middle">' + esc(n) + '</text>' +
+        '<text class="lbl" x="' + (x + P[2]) + '" y="' + (y + P[3]) + '" text-anchor="' + P[4] + '">' + esc(SHORT[r.name] || r.name) + '</text>';
+      var label = r.name + ': ' + n + (viewOnly ? '' : ' open tender' + (n === '1' ? '' : 's') + ' (regional total)');
+      return viewOnly ? '<g class="rbadge' + (on ? ' on' : '') + '" aria-label="' + esc(label) + '">' + body + '</g>' : '<a class="rbadge' + (on ? ' on' : '') + '" href="#/find/map?r=' + encodeURIComponent(r.name) + tq + '" aria-label="' + esc(label) + '">' + body + '</a>';
+    }).join('');
+    return out + '</svg>';
+  }
+  var NOTE = '<div class="mapnote">' + I('info') + '<span><b>Regional totals, not sites</b>Each number counts open tenders naming that region. Notices give regions, not exact sites.</span></div>';
+  BS.route('/find/map', {
+    title: 'Tender map', tab: 'more', needs: ['regions'], cls: 'tmap', wide: true,
+    view: function (ctx) {
+      var trade = ctx.query.trade || '', rows = BS.applyTenderFilters({ trades: trade ? [trade] : [], regions: [], deadline: '' }), counts = {}, region, here;
+      var head = BS.head('Open tenders by region', BS.dataTag({ i: true })) + '<p class="lede">Regional totals, not sites. A tender that names several regions is counted in each of them.</p>' +
+        '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search area (e.g. Yorkshire, Wales)" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form>' +
+        '<div class="row mtool"><select class="field slim" id="m-trade" aria-label="Trade">' + BS.tradeOptions(trade, 'All trades') + '</select><a class="btn thin s right" href="#/find">' + I('list') + 'List view</a></div>';
+      var count = function (r) { return rows.filter(function (t) { return t.regions.indexOf(r) >= 0; }).length; };
+      BS.data.meta.regions.forEach(function (r) { counts[r] = count(r); });
+      region = ctx.query.r || BS.data.meta.regions.slice().sort(function (a, b) { return count(b) - count(a); })[0];
+      here = rows.filter(function (t) { return t.regions.indexOf(region) >= 0; });
+      var wide = rows.filter(function (t) { return t.regions.indexOf('UK-wide') >= 0; });
+      var abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; });
+      var item = function (t, where) { return '<a class="sitem" href="#/t/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' \u2022 ' + esc(where) + ' \u2022 ' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline, true) : 'No date') + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; };
+      var off = '<section class="card offmap" id="offmap"><h3>Not on the map</h3>' +
+        '<p class="small" style="margin:6px 0 0"><b>' + wide.length + '</b> open tender' + (wide.length === 1 ? ' names' : 's name') + ' no single region (listed as UK-wide, or the notice does not say). <a class="link" href="#/find">See them in the list</a>.</p>' +
+        '<h4 class="small" style="margin:12px 0 0">Outside the UK (' + abroad.length + ') ' + BS.prov('inf') + '</h4>' +
+        (abroad.length ? '<p class="tiny muted" style="margin:4px 0 0">The notice text names a place or post abroad. These are left out of the UK map, the UK counts and the price guides.</p>' + abroad.map(function (t) { return item(t, BS.OUTSIDE + ' (' + t.overseas + ')'); }).join('')
+          : '<p class="tiny muted" style="margin:4px 0 0">None open today.</p>') + '</section>';
+      return head + '<div class="mapgrid"><div><div class="mapbox">' + drawMap(counts, region, trade) + NOTE + '</div>' +
+        '<p class="tiny dim" style="margin:6px 0 0">' + esc(BS.data.regions.credit) + '</p></div><div>' +
+        '<section class="sheet" id="sheet"><i class="handle"></i><div class="row shead"><b class="grow">Selected region: ' + esc(BS.regionLabel(region)) + '</b><span class="tiny muted">' + here.length + ' open tender' + (here.length === 1 ? '' : 's') + '</span></div>' +
+        (here.length ? here.slice(0, 12).map(function (t) { return item(t, region); }).join('') + (here.length > 12 ? '<p class="tiny muted" style="margin:8px 0 0">Showing 12 of ' + here.length + '. <a class="link" href="#/find">Open the list</a> for all of them.</p>' : '')
+          : '<p class="muted small" style="margin:10px 0 0">No open tenders here with the current filters.</p>') + '</section>' + off + '</div></div>';
+    },
+    mount: function (el, ctx) {
+      var trade = ctx.query.trade || '';
+      el.querySelector('#ms').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var q = el.querySelector('#mq').value.trim().toLowerCase(); if (!q) return;
+        var hit = BS.data.meta.regions.filter(function (r) { return r.toLowerCase().indexOf(q) >= 0 || (SHORT[r] || '').toLowerCase().indexOf(q) >= 0; })[0];
+        if (!hit) { BS.toast('No UK region matches \u201c' + q + '\u201d'); return; }
+        BS.go('/find/map?r=' + encodeURIComponent(hit) + (trade ? '&trade=' + encodeURIComponent(trade) : ''));
+      });
+      el.querySelector('#m-trade').addEventListener('change', function (e) { BS.go('/find/map?' + (ctx.query.r ? 'r=' + encodeURIComponent(ctx.query.r) + '&' : '') + 'trade=' + encodeURIComponent(e.target.value)); });
+    }
+  });
+})();

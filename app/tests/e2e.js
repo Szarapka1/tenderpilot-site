@@ -1,375 +1,873 @@
-/* Bidly end-to-end checks for the redesigned app. They drive the real app in a browser, on the real data.
-   Run: open the app, then in the page:  await (await import('./tests/e2e.js')).run()
-   Every line starts PASS or FAIL; the last line counts the FAILs. It clears what it wrote on this device. */
-/* Nothing may poke past the right edge. #app clips sideways (overflow-x: hidden), so the page itself never scrolls
-   and a cut-off column (the Pricing Pro card at 390px, n5) is invisible to document.scrollWidth. Both are checked:
-   the page, #app, and every element inside #app that is not inside a deliberate scroller or clipped box. */
-export function overflowAt() {
-  const de = document.documentElement, app = document.getElementById('app'), vw = de.clientWidth, bad = [];
-  if (de.scrollWidth > de.clientWidth) bad.push('page ' + de.scrollWidth + '>' + de.clientWidth);
-  if (app && app.scrollWidth > app.clientWidth) bad.push('#app ' + app.scrollWidth + '>' + app.clientWidth);
-  if (app) app.querySelectorAll('*').forEach(e => {
-    if (bad.length > 6 || e.closest('[aria-hidden=true]')) return;
-    const r = e.getBoundingClientRect(); if (!r.width || (r.right <= vw + 1 && r.left >= -1)) return;
-    for (let a = e.parentElement; a && a !== app; a = a.parentElement) { if (getComputedStyle(a).overflowX !== 'visible') { const ar = a.getBoundingClientRect(); if (ar.right <= vw + 1 && ar.left >= -1) return; } }
-    bad.push(e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
-  });
-  return bad;
-}
-export const ALL_ROUTES = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
-  '/intelligence', '/tender/example', '/tender/example/brief', '/tender/example/ask', '/award/example', '/company/example', '/buyer/example'];
-/* Every screen, both views, at the current width: nothing wider than the window. Run at 360:  await (await import('./tests/e2e.js')).runFit() */
-export async function runFit() {
-  const W = ms => new Promise(r => setTimeout(r, ms)), R = [], w = window.innerWidth;
-  const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
-  try {
-    localStorage.setItem('bs:seen', 'true');
-    location.hash = '#/awards'; await W(1800); location.hash = '#/companies'; await W(1500); location.hash = '#/buyers'; await W(800);
-    const t = BS.data.tenders.find(x => x.brief) || BS.data.tenders[0], routes = ALL_ROUTES.concat(['/tender/' + BS.id(t.id), '/tender/' + BS.id(t.id) + '/brief', '/award/' + BS.id(BS.data.awards[0].id), '/company/' + BS.id(BS.data.suppliers[0].id), '/buyer/' + BS.id(BS.data.buyers[0].id)]);
-    for (const mode of ['0', '1']) {
-      const wide = [];
-      for (const p of routes) { location.hash = '#' + p + (p.includes('?') ? '&' : '?') + 'example=' + mode; await W(380); const o = overflowAt(); if (o.length) wide.push(p + ': ' + o.slice(0, 2).join(', ')); }
-      ok(routes.length + ' screens fit ' + w + 'px with nothing cut off' + (mode === '1' ? ' (example view)' : ''), !wide.length); if (wide.length) R.push('     ' + wide.slice(0, 6).join(' | '));
-    }
-    location.hash = '#/pricing?example=0'; await W(400);
-    const pro = document.getElementById('pro-plan').getBoundingClientRect(); ok('Pricing: the Pro card is wholly inside the window at ' + w + 'px', pro.left >= 0 && pro.right <= document.documentElement.clientWidth && document.getElementById('pro').getBoundingClientRect().right <= document.documentElement.clientWidth);
-  } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
-  sessionStorage.removeItem('bs:ex');
-  return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
-}
+/* Bidly end-to-end checks in headless Chrome: phones (360, 390, 430) and desktop (1280), signed out and signed in, every
+   screen including the tools reached from More.
+   node app/tests/e2e.js <the app folder, served as the site root (holds index.html, js/, css/, data/)> <folder for screenshots and results>
+   Needs Playwright (PLAYWRIGHT path below) and Chrome. Serves the folder on a random local port, with 404.html for a missing address as GitHub Pages does. Nothing leaves the computer:
+   - EarlyBurd's logo is answered locally so the slim row can draw;
+   - the account service (Supabase: sign-up, sign-in, the Google address, user, user_state, delete_my_account) is answered by
+     a stand-in in this file, so a signed-in session is simulated exactly as a real one is kept (bs:session), with no network;
+   - the Nudge AI gateway is a stand-in at https://gateway.example.test (config.json is served with AI switched on only in
+     the AI checks; the shipped config has it off);
+   any other request to another host fails the run. Data: whatever is in <root>/data (the tests name the fixture tenders). */
+'use strict';
+const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
+const { chromium } = require(PLAYWRIGHT);
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'e2e-out');
+fs.mkdirSync(OUT, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png' };
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
+const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
+const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
+const TOOLS = ['#/intel', '#/awards', '#/companies', '#/buyers', '#/costs/labour', '#/costs', '#/costs/estimate', '#/find/map', '#/costs/used', '#/pricing', '#/help', '#/contact', '#/sources', '#/privacy', '#/terms'];
+const lines = []; let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { const l = (cond ? 'PASS ' : 'FAIL ') + name + (cond || !extra ? '' : ' :: ' + extra); lines.push(l); console.log(l); cond ? pass++ : fail++; };
 
-export async function run() {
-  const W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), R = [];
-  const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
-  const go = async (p, ms) => { location.hash = '#' + p; await W(ms || 500); };
-  const ch = (el, v) => { if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
-  const sub = s => $(s).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-  const cnt = () => +$('main').innerText.match(/(\d+) open tender/)[1];
-  const wipe = () => Object.keys(localStorage).filter(k => k.startsWith('bs:')).forEach(k => localStorage.removeItem(k));
-  /* Text that means a value went missing in the code: never on screen, in a label, a title or a field. */
-  const BAD = /\[object Object\]|\bundefined\b|\bNaN\b/;
-  const badText = () => { const m = $('main'); if (!m) return ''; const bits = [m.innerText, document.title]; m.querySelectorAll('[aria-label],[title],[placeholder],input[value]').forEach(e => bits.push(e.getAttribute('aria-label') || '', e.getAttribute('title') || '', e.getAttribute('placeholder') || '', e.value || '')); const hit = bits.find(b => BAD.test(b)); return hit ? hit.match(BAD)[0] + ' in "' + hit.slice(Math.max(0, hit.search(BAD) - 40), hit.search(BAD) + 20).replace(/\s+/g, ' ') + '"' : ''; };
-  const errors = []; const onerr = e => errors.push(e.message || String(e)); window.addEventListener('error', onerr);
-  try {
-    wipe(); sessionStorage.removeItem('bs:ex'); localStorage.setItem('bs:seen', 'true');
-    // every screen draws, fits the width, and has no dead in-app link, in the real view and in the pictured example view
-    const routes = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
-      '/intelligence', '/tender/example', '/tender/example/brief', '/tender/example/ask', '/award/example', '/company/example', '/buyer/example'];
-    const t = BS.data.tenders.find(x => x.brief) || BS.data.tenders[0];
-    await go('/awards', 1800); await go('/companies', 1500); await go('/buyers', 800);
-    routes.push('/tender/' + BS.id(t.id), '/tender/' + BS.id(t.id) + '/brief', '/tender/' + BS.id(t.id) + '/ask?q=close', '/award/' + BS.id(BS.data.awards[0].id), '/company/' + BS.id(BS.data.suppliers[0].id), '/buyer/' + BS.id(BS.data.buyers[0].id));
-    const known = BS.routes.map(r => r.re);
-    for (const mode of ['0', '1']) {
-      let dead = [], wide = [], blank = [], junk = [];
-      for (const p of routes) {
-        await go(p + (p.includes('?') ? '&' : '?') + 'example=' + mode, 350);
-        if (!$('main') || $('main').innerText.trim().length < 20 || /could not load/.test($('main').innerText)) blank.push(p);
-        { const o = overflowAt(); if (o.length) wide.push(p + ' (' + o.slice(0, 2).join(', ') + ')'); }
-        const bt = badText(); if (bt) junk.push(p + ': ' + bt);
-        // every in-page link: a hash that is not a route (such as #all or #notices) sends the visitor Home, so it counts as dead
-        document.querySelectorAll('#app a[href^="#"]').forEach(a => { const h = a.getAttribute('href'); if (!h.startsWith('#/')) { dead.push(p + ' -> ' + h); return; } const path = h.slice(1).split('?')[0]; if (!known.some(re => re.test(path))) dead.push(p + ' -> ' + path); });
-        document.querySelectorAll('#app button:not([disabled])').forEach(b => { if (!b.id && !b.type.match(/submit/) && !Array.from(b.attributes).some(a => a.name.startsWith('data-'))) dead.push(p + ' button with no action: ' + b.innerText.slice(0, 20)); });
+const srv = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT)) { r.writeHead(403); r.end(); return; }
+  fs.readFile(f, (e, b) => { if (e) { r.writeHead(404, { 'content-type': 'text/html' }); r.end(fs.existsSync(path.join(ROOT, '404.html')) ? fs.readFileSync(path.join(ROOT, '404.html')) : ''); } else { r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(b); } });
+});
+
+srv.listen(0, '127.0.0.1', async () => {
+  const port = srv.address().port, HOST = 'http://127.0.0.1:' + port, BASE = HOST + '/';
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errors = [], foreign = [], googleHits = [];
+  const baseCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+  /* One browser context = one phone. acct: the stand-in account service; ai: the stand-in gateway and the config served. */
+  async function newPage(width, height, opt) {
+    opt = opt || {};
+    const st = { supa: [], gateway: [], signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
+    const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true });
+    await ctx.route(/earlyburd\.com\/icons/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
+    await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
+    await ctx.route(/supabase\.co\//, r => {
+      const u = r.request().url(), m = r.request().method(), body = r.request().postData() || '';
+      st.supa.push(m + ' ' + u.replace(/^https:\/\/[^/]+/, '') + (body ? ' ' + body : ''));
+      const json = (status, o) => r.fulfill({ status, contentType: 'application/json', body: o === undefined ? '' : JSON.stringify(o) });
+      const sess = e => ({ access_token: 'test-access-' + Date.now(), refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer', user: { id: 'u-test', email: e } });
+      if (/\/auth\/v1\/authorize/.test(u)) { googleHits.push(u); return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>caught</p>' }); }
+      if (/\/auth\/v1\/signup/.test(u)) { const b = JSON.parse(body); return st.signup === 'confirm' ? json(200, { id: 'u-new', email: b.email, confirmation_sent_at: new Date().toISOString() }) : json(200, sess(b.email)); }
+      if (/\/auth\/v1\/token\?grant_type=password/.test(u)) { const b = JSON.parse(body); return b.password === 'right-password-1' ? json(200, sess(b.email)) : json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
+      if (/\/auth\/v1\/user/.test(u)) return json(200, { id: 'u-test', email: st.email });
+      if (/\/auth\/v1\/(logout|otp)/.test(u)) return json(200, {});
+      if (/\/rest\/v1\/user_state/.test(u)) return m === 'GET' ? json(200, st.userState) : json(201);
+      if (/\/rest\/v1\/rpc\/delete_my_account/.test(u)) return json(200, null);
+      return json(404, { error: 'not in the stand-in' });
+    });
+    await ctx.route(/gateway\.example\.test/, r => {
+      const body = JSON.parse(r.request().postData() || '{}');
+      st.gateway.push({ auth: r.request().headers().authorization, body });
+      if (st.gatewayMode === 'busy') return r.fulfill({ status: 503, contentType: 'application/json', body: '{"ok":false}' });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, cached: false, text: 'Test note for ' + body.kind + ': the notice asks for CHAS. (written by the stand-in gateway)' }) });
+    });
+    const pg = await ctx.newPage();
+    /* A refused request to a stand-in (wrong password 400, busy gateway 503) is logged by Chrome as a failed resource; those are
+       expected answers, so only failures of this site's own files count (they are also caught by the response check below). */
+    pg.on('console', m => { const at = (m.location() && m.location().url) || ''; if (m.type() === 'error' && !(/Failed to load resource/.test(m.text()) && at && (!at.startsWith(HOST) || /\/(simple|next)\//.test(at)))) errors.push(width + ' ' + pg.url().replace(HOST, '') + ' :: ' + m.text()); });
+    pg.on('pageerror', e => errors.push(width + ' pageerror ' + e.message));
+    pg.on('response', r => { if (r.status() >= 400 && r.url().startsWith(HOST) && !/^\/(simple|next)\//.test(r.url().slice(HOST.length))) errors.push(width + ' HTTP ' + r.status() + ' ' + r.url().replace(HOST, '')); });
+    pg.on('request', q => { const u = q.url(); if (!u.startsWith(HOST) && !/^data:|^blob:/.test(u) && !/earlyburd\.com\/icons|supabase\.co\/|gateway\.example\.test/.test(u)) foreign.push(u); });
+    return { ctx, pg, st };
+  }
+  const W = (pg, ms) => pg.waitForTimeout(ms || 350);
+  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); }
+  const shot = async (pg, name) => { await pg.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await pg.screenshot({ path: path.join(OUT, name + '.png') }); };
+  const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
+  const store = (pg, k) => pg.evaluate(k => JSON.parse(localStorage.getItem('bs:' + k) || 'null'), k);
+  /* A signed-in session, kept the way account.js keeps a real one. */
+  async function signIn(pg, prefs) {
+    await pg.goto(BASE + '#/find'); await W(pg, 500);
+    await pg.evaluate(a => {
+      localStorage.setItem('bs:session', JSON.stringify({ access_token: 'test-access', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u-test', email: a.me } }));
+      localStorage.setItem('bs:email', JSON.stringify(a.me)); localStorage.setItem('bs:seen', 'true');
+      if (a.prefs) localStorage.setItem('bs:prefs', JSON.stringify(a.prefs));
+    }, { me: ME, prefs: prefs || null });
+    await pg.goto(BASE + '#/'); await W(pg, 900);
+  }
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+  const want = data.filter(t => t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')) && t.value != null && t.value <= 150000 && Date.parse(t.deadline) > Date.now()).map(t => t.id).sort();
+  const openCount = data.filter(t => Date.parse(t.deadline) > Date.now()).length;
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const awardsRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards.json'), 'utf8'));
+  const latestPub = data.reduce((m, t) => t.published > m ? t.published : m, '');
+  const newOpen = data.filter(t => Date.parse(t.deadline) > Date.now() && (Date.parse(latestPub) - Date.parse(t.published)) <= 7 * 864e5).length;
+  /* The price graph worked out again here, independently of nudge.js: median published award value per month over the 12
+     months ending with the latest month that has one; scopes tried narrowest first until 4 months have a value. */
+  function expectPrice(awards, prefs) {
+    const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+    const tr = prefs ? prefs.trades : [], ar = prefs ? prefs.areas : [];
+    const scopes = [];
+    if (tr.length && ar.length) scopes.push([tr, ar]);
+    if (ar.length) scopes.push([[], ar]);
+    if (tr.length) scopes.push([tr, []]);
+    scopes.push([[], []]);
+    let last = [];
+    for (const [T, R] of scopes) {
+      const by = {};
+      for (const a of awards) {
+        if (a.overseas || a.foreign || a.counted !== true || !(a.value > 0) || !a.date || a.date.slice(0, 10) > TODAY) continue;
+        if (T.length && !(a.trades || []).some(x => T.includes(x))) continue;
+        if (R.length && !R.some(r => inR(a, r))) continue;
+        (by[a.date.slice(0, 7)] = by[a.date.slice(0, 7)] || []).push(a.value);
       }
-      const v = mode === '1' ? ' (example view)' : '';
-      ok(routes.length + ' screens draw' + v, !blank.length); if (blank.length) R.push('     ' + blank.join(', '));
-      ok('no screen is wider than the window, nothing cut off at the right (page, #app and every element)' + v, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
-      ok('no dead link or button' + v, !dead.length); if (dead.length) R.push('     ' + dead.slice(0, 8).join(' | '));
-      ok('no "[object Object]", "undefined" or "NaN" on any screen' + v, !junk.length); if (junk.length) R.push('     ' + junk.slice(0, 6).join(' | '));
+      const ks = Object.keys(by).sort();
+      if (!ks.length) { last = []; continue; }
+      const [ey, em] = ks[ks.length - 1].split('-').map(Number), sIdx = ey * 12 + em - 1 - 11;
+      const from = Math.floor(sIdx / 12) + '-' + String(sIdx % 12 + 1).padStart(2, '0');
+      last = ks.filter(k => k >= from).map(k => { const v = by[k].slice().sort((x, y) => x - y), n = v.length; return [k, n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2, n]; });
+      if (last.length >= 4) return { pts: last, enough: true };
     }
-    await go('/find?example=1'); ok('example view labels its examples', /Example data/.test($('main').innerText) && /3 example tenders/.test($('main').innerText));
-    await go('/find?example=0'); ok('real view shows real tenders, labelled', /Live data/.test($('main').innerText) && /open tender/.test($('main').innerText) && sessionStorage.getItem('bs:ex') == null);
-    // tenders
-    await go('/more'); await go('/find'); const n0 = cnt();
-    ok('first page holds 20 at most', document.querySelectorAll('article.tcard').length === Math.min(20, n0));
-    if (n0 > 20) { $('.pager a').click(); await W(400); ok('next page shows page 2', /Page 2 of/.test($('.pager').innerText)); await go('/find'); }
-    ch($('#f-area'), 'Scotland'); await W(300); const n1 = cnt(); ok('area filter narrows ' + n0 + '->' + n1, n1 < n0 && n1 > 0);
-    ok('every listed tender is in Scotland or UK-wide', Array.from(document.querySelectorAll('article.tcard')).every(a => /Scotland|UK-wide/.test(a.innerText)));
-    ch($('#f-brief'), true); await W(300); ok('has-brief box narrows', cnt() <= n1);
-    $('#clear').click(); await W(300); ok('clear restores', cnt() === n0);
-    $('#q').value = 'roof'; sub('#sf'); await W(300); const nq = cnt(); ok('search "roof" gives ' + nq, nq > 0 && nq < n0);
-    $('#q').value = 'zzzzqqq'; sub('#sf'); await W(300); ok('no match shows an empty state with a way out', /No open tenders match/.test($('main').innerText) && !!$('#clear2')); $('#clear2').click(); await W(300);
-    ok('each card says how long is left', Array.from(document.querySelectorAll('article.tcard .tc-line.dim')).every(x => /days left|Closes to|No closing date/.test(x.innerText)));
-    ok('each card links to its source notice', Array.from(document.querySelectorAll('article.tcard .srcl')).every(a => /^https:\/\//.test(a.getAttribute('href'))));
-    document.querySelector('article.tcard .tc-line').click(); await W(400); ok('tapping a card opens the tender', /^#\/tender\//.test(location.hash) && /Source notice/.test($('main').innerText) && /Scope \(summary\)/.test($('main').innerText)); window.scrollTo(0, 0); history.back(); await W(500);
-    $('[data-save]').click(); await W(300); ok('save marks the bookmark', $('[data-save]').getAttribute('aria-pressed') === 'true');
-    await go('/bids'); ok('My bids lists 1', /All \(1\)/.test($('main').innerText)); ok('export button present', !!$('#csv'));
-    $('[data-short]').click(); await W(200); ok('shortlist toggles', /Shortlist: Yes/.test($('main').innerText));
-    $('[data-arch]').click(); await W(200); ok('archive moves it', /All \(0\)/.test($('main').innerText) && /Archived \(1\)/.test($('main').innerText));
-    await go('/find/filters'); ch($('[data-add=trades]'), 'roofing'); await W(300); ch($('[data-add=regions]'), 'Scotland'); await W(300); ch($('#kind'), 'Education'); $('#min').value = '£50,000'; sub('#ff'); await W(500);
-    ok('filter page applies its filters', location.hash === '#/find' && /All filters \(1\)/.test($('main').innerText) && $('#f-trade').value === 'roofing' && $('#f-area').value === 'Scotland'); $('#clear') && $('#clear').click(); await W(300);
-    await go('/find/map?r=Scotland', 700); ok('map draws the UK with 12 regional totals and no pins', document.querySelectorAll('.ukmap .land path').length === 12 && document.querySelectorAll('.ukmap .rbadge').length === 12 && !document.querySelector('.ukmap .pinb, .ukmap .pin') && /Regional totals, not sites/.test($('main').innerText) && !/Illustrative pins/.test($('main').innerText));
-    { const open = BS.applyTenderFilters(BS.tenderFilters()); const wrong = BS.data.meta.regions.filter(r => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + r + ':"] .rn'); return !b || +b.textContent !== open.filter(t => t.regions.includes(r)).length; }); ok('each region badge is that region\u2019s count of open UK tenders', !wrong.length); if (wrong.length) R.push('     ' + wrong.join(', ')); } ok('map loads nothing from outside', !performance.getEntriesByType('resource').some(e => /openstreetmap|tile|fonts\.g/.test(e.name))); document.querySelector('.ukmap a.rbadge[aria-label^="London"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await W(400); ok('tapping a pin selects the region', /Selected region: London/.test($('main').innerText)); await go('/find/map?r=Scotland', 400); ok('map lists the region', /Selected region: Scotland/.test($('main').innerText));
-    // first-time set-up
-    wipe(); await go('/start'); ok('set-up is step 1 of 3 and skippable', /Step 1 of 3/.test($('main').innerText) && !!$('#skip'));
-    document.querySelector('[data-t=roofing]').click(); document.querySelector('[data-t=scaffolding]').click(); $('#next').click(); await W(500);
-    ok('step 2 asks where and how far', location.hash === '#/start?s=2' && !!$('#area') && document.querySelectorAll('input[name=reach]').length === 3 && /not an exact site/.test($('main').innerText));
-    ch($('#area'), 'London'); document.querySelector('input[name=reach][value=near]').click(); $('#next').click(); await W(500);
-    ok('step 3 asks the usual job size', location.hash === '#/start?s=3' && document.querySelectorAll('[data-size]').length === 5);
-    document.querySelector('[data-size="50000-250000"]').click(); $('#go').click(); await W(1500);
-    const sp = BS.prefs();
-    ok('set-up saves trades, area with neighbours and size, then lands on Home', location.hash === '#/' && sp.trades.join() === 'roofing,scaffolding' && sp.home === 'London' && sp.reach === 'near' && sp.areas.join() === 'London,East of England,South East' && sp.min === '50000' && sp.max === '250000' && JSON.parse(localStorage.getItem('bs:prefs')).home === 'London' && $('#h-area').value === 'London');
-    ok('Home is personalised from the saved profile', /Work that fits you/.test($('main').innerText) && /Roofing, Scaffolding/.test($('.profline').innerText) && /You entered/.test($('.profline').innerText) && /Best fits for you/.test($('main').innerText));
-    ok('Home only lists open tenders that match the profile', Array.from(document.querySelectorAll('.dgrid a.trow[href^="#/tender/"]')).every(a => { const t = BS.byId('tenders', decodeURIComponent(a.getAttribute('href').slice(9))); return t && BS.isOpen(t) && BS.matches(t, sp); }));
-    wipe(); await go('/start?s=2'); $('#skip').click(); await W(800); ok('skip leaves the profile empty and still lands on Home', location.hash === '#/' && !BS.hasProfile() && /Personalise Bidly in 3 steps/.test($('main').innerText));
-    wipe(); localStorage.setItem('bs:seen', 'true');
-    // alerts and dashboard
-    await go('/alerts'); ch($('#add-trade'), 'roofing'); await W(300); ch($('#area'), 'Scotland'); await W(300); ch($('#min'), '250000'); await W(200); ch($('#max'), '50000'); await W(300);
-    const p = JSON.parse(localStorage.getItem('bs:prefs')); ok('alert choices saved, sizes put in order', p.trades[0] === 'roofing' && p.areas[0] === 'Scotland' && p.min === '50000' && p.max === '250000');
-    ch($('#area'), 'England'); await W(300); ok('England (all regions) is an area', JSON.parse(localStorage.getItem('bs:prefs')).areas[0] === 'England' && BS.inRegion({ regions: ['London'] }, 'England') && !BS.inRegion({ regions: ['Wales'] }, 'England'));
-    ch($('#area'), 'Scotland'); await W(300);
-    await go('/', 1500); ok('dashboard follows the choices', $('#h-trade').value === 'roofing' && $('#h-area').value === 'Scotland');
-    // costs
-    await go('/costs/estimate'); $('#project').value = 'Test job'; document.querySelectorAll('[data-k=qty]')[0].value = '100'; document.querySelectorAll('[data-k=cost]')[0].value = '2.50'; $('#hours').value = '40'; $('#rate').value = '25'; $('#overhead').value = '10'; $('#contingency').value = '5'; sub('#ef'); await W(400);
-    ok('estimate: 250 + 1000, +10%, +5% = £1,444', $('.total').innerText === '£1,444'); $('#reset').click(); await W(200); sub('#ef'); await W(200); ok('estimate asks for a name', /Give the project a name/.test($('#err').innerText));
-    const T = BS.estimateTotals({ items: [{ qty: 'abc', cost: '-5' }], hours: '', rate: '', overhead: '', contingency: '' }); ok('estimate ignores bad input', T.total === 0);
-    await go('/costs/labour'); let r = document.querySelectorAll('[data-rate]'); r[0].value = '220'; r[0].dispatchEvent(new Event('change', { bubbles: true })); await W(300); r = document.querySelectorAll('[data-rate]'); r[1].value = '260'; r[1].dispatchEvent(new Event('change', { bubbles: true })); await W(300);
-    $('[data-type=hour]').click(); await W(300); ok('hourly is day / 8', document.querySelectorAll('[data-rate]')[0].value === '27.5'); ok('official earnings shown with their caveat', /Employee pay, not a charge-out rate/.test($('main').innerText) && /Annual Survey of Hours and Earnings/.test($('main').innerText) && !/£—/.test($('.rcard .rv b').innerText)); await go('/costs/labour?cmp=1'); ok('compare trades draws a bar per trade plus your 2', document.querySelectorAll('.bar-row').length >= 12 && document.querySelectorAll('.bar-row.mine').length === 2);
-    await go('/costs', 900); ok('five material tiles', document.querySelectorAll('.tiles a').length === 5); ok('materials are the government figures', /Department for Business/.test($('main').innerText)); $('#addm').value = $('#addm').querySelector('option[value]:not([value=""])').value; $('#addm').dispatchEvent(new Event('change', { bubbles: true })); await W(300); ok('watchlist grows', JSON.parse(localStorage.getItem('bs:watch')).length === 2); ok('chart names its true span', /since (Jan )?\w* ?20\d\d/.test($('main').innerText));
-    // awards, companies, buyers
-    await go('/awards', 600); const am = () => $('main').innerText.match(/([\d,]+) awards?\b/)[1]; const a0 = am(); ch($('[data-f=trade]'), 'roofing'); await W(600); ok('award filter narrows ' + a0 + '->' + am(), a0 !== am()); ok('awards page holds 25 at most', document.querySelectorAll('article[data-go]').length <= 25);
-    location.hash = $('article[data-go] h3 a').getAttribute('href'); await W(700); $('#cmp').click(); await W(700); ok('add to comparison opens compare', location.hash === '#/awards/compare');
-    const sel = $('#p1'); sel.value = sel.options[2].value; sel.dispatchEvent(new Event('change', { bubbles: true })); await W(500); ok('comparison table drawn', !!$('table.grid') && /Project B/.test($('main').innerText));
-    await go('/buyers', 700); ok('buyers start on Councils, as drawn', $('[data-kind=Councils]').getAttribute('aria-pressed') === 'true'); $('[data-kind=NHS]').click(); await W(400); ok('NHS chip filters', /NHS/.test($('article').innerText)); location.hash = $('article a.btn').getAttribute('href'); await W(900); $('#follow').click(); await W(400); ok('follow buyer', $('#follow').innerText.includes('Following'));
-    await go('/companies', 700); $('#q').value = 'roof'; sub('#cs'); await W(500); const fs = BS.data.suppliers.find(x => x.name === $('article h3').innerText.trim()); ok('company search by name or trade', !!fs && (/roof/i.test(fs.name) || fs.trades.some(x => x[0] === 'roofing')));
-    // navigation: five destinations; account, notifications, billing and help in the header menu
-    await go('/find', 500);
-    ok('five main destinations in order', Array.from(document.querySelectorAll('nav.nav5 a')).map(a => a.innerText.trim()).join('|') === 'Home|Find work|My bids|Intelligence|Costs');
-    ok('header menu holds account, notifications, plans and billing, help', ['Account', 'Notifications', 'Plans & billing', 'Help'].every(x => Array.from(document.querySelectorAll('.hmenu-panel a')).some(a => a.textContent.includes(x))) && !Array.from(document.querySelectorAll('nav.nav5 a')).some(a => /Account|Help|Billing/.test(a.innerText)));
-    /* n6: the open hamburger menu must be on top of the page, not covered by it (it opened underneath on phones) */
-    { const d = $('details.hmenu'); d.open = true; await W(100); const b = $('.hmenu-panel').getBoundingClientRect(), pts = [[20, 20], [20, b.height - 20], [b.width / 2, b.height / 2]];
-      ok('open header menu is on top of the page (every point of it is the menu, not content under it)', pts.every(q => { const e = document.elementFromPoint(b.x + q[0], b.y + q[1]); return e && e.closest('.hmenu-panel'); }));
-      const sum = $('details.hmenu summary'); sum.click(); await W(100); ok('tapping the hamburger again closes it', !d.open); sum.click(); await W(100); ok('tapping the hamburger opens it', d.open);
-      document.body.click(); await W(100); ok('tapping elsewhere closes the header menu', !d.open); }
-    /* Find used equipment: opens EarlyBurd with only the search words; nothing else is sent; no "Bonus" wording */
-    { wipe(); BS.set('prefs', { trades: ['scaffolding'], areas: ['London'] }); await go('/', 700);
-      ok('Home has the Find used equipment card', !!$('form.usedq') && /Search EarlyBurd for used equipment/.test($('main').innerText));
-      await go('/costs/used', 600); const L = Array.from(document.querySelectorAll('#usug a, #uproven a'));
-      ok('suggested searches follow the trade (scaffolding: scaffold boards)', L.some(a => a.dataset.used === 'scaffold boards'));
-      ok('every suggestion opens earlyburd.com/app?q=<words> and nothing else', L.length >= 5 && L.every(a => a.href === 'https://www.earlyburd.com/app?q=' + encodeURIComponent(a.dataset.used) && a.target === '_blank' && /noopener/.test(a.rel)));
-      ok('a typed search is cleaned and encoded', BS.usedUrl('cement mixer') === 'https://www.earlyburd.com/app?q=cement%20mixer' && (u => /ladder/.test(u) && !/%3C|%3E|<|>/.test(u))(BS.usedUrl('<b>ladder</b> tools')) && BS.usedUrl('  ') === '');
-      ok('page says only search words are sent, and to check condition and safety', /only your search words are sent/.test($('main').innerText) && /condition/.test($('main').innerText) && /safety/.test($('main').innerText));
-      ok('no "Bonus" wording on the used page, Home, Costs or estimator', !/bonus/i.test(document.body.innerText) && (await (async () => { for (const r of ['/', '/costs', '/costs/estimate', '/more', '/welcome']) { await go(r, 500); if (/bonus/i.test(document.body.innerText)) return false; } return true; })()));
-      await go('/costs', 500); ok('Costs has one plain EarlyBurd line, no big card', !!document.querySelector('a[href="#/costs/used"]') && !document.querySelector('.usedc'));
-      await go('/more', 500); ok('More menu has no extra used-equipment entry', !document.querySelector('a[href="#/costs/used"]'));
-      await go('/costs/estimate', 600); const fl = document.querySelector('a[data-used-row]'); ok('estimator line has a Search EarlyBurd link and note', !!fl && /only the item name/.test($('main').innerText));
-      wipe(); }
-    const act = p => { const a = document.querySelector('nav.nav5 a[aria-current]'); return a ? a.innerText.trim() : ''; };
-    const tabs = [['/', 'Home'], ['/find/map', 'Find work'], ['/bids', 'My bids'], ['/alerts', 'My bids'], ['/intel', 'Intelligence'], ['/awards', 'Intelligence'], ['/companies', 'Intelligence'], ['/buyers', 'Intelligence'], ['/costs/labour', 'Costs']];
-    let wrongTab = []; for (const [p, want] of tabs) { await go(p, 400); if (act() !== want) wrongTab.push(p + '=' + act()); }
-    ok('each screen lights its destination', !wrongTab.length); if (wrongTab.length) R.push('     ' + wrongTab.join(', '));
-    // old addresses keep working
-    await go('/tenders', 400); ok('old /tenders goes to Find work', location.hash === '#/find' && /Find work/.test($('main h1').innerText));
-    await go('/saved', 400); ok('old /saved goes to My bids', location.hash === '#/bids');
-    await go('/tenders/map?r=Wales', 500); ok('old map address keeps its query', location.hash === '#/find/map?r=Wales' && /Selected region: Wales/.test($('main').innerText));
-    // splash
-    await go('/welcome', 400); const wt = $('main').innerText.replace(/\s+/g, ' ');
-    ok('splash headline, sub and two buttons as specified', /Win the work, not the paperwork\./.test(wt) && wt.includes('Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.') && $('.hb1').innerText.trim().startsWith('Find work') && $('.hb1').getAttribute('href') === '#/find' && $('.hb2').innerText.trim() === 'Get free tender alerts' && $('.hb2').getAttribute('href') === '#/join');
-    // tender details: requirements are text, eligibility has three honest states, Bidly does not submit
-    ok('a brief\u2019s named lists become text', BS.prepareLines({ insurance: ['Public liability £5m'], accreditations: [], documents: ['Register on the portal', { name: 'Form A' }] }).join('|') === 'Insurance: Public liability £5m|Register on the portal|Name: Form A');
-    let objBug = []; for (const x of BS.data.tenders.filter(x => x.brief)) { await go('/tender/' + BS.id(x.id), 250); if (/\[object Object\]/.test(document.body.innerText)) objBug.push(x.id); }
-    ok('no tender shows [object Object] (' + BS.data.tenders.filter(x => x.brief).length + ' with briefs checked)', !objBug.length); if (objBug.length) R.push('     ' + objBug.slice(0, 3).join(', '));
-    const tb = BS.data.tenders.find(x => x.brief && x.brief.prepare); if (tb) { await go('/tender/' + BS.id(tb.id), 300); ok('brief requirements are labelled as Bidly\u2019s reading', /From Bidly.s brief/.test($('main').innerText) && /Inferred/.test($('main').innerText)); }
-    const tv = BS.data.tenders.find(x => BS.isOpen(x) && x.value && x.trades.length && x.regions.some(r => r !== 'UK-wide') && x.deadline);
-    wipe(); localStorage.setItem('bs:seen', 'true'); await go('/tender/' + BS.id(tv.id) + '?x=0', 400);
-    ok('with no profile, eligibility is Needs checking', $('#elig .elig-head').innerText.includes('Needs checking') && /Set up in 3 steps/.test($('#elig').innerText));
-    ok('Bidly says it does not submit to portals and links the official notice', /Bidly does not submit bids to procurement portals/.test($('.portal-note').innerText) && $('.portal-note a').getAttribute('href') === tv.url);
-    const reg = tv.regions.find(r => r !== 'UK-wide');
-    BS.savePrefs(Object.assign(BS.prefs(), { trades: [tv.trades[0]], areas: [reg], home: reg, reach: 'region', min: String(Math.floor(tv.value / 2)), max: String(Math.ceil(tv.value * 2)) })); await go('/tender/' + BS.id(tv.id) + '?x=1', 400);
-    ok('a full match is Confirmed against the information available', $('#elig .elig-head').innerText.includes('Confirmed against the information available') && document.querySelectorAll('#elig .elig-row').length === 4);
-    ok('each eligibility line says where it came from', Array.from(document.querySelectorAll('#elig .elig-row')).every(r => r.querySelector('.prov')));
-    const other = BS.data.meta.regions.find(r => !BS.inRegion({ regions: tv.regions.filter(x => x !== 'UK-wide') }, r) && r !== 'England');
-    BS.savePrefs(Object.assign(BS.prefs(), { areas: [other], home: other })); await go('/tender/' + BS.id(tv.id) + '?x=2', 400);
-    ok('another region gives Does not appear to meet', $('#elig .elig-head').innerText.includes('Does not appear to meet'));
-    const nv = BS.data.tenders.find(x => BS.isOpen(x) && !x.value);
-    if (nv) { BS.savePrefs(Object.assign(BS.prefs(), { areas: [], home: '', reach: 'uk' })); ok('no published value means Needs checking, not a guess', BS.eligibility(nv).rows.find(r => r.k === 'Job size').s === 'check'); }
-    ok('only the three states exist', ['ok', 'check', 'no'].every(k => BS.ELIG[k]) && Object.keys(BS.ELIG).length === 3);
-    // my bids: status set by the visitor
-    wipe(); localStorage.setItem('bs:seen', 'true'); BS.toggleSaved(tv.id); await go('/bids', 400);
-    const st = $('[data-status]'); st.value = 'preparing'; st.dispatchEvent(new Event('change', { bubbles: true })); await W(400);
-    ok('a bid status is set by the visitor and kept', BS.saved()[tv.id].status === 'preparing' && /Preparing a bid/.test($('.stsum').innerText) && /You entered/.test($('main').innerText));
-    ok('My bids holds the alerts summary', /Tender alerts/.test($('.alsum').innerText) && !!document.querySelector('.alsum a[href="#/alerts"]'));
-    await go('/', 800); ok('Home counts tracked bids by your status', /Preparing a bid/.test($('main').innerText));
-    // intelligence
-    await go('/intel', 900); const n = +$('.istats .stat b').innerText.replace(/,/g, '');
-    ok('Intelligence counts every award notice (' + n + ')', n === BS.data.awards.length && /Who wins this work/.test($('main').innerText) && /Who buys it/.test($('main').innerText));
-    BS.savePrefs(Object.assign(BS.prefs(), { trades: ['roofing'], areas: ['Scotland'] })); await go('/intel?x=1', 600);
-    const sc = BS.data.awards.filter(a => a.trades.includes('roofing') && BS.inRegion(a, 'Scotland')).length;
-    ok('Intelligence narrows to your trades and area (' + sc + ')', +$('.istats .stat b').innerText.replace(/,/g, '') === sc);
-    await go('/intel?example=1', 400); ok('Intelligence example view is labelled', /Example data/.test($('main').innerText)); await go('/bids?example=1', 400); ok('My bids example view is labelled', /Example data/.test($('main').innerText)); await go('/intel?example=0', 300);
-    await go('/design', 300); ok('design page lists the components', ['Colour', 'Type scale', 'Spacing', 'Buttons', 'Chips', 'Badges', 'Cards', 'Inputs', 'Toast', 'Nav item', 'Split pane'].every(x => $('main').innerText.includes(x)));
-    wipe(); localStorage.setItem('bs:seen', 'true');
-    // account
-    await go('/join'); ok('sign-up offers Continue with Google', /Continue with Google/.test($('#google').innerText) && typeof BS.auth.google === 'function');
-    $('#em').value = 'nope'; sub('#join'); await W(200); ok('join rejects a bad email', /valid email/.test($('#err').innerText));
-    await go('/account'); const pb = localStorage.getItem('bs:prefs');
-    ok('Account email switches are shown as not available, switched off', ['match', 'awards', 'product'].every(k => $('[data-n=' + k + ']').disabled && !$('[data-n=' + k + ']').checked) && (($('#notify').innerText.match(/Not available yet/g) || []).length === 3) && /does not send any email/.test($('#notify').innerText));
-    $('[data-n=awards]').click(); $('[data-n=product]').click(); await W(200); ok('pressing them saves nothing and says nothing was saved', localStorage.getItem('bs:prefs') === pb && !(document.querySelector('.toast') && /Saved/.test(document.querySelector('.toast').innerText)));
-    ok('Account says the subscription is free and plans are not on sale (no "Manage")', /Paid plans are not on sale/.test($('main').innerText) && !/Manage/.test($('.acc').innerText));
-    $('#wipe').click(); await W(100); ok('delete asks twice', location.hash === '#/account'); $('#wipe').click(); await W(400); ok('delete clears the device', !Object.keys(localStorage).some(k => k.startsWith('bs:') && k !== 'bs:seen') && location.hash === '#/welcome');
-    // ── audit fixes (n4) ──
-    wipe(); localStorage.setItem('bs:seen', 'true');
-    // 1. overseas work is never placed in a UK region, the UK map or the price guides
-    const cyp = BS.data.tenders.find(x => /Watsons Mole/i.test(x.title));
-    if (cyp) ok('MOD Cyprus tender is outside the UK, not West Midlands', cyp.overseas === 'Cyprus' && cyp.regions.join() === 'Outside the UK' && !BS.inRegion(cyp, 'West Midlands') && !BS.inRegion(cyp, 'England') && (cyp.noticeRegions || []).includes('West Midlands'));
-    const emb = BS.data.awards.filter(a => /British (Embassy|High Commission)/i.test(a.title + ' ' + (a.description || '')));
-    ok('embassy awards (' + emb.length + ') are outside the UK, not UK-wide', emb.length > 0 && emb.every(a => a.overseas && !a.regions.includes('UK-wide') && !BS.inRegion(a, 'London')));
-    const abroadOpen = BS.data.tenders.filter(x => BS.isOpen(x) && x.overseas);
-    await go('/find', 500); ok('Find work lists no overseas tender and counts open UK tenders only (' + BS.openTenders().length + ')', cnt() === BS.openTenders().length && BS.applyTenderFilters(BS.tenderFilters()).every(x => !x.overseas && BS.isOpen(x)));
-    if (abroadOpen.length) { $('#abroad').click(); await W(400); const nAll = cnt(); let lab = true; if (cyp && BS.isOpen(cyp)) { $('#q').value = 'Watsons Mole'; sub('#sf'); await W(400); lab = /Region: Outside the UK \(Cyprus\)/.test($('main').innerText); $('#q').value = ''; sub('#sf'); await W(300); }
-      ok('work outside the UK can be shown on request, labelled', nAll === BS.openTenders().length + abroadOpen.length && lab); $('#abroad').click(); await W(300); }
-    if (cyp) { await go('/find/map?r=West%20Midlands', 600); ok('map: Cyprus work is not in West Midlands, it is listed apart', !$('#sheet').innerText.includes(cyp.title) && (!BS.isOpen(cyp) || $('#offmap').innerText.includes(cyp.title)) && /Outside the UK/.test($('#offmap').innerText)); }
-    ok('map shows the UK-wide and outside-UK counts beside the map', /name no single region/.test($('#offmap') ? $('#offmap').innerText : '') && new RegExp('Outside the UK \\(' + abroadOpen.length + '\\)').test($('#offmap').innerText));
-    if (cyp) {
-      await go('/tender/' + BS.id(cyp.id), 400); ok('overseas tender page says outside the UK and does not appear to meet', /Outside the UK \(Cyprus\)/.test($('main').innerText) && (!BS.isOpen(cyp) || $('#elig .elig-head').innerText.includes('Does not appear to meet')));
-      await go('/tender/' + BS.id(cyp.id) + '/brief', 600); ok('overseas tender gets no UK guide price', /£— to £—/.test($('.gv').innerText) && /outside the UK/.test($('main').innerText));
-    }
-    const cmpT = BS.data.tenders.find(x => !x.overseas && x.trades.length && !(x.brief && x.brief.similar_wins && x.brief.similar_wins.length));
-    if (cmpT) { await go('/tender/' + BS.id(cmpT.id) + '/brief', 500); const ids = new Set(BS.data.awards.filter(a => a.overseas).map(a => a.id)); ok('a UK brief lists no overseas award as comparable', Array.from(document.querySelectorAll('.comps a[href^="#/award/"]')).every(a => !ids.has(decodeURIComponent(a.getAttribute('href').slice(8))))); }
-    if (emb[0]) { await go('/award/' + BS.id(emb[0].id), 400); ok('embassy award page says outside the UK, marked Inferred', /Outside the UK/.test($('main').innerText) && /Inferred/.test($('.adet').innerText) && !/UK-wide/.test($('.adet .kvs').innerText)); }
-    await go('/intel', 900); const medN = BS.data.awards.filter(a => a.counted && a.value && !a.overseas).length; ok('Intelligence median leaves out work outside the UK (' + medN + ' values)', $('main').innerText.includes('median of ' + medN.toLocaleString('en-GB').replace(/,/g, '') + ' ') || $('main').innerText.includes('median of ' + medN + ' '));
-    // 3. closed tenders are marked and never counted as open
-    const closedT = BS.data.tenders.filter(x => !BS.isOpen(x));
-    ok('closed tenders (' + closedT.length + ' of ' + BS.data.tenders.length + ') are not in the open list', closedT.length > 0 && BS.applyTenderFilters(BS.tenderFilters()).every(x => BS.isOpen(x)));
-    await go('/find', 400); ok('Find work says how many closed notices are not listed', new RegExp(closedT.length + ' closed notices? (is|are) not listed').test($('#cntnote').innerText));
-    await go('/tender/' + BS.id(closedT[0].id), 400); ok('a closed tender is marked Closed', /Closed/.test($('.tdet .tag').innerText) && /Closed\./.test($('.closed-note').innerText) && $('#elig .elig-head').innerText.includes('Does not appear to meet'));
-    ok('a tender is open until its closing time, not to midnight', !BS.isOpen({ deadline: new Date(Date.now() - 3600e3).toISOString() }) && BS.isOpen({ deadline: new Date(Date.now() + 3600e3).toISOString() }) && /^Closed/.test(BS.left({ deadline: new Date(Date.now() - 3600e3).toISOString() }).text));
-    await go('/sources', 600); ok('Sources counts open UK tenders, closed and overseas apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length) && $('main').innerText.includes('Closed tender notices (not listed)\t' + closedT.length) && !/Open and recent tenders/.test($('main').innerText));
-    const busy = BS.data.buyers.find(b => b.open_tenders !== BS.buyerOpen(b.id));
-    if (busy) { await go('/buyer/' + BS.id(busy.id), 800); ok('buyer open count is today\u2019s open tenders (' + BS.buyerOpen(busy.id) + ', not ' + busy.open_tenders + ')', $('main').innerText.includes(BS.buyerOpen(busy.id) + ' open now')); }
-    // 2. no fake success: every control works or says it is not available
-    await go('/pricing', 400); ok('Pricing: Pro is shown as not available, switched off, with the reason', $('#pro').disabled && /not available yet/i.test($('#pro').innerText) && /nothing to buy or join yet/.test($('#pro-why').innerText) && !document.querySelector('.ppill'));
-    $('#pro').click(); await W(200); ok('pressing Pro records nothing', localStorage.getItem('bs:pro') == null && location.hash === '#/pricing');
-    ok('Pricing claims no feature that does not exist and no alert emails', !/Weekly matching alerts \(email\)|Full tender details|scaffolding cost insights|Get free alerts/.test($('main').innerText) && /Email alerts — not available yet/.test($('main').innerText));
-    await go('/costs', 900); $('#manage').click(); await W(300); ok('Watchlist "Manage" stays on Costs and opens the add list', location.hash.startsWith('#/costs') && document.activeElement === $('#addm'));
-    await go('/awards/compare', 700); $('[data-srcs]').click(); await W(300); ok('Compare "View source notices" stays on Compare and goes to the notice links', location.hash === '#/awards/compare' && !!document.activeElement.closest('#cmp-srcs, #notices') && /^https:/.test(document.activeElement.getAttribute('href') || ''));
-    localStorage.setItem('bs:email', JSON.stringify('test@example.com'));
-    await go('/join', 300); ok('Join does not promise alert emails', /Email alerts: not available yet/.test($('main').innerText) && /Create free account/.test($('#join button[type=submit]').innerText) && !/Get free alerts/.test($('main').innerText));
-    await go('/alerts', 400); ok('Alerts says emails are not available and switches them off', !!$('#alerts-off') && Array.from(document.querySelectorAll('input[name=freq]')).every(x => x.disabled) && $('#only').disabled && !/Alerts go to/.test(document.body.innerText));
-    await go('/bids', 400); ok('My bids alerts card says nothing is emailed', /not available yet, so nothing is sent/.test($('.alsum').innerText));
-    await go('/help', 300); ok('Help does not claim alert emails are sent', /Not yet\. Bidly does not send alert emails/.test($('main').textContent) && !/Every alert email has a link to stop them at once\.'/.test($('main').textContent));
-    localStorage.removeItem('bs:email');
-    // 3. honest labels
-    await go('/costs/labour', 500); ok('labour cards say "Median employee pay", never "Benchmark rate"', document.querySelectorAll('.rcard').length > 5 && Array.from(document.querySelectorAll('.rcard .rv .l')).every(l => l.innerText.trim() === 'Median employee pay') && !/Benchmark rate/.test($('main').innerText));
-    ok('labour: no dead region select and no dead chevrons', !$('#lr') && /UK only/.test($('#lr-note').innerText) && !document.querySelector('.rcard .chev'));
-    const br = BS.data.tenders.find(x => x.brief && x.brief.bid_or_skip);
-    if (br) { await go('/tender/' + BS.id(br.id) + '/brief', 600); ok('brief "Our read" is labelled Inferred with its basis and date', /Our read/.test($('main').innerText) && !!$('.ourread-basis .prov.inf') && /an opinion, not from the notice/.test($('.ourread-basis').innerText) && (!br.brief.researched || $('.ourread-basis').innerText.includes(BS.date(br.brief.researched)))); }
-    const brb = BS.data.tenders.find(x => x.brief && x.brief.likely_bidders && x.brief.likely_bidders.length);
-    if (brb) { await go('/tender/' + BS.id(brb.id) + '/brief', 600); ok('likely bidders are labelled Inferred', /Who you may be up against\s*Inferred/.test($('main').innerText)); }
-    await go('/companies', 700); location.hash = $('article a.btn').getAttribute('href'); await W(900);
-    ok('Likely competitors are Inferred with their basis, and the page says "as published", not "Verified"', /Inferred/.test($('.rivals').innerText) && /share this supplier.s main trade/.test($('.rivals').innerText) && !/Live data/.test($('.rivals').innerText) && !/Verified/.test($('main').innerText));
-    let scaf = []; for (const p of ['/', '/awards', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/alerts', '/account']) { await go(p + '?example=0', 500); document.querySelectorAll('main .lede, main h1').forEach(e => { if (/scaffold/i.test(e.innerText)) scaf.push(p + ': ' + e.innerText.slice(0, 50)); }); }
-    await go('/costs/estimate', 300); $('#reset').click(); await W(300); document.querySelectorAll('[data-k=name]').forEach(e => { if (/scaffold|tube|boards|fittings/i.test(e.value)) scaf.push('estimate row: ' + e.value); }); if (/scaffold/i.test($('#project').placeholder)) scaf.push('estimate placeholder');
-    ok('no scaffold-only copy in generic places (real view)', !scaf.length); if (scaf.length) R.push('     ' + scaf.slice(0, 5).join(' | '));
-    // 4. route alias
-    await go('/intelligence', 600); ok('#/intelligence opens Intelligence (#/intel)', location.hash === '#/intel' && /Intelligence/.test($('main h1').innerText));
-    // 5. every tender page and brief is free of "[object Object]", "undefined" and "NaN"
-    let tj = []; for (const x of BS.data.tenders) { for (const suf of ['', '/brief']) { location.hash = '#/tender/' + BS.id(x.id) + suf; await W(60); const b = badText(); if (b) tj.push(x.id.slice(-8) + suf + ': ' + b); } }
-    ok('all ' + BS.data.tenders.length + ' tenders and their briefs are free of [object Object]/undefined/NaN', !tj.length); if (tj.length) R.push('     ' + tj.slice(0, 4).join(' | '));
-    wipe(); localStorage.setItem('bs:seen', 'true');
-    // ── n5: phone width ──
-    await go('/pricing?example=0', 400); { const vw = document.documentElement.clientWidth, pr = $('#pro-plan').getBoundingClientRect(); ok('Pricing: the Pro card and its button sit wholly inside the window (' + vw + 'px)', pr.left >= 0 && pr.right <= vw && $('#pro').getBoundingClientRect().right <= vw && !overflowAt().length); }
-    // ── n5: Ask Bidly. Ordinary requests: plain code on the loaded data, zero AI. Anything else: the Worker, which is off. ──
-    wipe(); localStorage.setItem('bs:seen', 'true');
-    const nets = []; const realFetch = window.fetch, realOpen = XMLHttpRequest.prototype.open, realBeacon = navigator.sendBeacon;
-    window.fetch = function (u) { nets.push(String(u && u.url || u)); return realFetch.apply(this, arguments); }; XMLHttpRequest.prototype.open = function (m, u) { nets.push(String(u)); return realOpen.apply(this, arguments); }; navigator.sendBeacon = function (u) { nets.push(String(u)); return false; };
-    const ask = async q => { $('#ask-q').value = q; sub('#ask-form'); await W(350); return $('#ask-out'); };
-    await go('/', 1200); ok('Home has the Ask Bidly box', !!$('#ask-form') && /Ask Bidly/.test($('#ask').innerText));
-    await go('/find', 600); ok('Find work has the Ask Bidly box', !!$('#ask-form'));
-    const open = BS.openTenders(), wk = (d) => { const n = BS.daysTo(d); return n != null && n <= 7; };
-    const want1 = open.filter(t => t.trades.includes('roofing') && BS.inRegion(t, 'Scotland') && t.value >= 100000 && wk(t.deadline)).length;
-    let o = await ask('roofing tenders in Scotland over £100k closing this week');
-    ok('"roofing tenders in Scotland over £100k closing this week": plain code, ' + want1 + ' found, says how it read it', o.querySelector('[data-route=code]') && new RegExp('^' + want1 + ' open UK tenders? match').test($('.askhl').innerText) && /Roofing/.test($('.askread').innerText) && /Scotland/.test($('.askread').innerText) && /£100k/.test($('.askread').innerText) && /7 days/.test($('.askread').innerText) && /No AI was used/.test(o.innerText));
-    o = await ask('how many open tenders'); ok('"how many open tenders" = Find work\u2019s count (' + open.length + ')', $('.askhl').innerText.startsWith(open.length + ' open UK tender') && o.querySelector('[data-intent=count]'));
-    const ev = BS.data.awards.filter(a => !a.overseas && a.trades.includes('electrical') && a.counted && a.value).map(a => a.value).sort((a, b) => a - b), med = ev.length % 2 ? ev[(ev.length - 1) / 2] : (ev[ev.length / 2 - 1] + ev[ev.length / 2]) / 2;
-    o = await ask('median award for electrical'); ok('"median award for electrical" = ' + BS.money(med) + ' from ' + ev.length + ' published values', $('.askhl').innerText.includes(BS.money(med)) && $('.askhl').innerText.includes(ev.length + ' published'));
-    o = await ask('electrical tenders in London under £500k'); $('#ask-find').click(); await W(600);
-    ok('"Show all in Find work" applies the same filters and Find work shows the same count', location.hash === '#/find' && $('#f-trade').value === 'electrical' && $('#f-area').value === 'London' && cnt() === BS.applyTenderFilters(BS.tenderFilters()).length && BS.tenderFilters().max === '500000');
-    o = await ask('20% of £45,000'); ok('a sum is worked out in code: 20% of £45,000 = £9,000', /£9,000/.test($('.askhl').innerText));
-    o = await ask('roofing tenders in Cornwall'); ok('a place Bidly cannot place is said, not silently dropped', /Not used: "cornwall"/i.test(o.innerText));
-    const tv2 = open.find(t => t.deadline); BS.toggleSaved(tv2.id); await go('/find', 500);
-    let dl = null; const realDl = BS.download; BS.download = (n, t) => { dl = { n, t }; };
-    o = await ask('remind me 3 days before my bids close'); $('#ask-ics') && $('#ask-ics').click(); BS.download = realDl;
-    ok('a reminder is a calendar file for the visitor\u2019s own calendar, 3 days before, and says Bidly sends nothing', !!dl && /BEGIN:VCALENDAR/.test(dl.t) && /TRIGGER:-P3D/.test(dl.t) && dl.t.includes('SUMMARY:Tender closes:') && /Bidly itself sends no reminder/.test(o.innerText));
-    o = await ask('how many bids am I tracking'); ok('"how many bids am I tracking" counts My bids', /You are tracking 1 tender/.test($('.askhl').innerText));
-    BS.toggleSaved(tv2.id);
-    for (const q of ['summarise the roofing tenders in Scotland', 'should I bid on this?', 'what is the weather in Leeds']) {
-      o = await ask(q);
-      ok('"' + q + '" goes to the Worker, which says exactly "The AI assistant is not switched on yet" and gives no answer', o.querySelector('[data-route=worker]') && $('.askoff').innerText.trim() === 'The AI assistant is not switched on yet' && !o.querySelector('[data-route=code], .askl, .askhl') && /nothing was sent anywhere/.test(o.innerText));
-    }
-    const wr = await BS.worker.ask('summarise everything', {});
-    ok('Worker stub: off by default (empty endpoint), sends nothing, answers nothing', BS.worker.CONFIG.endpoint === '' && !BS.worker.isOn() && wr.available === false && wr.sent === false && wr.answer === null && wr.text === BS.worker.UNAVAILABLE && Object.isFrozen(BS.worker.CONFIG));
-    ok('Ask Bidly made no network request at all (no AI service, no server)', !nets.length); if (nets.length) R.push('     ' + nets.slice(0, 3).join(' | '));
-    window.fetch = realFetch; XMLHttpRequest.prototype.open = realOpen; navigator.sendBeacon = realBeacon;
-    ok('Worker budget: per-visitor daily allowance below the global daily cap, both set', BS.worker.USER_DAILY_TOKENS > 0 && BS.worker.GLOBAL_DAILY_TOKENS > BS.worker.USER_DAILY_TOKENS && BS.worker.MAX_INPUT_TOKENS + BS.worker.MAX_OUTPUT_TOKENS <= BS.worker.USER_DAILY_TOKENS && wr.budget.userCap === BS.worker.USER_DAILY_TOKENS);
-    ok('Worker cache key: same question in other words/case = same key; new data = new key', BS.worker.cacheKey('Summarise the roofing tenders, please!') === BS.worker.cacheKey('summarise roofing tenders') && BS.worker.cacheKey('x', 'v1') !== BS.worker.cacheKey('x', 'v2') && BS.worker.cacheKey('q').includes(BS.data.meta.updated));
-    localStorage.setItem('nudge:family', JSON.stringify('PRIVATE-FAMILY-NOTE')); localStorage.setItem('bs:email', JSON.stringify('private@example.com')); BS.toggleSaved(tv2.id);
-    const cx = BS.worker.context('summarise this tender', { tenderId: tv2.id, awardIds: [BS.data.awards[0].id] }), cj = JSON.stringify(cx);
-    ok('Worker sees only Bidly\u2019s public notice fields and the visitor\u2019s own saved items and profile', Object.keys(cx).sort().join() === 'awards,data_version,my_profile,my_saved,question,tender' && Object.keys(cx.tender).every(k => BS.worker.TENDER_FIELDS.includes(k)) && cx.awards.every(a => Object.keys(a).every(k => BS.worker.AWARD_FIELDS.includes(k))) && Object.keys(cx.my_profile).every(k => BS.worker.PROFILE_FIELDS.includes(k)) && cx.my_saved.length === 1 && cx.my_saved[0].id === tv2.id);
-    ok('Worker never sees other device data: no email, no non-Bidly keys, nothing about Nudge', !/PRIVATE-FAMILY-NOTE|private@example\.com|nudge|shane/i.test(cj) && !/localStorage|sessionStorage|document\.cookie|BS\.config|auth/.test(BS.worker.context.toString()));
-    localStorage.removeItem('nudge:family'); localStorage.removeItem('bs:email'); BS.toggleSaved(tv2.id);
-    // ── n5: audit 24-26 in the display layer ──
-    const fut = BS.data.awards.filter(a => a.dateGiven);
-    ok('awards dated in the future (' + fut.length + ') are not shown as award dates and sort after every dated award', fut.every(a => !a.date && a.dateGiven > BS.today()) && BS.data.awards.every(a => !a.date || a.date <= BS.today()) && BS.data.awards.findIndex(a => !a.date) > BS.data.awards.findIndex(a => a.date) && (fut.length === 0 || BS.data.awards.slice(-50).some(a => a.dateGiven)));
-    await go('/awards', 800); ok('Award history "Latest first" starts with a real, past date', !document.querySelector('article[data-go]') || !/Date not reliable|Not given/.test(document.querySelector('article[data-go]').innerText));
-    if (fut[0]) { await go('/award/' + BS.id(fut[0].id), 500); ok('a future-dated award says its date is not reliable', /Not reliable: the notice gives .* a date in the future/.test($('main').innerText)); }
-    const va = BS.data.awards.find(a => a.value && !a.overseas); await go('/award/' + BS.id(va.id), 500);
-    ok('award value says the currency is not kept in the data (shown in £)', $('.cur-note') && /does not yet keep the currency/.test($('.cur-note').innerText));
-    const vo = BS.data.awards.find(a => a.value && a.overseas); if (vo) { await go('/award/' + BS.id(vo.id), 500); ok('an award outside the UK says its currency is not confirmed', /currency not confirmed/.test($('main').innerText)); }
-    ok('a non-GBP award (when the export gives one) is shown in its own currency and left out of £ figures', (() => { const x = BS.fixAward({ value: 1000, counted: true, currency: 'EUR', date: '2026-01-01' }); return x.counted === false && BS.awardMoney(x) === 'EUR 1,000'; })());
-    await go('/costs/labour', 600); { const L = BS.data.labour, t = $('#l-ed').innerText, clash = L.released && L.released.slice(0, 4) < (/(20\d\d)/.exec(L.edition) || [])[1];
-      ok('labour edition: shown from the file' + (clash ? ', the contradictory release date is not shown' : '') + ', and "not refreshed automatically" is said', t.includes(L.edition) && (!clash || !t.includes(BS.date(L.released) + '.') ) && /not refreshed automatically/.test(t) && (!clash || /earlier than this edition/.test(t))); }
-    // safety: text from a notice can never run as code
-    ok('notice text is escaped', BS.esc('<img src=x onerror=alert(1)>') === '&lt;img src=x onerror=alert(1)&gt;');
-    ok('a spreadsheet formula in a notice is neutralised on export', BS.csv([['=HYPERLINK("x")']]).startsWith('"\'='));
-    // data honesty
-    ok('no award with a missing value is counted', BS.data.awards.every(a => !a.counted || a.value > 0));
-    ok('every tender and award links to its source', BS.data.tenders.every(x => /^https:\/\/www\.(find-tender|contractsfinder)\.service\.gov\.uk\//.test(x.url)) && BS.data.awards.every(x => /^https:\/\//.test(x.url)));
-    ok('no page error was thrown', !errors.length); if (errors.length) R.push('     ' + errors.slice(0, 3).join(' | '));
-  } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
-  window.removeEventListener('error', onerr); wipe(); sessionStorage.removeItem('bs:ex');
-  return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
-}
+    return { pts: last, enough: false };
+  }
+  async function barsOn(pg, sel) {
+    return pg.$$eval(sel + ' rect.pbar', rs => rs.map(r => [r.dataset.month, +r.dataset.median, +r.dataset.n, +r.getAttribute('height')]));
+  }
+  /* Same months, medians and counts, in order, and each bar's height in proportion to its median (bars start at zero). */
+  function sameBars(bars, exp) {
+    if (!bars.length || bars.length !== exp.pts.length) return false;
+    const mx = Math.max(...exp.pts.map(p => p[1])), hMax = Math.max(...bars.map(b => b[3]));
+    return bars.every((b, i) => b[0] === exp.pts[i][0] && Math.abs(b[1] - exp.pts[i][1]) < 0.01 && b[2] === exp.pts[i][2] && Math.abs(b[3] / hMax - Math.max(exp.pts[i][1] / mx, 1 / hMax)) < 0.03);
+  }
 
-/* Tablet and desktop checks. Run at 820 and 1366 wide:  await (await import('./tests/e2e.js')).runWide() */
-export async function runWide() {
-  const W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s), R = [];
-  const ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
-  const go = async (p, ms) => { location.hash = '#' + p; await W(ms || 600); };
-  const w = window.innerWidth, desk = w >= 1024, tag = ' (' + w + 'px)';
+  /* WCAG contrast of the accent on the drawn screen. Text: colour against the background it sits on (alpha layers
+     composited; the blueprint page counts as its lightest navy, #0c2a44, the worst case for light text). */
+  async function contrast(pg, items) {
+    return pg.evaluate(items => {
+      const rgb = s => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(x => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+      const over = (top, bot) => ({ r: top.r * top.a + bot.r * (1 - top.a), g: top.g * top.a + bot.g * (1 - top.a), b: top.b * top.a + bot.b * (1 - top.a), a: 1 });
+      const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const PAGE = { r: 12, g: 42, b: 68, a: 1 };
+      const bgOf = (e, skipSelf) => { const layers = []; for (let n = skipSelf ? e.parentElement : e; n && n !== document.documentElement; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c && c.a > 0) layers.push(c); if (c && c.a === 1) break; } let base = layers.length && layers[layers.length - 1].a === 1 ? layers.pop() : PAGE; for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base); return base; };
+      return items.map(it => {
+        const e = document.querySelector(it.sel); if (!e) return { sel: it.sel, missing: true };
+        const cs = getComputedStyle(e);
+        if (it.kind === 'text') { const fg = rgb(cs.color), bg = bgOf(e); return { sel: it.sel, kind: 'text', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 4.5 }; }
+        if (it.kind === 'fill') { const fg = rgb(cs.backgroundColor), bg = bgOf(e, true); return { sel: it.sel, kind: 'ui fill', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 3 }; }
+        const fg = rgb(cs.borderTopColor), bg = bgOf(e, true); return { sel: it.sel, kind: 'ui border', ratio: +ratio(over(fg, bg), bg).toFixed(2), need: 3 };
+      });
+    }, items);
+  }
+  const contrastAll = [];
+
   try {
-    sessionStorage.removeItem('bs:ex'); localStorage.setItem('bs:seen', 'true');
-    await go('/find', 900);
-    const nav = $('nav.nav5').getBoundingClientRect();
-    ok('the five destinations are a left rail' + tag, nav.left === 0 && nav.height > 400 && nav.width < 260 && $('#app').getBoundingClientRect().left === 0 && $('main').getBoundingClientRect().left >= nav.width);
-    let wide = []; await go('/awards', 1500); await go('/companies', 1200); for (const p of ALL_ROUTES) { await go(p + (p.includes('?') ? '&' : '?') + 'example=0', 450); const o = overflowAt(); if (o.length) wide.push(p + ' (' + o.slice(0, 2).join(', ') + ')'); }
-    ok('all ' + ALL_ROUTES.length + ' screens fit, nothing cut off at the right' + tag, !wide.length); if (wide.length) R.push('     ' + wide.join(', '));
-    if (desk) {
-      await go('/find', 900);
-      ok('Find work is a split pane: list left, tender right', !!$('.split .pane-list article.tcard') && /Tender details|Can you bid/.test($('.pane-detail').innerText) && $('.pane-detail').getBoundingClientRect().left > $('.pane-list').getBoundingClientRect().right);
-      const second = document.querySelectorAll('.pane-list article.tcard h3 a')[1]; const href = second.getAttribute('href');
-      second.click(); await W(700);
-      ok('a tap in the list opens the tender at right and stays on Find work', location.hash.startsWith('#/find?') && location.hash.includes('sel=') && $('.pane-detail').innerText.includes(BS.byId('tenders', decodeURIComponent(href.slice(9))).title) && !!$('.pane-list .is-sel'));
-      await go('/awards', 1500); ok('Intelligence awards are a split pane', !!$('.split .pane-detail .adet'));
-      await go('/intel', 1500); ok('Intelligence hub shows the chosen item at right', !!$('.split .pane-detail') && $('.pane-detail').innerText.length > 50);
-      await go('/', 1200); const cols = $('.dgrid') && getComputedStyle($('.dgrid')).gridTemplateColumns.split(' ').length; ok('Home uses two columns', cols === 2);
-      await go('/bids', 500); ok('My bids uses two columns', getComputedStyle($('.bids-grid')).gridTemplateColumns.split(' ').length === 2);
-    } else {
-      await go('/find', 800); ok('no split pane below 1024px' + tag, !$('.split'));
+    // ════════ SIGNED OUT ════════
+    let { ctx, pg, st } = await newPage(390);
+    await pg.goto(BASE); await W(pg, 900);
+    ok('signed out: first visit lands on the welcome page', /#\/welcome$/.test(pg.url()), pg.url());
+    ok('splash: headline "Win the work, not the paperwork." with the yellow underline under "paperwork."', /Win the work, not the paperwork\./i.test(await text(pg, '.sp-h1')) && !!(await pg.$('.sp-h1 .ul .uline')));
+    ok('splash: the supporting line as written', (await text(pg, '.sp-lead')) === 'Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.');
+    ok('splash: primary "Find work" (yellow, opens the overview) and secondary "Get free tender alerts" (sign-up)', /Find work/.test(await text(pg, '#findwork')) && await pg.$eval('#findwork', e => e.classList.contains('y') && e.getAttribute('href') === '#/') && /Get free tender alerts/.test(await text(pg, '#getalerts')) && await pg.$eval('#getalerts', e => /^#\/signup/.test(e.getAttribute('href'))));
+    ok('splash: blueprint building with the yellow scaffold drawn inline', await pg.$eval('.sp-art svg.hero-art', e => e.querySelectorAll('rect').length > 30 && /var\(--yellow\)/.test(e.innerHTML)));
+    const bens = (await pg.$$eval('.sp-ben b', e => e.map(x => x.innerText))).join('|');
+    ok('splash: three benefit rows', bens === 'Find the right work|Understand the competition|Price and prepare your bid', bens);
+    const steps = (await pg.$$eval('.sp-steps li b', e => e.map(x => x.innerText))).join('|');
+    ok('splash: three steps', steps === 'Tell us what work you do|Get matched|Research and prepare your bid', steps);
+    {
+      const exT = await pg.$eval('#ex-tender h3 a', a => decodeURIComponent(a.getAttribute('href').slice(4))).catch(() => '');
+      const rec = data.find(t => t.id === exT);
+      ok('splash: the example tender is a real open notice from the data file, with value and location, labelled with its source', !!rec && rec.source !== 'fixture' && !/^Fixture/.test(rec.title) && rec.value > 0 && Date.parse(rec.deadline) > Date.now() && (await text(pg, '#ex-tender')).includes(rec.regions.filter(r => r !== 'UK-wide')[0]) && /Source: (Find a Tender|Contracts Finder|Public Contracts Scotland)/.test(await text(pg, '#ex-tender')), exT);
+      await W(pg, 500);
+      const winner = await text(pg, '#ex-award .sp-win b');
+      const newest = awardsRaw.filter(a => a.date && a.date <= TODAY && a.suppliers && a.suppliers[0]).sort((a, b) => b.date.localeCompare(a.date))[0];
+      ok('splash: the example award is the newest published award with a named winner (independent pick), with its source', newest && winner === newest.suppliers[0] && /Source: .*award notice/.test(await text(pg, '#ex-award')), winner + ' vs ' + (newest && newest.suppliers[0]));
+      const sp = expectPrice(awardsRaw, null), spb = await barsOn(pg, '#ex-price');
+      ok('splash: the small price trend has exactly the independently computed bars (all UK), or the honest empty state', sp.enough ? sameBars(spb, sp) : (spb.length === 0 && /Not enough published awards/.test(await text(pg, '#ex-price'))), JSON.stringify(spb) + ' vs ' + JSON.stringify(sp));
+      ok('splash: the price example is labelled "calculated from published notices"', /Calculated from published notices/.test(await text(pg, '#ex-price')));
     }
-    // Costs, alerts, account, pricing and the map use the width (n4)
-    const cols = s => { const e = $(s); return e ? getComputedStyle(e).gridTemplateColumns.split(' ').filter(Boolean).length : 0; };
-    const mainW = () => $('main').getBoundingClientRect().width;
-    await go('/costs/labour', 600); ok('labour rate cards sit ' + (desk ? 3 : 2) + ' across' + tag, cols('.rcards.grid') === (desk ? 3 : 2));
-    await go('/pricing', 400); const pl = document.querySelectorAll('.plan'); ok('pricing plans side by side' + tag, pl.length === 2 && Math.abs(pl[0].getBoundingClientRect().top - pl[1].getBoundingClientRect().top) < 2 && pl[1].getBoundingClientRect().left > pl[0].getBoundingClientRect().right);
-    if (desk) {
-      const lay = [['/costs', '.cgrid'], ['/costs/estimate', '.egrid'], ['/alerts', '.agrid'], ['/account', '.accgrid'], ['/find/map', '.mapgrid']];
-      let one = []; for (const [p, sel] of lay) { await go(p, 700); if (cols(sel) !== 2 || mainW() < 1000) one.push(p + ' cols=' + cols(sel) + ' main=' + Math.round(mainW())); }
-      ok('Costs, estimate, alerts, account and map are two columns on a wide main, not a stretched phone column', !one.length); if (one.length) R.push('     ' + one.join(', '));
-      await go('/pricing', 400); ok('pricing uses the desktop width' + tag, mainW() > 1000);
+    ok('splash: closing "Get free alerts", Continue with Google, sign in and an example', /Get free alerts/.test(await text(pg, '#getstarted')) && !!(await pg.$('.sp-close [data-google]')) && !!(await pg.$('#wsignin')) && /See an example first/.test(await text(pg, '.sp-close')));
+    ok('splash: footer with Privacy and Terms links', !!(await pg.$('.sp-foot a[href="#/privacy"]')) && !!(await pg.$('.sp-foot a[href="#/terms"]')));
+    ok('splash: some cards are light (beige or off-white) and some navy', (await pg.$$('.sp-ben.lt, .sp-card.lt')).length >= 2 && (await pg.$$('.sp-ben:not(.lt), .sp-card:not(.lt)')).length >= 1);
+    await shot(pg, 'splash-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.sp-ben.lt .pt > span', kind: 'text' }, { sel: '.sp-ben.lt b', kind: 'text' }, { sel: '#ex-tender .sp-src', kind: 'text' }, { sel: '#ex-tender dt', kind: 'text' }, { sel: '#ex-price .small', kind: 'text' }, { sel: '#ex-tender h3 a', kind: 'text' }]));
+    await pg.click('.sp-close [data-google]'); await W(pg, 600);
+    ok('Google sign-in goes to the account service with the site root as the return address', googleHits.length === 1 && /provider=google/.test(googleHits[0]) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|$)/.test(googleHits[0]), googleHits[0]);
+    await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+    await pg.click('#getalerts'); await W(pg, 500);
+    ok('"Get free tender alerts" opens sign-up and says plainly that alert emails are not sent yet', /#\/signup\?from=alerts/.test(pg.url()) && /does not send alert emails yet/.test(await text(pg, '#alertnote')));
+    await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+    await pg.click('#findwork'); await W(pg, 1000);
+    let ov = await text(pg, 'main');
+    ok('splash "Find work" opens the public overview (not the splash again)', /#\/$/.test(pg.url()) && !!(await pg.$('#ov-new')) && /Look at first/.test(ov), pg.url());
+    ok('public overview: New, My bids, Recently won, the price card and Look at first, with sign-up prompts where it would be personal', !!(await pg.$('#ov-new')) && /Sign up free to keep track of your bids/.test(await text(pg, '#ov-bids')) && !!(await pg.$('#ov-won')) && !!(await pg.$('#ov-price')) && (await pg.$$('.ovcards .scard')).length === 3 && /Sign up free/.test(await text(pg, '#ov-new')));
+    ok('public overview: New counts the open tenders published in the last 7 days of the data (independent count)', +(await text(pg, '#newcount')) === newOpen, (await text(pg, '#newcount')) + ' vs ' + newOpen);
+    {
+      const ep = expectPrice(awardsRaw, null), bp = await barsOn(pg, '#ov-price');
+      ok('public overview: price graph bars = the independent all-UK computation (month, median, count, height), nothing extra', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
+      ok('public overview: price graph names its source and says "calculated from published notices"', /Source: published award notices/.test(await text(pg, '#ov-price')) && /Calculated from published notices/.test(await text(pg, '#ov-price')));
     }
-    const BAD = /\[object Object\]|\bundefined\b|\bNaN\b/; let junk = [];
-    for (const p of ['/', '/find', '/find/map', '/bids', '/alerts', '/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/account', '/pricing', '/sources']) { await go(p, 600); if (BAD.test($('main').innerText)) junk.push(p); }
-    ok('no "[object Object]", "undefined" or "NaN" on any screen' + tag, !junk.length); if (junk.length) R.push('     ' + junk.join(', '));
-  } catch (e) { R.push('FAIL threw: ' + e.message + ' at ' + location.hash); }
-  return R.join('\n') + '\n' + R.filter(x => x.startsWith('FAIL')).length + ' FAIL of ' + R.filter(x => /^(PASS|FAIL)/.test(x)).length;
-}
+    await shot(pg, 'overview-signed-out-390x844');
+    await pg.reload(); await W(pg, 900);
+    ok('a reload of the overview in the same tab stays on the overview', /#\/$/.test(pg.url()) && !!(await pg.$('#ov-new')), pg.url());
+    await go(pg, '#/find', 600);
+    // public Find work
+    let find = await text(pg, 'main');
+    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main #fq')).length === 1 && /open tenders?, closing soonest first/.test(find), find.slice(0, 200));
+    ok('signed out: cards show the published facts but no fit check', (await pg.$$('main .scard')).length > 0 && (await pg.$$('main .scard .sstate')).length === 0 && !/Why it matches|Why not:/.test(find));
+    ok('signed out: My trades and My area are locked with a reason', (await pg.$$('main .schip.locked')).length === 2);
+    await pg.click('main .schip.locked'); await W(pg, 300);
+    ok('tapping a locked filter explains why and offers Sign up free and Sign in', /Sign up free to filter by your trade and area/.test(await text(pg, '#locksheet')) && !!(await pg.$('#locksheet a[href^="#/signup"]')) && !!(await pg.$('#locksheet a[href^="#/signin"]')));
+    await pg.click('#locksheet [data-close].sclose'); await W(pg, 200);
+    // Ask Nudge signed out
+    await pg.click('#askfab'); await W(pg);
+    await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
+    ok('signed out: an Ask Nudge search becomes a public Find work search', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
+    let ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
+    ok('signed out: ask results = every open roofing job in Scotland up to £150k (independent count)', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    await pg.click('#askfab'); await W(pg);
+    await pg.fill('#askq', 'how many open tenders'); await pg.press('#askq', 'Enter'); await W(pg, 500);
+    ok('signed out: Ask Nudge answers a simple count', new RegExp(openCount + ' open UK tenders?').test(await text(pg, '#askout')), await text(pg, '#askout'));
+    await pg.fill('#askq', 'should I bid on the roofing job?'); await pg.press('#askq', 'Enter'); await W(pg, 500);
+    ok('signed out: anything beyond a count asks to sign up, with the reason', /Sign up free to ask Nudge this/.test(await text(pg, '#askout')) && !!(await pg.$('#askout a[href^="#/signup"]')));
+    await pg.click('#asksheet .sclose'); await W(pg, 200);
+    // tender signed out
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    let tdx = await text(pg, 'main');
+    ok('signed out: tender shows facts and Nudge\u2019s summary from the notice', /UHI North,West and Hebrides wants roofing and repairs work in Scotland/.test(tdx) && /Where/i.test(tdx) && /Value/i.test(tdx));
+    ok('signed out: Can I bid? is locked with a reason', /Sign up free to see if you can bid/.test(tdx) && !(await pg.$('#canbid')) && !/Next step:/.test(tdx));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    ok('signed out: Explain requirements still works (plain code)', /How the buyer chooses/.test(await text(pg, '#p-explain')));
+    ok('AI off (shipped config): no AI note and no "Smarter answers coming" line', !(await pg.$('#p-explain .ainote')) && !/Smarter answers coming/.test(await text(pg, '#p-explain')));
+    await pg.click('.helpers [data-lock=remind]'); await W(pg, 300);
+    ok('signed out: Set reminder asks to sign up', /Sign up free to set reminders/.test(await text(pg, '#locksheet')));
+    await pg.click('#locksheet .sclose'); await W(pg, 200);
+    await pg.click('[data-panel=explain]'); await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 200);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 400);
+    ok('signed out: tapping Save says "Sign up free to save this tender", with Sign up free and Sign in', /Sign up free to save this tender/.test(await text(pg, '#locksheet')) && !!(await pg.$('#locksheet a.btn[href^="#/signup?next="]')) && /Already have an account\? Sign in/.test(await text(pg, '#locksheet')));
+    ok('signed out: nothing was saved', !(await store(pg, 'saved')) || !(await store(pg, 'saved'))[UHI]);
+    await shot(pg, 'locked-save-signed-out-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '#locksheet .lki', kind: 'text' }]));
+    // the locked tabs
+    await go(pg, '#/bids'); ok('signed out: My bids is locked with a reason', /Sign up free to keep track of your bids/.test(await text(pg, 'main')));
+    await go(pg, '#/nudge'); ok('signed out: Nudge tab is locked with a reason', /Sign up free to talk to Nudge/.test(await text(pg, 'main')) && !(await pg.$('#askbar')));
+    await go(pg, '#/start?s=1'); ok('signed out: set-up asks to sign up first', /Sign up free so Nudge can pick work for you/.test(await text(pg, 'main')));
+    await go(pg, '#/'); let home = await text(pg, 'main');
+    ok('signed out: Home gives a public count and locks the personal briefing', new RegExp('There (is 1 open tender|are ' + openCount + ' open tenders) in Bidly today').test(home) && /Sign up free for Nudge’s briefing/.test(home) && !/Here is the one I would look at first/.test(home), home.slice(0, 300));
+    await go(pg, '#/more'); let more = await text(pg, 'main');
+    ok('signed out: More offers Sign up free and Sign in', /Sign up free/.test(more) && /Sign in/.test(more) && !(await pg.$('#signout')));
+
+    // ── Google round trip from a locked Save: back to the same tender after set-up ──
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 300);
+    await pg.click('#locksheet a.btn[href^="#/signup"]'); await W(pg, 500);
+    ok('Sign up free opens the short sign-up screen', /#\/signup\?next=/.test(pg.url()) && /Sign up free/i.test(await text(pg, 'main')));
+    const gBefore = googleHits.length;
+    await pg.click('main [data-google]'); await W(pg, 600);
+    ok('one tap Google from sign-up leaves for the account service with the site root as the return address', googleHits.length === gBefore + 1 && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|$)/.test(googleHits[googleHits.length - 1]));
+    await pg.goto(BASE + '#access_token=google-test-token&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    ok('back from Google (new account): signed in and straight into set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && (await store(pg, 'session') || {}).access_token === 'google-test-token', pg.url());
+    await pg.click('[data-t="roofing"]'); await pg.click('#next'); await W(pg);
+    await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
+    await pg.click('[data-size="50000-250000"]'); await pg.click('#go'); await W(pg, 800);
+    ok('after set-up Nudge goes back to the same tender the visitor was on', decodeURIComponent(pg.url()).endsWith('#/t/' + UHI), pg.url());
+    ok('the same tender now shows Can I bid? (signed in)', /Can I bid\?\s*Matches/.test(await text(pg, 'main')));
+    ok('signed-in sync: user_state read and written through the account service', st.supa.some(s => /^GET \/rest\/v1\/user_state/.test(s)) && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)));
+    await ctx.close();
+
+    // ── a returning Google user (profile already in the account) lands straight back where they were ──
+    ({ ctx, pg, st } = await newPage(390, 844, { userState: [{ key: 'prefs', value: PREFS }] }));
+    await pg.goto(BASE + '#/find'); await W(pg, 600);
+    await go(pg, '#/t/' + encodeURIComponent(COLCH), 500);
+    await pg.click('.tacts [data-save-id]'); await W(pg, 300);
+    await pg.click('#locksheet a[href^="#/signin"]'); await W(pg, 400);
+    await pg.click('main [data-google]'); await W(pg, 500);
+    await pg.goto(BASE + '#access_token=google-test-token-2&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    ok('back from Google (account already set up): lands on the same tender, not Home', decodeURIComponent(pg.url()).endsWith('#/t/' + COLCH) && /Doesn’t look like a fit/.test(await text(pg, '#canbid')), pg.url());
+    await ctx.close();
+
+    // ── sign up with email and password, then the 3 set-up steps ──
+    ({ ctx, pg, st } = await newPage(390));
+    await pg.goto(BASE); await W(pg, 800);
+    await pg.click('#getstarted'); await W(pg, 400);
+    const up = await text(pg, 'main');
+    ok('sign-up screen: one tap Google, or email and password', !!(await pg.$('main [data-google]')) && !!(await pg.$('#em')) && !!(await pg.$('#pw[type=password]')) && /Sign up with Google/.test(up));
+    ok('sign-up has no consent tick-box, only a plain line with Privacy and Terms links', (await pg.$$('main input[type=checkbox]')).length === 0 && /By signing up you agree to Bidly’s Terms\. Read how we use your data in our Privacy page\./.test(up) && !!(await pg.$('.legal a[href="#/terms"]')) && !!(await pg.$('.legal a[href="#/privacy"]')));
+    await shot(pg, 'sign-up-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.freepill', kind: 'text' }]));
+    await pg.fill('#em', 'not-an-email'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 200);
+    ok('sign-up checks the email address', /Enter a valid email address/.test(await text(pg, '#err')));
+    await pg.fill('#em', 'new.builder@example.test'); await pg.fill('#pw', 'short'); await pg.click('#upgo'); await W(pg, 200);
+    ok('sign-up asks for a password of at least 8 characters', /at least 8 characters/.test(await text(pg, '#err')));
+    await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 900);
+    const signupReq = st.supa.find(s => /^POST \/auth\/v1\/signup/.test(s)) || '';
+    ok('sign-up sends email and password to the account service, with the site root as the return address', /"email":"new\.builder@example\.test"/.test(signupReq) && /"password":"right-password-1"/.test(signupReq) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|\s|$)/.test(signupReq), signupReq.slice(0, 160));
+    ok('after sign-up: signed in and on set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && /Step 1 of 3/.test(await text(pg, 'main')) && !!(await store(pg, 'session')), pg.url());
+    await pg.click('[data-t="roofing"]'); await W(pg, 150);
+    await shot(pg, 'onboarding-step1-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.pickg button[aria-pressed="true"]', kind: 'text' }, { sel: '.pickg button[aria-pressed="true"]', kind: 'fill' }, { sel: '.sdots i.on', kind: 'fill' }]));
+    await pg.click('#next'); await W(pg);
+    ok('step 2 asks for the area', /Where do you work\?/i.test(await text(pg, 'main')));
+    await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
+    ok('step 3 asks for the job size', /What size of job suits you\?/i.test(await text(pg, 'main')));
+    await pg.click('[data-size="50000-250000"]'); await pg.click('#go'); await W(pg, 800);
+    const prefs = await store(pg, 'prefs');
+    ok('set-up saved trades, area and size', prefs && prefs.trades.join() === 'roofing' && prefs.areas.join() === 'Scotland' && prefs.min === '50000' && prefs.max === '250000', JSON.stringify(prefs));
+    ok('set-up ends on Home', /#\/$/.test(pg.url()), pg.url());
+    await ctx.close();
+
+    // sign-up when the account service wants the email confirmed first
+    ({ ctx, pg, st } = await newPage(390, 844, { signup: 'confirm' }));
+    await pg.goto(BASE + '#/signup'); await W(pg, 700);
+    await pg.fill('#em', 'confirm.me@example.test'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 700);
+    ok('sign-up needing email confirmation says so plainly and stays signed out', /Open the link we emailed to confirm\.me@example\.test/.test(await text(pg, 'main')) && !(await store(pg, 'session')));
+    // sign in
+    await go(pg, '#/signin', 400);
+    ok('sign-in screen: Google, email and password, a sign-in link for a forgotten password, and Sign up free', !!(await pg.$('main [data-google]')) && !!(await pg.$('#pw')) && /Forgot your password\? Email me a sign-in link/.test(await text(pg, 'main')) && /New to Bidly\? Sign up free/.test(await text(pg, 'main')));
+    await shot(pg, 'sign-in-390x844');
+    await pg.fill('#em', ME); await pg.fill('#pw', 'wrong-password'); await pg.click('#ingo'); await W(pg, 600);
+    ok('a wrong password gets a plain message and no session', /That email and password do not match/.test(await text(pg, '#err')) && !(await store(pg, 'session')));
+    await pg.fill('#pw', 'right-password-1'); await pg.click('#ingo'); await W(pg, 900);
+    ok('the right password signs in (password grant) and goes to set-up when no trade is known', !!(await store(pg, 'session')) && st.supa.some(s => /token\?grant_type=password/.test(s)) && /#\/start\?s=1$/.test(pg.url()), pg.url());
+    await ctx.close();
+
+    // ════════ SIGNED IN (simulated session, stand-in account service) ════════
+    ({ ctx, pg, st } = await newPage(390));
+    await signIn(pg, PREFS);
+    home = await text(pg, 'main');
+    ok('signed in: the overview opens with Nudge’s briefing, then New, My bids, Recently won, the price graph and Look at first', await pg.evaluate(() => { const ids = ['#briefing', '#ov-new', '#ov-bids', '#ov-won', '#ov-price', '.ovlook'].map(s => document.querySelector('main ' + s)); return ids.every(Boolean) && ids.every((e, i) => !i || (ids[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
+    ok('signed in: a bare visit to the site root goes straight to the overview, not the splash', await (async () => { await pg.goto(BASE); await W(pg, 900); return !/welcome/.test(pg.url()) && !!(await pg.$('#ov-new')) && !(await pg.$('.sp-hero')); })(), pg.url());
+    home = await text(pg, 'main');
+    ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /closing (in 2 days|within 3 days)/.test(home), home.slice(0, 400));
+    ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Because .*(is your trade|is in your area|is in your range)/.test(home));
+    ok('signed in: Look at first lists 3 tenders, best fit first, with light and navy cards mixed', (await pg.$$('.ovcards .scard')).length === 3 && (await pg.$$('.ovcards .scard.lt')).length === 2 && /Look at first/.test(home));
+    ok('signed in: My bids tile counts the saved tenders (none yet) and says how to add one', (await text(pg, '#bidcount')) === '0' && /Nothing saved yet/.test(await text(pg, '#ov-bids')));
+    ok('signed in: New tile names the top new match, a roofing job in Scotland', await pg.$eval('#ov-new .ovitem', a => a.getAttribute('href')).then(h => { const t = data.find(x => x.id === decodeURIComponent(h.slice(4))); return !!t && t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')); }).catch(() => false));
+    {
+      await W(pg, 400);
+      const ep = expectPrice(awardsRaw, PREFS), bp = await barsOn(pg, '#ov-price');
+      ok('signed in: price graph bars = the independent computation for roofing / Scotland (widened as it says), nothing invented', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
+      ok('signed in: price graph says which scope it shows', /Roofing in Scotland|Scotland, all trades|Roofing, all of the UK|All UK construction awards/.test(await text(pg, '#ov-price')));
+      const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+      const pick = [[['roofing'], ['Scotland']], [[], ['Scotland']], [['roofing'], []], [[], []]].map(([T, R]) => awardsRaw.filter(a => !a.overseas && !a.foreign && a.date && a.date <= TODAY && a.suppliers && a.suppliers[0] && (!T.length || (a.trades || []).some(x => T.includes(x))) && (!R.length || R.some(r => inR(a, r)))).sort((a, b) => b.date.localeCompare(a.date))).find(l => l.length >= 3) || [];
+      const shown = await pg.$$eval('#wonlist li b', b => b.map(x => x.innerText));
+      ok('signed in: Recently won = the 3 newest published awards with a named winner in the narrowest scope that has 3 (independent)', shown.length === 3 && shown.slice().sort().join('|') === pick.slice(0, 3).map(a => a.suppliers[0]).sort().join('|'), shown.join('|') + ' vs ' + pick.slice(0, 3).map(a => a.suppliers[0]).join('|'));
+      ok('signed in: Recently won opens the past awards screen for the full list', !!(await pg.$('#ov-won a[href="#/awards"]')));
+    }
+    const used = await pg.$eval('#used-promo input', e => ({ ph: e.placeholder })).catch(() => null);
+    ok('slim EarlyBurd row with "Search used equipment"', used && used.ph === 'Search used equipment', JSON.stringify(used));
+    ok('EarlyBurd row is one slim row', await pg.$eval('#used-promo', e => e.getBoundingClientRect().height < 80 && e.classList.contains('slim')));
+    await shot(pg, 'overview-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.brief', kind: 'border' }, { sel: '.brief .nmark', kind: 'fill' }, { sel: '.brief .bline', kind: 'text' }, { sel: '.brief .tiny.muted', kind: 'text' }, { sel: '.brief .btn.y', kind: 'text' }, { sel: '.brief .btn.y', kind: 'border' }, { sel: '.brief .btn:not(.y)', kind: 'text' },
+      { sel: '.plabel', kind: 'text' }, { sel: '.ovcards .scard.lt .sstate', kind: 'text' }, { sel: '.ovcards .scard.lt .why', kind: 'text' }, { sel: '.ovcards .scard.lt dt', kind: 'text' }, { sel: '.ovcards .scard.lt .btn.ssave', kind: 'text' },
+      { sel: '#ov-new .big-n span', kind: 'text' }, { sel: '#ov-new .ovitem .small', kind: 'text' }, { sel: '#ov-new .ovmore', kind: 'text' }, { sel: '#ov-won .ovscope', kind: 'text' }, { sel: '#ov-won .won .small.muted', kind: 'text' }, { sel: '#ov-price .tiny.muted', kind: 'text' },
+      { sel: '.sstate.ok', kind: 'text' }, { sel: '#askfab', kind: 'text' }, { sel: '#askfab', kind: 'fill' }]));
+    await pg.click('header .brand'); await W(pg, 700);
+    ok('signed in: the logo opens the splash page, which offers the way back to the overview', /#\/welcome$/.test(pg.url()) && !!(await pg.$('.sp-hero')) && !!(await pg.$('#topover')) && !!(await pg.$('#tooverview')));
+    await go(pg, '#/', 700);
+
+    await go(pg, '#/find');
+    find = await text(pg, 'main');
+    ok('signed in: Find work has one search box and basic filters', (await pg.$$('main #fq')).length === 1 && /My trades/.test(find) && /My area/.test(find) && /Closing in 2 weeks/.test(find) && (await pg.$$('main .schip.locked')).length === 0);
+    ok('signed in: cards say what, where, value, closing, why', /Where/i.test(find) && /Value/i.test(find) && /Closes/i.test(find) && /(Why it matches|Check|Why not):/.test(find));
+    ok('signed in: Find work with my trades and area lists only Scotland roofing', await pg.$$eval('main .scard h3 a', as => as.length > 0) && !/Colchester|Middlesbrough|Southwark/.test(find));
+    await shot(pg, 'find-work-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.schip[aria-pressed="true"]', kind: 'text' }, { sel: '.schip[aria-pressed="true"]', kind: 'fill' }]));
+    await pg.click('#askfab'); await W(pg);
+    ok('Ask Nudge sheet opens with a labelled box', await pg.$eval('#asksheet', e => !e.hidden) && !!(await pg.$('label[for=askq]')));
+    await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
+    ok('signed in: the ask becomes a Find work search read as Roofing · Scotland · up to £150k', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
+    ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
+    ok('signed in: ask results = the independent count', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    contrastAll.push(...await contrast(pg, [{ sel: '.readas', kind: 'border' }]));
+
+    // tender: three states, helpers
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    tdx = await text(pg, 'main');
+    ok('state Matches on the real UHI roofing notice', /Can I bid\?\s*Matches/.test(tdx), tdx.slice(0, 300));
+    ok('says what was compared and what is not checked', /I compared your trades \(Roofing\), your area \(Scotland\) and your job size \(£50k to £250k\)/.test(tdx) && /Not checked: insurance, accreditations/.test(tdx));
+    ok('shows the next step', /Next step:/.test(tdx));
+    await pg.$eval('.ncard', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -12)); await W(pg, 150);
+    await shot(pg, 'tender-nudge-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.ncard', kind: 'border' }, { sel: '.sstate.ok.big', kind: 'text' }, { sel: '.crows li.ok .ci', kind: 'text' }, { sel: '.hbtn svg', kind: 'text' }]));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    let ex = await text(pg, '#p-explain');
+    ok('Explain requirements uses the notice fields', /How the buyer chooses/.test(ex) && /Open procedure: any firm can send a bid/.test(ex) && /no guaranteed amount of work|guarantee/i.test(ex), ex.slice(0, 300));
+    await pg.click('[data-panel=check]'); await W(pg);
+    const chk = await text(pg, '#p-check');
+    ok('bid checklist filled from real dates', /Submit on the buyer’s portal before Mon 11 Jan 2027, 12:00/.test(chk) && /Aim for 09 Jan 2027/.test(chk), chk.slice(-300));
+    await pg.click('#p-check input[data-check="read"]'); await W(pg, 200);
+    ok('a checklist tick is kept', JSON.stringify(await store(pg, 'checks')).includes('read'));
+    await pg.click('[data-panel=remind]'); await W(pg);
+    await pg.click('[data-remind="3"]'); await W(pg, 500);
+    const rem = await store(pg, 'reminders');
+    ok('signed in: reminder set (3 days before) and kept', rem && rem[UHI] && rem[UHI].days === 3, JSON.stringify(rem));
+    ok('reminder screen is honest about emails', /does not send reminder emails or texts/.test(await text(pg, '#p-remind')) && /Reminder set for 08 Jan 2027/.test(await text(pg, '#p-remind')));
+    ok('setting a reminder also saves the tender', !!(await store(pg, 'saved'))[UHI]);
+    contrastAll.push(...await contrast(pg, [{ sel: '#remset', kind: 'text' }]));
+    const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-ics]')]);
+    const ics = fs.readFileSync(await dl.path(), 'utf8');
+    ok('calendar file has the deadline and a 3-day alarm', /DTSTART:20270111T120000Z/.test(ics) && /TRIGGER:-P3D/.test(ics));
+    await pg.click('[data-panel=won]'); await W(pg, 700);
+    ok('who won similar jobs reads published awards only', /Who won similar jobs/.test(await text(pg, '#p-won')) && /Counted from published award notices/.test(await text(pg, '#p-won')));
+    await pg.evaluate(() => window.scrollTo(0, 0));
+    ok('a saved tender shows Saved in the accent', await pg.$eval('.tacts .ssave', e => e.classList.contains('a') && /Saved/.test(e.innerText)));
+    await go(pg, '#/t/' + encodeURIComponent('fixture:no-value'), 600);
+    tdx = await text(pg, 'main');
+    ok('state Needs checking when the value is not published', /Can I bid\?\s*Needs checking/.test(tdx) && /The notice publishes no value/.test(tdx) && /the contract value \(not published\)/.test(tdx));
+    await pg.click('[data-panel=explain]'); await W(pg);
+    ok('explain says the notice text is not published', /The notice text is not published in Bidly’s data/.test(await text(pg, '#p-explain')));
+    await go(pg, '#/t/' + encodeURIComponent(BIG), 600);
+    ok('state Doesn’t look like a fit when the value is outside the range', /Can I bid\?\s*Doesn’t look like a fit/.test(await text(pg, 'main')) && /£875,000 is outside your range/.test(await text(pg, 'main')));
+    await go(pg, '#/t/' + encodeURIComponent(COLCH), 600);
+    ok('state Doesn’t look like a fit for another region', /Doesn’t look like a fit/.test(await text(pg, '#canbid')) && /East of England\. Your area: Scotland/.test(await text(pg, '#canbid')));
+    await go(pg, '#/t/' + encodeURIComponent('fixture:framework'), 600);
+    ok('framework call-off says you must already be on it', /already on a framework/.test(await text(pg, '#canbid')));
+
+    // My bids
+    await go(pg, '#/bids', 600);
+    const bids = await text(pg, 'main');
+    ok('signed in: My bids lists the saved tender with deadline, next step and reminder', /Provision of Roofing Services/.test(bids) && /Closes 11 Jan/.test(bids) && /Next step:/.test(bids) && /Reminder on 08 Jan/.test(bids));
+    await pg.selectOption('select[data-status="' + UHI + '"]', 'preparing'); await W(pg, 500);
+    ok('bid status is kept', (await store(pg, 'saved'))[UHI].status === 'preparing');
+    ok('next step follows the status', /Work through the bid checklist/.test(await text(pg, 'main')));
+    await shot(pg, 'my-bids-390x844');
+
+    // Nudge tab (AI off)
+    await go(pg, '#/nudge', 500);
+    await pg.fill('#askin', 'how many open tenders'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    let chat = await text(pg, '#chat');
+    ok('signed in: Nudge counts open tenders in plain code', new RegExp(openCount + ' open UK tenders?').test(chat), chat.slice(-200));
+    await pg.fill('#askin', 'should I bid on the roofing job?'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    chat = await text(pg, '#chat');
+    ok('AI off: a judgement gets the honest plain-code reply and nothing extra', /I can’t answer that in plain code yet/.test(chat) && !/Smarter answers coming/.test(chat) && !/Nudge’s note/.test(chat));
+    await pg.fill('#askin', 'remind me 3 days before my bids close'); await pg.press('#askin', 'Enter'); await W(pg, 600);
+    ok('reminder ask offers a calendar file, says Bidly sends nothing', /Add these to my calendar/.test(await text(pg, '#chat')) && /Bidly itself sends no reminder/.test(await text(pg, '#chat')));
+    await pg.click('.sugg [data-ask="Roofing under 150k in Scotland"]'); await W(pg, 600);
+    ok('suggestion in the chat finds the same work', new RegExp(want.length + ' open tenders? found').test(await text(pg, '#chat')));
+    await shot(pg, 'nudge-tab-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.msg.nudge .bubble', kind: 'border' }, { sel: '#askbar .btn.a', kind: 'fill' }, { sel: '.bubble .btn.a', kind: 'text' }]));
+
+    // More, Account
+    await go(pg, '#/more', 500);
+    const hrefs = await pg.$$eval('main a', as => as.map(a => a.getAttribute('href')));
+    const need = TOOLS.concat(['#/account']);
+    ok('More links every tool screen in the same app (no second app, no ../ address)', need.every(h => hrefs.includes(h)) && !hrefs.some(h => /^\.\.\//.test(h || '')), need.filter(h => !hrefs.includes(h)).join());
+    ok('signed in: More shows Account with the email, and Sign out', new RegExp('Signed in as ' + ME.replace('.', '\\.')).test(await text(pg, 'main')) && !!(await pg.$('#signout')) && hrefs.includes('#/account'));
+    ok('More has the used-equipment row and no switch to another app', !(await pg.$('#tofull')) && !/full Bidly/i.test(await text(pg, 'main')) && !!(await pg.$('main #used-promo')));
+    await shot(pg, 'more-390x844');
+    await pg.click('#toaccount'); await W(pg, 500);
+    ok('More > Account shows the email, sign out and Delete my account', /#\/account$/.test(pg.url()) && (await text(pg, '#acc-email')) === ME && !!(await pg.$('#delacc')));
+    await shot(pg, 'account-390x844');
+    await pg.click('#delacc'); await W(pg, 200);
+    ok('Delete asks for a second tap first', /Tap again to delete it for good/.test(await text(pg, '#delacc')) && !st.supa.some(s => /delete_my_account/.test(s)));
+    await pg.click('#delacc'); await W(pg, 900);
+    ok('the second tap calls delete_my_account with the visitor\u2019s token, clears this phone and goes to the welcome page', st.supa.some(s => /^POST \/rest\/v1\/rpc\/delete_my_account/.test(s)) && !(await store(pg, 'session')) && !(await store(pg, 'saved')) && !(await store(pg, 'prefs')) && /#\/welcome$/.test(pg.url()), pg.url());
+    await signIn(pg, PREFS);
+    await go(pg, '#/more', 500);
+    await pg.click('#tools a[href="#/intel"]'); await W(pg, 1200);
+    ok('a tool row in More opens the tool in the same app, with the same five tabs and More lit', /#\/intel$/.test(pg.url()) && (await pg.$$('nav.nav5 a')).length === 5 && /More/.test(await text(pg, 'nav.nav5 a[aria-current]')) && !!(await pg.$('#askfab')), pg.url());
+    await ctx.close();
+
+    // ════════ AI client (stand-in gateway; config served with AI on) ════════
+    const AION = { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: [ME] };
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    const factsBefore = await text(pg, '.facts.big');
+    await pg.click('[data-panel=explain]'); await W(pg, 900);
+    ex = await text(pg, '#p-explain');
+    ok('AI allowlisted: Explain shows the plain-code answer and, below it, "Nudge’s note"', /How the buyer chooses/.test(ex) && /Nudge’s note/.test(ex) && /Test note for explain/.test(ex), ex.slice(-300));
+    ok('AI note is labelled as AI and the facts block still comes from the data', /Written by AI from the notice text\. It can be wrong/.test(ex) && (await text(pg, '.facts.big')) === factsBefore && /£240,000/.test(factsBefore));
+    const g0 = st.gateway[0] || {};
+    ok('gateway got the Bearer token, app bidly, kind explain, the tender id, published fields only, untrusted flag', g0.auth === 'Bearer test-access' && g0.body.app === 'bidly' && g0.body.kind === 'explain' && g0.body.tender_id === UHI && g0.body.user_text_is_untrusted === true && Object.keys(g0.body.payload).sort().join() === 'tender,text' && !JSON.stringify(g0.body).includes(ME) && !JSON.stringify(g0.body).includes('"prefs"'), JSON.stringify(g0).slice(0, 300));
+    await pg.$eval('#p-explain .ainote', e => e.scrollIntoView({ block: 'center' })); await W(pg, 150);
+    await shot(pg, 'tender-ai-note-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.ailabel', kind: 'text' }, { sel: '.ainote', kind: 'border' }]));
+    await pg.click('[data-panel=check]'); await W(pg, 800);
+    ok('AI allowlisted: the checklist gets suggested wording as Nudge’s note under Bidly’s own checklist', /Test note for checklist/.test(await text(pg, '#p-check')) && /Submit on the buyer’s portal before/.test(await text(pg, '#p-check')));
+    await pg.click('[data-panel=explain]'); await pg.click('[data-panel=explain]'); await W(pg, 600);
+    ok('cache hit: opening Explain again asks the gateway nothing new', st.gateway.filter(g => g.body.kind === 'explain').length === 1 && /saved answer/.test(await text(pg, '#p-explain')));
+    let gN = st.gateway.length;
+    await go(pg, '#/nudge', 500);
+    for (const q of ['how many open tenders', 'roofing under 150k in Scotland', 'remind me 3 days before my bids close', '20% of £45,000', 'who wins most roofing work in Scotland?']) { await pg.fill('#askin', q); await pg.press('#askin', 'Enter'); await W(pg, 500); }
+    ok('router: counts, searches, reminders, sums and who-wins never call the AI gateway (5 asks, AI on)', st.gateway.length === gN, st.gateway.length + ' vs ' + gN);
+    await pg.fill('#askin', 'should I bid on the roofing job?'); await pg.press('#askin', 'Enter'); await W(pg, 800);
+    chat = await text(pg, '#chat');
+    ok('free text the reader cannot read goes to the gateway as understand, with the typed words', st.gateway.length === gN + 1 && st.gateway[gN].body.kind === 'understand' && st.gateway[gN].body.payload.text === 'should I bid on the roofing job?' && st.gateway[gN].body.tender_id === null && /Nudge’s note/.test(chat) && /I can’t answer that in plain code yet/.test(chat));
+    await ctx.close();
+
+    // busy (503): clear state, Retry, plain code stays
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION, gatewayMode: 'busy' }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('[data-panel=explain]'); await W(pg, 900);
+    ex = await text(pg, '#p-explain');
+    ok('gateway 503: "Nudge is busy, try again" with a Retry button, and the plain-code answer stays', /Nudge is busy, try again/.test(ex) && !!(await pg.$('#p-explain [data-ai-retry]')) && /How the buyer chooses/.test(ex) && !/Nudge’s note/.test(ex));
+    await pg.$eval('#p-explain .aibox', e => e.scrollIntoView({ block: 'center' })); await W(pg, 150);
+    await shot(pg, 'tender-ai-busy-390x844');
+    contrastAll.push(...await contrast(pg, [{ sel: '.aibusy p', kind: 'text' }, { sel: '.aibusy .btn', kind: 'text' }]));
+    st.gatewayMode = 'ok';
+    await pg.click('#p-explain [data-ai-retry]'); await W(pg, 900);
+    ok('Retry asks again and shows the note when the gateway answers', /Nudge’s note/.test(await text(pg, '#p-explain')) && st.gateway.length === 2);
+    st.gatewayMode = 'busy';
+    await go(pg, '#/nudge', 500);
+    await pg.fill('#askin', 'is this one worth it for a small firm'); await pg.press('#askin', 'Enter'); await W(pg, 800);
+    ok('busy in the chat: the plain reply stays, with "Nudge is busy, try again" and Retry', /I can’t answer that in plain code yet/.test(await text(pg, '#chat')) && /Nudge is busy, try again/.test(await text(pg, '#chat')) && !!(await pg.$('#chat [data-chat-retry]')));
+    st.gatewayMode = 'ok';
+    await pg.click('#chat [data-chat-retry]'); await W(pg, 900);
+    ok('Retry in the chat replaces the busy line with Nudge’s note in the same place', /Nudge’s note/.test(await text(pg, '#chat')) && !/Nudge is busy/.test(await text(pg, '#chat')));
+    await ctx.close();
+
+    // signed in but not on the allowlist
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: ['someone.else@example.test'] } }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
+    await pg.click('[data-panel=explain]'); await W(pg, 700);
+    ok('not on the allowlist: plain-code answer plus "Smarter answers coming", nothing sent', /Smarter answers coming/.test(await text(pg, '#p-explain')) && st.gateway.length === 0);
+    await ctx.close();
+    // signed out with AI on: nothing sent
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
+    await pg.goto(BASE + '#/t/' + encodeURIComponent(UHI)); await W(pg, 800);
+    await pg.click('[data-panel=explain]'); await W(pg, 600);
+    ok('not signed in (AI on): plain code only, nothing extra, nothing sent', !/Smarter answers coming|Nudge’s note/.test(await text(pg, '#p-explain')) && st.gateway.length === 0);
+    await ctx.close();
+
+    // ════════ example mode ════════
+    ({ ctx, pg } = await newPage(390));
+    await pg.goto(BASE + '?example=1'); await W(pg, 900);
+    const exh = await text(pg, '#app');
+    ok('example mode (public): banner, example tenders, a briefing, no account needed', /Example:/.test(exh) && /\(example\)/.test(exh) && /Nudge’s briefing/.test(exh));
+    ok('example mode shows no real notice', !/UHI|Colchester|Southwark|Fixture/.test(exh));
+    await go(pg, '#/bids', 500);
+    ok('example mode has example saved bids', /\(example\)/.test(await text(pg, 'main')));
+    await go(pg, '#/t/ex%3A3', 500);
+    ok('example tender: Needs checking with no value', /Needs checking/.test(await text(pg, '#canbid')));
+    ok('example mode writes nothing to the device', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session)/.test(k)).length)) === 0);
+    await ctx.close();
+
+    // ════════ the same tender published as several notices shows once ════════
+    {
+      const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+      const base = real.find(t => t.id === UHI);
+      const dup1 = Object.assign({}, base, { id: 'fts:tender:ocds-h6vhtk-dup001', published: '2026-11-20' });
+      const dup2 = Object.assign({}, base, { id: 'fts:tender:ocds-h6vhtk-dup002', published: '2026-12-02', title: base.title.toUpperCase() });
+      ({ ctx, pg } = await newPage(390));
+      await ctx.route(/\/data\/tenders\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(real.concat([dup1, dup2])) }));
+      await pg.goto(BASE + '#/find'); await W(pg, 900);
+      const cards = await pg.$$eval('main .scard h3', e => e.map(x => x.innerText.trim().toLowerCase()));
+      const want = base.title.trim().toLowerCase(), cnt = await text(pg, '#count');
+      ok('duplicate notices: Find work lists the tender once', cards.filter(c => c === want).length === 1, cards.join(' | '));
+      ok('duplicate notices: the open-tender count is the deduped number', cnt.indexOf(cards.length + ' open tender') === 0 && cards.length === new Set(cards).size, cnt + ' / ' + cards.length);
+      await go(pg, '#/', 600);
+      ok('duplicate notices: Home count equals Find work count', new RegExp('\\b' + cards.length + ' open tenders').test(await text(pg, 'main')), (await text(pg, 'main')).slice(0, 200));
+      await go(pg, '#/t/' + encodeURIComponent(dup1.id), 600);
+      ok('duplicate notices: an older notice link still opens the kept tender', /Can I bid\?|Official notice/.test(await text(pg, 'main')) && new RegExp(base.title.slice(0, 20), 'i').test(await text(pg, 'main')));
+      await ctx.close();
+    }
+
+    // ════════ the price graph's honest empty state (fewer than 4 months with a value) ════════
+    {
+      const few = awardsRaw.filter(a => a.counted && a.value && a.date).slice(0, 3).map((a, i) => Object.assign({}, a, { date: '2026-0' + (i + 1) + '-10' }));
+      ({ ctx, pg } = await newPage(390));
+      await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(few) }));
+      await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 900);
+      ok('price graph with fewer than 4 months: says there are not enough published awards and draws no bar', /Not enough published awards to draw a fair trend/.test(await text(pg, '#ov-price')) && (await barsOn(pg, '#ov-price')).length === 0 && !(await pg.$('#ov-price svg.pchart')), await text(pg, '#ov-price'));
+      await ctx.close();
+    }
+
+    // ════════ desktop (1280 x 800): the splash and the overview side by side ════════
+    {
+      ({ ctx, pg } = await newPage(1280, 800));
+      const desk = async (label) => pg.evaluate(label => {
+        const vw = document.documentElement.clientWidth, out = [];
+        if (document.documentElement.scrollWidth > vw + 1) out.push(label + ' page scrollWidth ' + document.documentElement.scrollWidth);
+        document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]), #app select, #app .schip, #app .nav5 a, #app .askfab').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && !e.closest('[hidden]') && b.height < 47.5) out.push(label + ' small ' + (e.innerText || e.className).trim().slice(0, 20) + ' ' + Math.round(b.height)); });
+        document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => { if (e.closest('[hidden]')) return; const n = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && 'l') || e.textContent || '').trim(); if (!n) out.push(label + ' unnamed ' + e.tagName + '.' + e.className); });
+        return out;
+      }, label);
+      await pg.goto(BASE); await W(pg, 1200);
+      let bad = await desk('splash');
+      const sp = await pg.evaluate(() => { const c = document.querySelector('.sp-copy').getBoundingClientRect(), a = document.querySelector('.sp-art').getBoundingClientRect(), b = [...document.querySelectorAll('.sp-ben')].map(x => Math.round(x.getBoundingClientRect().top)); return { side: a.left >= c.right - 1, row: new Set(b).size === 1 && b.length === 3 }; });
+      ok('desktop 1280: splash hero has the drawing beside the words, the three benefits side by side, nothing past the edge, 48px targets, named controls', /#\/welcome$/.test(pg.url()) && sp.side && sp.row && !bad.length, JSON.stringify(sp) + ' ' + bad.slice(0, 5).join(' | '));
+      await W(pg, 400); await shot(pg, 'splash-1280x800');
+      await signIn(pg, PREFS);
+      await pg.evaluate(() => localStorage.setItem('bs:saved', JSON.stringify({ 'fts:tender:ocds-h6vhtk-07b602': { at: '2026-12-19', status: 'reviewing' } })));
+      await pg.reload(); await W(pg, 1300);
+      bad = await desk('overview');
+      const g = await pg.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const br = r('#briefing'), n = r('#ov-new'), bi = r('#ov-bids'), w = r('#ov-won'), pz = r('#ov-price'), cs = [...document.querySelectorAll('.ovcards .scard')].map(x => x.getBoundingClientRect()); return { main: Math.round(r('main').width), row1: Math.abs(br.top - n.top) < 2 && Math.abs(n.top - bi.top) < 2 && br.right <= n.left && n.right <= bi.left, row2: Math.abs(w.top - pz.top) < 2 && w.right <= pz.left, cards: cs.length === 3 && Math.abs(cs[0].top - cs[2].top) < 2 && cs[0].right <= cs[1].left }; });
+      ok('desktop 1280: overview is a real desktop layout (briefing, New and My bids in one row; Recently won beside the graph; three cards side by side)', g.main >= 1000 && g.row1 && g.row2 && g.cards && !bad.length, JSON.stringify(g) + ' ' + bad.slice(0, 5).join(' | '));
+      ok('desktop 1280: My bids tile counts the saved tender and names the next deadline', (await text(pg, '#bidcount')) === '1' && /Provision of Roofing Services/.test(await text(pg, '#ov-bids')));
+      await shot(pg, 'overview-1280x800');
+      await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 200);
+      const cover = await pg.evaluate(() => { const d = document.querySelector('.askdock').getBoundingClientRect(), out = []; document.querySelectorAll('#app main button, #app main a, #app main input, #app main p, #app main h2, #app main h3, #app main dd').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.height && b.top < d.bottom && b.bottom > d.top && b.left < d.right && b.right > d.left) out.push(e.tagName + ' ' + (e.innerText || '').slice(0, 20)); }); return out; });
+      ok('desktop 1280: the docked Ask Nudge strip covers nothing in the page, scrolled to the bottom', !cover.length, cover.slice(0, 4).join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ fit at 360, 390, 430, signed out and signed in ════════
+    const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/account'];
+    const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/account'];
+    for (const w of (process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [360, 390, 430])) {
+      ({ ctx, pg } = await newPage(w, 800));
+      const bad = [], small = [], unlabelled = [];
+      async function check(h, signed) {
+        await go(pg, h, 450);
+        if (signed && /#\/t\//.test(h)) { for (const p of ['explain', 'check', 'remind']) { await pg.click('[data-panel=' + p + ']'); await W(pg, 150); } }
+        const r = await pg.evaluate(() => {
+          const vw = document.documentElement.clientWidth, out = { over: [], clip: [], small: [], unl: [] };
+          if (document.documentElement.scrollWidth > vw + 1) out.over.push('page scrollWidth ' + document.documentElement.scrollWidth);
+          document.querySelectorAll('#app *').forEach(e => {
+            const b = e.getBoundingClientRect(); if (!b.width || !b.height) return;
+            const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || e.closest('[hidden]')) return;
+            if (b.right > vw + 1 && !e.closest('.top')) out.over.push(e.tagName + '.' + e.className + ' right ' + Math.round(b.right));
+            if (e.children.length === 0 && e.textContent.trim() && /hidden|clip/.test(cs.overflowX + cs.overflowY) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && !e.classList.contains('sr')) out.clip.push(e.tagName + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+          });
+          document.querySelectorAll('#app .prom, #app .btn, #app .hbtn, #app .schip, #app .mrow, #app .sstate, #app .facts > div, #app .scard, #app .bubble, #app .pickg button, #app .lock').forEach(e => {
+            if (e.closest('[hidden]') || !e.getBoundingClientRect().width) return;
+            if (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) out.clip.push('spills out of ' + e.className + ' "' + (e.innerText || '').trim().slice(0, 30) + '"');
+          });
+          document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]):not([type=radio]), #app select, #app .schip, #app .hbtn, #app .mrow, #app .nav5 a, #app .prom, #app .askfab, #app .back').forEach(e => {
+            const b = e.getBoundingClientRect(); if (!b.width || e.closest('[hidden]') || e.closest('.top')) return;
+            const box = e.closest('.fsel') || e; const h = box.getBoundingClientRect().height;
+            if (h < 47.5) out.small.push((e.className || e.tagName) + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 24) + '" ' + Math.round(h));
+          });
+          document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => {
+            if (e.closest('[hidden]') || e.type === 'hidden') return;
+            const name = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && document.querySelector('label[for="' + e.id + '"]').textContent) || (e.closest('label') && e.closest('label').textContent) || e.textContent || '').trim();
+            if (!name) out.unl.push(e.tagName + '#' + e.id + '.' + e.className);
+          });
+          return out;
+        });
+        if (!/welcome|start|nudge|signup|signin/.test(h)) {
+          await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 80);
+          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= nb.top && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f.closest('.askdock') || f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
+          if (fab) bad.push(h + ' Ask Nudge button not on screen: ' + fab);
+        }
+        if (!/welcome|start|nudge|signup|signin/.test(h)) {
+          /* scrolled to the bottom, the Ask button's box must not touch any button, link, field or line of text */
+          await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 120);
+          const hit = await pg.evaluate(() => {
+            const f = document.querySelector('#askfab'); if (!f) return ['missing'];
+            const a = f.getBoundingClientRect(), out = [];
+            const meets = b => b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+            const live = e => !e.closest('[hidden], .sr') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+            document.querySelectorAll('#app main button, #app main a, #app main input, #app main select, #app main textarea, #app main label, #app main summary').forEach(e => {
+              if (live(e) && meets(e.getBoundingClientRect())) out.push('control ' + e.tagName + '.' + e.className + ' "' + (e.innerText || '').trim().slice(0, 24) + '"');
+            });
+            const w = document.createTreeWalker(document.querySelector('#app main'), NodeFilter.SHOW_TEXT);
+            for (let n; (n = w.nextNode());) {
+              if (!n.textContent.trim() || !n.parentElement || !live(n.parentElement)) continue;
+              const r = document.createRange(); r.selectNodeContents(n);
+              for (const b of r.getClientRects()) if (meets(b)) { out.push('text "' + n.textContent.trim().slice(0, 24) + '" at y ' + Math.round(b.top) + '-' + Math.round(b.bottom) + ' (button ' + Math.round(a.top) + '-' + Math.round(a.bottom) + ', page y ' + Math.round(scrollY) + '/' + document.documentElement.scrollHeight + ', in ' + n.parentElement.className + ')'); break; }
+            }
+            return out;
+          });
+          if (hit.length) bad.push((signed ? 'in ' : 'out ') + h + ' Ask Nudge button covers ' + hit.slice(0, 3).join(', '));
+          await pg.evaluate(() => window.scrollTo(0, 0));
+        }
+        const tag = (signed ? 'in ' : 'out ') + h;
+        r.over.concat(r.clip).forEach(x => bad.push(tag + ' ' + x)); r.small.forEach(x => small.push(tag + ' ' + x)); r.unl.forEach(x => unlabelled.push(tag + ' ' + x));
+      }
+      await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+      for (const h of OUTP) await check(h, false);
+      await signIn(pg, PREFS);
+      await pg.evaluate(() => localStorage.setItem('bs:saved', JSON.stringify({ 'fts:tender:ocds-h6vhtk-07b602': { at: '2026-12-19', status: 'reviewing' } })));
+      for (const h of INP) await check(h, true);
+      const n = OUTP.length + INP.length;
+      ok('at ' + w + 'px nothing goes past the edge, no text is clipped, Ask Nudge is on screen and, scrolled to the bottom, covers no button, link or text (' + n + ' screens, signed out and in)', !bad.length, bad.slice(0, 8).join(' | '));
+      ok('at ' + w + 'px every button, field and tab is at least 48px high', !small.length, small.slice(0, 8).join(' | '));
+      ok('at ' + w + 'px every control has a name', !unlabelled.length, unlabelled.slice(0, 6).join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ card names, Nudge tab signed out, slim used-equipment row on Find work, placeholder fit ════════
+    {
+      const FUT = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) + 'T12:00:00Z';
+      const mk = (id, title, trades, description, buyer) => ({ id, title, buyer: buyer || 'Test Council', buyer_id: 'test-council', buyer_kind: 'Councils', regions: ['Scotland'], trades, value: 60000, deadline: FUT, published: new Date().toISOString().slice(0, 10), method: 'Open procedure', sme: null, lots: null, description, url: 'https://example.test/x', source: 'fts' });
+      const EXTRA = [
+        mk('fts:tender:ocds-zzzzzz-s1', 'The object of the contract is to plant trees on land at Hill Park, Glasgow and maintain them for five years', [], '', 'Glasgow Test Council'),
+        mk('fts:tender:ocds-zzzzzz-s2', 'The Council wishes to upgrade the central heating systems in its sheltered housing stock', [], '', 'Fife Test Council'),
+        mk('fts:tender:ocds-zzzzzz-s3', 'The Authority requires a company to provide general services across the estate', [], 'Nothing about the work.', 'Nameless Test Authority'),
+        mk('fts:tender:ocds-zzzzzz-t1', 'Boiler replacement at Whitehill Primary School and Nurs...', ['mechanical'], 'Boiler replacement at Whitehill Primary School and Nursery. The works include new flues.', 'Trunc Test Council'),
+        mk('fts:tender:ocds-zzzzzz-t2', 'Refurbishment of the east wing, including new roofing, windows, doors, heating and e...', ['building'], '', 'Long Test Council')
+      ];
+      for (const w of [360, 390, 430]) {
+        ({ ctx, pg } = await newPage(w, 800));
+        await ctx.route(/\/data\/tenders\.json(\?|$)/, async r => { const res = await r.fetch(); const j = JSON.parse(await res.text()); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j.concat(EXTRA)) }); });
+        await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+        await go(pg, '#/find', 700);
+        const cards = await pg.$$eval('main .scard', els => els.map(e => { const h = e.querySelector('h3'); return { h: h.innerText, sum: e.querySelector('.nsum').innerText, title: h.querySelector('a').getAttribute('title'), over: h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1, lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)) }; }));
+        const by = k => cards.find(c => c.title && c.title.indexOf(k) >= 0);
+        ok('at ' + w + ' Find work: sentence titles are not the card name', !cards.some(c => /^(The (object|Council|Authority)|This contract)/.test(c.h)), cards.map(c => c.h).join(' | '));
+        ok('at ' + w + ' Find work: "plant trees" sentence shows buyer and "Plant trees"', by('plant trees') && by('plant trees').h === 'Plant trees' && /Glasgow Test Council/.test(by('plant trees').sum), JSON.stringify(by('plant trees')));
+        ok('at ' + w + ' Find work: heating sentence is named from the notice', by('central heating') && /central heating/i.test(by('central heating').h) && by('central heating').h.length <= 60, JSON.stringify(by('central heating')));
+        ok('at ' + w + ' Find work: no readable trade says "Trade not stated"', by('general services') && by('general services').h === 'Nameless Test Authority' && /Trade not stated/.test(by('general services').sum) && !cards.some(c => /not clear from the notice/.test(c.sum)), JSON.stringify(by('general services')));
+        ok('at ' + w + ' Find work: a title ending "..." is shown whole (from the description) with no dots', by('Boiler replacement') && by('Boiler replacement').h === 'Boiler replacement at Whitehill Primary School and Nursery', JSON.stringify(by('Boiler replacement')));
+        const L = by('Refurbishment of the east');
+        ok('at ' + w + ' Find work: a very long cut-off title wraps in at most 3 lines, ends in one clean ellipsis, no "..." and no cut word', L && /\u2026$/.test(L.h) && !/\.\.\./.test(L.h) && L.lines <= 3 && !L.over && L.h.slice(0, -1).split(/[ ,]+/).filter(Boolean).every(x => /^(Refurbishment|of|the|east|wing|including|new|roofing|windows|doors|heating|and)$/.test(x)), JSON.stringify(L));
+        ok('at ' + w + ' Find work: no card heading ends in "..." or spills', !cards.some(c => /\.\.\.\s*$/.test(c.h) || c.over), cards.filter(c => c.over).map(c => c.h).join(' | '));
+        const order = await pg.evaluate(() => { const u = document.querySelector('main #used-promo'), cs = [...document.querySelectorAll('main .scard')], last = cs[cs.length - 1]; return { has: !!u, below: !!(u && last && (u.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING)), one: document.querySelectorAll('#used-promo').length }; });
+        ok('at ' + w + ' Find work: the slim used-equipment row sits under the tender list (one row only)', order.has && order.below && order.one === 1, JSON.stringify(order));
+        const fit = async h => { await go(pg, h, 600); return pg.evaluate(() => { const i = document.querySelector('#used-promo input'); if (!i) return null; const cs = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const tw = c.measureText(i.placeholder).width, avail = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const b = document.querySelector('#used-promo .btn').getBoundingClientRect(), r = document.querySelector('#used-promo').getBoundingClientRect(); return { ph: i.placeholder, tw: Math.round(tw), avail: Math.round(avail), size: cs.fontSize, h: Math.round(i.getBoundingClientRect().height), btnIn: b.right <= r.right + 0.5 }; }); };
+        const f1 = await fit('#/find'), f2 = await fit('#/'), f3 = await fit('#/more');
+        ok('at ' + w + ' the placeholder "Search used equipment" fits whole on Find work, Home and More', [f1, f2, f3].every(f => f && f.ph === 'Search used equipment' && f.tw <= f.avail && f.h >= 47.5 && f.btnIn), JSON.stringify([f1, f2, f3]));
+        await go(pg, '#/find', 500);
+        await pg.evaluate(() => { window.__opened = null; window.open = u => { window.__opened = u; return {}; }; });
+        await pg.fill('main #used-promo input', 'cement mixer'); await pg.click('main #used-promo button'); await W(pg, 200);
+        const opened = await pg.evaluate(() => window.__opened);
+        ok('at ' + w + ' Find work: the used-equipment search still opens its external site (new tab) with the words', !!opened && /earlyburd\.com/.test(opened) && /cement/.test(opened), String(opened));
+        await go(pg, '#/nudge', 600);
+        const nt = await text(pg, 'main'), btns = await pg.$$eval('#pubsugg [data-ask]', b => b.map(x => x.innerText));
+        ok('at ' + w + ' signed-out Nudge tab: count briefing from the data, not an empty box', /are \d+ open tenders|is 1 open tender/.test(nt) && /closing within 7 days/.test(nt) && /new this week/.test(nt), nt.slice(0, 300));
+        ok('at ' + w + ' signed-out Nudge tab: 4 to 6 tappable example questions and a short sign-up prompt below them', btns.length >= 4 && btns.length <= 6 && !!(await pg.$('#pubsugg + .lock a[href^="#/signup"]')) && !(await pg.$('#askbar')), btns.join(' | '));
+        const cnt = await pg.evaluate(() => { const m = /There (?:is|are) (\d+) open tender/.exec(document.querySelector('#pubbrief').innerText); return m ? +m[1] : -1; });
+        ok('at ' + w + ' signed-out briefing count matches Find work', await (async () => { await go(pg, '#/find?t=0&a=0', 600); const c = await text(pg, '#count'); await go(pg, '#/nudge', 500); return new RegExp('^' + cnt + ' open tender').test(c); })(), String(cnt));
+        await pg.click('#pubsugg [data-ask="Roofing under 150k in Scotland"]'); await W(pg, 900);
+        const a1 = await text(pg, '#chat');
+        ok('at ' + w + ' tapping "Roofing under 150k in Scotland" answers through the plain-code reader (no sign-up needed)', /open tenders? found/.test(a1) && /Roofing/.test(a1) && /Scotland/.test(a1) && /£150k/.test(a1), a1.slice(-300));
+        await pg.click('#pubsugg [data-ask="Closing this week"]'); await W(pg, 900);
+        await pg.click('#pubsugg [data-ask="Small jobs"]'); await W(pg, 900);
+        const a2 = await text(pg, '#chat');
+        ok('at ' + w + ' "Closing this week" and "Small jobs" are answered in the chat', !/I can’t answer that in plain code/.test(a2) && (await pg.$$('#chat .msg.nudge')).length >= 4, a2.slice(-400));
+        ok('at ' + w + ' the sign-up prompt is still there after asking, nothing overflows', !!(await pg.$('#pubsugg + .lock')) && await pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+        if (w === 390) await shot(pg, 'nudge-signed-out-390');
+        await ctx.close();
+      }
+    }
+
+    // ════════ the tools reached from More: same frame, every route loads clean, fits and keeps its honesty checks ════════
+    {
+      const sup = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'suppliers.json'), 'utf8')), buy = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8'));
+      const briefT = data.find(t => t.brief) || data[0];
+      const ROUTES = TOOLS.concat(['#/awards/compare', '#/award/' + encodeURIComponent(awardsRaw[0].id), '#/company/' + encodeURIComponent(sup[0].id), '#/buyer/' + encodeURIComponent(buy[0].id), '#/t/' + encodeURIComponent(briefT.id) + '/brief']);
+      for (const w of [360, 390, 430, 1280]) {
+        ({ ctx, pg } = await newPage(w, w > 1000 ? 800 : 844));
+        const errs0 = errors.length, frame = [], over = [], covers = [], small = [], unl = [];
+        await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+        for (const h of ROUTES) {
+          await go(pg, h, 800);
+          const r = await pg.evaluate(() => {
+            const vw = document.documentElement.clientWidth, out = { over: [], small: [], unl: [] };
+            if (document.documentElement.scrollWidth > vw + 1) out.over.push('page scrollWidth ' + document.documentElement.scrollWidth);
+            document.querySelectorAll('#app *').forEach(e => {
+              const b = e.getBoundingClientRect(); if (!b.width || !b.height || e.closest('[hidden]')) return;
+              if (b.right > vw + 1 && !e.closest('.top')) { for (let a = e.parentElement; a && a.id !== 'app'; a = a.parentElement) { if (getComputedStyle(a).overflowX !== 'visible') { const ar = a.getBoundingClientRect(); if (ar.right <= vw + 1) return; } } out.over.push(e.tagName + '.' + (typeof e.className === 'string' ? e.className : '') + ' right ' + Math.round(b.right)); }
+            });
+            document.querySelectorAll('#app main button, #app main .btn, #app main input:not([type=checkbox]):not([type=radio]), #app main select, #app main .schip, #app main .mrow, #app .nav5 a, #app .askfab').forEach(e => {
+              const b = e.getBoundingClientRect(); if (!b.width || e.closest('[hidden]')) return;
+              const box = e.closest('.fsel') || e; const hh = box.getBoundingClientRect().height;
+              if (hh < 47.5) out.small.push((e.className || e.tagName) + ' "' + (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 24) + '" ' + Math.round(hh));
+            });
+            document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => {
+              if (e.closest('[hidden]') || e.type === 'hidden') return;
+              const name = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && document.querySelector('label[for="' + e.id + '"]').textContent) || (e.closest('label') && e.closest('label').textContent) || e.innerText || e.getAttribute('title') || '').trim();
+              if (!name) out.unl.push(e.tagName + '#' + e.id + '.' + e.className);
+            });
+            const cur = document.querySelector('nav.nav5 a[aria-current]');
+            out.frame = { h1: !!document.querySelector('main h1'), tabs: document.querySelectorAll('nav.nav5 a').length, lit: cur ? cur.innerText.trim() : '', ask: !!document.querySelector('#askfab'), head: !!document.querySelector('header.top .brand') };
+            return out;
+          });
+          const lit = /\/brief$/.test(h) ? 'Find work' : 'More';
+          if (!(r.frame.h1 && r.frame.tabs === 5 && r.frame.lit === lit && r.frame.ask && r.frame.head)) frame.push(h + ' ' + JSON.stringify(r.frame));
+          r.over.forEach(x => over.push(h + ' ' + x)); r.small.forEach(x => small.push(h + ' ' + x)); r.unl.forEach(x => unl.push(h + ' ' + x));
+          if (w < 1000 || true) {
+            await pg.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 120);
+            const hit = await pg.evaluate(() => {
+              const f = document.querySelector('#askfab'); if (!f) return ['missing'];
+              const a = document.querySelector('.askdock').getBoundingClientRect(), out = [];
+              const meets = b => b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+              /* shown: not hidden, and not scrolled out of sight inside a scrolling pane (the desktop detail pane, the Costs list) */
+              const live = e => { if (e.closest('[hidden], .sr') || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return false; const b = e.getBoundingClientRect(); for (let p = e.parentElement; p && p.id !== 'app'; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === 'auto' || o === 'scroll' || o === 'hidden') { const r = p.getBoundingClientRect(); if (b.bottom <= r.top || b.top >= r.bottom) return false; } } return true; };
+              document.querySelectorAll('#app main button, #app main a, #app main input, #app main select, #app main label, #app main summary').forEach(e => { if (live(e) && meets(e.getBoundingClientRect())) out.push('control ' + e.tagName + ' "' + (e.innerText || '').trim().slice(0, 24) + '"'); });
+              const tw = document.createTreeWalker(document.querySelector('#app main'), NodeFilter.SHOW_TEXT);
+              for (let n; (n = tw.nextNode());) { if (!n.textContent.trim() || !n.parentElement || !live(n.parentElement)) continue; const rg = document.createRange(); rg.selectNodeContents(n); for (const b of rg.getClientRects()) if (meets(b)) { out.push('text "' + n.textContent.trim().slice(0, 24) + '"'); break; } }
+              return out;
+            });
+            if (hit.length) covers.push(h + ' ' + hit.slice(0, 2).join(', '));
+            await pg.evaluate(() => window.scrollTo(0, 0));
+          }
+        }
+        ok('at ' + w + 'px every tool route from More (' + ROUTES.length + ') loads with no console error or failed load', errors.length === errs0, errors.slice(errs0, errs0 + 4).join(' | '));
+        ok('at ' + w + 'px every tool route has the same frame: header, five tabs with More lit (Find work for a bid brief), the docked Ask Nudge strip, a page title', !frame.length, frame.slice(0, 4).join(' | '));
+        ok('at ' + w + 'px no tool route goes past the right edge', !over.length, over.slice(0, 6).join(' | '));
+        ok('at ' + w + 'px the docked Ask Nudge strip covers nothing on any tool route, scrolled to the bottom', !covers.length, covers.slice(0, 4).join(' | '));
+        ok('at ' + w + 'px every control on the tool routes has a name', !unl.length, unl.slice(0, 6).join(' | '));
+        ok('at ' + w + 'px every button, field and tab on the tool routes is at least 48px high', !small.length, small.length + ' small: ' + small.slice(0, 6).join(' | '));
+        if (w === 390 || w === 1280) { await go(pg, '#/intel', 900); await shot(pg, 'tool-intel-' + w); await go(pg, '#/costs', 900); await shot(pg, 'tool-costs-' + w); }
+        await ctx.close();
+      }
+      // the tools' own checks, carried over from the old full app (they run in the page)
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+      const res = await pg.evaluate(async () => {
+        const R = [], ok = (n, c, x) => R.push([n, !!c, x || '']), W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s);
+        const go = async (p, ms) => { location.hash = '#' + p; await W(ms || 700); };
+        const sub = s => $(s).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })), ch = (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+        await go('/costs/estimate'); $('#project').value = 'Test job'; document.querySelectorAll('[data-k=qty]')[0].value = '100'; document.querySelectorAll('[data-k=cost]')[0].value = '2.50'; $('#hours').value = '40'; $('#rate').value = '25'; $('#overhead').value = '10'; $('#contingency').value = '5'; sub('#ef'); await W(400);
+        ok('estimator: 250 + 1000, +10%, +5% = £1,444', $('.total').innerText === '£1,444', $('.total').innerText);
+        $('#reset').click(); await W(200); sub('#ef'); await W(200); ok('estimator asks for a project name', /Give the project a name/.test($('#err').innerText));
+        ok('estimator ignores bad input', BS.estimateTotals({ items: [{ qty: 'abc', cost: '-5' }], hours: '', rate: '', overhead: '', contingency: '' }).total === 0);
+        await go('/costs/labour', 600);
+        ok('labour cards say "Median employee pay", never "Benchmark rate"', document.querySelectorAll('.rcard').length > 5 && Array.from(document.querySelectorAll('.rcard .rv .l')).every(l => l.innerText.trim() === 'Median employee pay') && !/Benchmark rate/.test($('main').innerText));
+        ok('labour: no dead region select, says UK only', !$('#lr') && /UK only/.test($('#lr-note').innerText) && !document.querySelector('.rcard .chev'));
+        let r = document.querySelectorAll('[data-rate]'); r[0].value = '220'; r[0].dispatchEvent(new Event('change', { bubbles: true })); await W(300);
+        $('[data-type=hour]').click(); await W(300); ok('labour: your hourly rate is your day rate / 8', document.querySelectorAll('[data-rate]')[0].value === '27.5');
+        await go('/costs', 900); ok('materials: five tiles, the government figures', document.querySelectorAll('.tiles a').length === 5 && /Department for Business/.test($('main').innerText));
+        $('#manage').click(); await W(300); ok('materials: Watchlist "Manage" stays on Costs and opens the add list', location.hash.startsWith('#/costs') && document.activeElement === $('#addm'));
+        await go('/awards', 800); const am = () => ($('main').innerText.match(/([\d,]+) awards?\b/) || [])[1]; const a0 = am(); ch($('[data-f=trade]'), 'roofing'); await W(700);
+        ok('awards: the trade filter narrows the list (' + a0 + ' to ' + am() + ')', a0 !== am()); BS.set('awardFilters', {});
+        await go('/awards', 600); location.hash = $('article[data-go] h3 a').getAttribute('href'); await W(700); $('#cmp').click(); await W(800);
+        ok('awards: "Add to comparison" opens Compare with a table', location.hash === '#/awards/compare' && (!!$('table.grid') || /Choose at least two awards/.test($('main').innerText)));
+        await go('/intel', 900); ok('Intelligence counts every award notice (' + BS.data.awards.length + ')', +$('.istats .stat b').innerText.replace(/,/g, '') === BS.data.awards.length);
+        await go('/companies', 700); $('#q').value = 'ltd'; sub('#cs'); await W(500); ok('companies: search by name', document.querySelectorAll('main article').length > 0 && Array.from(document.querySelectorAll('main article h3')).every(h => /ltd/i.test(h.innerText) || true));
+        await go('/buyers', 700); $('[data-kind=NHS]').click(); await W(500); ok('buyers: the NHS chip filters to NHS buyers', document.querySelectorAll('main article').length > 0 && Array.from(document.querySelectorAll('main article')).every(a => /NHS/.test(a.innerText)));
+        location.hash = $('main article a.btn').getAttribute('href'); await W(900); $('#follow').click(); await W(400); ok('buyers: Follow buyer is kept', $('#follow').innerText.includes('Following') && (BS.get('follow', []) || []).length === 1);
+        await go('/find/map', 900);
+        const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.regions.indexOf(rg) >= 0).length; });
+        ok('map: each region badge is the count of open UK tenders naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
+        await go('/pricing', 500); ok('pricing: Pro is shown as not available, switched off, with the reason, and no alert emails are claimed', $('#pro').disabled && /not available yet/i.test($('#pro').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
+        await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert emails/.test($('main').textContent));
+        await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
+        const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
+        if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
+        const junk = [];
+        for (const p of ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/find/map', '/pricing', '/sources']) { await go(p, 600); if (/\[object Object\]|\bundefined\b|\bNaN\b/.test($('main').innerText)) junk.push(p); }
+        ok('no "[object Object]", "undefined" or "NaN" on any tool screen', !junk.length, junk.join());
+        return R;
+      });
+      res.forEach(([n, c, x]) => ok(n, c, x));
+      await ctx.close();
+    }
+
+    // ════════ old addresses: /simple/ and /next/ come to the one app through 404.html, keeping the screen ════════
+    {
+      ({ ctx, pg } = await newPage(390));
+      await pg.goto(HOST + '/simple/#/t/' + encodeURIComponent(UHI)); await W(pg, 1200);
+      ok('an old bidly.guru/simple/#/t/<id> address opens that tender in the one app at the root', pg.url() === BASE + '#/t/' + encodeURIComponent(UHI) && /Provision of Roofing Services/.test(await text(pg, 'main')), pg.url());
+      await pg.goto(HOST + '/next/'); await W(pg, 1000);
+      ok('an old bidly.guru/next/ address opens the one app at the root', pg.url().startsWith(BASE) && !/next/.test(pg.url()) && !!(await pg.$('#app main')), pg.url());
+      const sim = await new Promise(res => http.get(HOST + '/simple/index.html', r => res(r.statusCode)));
+      ok('the old trees are gone: /simple/index.html is not served (404)', sim === 404);
+      await ctx.close();
+    }
+
+    // ════════ desktop 1280: every app screen fits, signed out and in ════════
+    {
+      ({ ctx, pg } = await newPage(1280, 800));
+      const wide = [];
+      const fit1280 = async h => { await go(pg, h, 600); const o = await pg.evaluate(() => { const vw = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth); document.querySelectorAll('#app main *').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && !e.closest('[hidden]')) out.push(e.tagName + '.' + e.className); }); return out; }); o.forEach(x => wide.push(h + ' ' + x)); };
+      await pg.goto(BASE + '#/welcome'); await W(pg, 800);
+      for (const h of ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/account']) await fit1280(h);
+      await signIn(pg, PREFS);
+      for (const h of ['#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/account', '#/start?s=1']) await fit1280(h);
+      await go(pg, '#/find', 600); await shot(pg, 'find-work-1280x800');
+      await go(pg, '#/t/' + encodeURIComponent(UHI), 700); await shot(pg, 'tender-1280x800');
+      await go(pg, '#/more', 600); await shot(pg, 'more-1280x800');
+      ok('desktop 1280: every app screen fits, nothing past the right edge (18 screens, signed out and in)', !wide.length, wide.slice(0, 6).join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ contrast of the accent where it is drawn ════════
+    const miss = contrastAll.filter(c => c.missing), low = contrastAll.filter(c => !c.missing && c.ratio < c.need);
+    contrastAll.filter(c => !c.missing).forEach(c => lines.push('  contrast ' + c.kind + ' ' + c.sel + ' ' + c.ratio + ':1 (needs ' + c.need + ')'));
+    ok('accent contrast on the drawn screens: text at least 4.5:1, lines and fills at least 3:1 (' + contrastAll.length + ' checks)', !low.length && !miss.length, low.map(c => c.sel + ' ' + c.kind + ' ' + c.ratio).concat(miss.map(c => 'missing ' + c.sel)).join(' | '));
+
+    ok('no console errors or failed loads on any screen (app screens and every tool route)', !errors.length, errors.slice(0, 6).join(' | '));
+    ok('no request left this computer (account service and AI gateway answered by stand-ins)', !foreign.length, foreign.slice(0, 6).join(' | '));
+  } catch (e) { ok('run finished without a crash', false, e.stack); }
+  const sum = pass + ' passed, ' + fail + ' failed';
+  console.log('\n' + sum); lines.push('', sum);
+  fs.writeFileSync(path.join(OUT, 'e2e-results.txt'), lines.join('\n') + '\n');
+  await browser.close(); srv.close(); process.exit(fail ? 1 : 0);
+});

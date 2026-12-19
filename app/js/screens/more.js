@@ -1,0 +1,63 @@
+/* More: the visitor's account and settings, every Bidly tool (Intelligence, awards, companies, buyers, costs, estimator,
+   map, used equipment), example mode, help and the legal pages. Account: who is signed in, sign out, delete. */
+(function () {
+  'use strict';
+  var BS = window.BS, U = BS.ui, esc = BS.esc;
+  var signedIn = U.signedIn, lockHtml = U.lockHtml;
+
+  var TOOLS = [
+    ['barchart', 'Intelligence', 'Who wins, who buys, typical prices', '#/intel'], ['trophy', 'Past awards', 'Every published award, with winners', '#/awards'],
+    ['building', 'Companies', 'Firms that win public work', '#/companies'], ['bank', 'Buyers', 'Councils, NHS, schools and housing', '#/buyers'],
+    ['people', 'Labour rates', 'Typical pay by trade', '#/costs/labour'], ['coins', 'Materials prices', 'Official price trends', '#/costs'],
+    ['calc', 'Estimator', 'Price a job line by line', '#/costs/estimate'], ['map', 'Map', 'Open work by region', '#/find/map'],
+    ['wrench', 'Used equipment', 'Search EarlyBurd\u2019s listings', '#/costs/used'], ['star', 'Plans and pricing', 'What is free', '#/pricing']
+  ];
+  BS.route('/more', { cls: 'menu', tab: 'more', title: 'More', view: function () {
+    var inn = signedIn(), email = BS.auth && BS.auth.email ? BS.auth.email() : BS.get('email', '');
+    var row = function (icon, label, sub, h, ext, id) { return '<a class="mrow" href="' + h + '"' + (id ? ' id="' + id + '"' : '') + (ext ? ' target="_blank" rel="noopener"' : '') + '><span class="pi">' + I(icon) + '</span><span class="pt"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' + I('chev', 'chev') + '</a>'; };
+    return '<h1 class="s-h1">More</h1>' +
+      '<h2 class="s-h2">You</h2><div class="mlist">' +
+      (inn ? row('user', 'Account', email ? 'Signed in as ' + email : 'Signed in', '#/account', false, 'toaccount') + row('gear', 'My trade, area and job size', BS.hasProfile() ? BS.profileLine() : 'Not set yet', '#/start?s=1') +
+          '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b></span></button>'
+        : row('user', 'Sign up free', 'Save tenders, reminders and Nudge\u2019s picks', '#/signup', false, 'tosignup') + row('logout', 'Sign in', 'I already have an account', '#/signin', false, 'tosignin')) + '</div>' +
+      '<h2 class="s-h2">Bidly tools</h2><div class="mlist" id="tools">' + TOOLS.map(function (x) { return row(x[0], x[1], x[2], x[3]); }).join('') + '</div>' +
+      '<h2 class="s-h2">Used equipment</h2>' + BS.usedBonus() +
+      '<div class="mlist">' + (BS.ex ? row('refresh', 'Back to real data', 'Leave the example', '?example=0#/') : row('layers', 'See an example', 'Tap through with made-up tenders', '?example=1#/')) +
+      row('help', 'Help', '', '#/help') + row('mail', 'Contact', '', '#/contact') + row('doc', 'Where the data comes from', '', '#/sources') +
+      row('shield', 'Privacy', '', '#/privacy') + row('doclines', 'Terms', '', '#/terms') + '</div>';
+  }, mount: function (el) {
+    var so = el.querySelector('#signout');
+    if (so) so.addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.redraw(); }); });
+  } });
+
+  // ── Account (More > Account): who is signed in, sign out, delete the account ──
+  BS.route('/account', { cls: 'acct', tab: 'more', title: 'Account', view: function () {
+    if (!signedIn()) return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Account</h1>' + lockHtml('account', '#/account');
+    var email = BS.auth.email();
+    return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Account</h1>' +
+      '<div class="mlist"><div class="mrow static"><span class="pi">' + I('user') + '</span><span class="pt"><b>Signed in</b><span id="acc-email">' + esc(email) + '</span></span></div>' +
+      '<a class="mrow" href="#/start?s=1"><span class="pi">' + I('gear') + '</span><span class="pt"><b>My trade, area and job size</b><span>' + esc(BS.hasProfile() ? BS.profileLine() : 'Not set yet') + '</span></span>' + I('chev', 'chev') + '</a>' +
+      '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b><span>Your account stays. Sign in again any time.</span></span></button></div>' +
+      '<p class="small muted" id="aiuse"></p>' +
+      '<h2 class="s-h2">Delete my account</h2><p class="small">This deletes your Bidly account and everything kept in it (trades, saved bids, settings), and clears this phone. It cannot be undone.</p>' +
+      '<button type="button" class="btn big block danger" id="delacc">' + I('x') + '<span>Delete my account</span></button><p class="err" id="delerr" role="alert"></p>';
+  }, mount: function (el) {
+    if (!signedIn()) return;
+    el.querySelector('#signout').addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.go('/more'); }); });
+    if (BS.ai) BS.ai.status().then(function (st) {
+      if (st !== 'on') return;
+      var u = BS.ai.usageToday(), x = el.querySelector('#aiuse');
+      if (x) x.textContent = 'Nudge\u2019s notes on this phone today: ' + u.sent + ' asked, ' + u.cached + ' from saved answers, ' + (u.busy + u.timeout) + ' busy.';
+    });
+    var armed = false, btn = el.querySelector('#delacc');
+    btn.addEventListener('click', function () {
+      if (!armed) { armed = true; btn.querySelector('span').textContent = 'Tap again to delete it for good'; btn.classList.add('armed'); return; }
+      btn.disabled = true;
+      BS.auth.deleteAccount().then(function () {
+        Object.keys(localStorage).forEach(function (k) { if (k.indexOf('bs:') === 0) localStorage.removeItem(k); });
+        if (BS.ai) BS.ai.clearCache();
+        BS.toast('Your account is deleted'); BS.go('/welcome');
+      }, function () { el.querySelector('#delerr').textContent = 'Could not delete the account just now. Nothing was removed. Try again.'; btn.disabled = false; armed = false; btn.querySelector('span').textContent = 'Delete my account'; btn.classList.remove('armed'); });
+    });
+  } });
+})();
