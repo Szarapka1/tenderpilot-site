@@ -54,15 +54,34 @@
     var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
     document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600);
   };
+  /* Work outside the UK. Notices with no UK delivery region fall back to the buyer's address (so MOD work in Cyprus
+     shows as the West Midlands) or to "UK-wide" (so British Embassy works abroad look national). Bidly reads the notice
+     text for an overseas place or post; a hit moves the item out of every UK region, the map and the price guides. */
+  var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place)\b/i;
+  var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA' };
+  BS.OUTSIDE = 'Outside the UK';
+  BS.markAbroad = function (x) {
+    if (x.overseas != null) return x;
+    var m = ABROAD.exec([x.title, x.description || '', x.buyer || ''].join(' '));
+    if (!m) { x.overseas = ''; return x; }
+    var w = m[1].toLowerCase();
+    x.overseas = ABROAD_PLACE[w] || (/embassy|commission|consulate/.test(w) ? 'a UK post abroad' : m[1]);
+    x.overseasWhy = m[1];
+    x.noticeRegions = x.regions;            // what the export gave (often the buyer's UK address)
+    x.regions = [BS.OUTSIDE];
+    return x;
+  };
   BS.inRegion = function (item, region) {
     if (!region) return true;
+    if (item.overseas) return false;
     if (item.regions.indexOf('UK-wide') >= 0) return true;
     if (region === 'England') return item.regions.some(function (r) { return BS.ENGLAND.indexOf(r) >= 0; });
     return item.regions.indexOf(region) >= 0;
   };
   /* "North West (England)", "Scotland", "UK-wide" */
   BS.regionLabel = function (r) { return BS.ENGLAND.indexOf(r) >= 0 ? r + ' (England)' : r; };
-  BS.regionsLabel = function (list) {
+  BS.regionsLabel = function (list, item) {
+    if (item && item.overseas) return BS.OUTSIDE + ' (' + item.overseas + ')';
     if (!list || !list.length) return 'UK-wide';
     if (list.length === 1) return BS.regionLabel(list[0]);
     return BS.regionLabel(list[0]) + ' +' + (list.length - 1);
@@ -152,7 +171,8 @@
     else if (!BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: 'It closed on ' + BS.date(d) + '.', src: 'pub' });
     else rows.push({ k: 'Still open', s: 'ok', why: 'Closes ' + BS.date(d) + '.', src: 'pub' });
     var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });
-    if (!p.areas.length) rows.push({ k: 'Area', s: 'check', why: p.home || p.reach === 'uk' ? 'You work anywhere in the UK. Check the place of work in the notice.' : 'You have not saved where you work.', src: p.reach === 'uk' ? 'you' : null });
+    if (t.overseas) rows.push({ k: 'Area', s: 'no', why: 'The work appears to be outside the UK (' + t.overseas + '): the notice text mentions \u201c' + t.overseasWhy + '\u201d.', src: 'inf' });
+    else if (!p.areas.length) rows.push({ k: 'Area', s: 'check', why: p.home || p.reach === 'uk' ? 'You work anywhere in the UK. Check the place of work in the notice.' : 'You have not saved where you work.', src: p.reach === 'uk' ? 'you' : null });
     else if (!named.length) rows.push({ k: 'Area', s: 'check', why: 'The notice names no region (listed as UK-wide). Check the place of work in the notice.', src: 'pub' });
     else if (p.areas.some(function (a) { return BS.inRegion({ regions: named }, a); })) rows.push({ k: 'Area', s: 'ok', why: 'Notice region: ' + named.join(', ') + '. Your area includes it.', src: 'pub', src2: 'you' });
     else rows.push({ k: 'Area', s: 'no', why: 'Notice region: ' + named.join(', ') + '. Your area: ' + p.areas.join(', ') + '.', src: 'pub', src2: 'you' });
@@ -176,9 +196,22 @@
   BS.eligBadge = function (state, sm, short) { return '<span class="elig-state ' + state + (sm ? ' sm' : '') + '">' + I(state === 'ok' ? 'check' : state === 'no' ? 'x' : 'info') + '<span>' + (short && state === 'ok' ? 'Confirmed' : BS.ELIG[state]) + '</span></span>'; };
 
   // ── matching a tender to what the visitor does ──
-  BS.isOpen = function (t) { return !t.deadline || t.deadline.slice(0, 10) >= BS.today(); };
+  /* Open until the closing time itself (a date with no time stays open to the end of that day). */
+  BS.isOpen = function (t) {
+    if (!t.deadline) return true;
+    var end = Date.parse(t.deadline.length > 10 ? t.deadline : t.deadline + 'T23:59:59Z');
+    return isNaN(end) ? t.deadline.slice(0, 10) >= BS.today() : end > Date.now();
+  };
+  /* Open UK tenders: the ones Find work, Home, the map and every "open" count use. */
+  BS.openTenders = function () { return (BS.data.tenders || []).filter(function (t) { return BS.isOpen(t) && !t.overseas; }); };
+  var openBy;
+  BS.buyerOpen = function (id) {
+    if (!openBy) { openBy = {}; BS.openTenders().forEach(function (t) { openBy[t.buyer_id] = (openBy[t.buyer_id] || 0) + 1; }); }
+    return openBy[id] || 0;
+  };
   BS.matches = function (t, p) {
     p = p || BS.prefs();
+    if (t.overseas) return false;
     if (p.trades.length && !t.trades.some(function (x) { return p.trades.indexOf(x) >= 0; })) return false;
     if (p.areas.length && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return false;
     if (p.min && t.value != null && t.value < +p.min) return false;
@@ -202,6 +235,7 @@
     if (BS.data[name]) return Promise.resolve(BS.data[name]);
     if (!loading[name]) {
       loading[name] = fetchJson(bases.map(function (b) { return b + name + '.json'; })).then(function (d) {
+        if (name === 'tenders' || name === 'awards') d.forEach(BS.markAbroad);
         BS.data[name] = d;
         if (name === 'tenders') BS.data.latestPublished = d.reduce(function (m, t) { return t.published > m ? t.published : m; }, '');
         return d;
@@ -235,13 +269,13 @@
     user: function () { return '<a class="icon-btn" href="#/account" aria-label="Account and preferences">' + I('user') + '</a>'; },
     menu: function () { return '<a class="icon-btn" href="#/more" aria-label="Menu">' + I('menu') + '</a>'; }
   };
-  function freshMatches() { var p = BS.prefs(); return (BS.data.tenders || []).some(function (t) { return BS.isOpen(t) && BS.isNew(t) && BS.matches(t, p); }); }
+  function freshMatches() { var p = BS.prefs(); return BS.openTenders().some(function (t) { return BS.isNew(t) && BS.matches(t, p); }); }
   /* Account, notifications, plans and billing, and help sit in this menu, outside the five main destinations. */
   function menu() {
     var email = BS.get('email', ''), inn = BS.auth && BS.auth.signedIn();
     var item = function (href, icon, label) { return '<a href="#' + href + '">' + I(icon) + '<span>' + label + '</span></a>'; };
     return '<details class="hmenu"><summary class="icon-btn" aria-label="Account and help menu">' + I('menu') + '</summary><div class="hmenu-panel" role="menu">' +
-      '<div class="who">' + (inn ? 'Signed in as ' + esc(email) : email ? 'Alerts go to ' + esc(email) : 'Not signed in') + '</div>' +
+      '<div class="who">' + (inn ? 'Signed in as ' + esc(email) : email ? 'Saved email: ' + esc(email) : 'Not signed in') + '</div>' +
       item('/account', 'usercircle', 'Account &amp; preferences') + item('/account?n=1', 'bell', 'Notifications') + item('/pricing', 'coins', 'Plans &amp; billing') + item('/help', 'info', 'Help') +
       '<hr>' + item('/more', 'more', 'All tools') + item('/sources', 'doc', 'Where the data comes from') + item('/design', 'layers', 'Design system') +
       (inn ? '' : '<hr>' + item('/join', 'user', 'Sign in or join free')) + '</div></details>';
@@ -303,7 +337,7 @@
   BS.left = function (t) {
     if (!t.deadline) return { text: 'No closing date given', cls: 'none' };
     var d = BS.daysTo(t.deadline);
-    if (d < 0) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
+    if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
     return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
   };
   BS.sourceRow = function (label, sub, href) { return BS.infoRow(href || '#/sources', label || 'Source notice', sub); };

@@ -44,7 +44,7 @@
     view: function (ctx) {
       var ex = BS.ex, f = ex ? {} : state('awardFilters'), rows = ex ? [] : awardRows(f), pg = BS.page(rows, ctx, 25);
       var o = function (opts, cur, first) { return ex ? '<option>' + first + '</option>' : BS.options(opts, cur, first); };
-      var out = BS.head('Award history', BS.dataTag({ example: 'Example layout', cls: 'outline' })) + '<p class="lede">Past contract award notices for scaffolding and related works across the UK.</p>' +
+      var out = BS.head('Award history', BS.dataTag({ example: 'Example layout', cls: 'outline' })) + '<p class="lede">' + (ex ? 'Past contract award notices for scaffolding and related works across the UK.' : 'Past public contract award notices for construction and trade work, as published.') + '</p>' +
         '<form id="as" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards (e.g. school, roof, scaffold)" value="' + esc(f.q || '') + '" aria-label="Search awards"></div></form>' +
         '<div class="grid-3 afil">' + fsel('Trade', 'data-f="trade"', o(BS.data.meta.trades, f.trade, 'All trades'), f.trade, 1) + fsel('Area', 'data-f="area"', o(BS.data.meta.regions, f.area, 'All areas'), f.area, 1) +
         fsel('Buyer', 'data-f="kind"', o([['Councils', 'Councils'], ['NHS', 'NHS'], ['Education', 'Education'], ['Housing', 'Housing'], ['Other', 'Other']], f.kind, 'All buyers'), f.kind, 1) + '</div>' +
@@ -56,7 +56,7 @@
       }).join('');
       return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
         (rows.length ? pg.rows.map(function (a) {
-          return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.date(a.date), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: a.regions.join(', '), src: a.url });
+          return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.date(a.date), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
         }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>');
     },
     mount: function (el) {
@@ -96,7 +96,7 @@
         kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
         kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
         kv('coins', 'Award value', a.value ? BS.money(a.value) + (a.framework ? ' (framework ceiling)' : '') : '£—') + kv('cal', 'Awarded date', BS.date(a.date)) +
-        kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
+        kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
         kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', esc(a.method || 'Not given')) + '</div>' +
         (a.description ? '<p class="small muted" style="margin:10px 0 0">' + esc(a.description) + '</p>' : '') +
         '<a class="btn y block srcbtn" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
@@ -121,13 +121,13 @@
     view: function () {
       var ex = BS.ex, X = EX.compare;
       var top = BS.back('/awards', 'Awards', '', 'chevl') + BS.head('Compare past awards', BS.dataTag()) + '<p class="lede">Compare 2–3 comparable awarded projects to inform your bid approach and cost positioning.</p>';
-      var card = function (selects) { return '<section class="card cmpsel"><h3>Select comparable awarded projects (2–3)</h3>' + selects + '<div class="row cbtns"><button class="btn line-y s2" type="button" id="add">' + I('plus') + 'Add comparable</button><a class="btn thin s2" href="#notices">' + I('doc') + 'View source notices</a></div></section>'; };
+      var card = function (selects) { return '<section class="card cmpsel"><h3>Select comparable awarded projects (2–3)</h3>' + selects + '<div class="row cbtns"><button class="btn line-y s2" type="button" id="add">' + I('plus') + 'Add comparable</button><button class="btn thin s2" type="button" data-srcs aria-controls="notices">' + I('doc') + 'View source notices</button></div></section>'; };
       var table = function (cols, rows) { return '<section class="card cmptab"><h3>Comparison (awarded projects)</h3><div class="scroll-x"><table class="grid"><thead><tr><th>Item</th>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr><th>' + r[0] + '</th>' + r.slice(1).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></section>'; };
       var strip = function (text, href) { return '<section class="istrip" id="notices">' + I('info') + '<span class="grow">' + text + '</span><a class="btn thin s" href="' + href + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + I('doc') + 'Source details</a></section>'; };
       if (ex) return top + card(X.picks.map(function (p, i) { return '<div><label class="f">Project ' + 'ABC'[i] + ' (awarded)</label><select class="field" data-example><option>' + p + '</option></select></div>'; }).join('')) +
         table(['Project A', 'Project B', 'Project C'], X.rows) + strip('Example data for illustration only. Check the relevant source notices for full contract details.', '#/sources');
       var st = state('compareState'), trade = BS.prefs().trades[0] || '';
-      var pool = BS.data.awards.filter(function (a) { return a.value && a.counted && (!trade || a.trades.indexOf(trade) >= 0); }).slice(0, 150);
+      var pool = BS.data.awards.filter(function (a) { return a.value && a.counted && !a.overseas && (!trade || a.trades.indexOf(trade) >= 0); }).slice(0, 150);
       var picks = (BS.get('compare', null) || pool.slice(0, 3).map(function (a) { return a.id; })).slice(0, 3);
       var slots = Math.max(2, Math.min(3, st.slots || picks.length || 3));
       var chosen = picks.slice(0, slots).map(function (id) { return BS.byId('awards', id); }).filter(Boolean);
@@ -147,10 +147,17 @@
         if (vals.length >= 2) out += '<p class="small" style="margin:10px 2px 0">Spread: <b>' + BS.money(Math.min.apply(null, vals)) + '</b> to <b>' + BS.money(Math.max.apply(null, vals)) + '</b>. Average: <b>' + BS.money(vals.reduce(function (s, v) { return s + v; }, 0) / vals.length) + '</b>.</p>';
       }
       out += strip('Figures as published in each award notice. Check the relevant source notices for full contract details.', chosen[0] ? chosen[0].url : '#/sources');
-      if (chosen.length) out += '<div class="small" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + esc(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
+      if (chosen.length) out += '<div class="small cmp-srcs" id="cmp-srcs" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + esc(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
       return out;
     },
     mount: function (el) {
+      /* "View source notices": go to the strip with each project's own notice link. */
+      el.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-srcs]')) return;
+        e.preventDefault(); e.stopPropagation();
+        var to = el.querySelector('#cmp-srcs') || el.querySelector('#notices'); to.scrollIntoView({ block: 'center' });
+        var first = to.querySelector('a'); if (first) first.focus();
+      }, true);
       if (BS.ex) return;
       var st = state('compareState');
       el.addEventListener('change', function (e) {
@@ -227,7 +234,8 @@
       var stats = function (v, n, first) { return '<div class="stats"><div><span class="l">Awarded value (total)</span><b class="n">' + v + '</b></div><div><span class="l">Awards count</span><b class="n">' + n + '</b></div><div><span class="l">First award</span><b class="n">' + first + '</b></div></div>'; };
       var arow = function (href, t, meta, v, src) { return '<div class="arow">' + I('doc') + '<a class="grow plain" href="' + href + '"><b class="clip">' + esc(t) + '</b><span class="sub">' + esc(meta) + '</span></a><span class="aval"><b>' + esc(v) + '</b><a class="u" href="' + esc(src) + '"' + (/^http/.test(src) ? ' target="_blank" rel="noopener"' : '') + '>Source details ' + I('chev', 'ico-xs') + '</a></span></div>'; };
       var two = function (buyersLine, trades, regions) { return '<div class="grid-2 two"><section class="card tight">' + I('people', 'ico') + '<b>Buyers worked with</b><span class="small">' + buyersLine + '</span></section><section class="card tight">' + I('pin', 'ico') + '<b>Trades &amp; regions</b><span class="small"><b>Trades:</b> ' + trades + '</span><span class="small"><b>Regions:</b> ' + regions + '</span></section></div>'; };
-      var rivalsCard = function (chips, tag) { return '<section class="card hl rivals"><div class="row top-align">' + I('barchart', 'ico y') + '<div class="grow"><div class="row"><b class="grow">Likely competitors</b>' + tag + '</div><p class="small" style="margin:4px 0 8px">Based on similar public awards; not a prediction of who will bid.</p><div class="cchips">' + chips + '</div></div></div></section>'; };
+      var basis = 'Based on similar public awards; not a prediction of who will bid.';
+      var rivalsCard = function (chips, tag) { return '<section class="card hl rivals"><div class="row top-align">' + I('barchart', 'ico y') + '<div class="grow"><div class="row"><b class="grow">Likely competitors</b>' + tag + '</div><p class="small" style="margin:4px 0 8px">' + basis + '</p><div class="cchips">' + chips + '</div></div></div></section>'; };
       if (isEx) {
         return BS.back('/companies', 'Companies') + BS.head('Example supplier profile', '<span class="tag">Example data</span>') + '<p class="lede">Verified award data from public award notices.</p>' +
           stats('£[VALUE]', '12', '[MMM YYYY]') + tabs +
@@ -241,7 +249,8 @@
       var shown = won.filter(function (a) { return (!f.trade || a.trades.indexOf(f.trade) >= 0) && (!f.area || a.regions.indexOf(f.area) >= 0); });
       var myTrades = s.trades.map(function (t) { return t[0]; }), myRegions = s.regions.map(function (r) { return r[0]; });
       var rivals = BS.data.suppliers.filter(function (x) { return x.id !== s.id && x.trades.some(function (t) { return t[0] === myTrades[0]; }) && x.regions.some(function (r) { return r[0] === myRegions[0]; }); }).slice(0, 6);
-      var out = BS.back('/companies', 'Companies') + BS.head(s.name, BS.dataTag()) + '<p class="lede">Verified award data from public award notices.</p>' +
+      basis = 'Inferred by Bidly: other suppliers in the award notices that share this supplier\u2019s main trade (' + (myTrades[0] ? BS.shortTrade(myTrades[0]) : 'not tagged') + ') and main region (' + (myRegions[0] || 'not stated') + '). Not a prediction of who will bid.';
+      var out = BS.back('/companies', 'Companies') + BS.head(s.name, BS.dataTag({ live: 'As published' })) + '<p class="lede">Award data as published in public award notices.</p>' +
         stats(s.counted ? BS.moneyShort(s.total) : '£—', s.awards, BS.date((s.first || '').slice(0, 7))) + tabs;
       var awardsCard = '<section class="card ahist"><h2>Award history</h2><p class="small muted" style="margin:2px 0 10px">Contract awards found in public award notices.</p>' +
         '<div class="grid-2"><select class="field slim" data-f="trade" aria-label="Trade">' + BS.options(myTrades.map(function (t) { return [t, 'Trade: ' + BS.shortTrade(t)]; }), f.trade, 'Trade: All') + '</select><select class="field slim" data-f="area" aria-label="Region">' + BS.options(myRegions.map(function (r) { return [r, 'Region: ' + r]; }), f.area, 'Region: All') + '</select></div>' +
@@ -249,7 +258,7 @@
         (shown.length ? '<div class="alist">' + shown.slice(0, 12).map(function (a) { return arow('#/award/' + BS.id(a.id), a.title, 'Awarded: ' + BS.date(a.date) + ' | Region: ' + a.regions.join(', '), a.value ? BS.moneyShort(a.value) : '£—', a.url); }).join('') + '</div>' : '<div class="empty small">No award matches these filters.</div>') + '</section>';
       var buyersList = '<section class="card"><h3>Buyers worked with</h3><div class="list flat" style="margin-top:8px">' + s.buyers.map(function (b) { return '<a href="#/buyers?q=' + encodeURIComponent(b[0]) + '"><span class="grow"><b class="clip">' + esc(b[0]) + '</b></span><span class="small">' + b[1] + ' award' + (b[1] === 1 ? '' : 's') + '</span>' + I('chev', 'chev') + '</a>'; }).join('') + '</div></section>';
       var twoCards = two(s.buyers.length + (s.buyers.length >= 8 ? ' or more' : '') + ' buyer' + (s.buyers.length === 1 ? '' : 's'), esc(s.trades.slice(0, 4).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || '—'), esc(myRegions.slice(0, 4).join(', ') || '—'));
-      var rc = rivalsCard(rivals.length ? rivals.slice(0, 2).map(function (r) { return '<a class="chip outline sm" href="#/company/' + BS.id(r.id) + '">' + esc(r.name) + '</a>'; }).join('') + (rivals.length > 2 ? '<span class="chip outline sm" title="' + esc(rivals.slice(2).map(function (r) { return r.name; }).join(', ')) + '">+' + (rivals.length - 2) + ' more</span>' : '') : '<span class="small muted">None found in the award notices.</span>', BS.dataTag());
+      var rc = rivalsCard(rivals.length ? rivals.slice(0, 2).map(function (r) { return '<a class="chip outline sm" href="#/company/' + BS.id(r.id) + '">' + esc(r.name) + '</a>'; }).join('') + (rivals.length > 2 ? '<span class="chip outline sm" title="' + esc(rivals.slice(2).map(function (r) { return r.name; }).join(', ')) + '">+' + (rivals.length - 2) + ' more</span>' : '') : '<span class="small muted">None found in the award notices.</span>', BS.prov('inf'));
       var tradesCard = '<section class="card"><h3>Trades &amp; regions</h3><p class="small" style="margin:6px 0"><b>Trades:</b> ' + esc(s.trades.map(function (t) { return BS.shortTrade(t[0]) + ' (' + t[1] + ')'; }).join(', ') || '—') + '</p><p class="small" style="margin:0"><b>Regions:</b> ' + esc(s.regions.map(function (r) { return r[0] + ' (' + r[1] + ')'; }).join(', ') || '—') + '</p></section>';
       if (view === 'overview') out += twoCards + rc + tradesCard;
       else if (view === 'buyers') out += buyersList;
@@ -277,7 +286,7 @@
       var ex = BS.ex, f = ex ? { kind: 'Councils' } : state('buyerFilters');
       if (ctx.query.q != null) { f = { q: ctx.query.q, kind: '' }; BS.set('buyerFilters', f); BS.go('/buyers'); return null; }
       if (f.kind == null) f.kind = 'Councils';
-      var head = BS.head('Buyers', BS.dataTag()) + '<p class="lede">Find and analyse public sector buyers for scaffolding work.</p>' +
+      var head = BS.head('Buyers', BS.dataTag()) + '<p class="lede">' + (ex ? 'Find and analyse public sector buyers for scaffolding work.' : 'Find and analyse public-sector buyers of construction and trade work.') + '</p>' +
         '<form id="bs" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search buyers (e.g. council, NHS, school)" value="' + esc(f.q || '') + '" aria-label="Search buyers"></div></form>' +
         '<div class="kinds">' + ['Councils', 'NHS', 'Education', 'Housing'].map(function (k) { return '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + k + '</button>'; }).join('') + '</div>' +
         '<div class="grid-2 bfil"><div><label class="f">Region</label><select class="field' + (f.area ? ' set' : '') + '" data-f="area">' + (ex ? '<option>All regions</option>' : BS.regionOptions(f.area, 'All regions')) + '</select></div><div><label class="f">Trade</label><select class="field' + (f.trade ? ' set' : '') + '" data-f="trade">' + (ex ? '<option>All trades</option>' : BS.tradeOptions(f.trade, 'All trades')) + '</select></div></div>';
@@ -291,13 +300,13 @@
         if (f.area && !b.regions.some(function (r) { return r[0] === f.area; })) return false;
         return true;
       });
-      var sorts = { awards: function (a, b) { return b.awards - a.awards; }, open: function (a, b) { return b.open_tenders - a.open_tenders; }, name: function (a, b) { return a.name.localeCompare(b.name); } };
+      var sorts = { awards: function (a, b) { return b.awards - a.awards; }, open: function (a, b) { return BS.buyerOpen(b.id) - BS.buyerOpen(a.id); }, name: function (a, b) { return a.name.localeCompare(b.name); } };
       rows = rows.slice().sort(function (a, b) { return (follow.indexOf(b.id) >= 0) - (follow.indexOf(a.id) >= 0) || (sorts[f.sort] || function () { return 0; })(a, b); });
       var pg = BS.page(rows, ctx, 25);
       return head + '<div class="row metar"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' buyer' + (rows.length === 1 ? '' : 's') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Relevance'], ['awards', 'Sort: Most awards'], ['open', 'Sort: Open tenders'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
         (rows.length ? pg.rows.map(function (b) {
           return buyerCard({ go: '/buyer/' + BS.id(b.id), icon: KIND_ICON[b.kind], name: b.name, tag: follow.indexOf(b.id) >= 0 ? '<span class="tag yellow">Following</span>' : '',
-            meta: 'Public sector • ' + KIND_WORD[b.kind] + ' • ' + b.awards + ' award' + (b.awards === 1 ? '' : 's') + (b.open_tenders ? ' • <b>' + b.open_tenders + ' open</b>' : ''), cats: b.trades.slice(0, 3).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || 'Not classified' });
+            meta: 'Public sector • ' + KIND_WORD[b.kind] + ' • ' + b.awards + ' award' + (b.awards === 1 ? '' : 's') + (BS.buyerOpen(b.id) ? ' • <b>' + BS.buyerOpen(b.id) + ' open</b>' : ''), cats: b.trades.slice(0, 3).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || 'Not classified' });
         }).join('') + BS.pager(pg, '/buyers') : '<div class="empty"><b>No buyer matches.</b></div>');
     },
     mount: function (el) {
@@ -331,7 +340,7 @@
           trend(BS.lineChart(EX.trend, { h: 200, w: 340, dots: true, id: 'bt', ylabel: 'Value (GBP)', xlabels: EX.trend.map(function (p) { return p[0]; }), label: 'Award trend (illustration)', loPad: 0.5 }), '<span class="tag">Illustration</span>') +
           mix(BS.donut(EX.mix)) + recent(EX.buyerAwards.map(function (r) { return rrow('/award/example', r[0], r[1], 'Supplier (example)', r[2], '#/sources'); }).join(''), '<span class="tag">Example data</span>');
       }
-      var awards = BS.data.awards.filter(function (a) { return a.buyer_id === b.id; }), open = BS.data.tenders.filter(function (t) { return t.buyer_id === b.id && BS.isOpen(t); });
+      var awards = BS.data.awards.filter(function (a) { return a.buyer_id === b.id; }), open = BS.openTenders().filter(function (t) { return t.buyer_id === b.id; });
       var out = BS.back('/buyers', 'Buyers') + title(KIND_ICON[b.kind], b.name, BS.dataTag(), 'Public sector • ' + KIND_WORD[b.kind]) + tabs;
       var linksH = links(b.awards + ' past contract' + (b.awards === 1 ? '' : 's') + ' in public award notices.', open.length + ' open now' + (open.length ? '.' : '. Follow to see new ones first.'));
       var chart = b.by_year.length >= 2 ? BS.lineChart(b.by_year, { h: 200, w: 340, dots: true, id: 'b', ylabel: 'Value (GBP)', xlabels: b.by_year.map(function (p) { return p[0]; }), label: 'Award value by year', loPad: 0.5 }) + '<p class="tiny muted" style="margin:4px 0 0">' + b.by_year.map(function (p) { return p[0] + ': ' + BS.moneyShort(p[1]); }).join(' · ') + '</p>'

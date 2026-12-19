@@ -678,3 +678,64 @@ a.bidsum { text-decoration: none; }
   .r-welcome .feats { grid-template-columns: repeat(5, 1fr); padding: 0; }
   .r-welcome .feats a { align-items: flex-start; padding: 12px; }
 }
+
+/* ── Audit fixes (n4): regional map, unavailable features, closed and overseas work, desktop layouts ── */
+/* Map: each region shaded by its open-tender total; the total sits in a badge. No pins: notices give regions, not sites. */
+.ukmap .land path.sh0 { fill: #2a557c; stroke: #2a557c; }
+.ukmap .land path.sh1 { fill: #3a6d98; stroke: #3a6d98; }
+.ukmap .land path.sh2 { fill: #4a80ad; stroke: #4a80ad; }
+.ukmap .land path.sh3 { fill: #5b93c2; stroke: #5b93c2; }
+.ukmap .land path.sh4 { fill: #6ea7d6; stroke: #6ea7d6; }
+.ukmap .land path.on { stroke: var(--yellow); stroke-width: 2.4; }
+.ukmap .rbadge .rb { fill: var(--yellow); stroke: #0b1b2e; stroke-width: 2; }
+.ukmap .rbadge .rn { font: 800 16px var(--font); fill: #0b1b2e; }
+.ukmap .rbadge.on .rb { fill: #fff; stroke: var(--yellow); stroke-width: 3; }
+.ukmap .rbadge .lbl { font-size: 14.5px; }
+.mapnote { width: 150px; }
+.offmap { margin-top: 10px; }
+.offmap h4 { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+/* Things that are not available yet: shown, switched off, with the reason beside them */
+.unavail { display: flex; gap: 8px; align-items: flex-start; text-align: left; }
+.unavail svg { flex: none; margin-top: 2px; color: var(--yellow); }
+.join .unavail { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: rgba(255, 201, 7, .06); }
+.r-alerts .portal-note.unavail { margin: 0 0 10px; }
+.radio.off, .tglpanel.off, .swr.off { opacity: .62; cursor: not-allowed; }
+.swr .na { display: block; font-size: 11.5px; color: var(--muted); }
+.switch input:disabled + i { opacity: .55; }
+.plan.off { border: 1px dashed var(--line-2) !important; background: var(--card); }
+.plan .btn[disabled] { opacity: .7; cursor: not-allowed; }
+.closed-note { margin: 0 0 10px; border-color: var(--line-2); }
+.cntnote { margin: -2px 0 8px; }
+.cntnote .link { font-size: inherit; }
+.fixed { margin: 6px 0 0; color: var(--muted); }
+.estlink { margin-top: 12px; }
+
+/* Tablet and up */
+@media (min-width: 700px) {
+  .rcards.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rcards.grid .rcard { margin: 0; }
+  .r-pricing .plans { gap: 14px; }
+  .r-pricing .plan { padding: 16px 14px; }
+}
+/* Desktop: Costs, alerts, account, pricing and the map use the width, not a stretched phone column */
+@media (min-width: 1024px) {
+  .r-tmap main, .r-materials main, .r-labour main, .r-estimate main, .r-alerts main, .r-account main, .r-pricing main { max-width: 1240px; }
+  .mapgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr); gap: 24px; align-items: start; }
+  .mapgrid .mapbox { height: 560px; }
+  .mapgrid .sheet:first-child { margin-top: 10px; }
+  .cgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
+  .cgrid .cside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; padding-right: 4px; }
+  .cgrid .cside .allh { margin-top: 12px; }
+  .rcards.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .r-labour .lsel { max-width: 760px; }
+  .egrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .egrid .eside { position: sticky; top: 12px; margin-top: 10px; }
+  .egrid .eside .totbar { margin-top: 0; }
+  .agrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 24px; align-items: start; }
+  .agrid .aside { position: sticky; top: 12px; }
+  .agrid .aside .mailprev { margin-top: 0; }
+  .accgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .accgrid .accside .sec { margin-top: 0; }
+  .r-pricing .plans { grid-template-columns: repeat(2, minmax(0, 420px)); gap: 20px; }
+  .r-pricing .notice, .r-pricing .lede { max-width: 860px; }
+}

@@ -7,13 +7,14 @@
   // ── filters shared by the list, the map and the filter page ──
   function filters() {
     var f = BS.get('filters', {}) || {};
-    return { q: f.q || '', trades: f.trades || [], regions: f.regions || [], min: f.min || '', max: f.max || '', deadline: f.deadline || '', kind: f.kind || '', isNew: !!f.isNew, hasBrief: !!f.hasBrief, sort: f.sort || 'relevant' };
+    return { q: f.q || '', trades: f.trades || [], regions: f.regions || [], min: f.min || '', max: f.max || '', deadline: f.deadline || '', kind: f.kind || '', isNew: !!f.isNew, hasBrief: !!f.hasBrief, abroad: !!f.abroad, sort: f.sort || 'relevant' };
   }
   function setFilters(f) { BS.set('filters', f); }
   function apply(f) {
     var q = f.q.trim().toLowerCase(), p = BS.prefs();
     var rows = BS.data.tenders.filter(function (t) {
       if (!BS.isOpen(t)) return false;
+      if (t.overseas && !f.abroad) return false;
       if (q && (t.title + ' ' + t.buyer + ' ' + t.description).toLowerCase().indexOf(q) < 0) return false;
       if (f.trades.length && !t.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;
       if (f.regions.length && !f.regions.some(function (r) { return BS.inRegion(t, r); })) return false;
@@ -57,7 +58,7 @@
   }
   function liveCard(t) {
     var href = '/tender/' + BS.id(t.id);
-    return tenderCard({ id: t.id, go: href, title: t.title, isNew: BS.isNew(t), type: BS.buyerType(t.buyer_kind), region: BS.regionsLabel(t.regions), value: t.value ? BS.money(t.value) : 'See notice',
+    return tenderCard({ id: t.id, go: href, title: t.title, isNew: BS.isNew(t), type: BS.buyerType(t.buyer_kind), region: BS.regionsLabel(t.regions, t), value: t.value ? BS.money(t.value) : 'See notice',
       src: t.url, brief: href + '/brief', saved: BS.isSaved(t.id), extra: '<div class="tc-line dim">' + I('clock') + '<span>' + esc(BS.left(t).text) + '</span></div>' + fitLine(t) });
   }
 
@@ -113,10 +114,11 @@
     title: 'Join', bare: true, band: true, cls: 'join',
     view: function () {
       return '<section class="join">' + ART.join() + '<div class="join-body"><h1>Join Bidly</h1><span class="bar"></span><p class="join-sub">Get tenders that match your trade.</p>' +
+        '<p class="small unavail" id="alerts-off">' + I('info', 'ico-s') + '<span><b>Email alerts: not available yet.</b> Joining gives you a free account (a sign-in link by email) that keeps your trades, alert settings and tracked bids. Your matches show in Bidly; no alert emails are sent yet.</span></p>' +
         '<form id="join" novalidate><label class="sr" for="em">Email address</label>' +
         '<div class="search mailf">' + I('mail') + '<input class="field" id="em" type="email" autocomplete="email" inputmode="email" placeholder="Enter your email address" value="' + esc(BS.ex ? '' : BS.get('email', '')) + '"></div>' +
         '<p class="err" id="err" role="alert"></p>' +
-        '<button class="btn y block cta" type="submit"><span class="grow">Get free alerts</span>' + I('arrow') + '</button></form>' +
+        '<button class="btn y block cta" type="submit"><span class="grow">Create free account</span>' + I('arrow') + '</button></form>' +
         '<div class="or"><i></i><span>OR</span><i></i></div>' +
         '<button class="btn block gbtn" type="button" id="google">' + GOOGLE_G + '<span>Continue with Google</span></button>' +
         '<p class="center login">Already a member? <a class="link y-u" id="login" href="#/join">Log in</a></p>' +
@@ -148,10 +150,10 @@
       if (!email) { BS.go('/join'); return null; }
       var byMail = s.state === 'mail' && !BS.ex;
       return '<section class="card confirm-card">' + ART.mailCheck() + '<h1>Confirm your email</h1><span class="bar mid"></span>' +
-        '<p class="ins">' + (byMail ? 'Your email app has opened with your sign-up. Press send there to finish.' : 'Open the confirmation link in your inbox.') + '</p>' +
-        '<p class="help">' + (byMail ? 'Nothing is sent until you press send.' : 'Check your junk or spam folder if you can’t see it.') + '</p>' +
+        '<p class="ins">' + (byMail ? 'Your email app has opened with your sign-up. Press send there to finish.' : 'Open the sign-in link we sent to your inbox.') + '</p>' +
+        '<p class="help">' + (byMail ? 'Nothing is sent until you press send.' : 'Check your junk or spam folder if you can’t see it.') + ' Tender alert emails are not sent yet.</p>' +
         '<div class="emailbox">' + I('mail') + '<span class="clip">' + esc(email) + '</span></div>' +
-        '<button class="btn y block big" id="again">' + I('refresh') + 'Resend confirmation</button>' +
+        '<button class="btn y block big" id="again">' + I('refresh') + 'Resend the link</button>' +
         '<p class="center"><a class="link chg" href="#/join">Change email</a></p></section>';
     },
     mount: function (el) {
@@ -230,10 +232,10 @@
         return out + statTiles(stats) + '<h2 class="sec">Latest tender opportunities</h2><div class="stack tight">' + rows + '</div>' +
           '<a class="vall" href="#/find"><span>View all tenders</span>' + I('chev', 'chev') + '</a>' +
           '<div class="sechead"><h2>Recent comparable awards</h2><span class="tag outline xs">Source notice</span></div>' + award +
-          '<div class="sechead"><h2>Materials watch</h2><span class="tag outline xs">Source notice</span></div>' + watch + alertsBtn();
+          '<div class="sechead"><h2>Materials watch</h2><span class="tag outline xs">Source</span></div>' + watch + alertsBtn();
       }
       var p = BS.prefs(), trade = p.trades[0] || '', area = p.areas[0] || '', has = BS.hasProfile(p);
-      var mine = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && BS.matches(t, p); });
+      var mine = BS.openTenders().filter(function (t) { return BS.matches(t, p); });
       var fresh = mine.filter(BS.isNew), soon = mine.filter(function (t) { var d = BS.daysTo(t.deadline); return d != null && d <= 14; });
       var s = BS.saved(), tracked = Object.keys(s).filter(BS.isSaved);
       /* Best fits first (confirmed on every point), then those that need checking. A tender closing within 3 days is
@@ -242,7 +244,7 @@
       var rank = { ok: 0, check: 1, no: 2 }, el = {};
       mine.forEach(function (t) { el[t.id] = BS.eligibility(t, p); });
       var best = mine.filter(function (t) { return el[t.id].overall !== 'no'; }).sort(function (a, b) { return rank[el[a.id].overall] - rank[el[b.id].overall] || late(a) - late(b) || (a.deadline || '9999').localeCompare(b.deadline || '9999'); }).slice(0, 5);
-      var aw = BS.data.awards.filter(function (a) { return a.value && a.counted && (!p.trades.length || a.trades.some(function (x) { return p.trades.indexOf(x) >= 0; })) && (!p.areas.length || p.areas.some(function (r) { return BS.inRegion(a, r); })); }).slice(0, 3);
+      var aw = BS.data.awards.filter(function (a) { return a.value && a.counted && !a.overseas && (!p.trades.length || a.trades.some(function (x) { return p.trades.indexOf(x) >= 0; })) && (!p.areas.length || p.areas.some(function (r) { return BS.inRegion(a, r); })); }).slice(0, 3);
       var w = BS.get('watch', null), ser = (w && w[0] && BS.seriesById(w[0])) || BS.timberSeries() || BS.costSeries()[0];
       var greet = has ? '<div class="card tight profline"><span class="grow"><span class="small muted">Your profile ' + BS.prov('you') + '</span><b class="clip">' + esc(BS.profileLine(p)) + '</b></span><a class="btn thin s" href="#/start">Edit</a></div>'
         : '<a class="inforow hl" href="#/start" style="margin:0 0 10px">' + I('wrench', 'ico y') + '<span class="grow"><b>Personalise Bidly in 3 steps</b><span class="sub">Your trades, where you work and your usual job size. Then Home shows work that fits you.</span></span>' + I('chev', 'chev') + '</a>';
@@ -313,12 +315,15 @@
         '<label class="check boxf"><span>New</span><input type="checkbox" id="f-new"' + (!ex && f.isNew ? ' checked' : '') + '></label>' +
         '<label class="check boxf"><span>Has brief</span><input type="checkbox" id="f-brief"' + (!ex && f.hasBrief ? ' checked' : '') + '></label></div>' +
         '<div class="row sortrow"><select class="field slim" id="f-sort" aria-label="Sort">' + BS.options([['relevant', 'Sort: Most relevant'], ['closing', 'Sort: Closing soonest'], ['newest', 'Sort: Newest'], ['value', 'Sort: Highest value']], ex ? 'relevant' : f.sort) + '</select>' +
-        '<a class="mapv" href="#/find/map">' + I('map') + '<span>Map view</span><span class="switch sm"><input type="checkbox" tabindex="-1" aria-hidden="true"><i></i></span></a></div>';
+        '<a class="mapv" href="#/find/map">' + I('map') + '<span>Map by region</span>' + I('chev', 'ico-xs') + '</a></div>';
       if (ex) return out + '<div class="row cnt"><span>3 example tenders</span></div>' + EX.tenders.map(function (t) {
         return tenderCard({ go: '/tender/example', title: t.title, isNew: t.isNew, type: t.type, region: t.region, value: 'See notice', src: '#/sources', brief: '/tender/example/brief' });
       }).join('');
+      var closed = BS.data.tenders.filter(function (t) { return !BS.isOpen(t); }).length, abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; }).length;
+      var aside = '<p class="tiny muted cntnote" id="cntnote">' + closed + ' closed notice' + (closed === 1 ? ' is' : 's are') + ' not listed.' +
+        (abroad ? ' ' + abroad + ' open tender' + (abroad === 1 ? ' is' : 's are') + ' outside the UK' + (f.abroad ? ' and included below. ' : ' and not listed. ') + '<button class="link" type="button" id="abroad">' + (f.abroad ? 'Hide work outside the UK' : 'Show them') + '</button>' : '') + '</p>';
       return out + '<div class="row cnt"><span>' + rows.length + ' open tender' + (rows.length === 1 ? '' : 's') + '</span>' + ((f.q || f.trades.length || f.regions.length || size || f.deadline || f.isNew || f.hasBrief || f.kind) ? '<button class="link small" id="clear">Clear</button>' : '') +
-        '<a class="link small right" href="#/find/filters">' + I('filter', 'ico-xs') + 'All filters' + (extra ? ' (' + extra + ')' : '') + '</a></div>' +
+        '<a class="link small right" href="#/find/filters">' + I('filter', 'ico-xs') + 'All filters' + (extra ? ' (' + extra + ')' : '') + '</a></div>' + aside +
         (rows.length ? pg.rows.map(liveCard).join('') + BS.pager(pg, '/find')
           : '<div class="empty"><b>No open tenders match.</b><br>Try a wider area or fewer filters.<br><br><button class="btn y" id="clear2">Clear all filters</button></div>');
     },
@@ -337,6 +342,7 @@
       ['#f-trade', '#f-area', '#f-size', '#f-dead', '#f-new', '#f-brief', '#f-sort'].forEach(function (s) { $(s).addEventListener('change', keep); });
       $('#sf').addEventListener('submit', function (e) { e.preventDefault(); keep(); });
       [$('#clear'), $('#clear2')].forEach(function (b) { if (b) b.addEventListener('click', function () { setFilters({}); BS.refilter('/find'); }); });
+      if ($('#abroad')) $('#abroad').addEventListener('click', function () { var f = filters(); f.abroad = !f.abroad; setFilters(f); BS.refilter('/find'); });
       if (ctx.query.focus) $('#q').focus();
     }
   });
@@ -381,51 +387,60 @@
     }
   });
 
-  // ── tender map: one flat silhouette of the UK from the official region outlines, a yellow pin per region ──
+  // ── tender map: regional totals on the official region outlines. Notices name regions, not sites, so there are no pins. ──
   var SHORT = { 'Yorkshire and the Humber': 'Yorkshire', 'East of England': 'East', 'Northern Ireland': 'N. Ireland', 'East Midlands': 'E. Midlands' };
-  /* Pin tip [x, y] in map units, and where its two-line label sits: [dx, dy, anchor], so neighbours never collide. */
-  var POS = { 'Scotland': [176, 300, 0, 20, 'middle'], 'Northern Ireland': [72, 425, 0, 20, 'middle'], 'North East': [262, 392, 14, -6, 'start'], 'North West': [222, 468, -14, -6, 'end'],
-    'Yorkshire and the Humber': [292, 462, 14, -4, 'start'], 'East Midlands': [305, 526, 0, 20, 'middle'], 'West Midlands': [240, 568, 0, 20, 'middle'], 'Wales': [178, 548, -14, -6, 'end'],
-    'East of England': [362, 560, 0, 20, 'middle'], 'London': [330, 630, 0, 20, 'middle'], 'South East': [275, 672, 0, 20, 'middle'], 'South West': [192, 672, -14, -4, 'end'] };
-  function drawMap(pins, region, viewOnly) {
-    var g = BS.data.regions;
-    var out = '<svg class="ukmap" viewBox="0 92 412 652" role="group" aria-label="Map of the UK by region"><g class="land">' + g.regions.map(function (r) { return '<path d="' + r.d + '"/>'; }).join('') + '</g>';
+  /* Where each region's total sits [x, y] in map units, and its label [dx, dy, anchor], so neighbours never collide. */
+  var POS = { 'Scotland': [176, 290, 0, 30, 'middle'], 'Northern Ireland': [72, 415, 0, 30, 'middle'], 'North East': [262, 382, 22, 5, 'start'], 'North West': [222, 458, -22, 5, 'end'],
+    'Yorkshire and the Humber': [292, 452, 22, 5, 'start'], 'East Midlands': [305, 516, 0, 30, 'middle'], 'West Midlands': [240, 558, 0, 30, 'middle'], 'Wales': [178, 538, -22, 5, 'end'],
+    'East of England': [362, 550, 0, 30, 'middle'], 'London': [330, 620, 0, 30, 'middle'], 'South East': [275, 662, 0, 30, 'middle'], 'South West': [192, 662, -22, 5, 'end'] };
+  /* counts: region -> number (or text in the example view). Each region is shaded by its total; the total sits in a badge. */
+  function drawMap(counts, region, viewOnly) {
+    var g = BS.data.regions, nums = Object.keys(counts).map(function (k) { return +counts[k] || 0; }), max = Math.max.apply(null, nums.concat([1]));
+    var shade = function (n) { return viewOnly || !n ? 0 : Math.min(4, 1 + Math.floor(3 * (+n) / max)); };
+    var out = '<svg class="ukmap" viewBox="0 92 412 652" role="group" aria-label="Map of the UK: open tenders counted by region"><g class="land">' + g.regions.map(function (r) { return '<path class="sh' + shade(counts[r.name]) + (r.name === region ? ' on' : '') + '" d="' + r.d + '"/>'; }).join('') + '</g>';
     out += g.regions.map(function (r) {
-      var pin = pins[r.name], P = POS[r.name]; if (!pin || !P) return '';
-      var x = P[0], y = P[1], lx = x + P[2], ly = y + P[3], on = r.name === region;
-      var body = '<g transform="translate(' + x + ' ' + y + ')"><path class="pinb" d="M0 0c-9-11-13-17-13-23a13 13 0 0 1 26 0c0 6-4 12-13 23z"/><circle class="pind" cx="0" cy="-23" r="5"/></g>' +
-        '<text class="lbl" x="' + lx + '" y="' + ly + '" text-anchor="' + P[4] + '">' + esc(SHORT[r.name] || r.name) + '</text>' +
-        '<text class="lbl2" x="' + lx + '" y="' + (ly + 17) + '" text-anchor="' + P[4] + '">' + esc(pin) + '</text>';
-      return viewOnly ? '<g class="pin' + (on ? ' on' : '') + '">' + body + '</g>' : '<a class="pin' + (on ? ' on' : '') + '" href="#/find/map?r=' + encodeURIComponent(r.name) + '" aria-label="' + esc(r.name) + ': ' + esc(pin) + '">' + body + '</a>';
+      var P = POS[r.name]; if (!P || counts[r.name] == null) return '';
+      var x = P[0], y = P[1], on = r.name === region, n = String(counts[r.name]), w = Math.max(30, 12 + n.length * 10);
+      var body = '<rect class="rb" x="' + (x - w / 2) + '" y="' + (y - 13) + '" width="' + w + '" height="26" rx="13"/><text class="rn" x="' + x + '" y="' + (y + 5.5) + '" text-anchor="middle">' + esc(n) + '</text>' +
+        '<text class="lbl" x="' + (x + P[2]) + '" y="' + (y + P[3]) + '" text-anchor="' + P[4] + '">' + esc(SHORT[r.name] || r.name) + '</text>';
+      var label = r.name + ': ' + n + (viewOnly ? '' : ' open tender' + (n === '1' ? '' : 's') + ' (regional total)');
+      return viewOnly ? '<g class="rbadge' + (on ? ' on' : '') + '" aria-label="' + esc(label) + '">' + body + '</g>' : '<a class="rbadge' + (on ? ' on' : '') + '" href="#/find/map?r=' + encodeURIComponent(r.name) + '" aria-label="' + esc(label) + '">' + body + '</a>';
     }).join('');
     return out + '</svg>';
   }
+  function mapNote(ex) {
+    return '<div class="mapnote">' + I('info') + '<span><b>' + (ex ? 'Example layout' : 'Regional totals, not sites') + '</b>' + (ex ? 'Example regions only, no real counts.' : 'Each number counts open tenders naming that region. Notices give regions, not exact sites.') + '</span></div>';
+  }
   BS.route('/find/map', {
-    title: 'Tender map', tab: 'find', tabs: tenderSeg('/find/map'), needs: ['regions'], cls: 'tmap',
+    title: 'Tender map', tab: 'find', tabs: tenderSeg('/find/map'), needs: ['regions'], cls: 'tmap', wide: true,
     view: function (ctx) {
-      var ex = BS.ex, f = filters(), rows = ex ? [] : apply(f), pins = {}, region, here;
-      var head = BS.head('Tender map', BS.dataTag({ i: true })) + '<p class="lede">Explore UK tenders by region and trade.</p>' +
+      var ex = BS.ex, f = filters(), rows = ex ? [] : apply(f).filter(function (t) { return !t.overseas; }), counts = {}, region, here;
+      var head = BS.head('Open tenders by region', BS.dataTag({ i: true })) + '<p class="lede">Regional totals, not sites. A tender that names several regions is counted in each of them.</p>' +
         '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search area (e.g. Yorkshire, Wales)" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form>' +
         '<div class="row mtool"><select class="field slim" id="m-trade" aria-label="Trade">' + (ex ? '<option>Trade</option>' : BS.tradeOptions(f.trades[0], 'Trade')) + '</select><a class="btn thin s right" href="#/find">' + I('list') + 'List view</a></div>';
-      var note = '<div class="mapnote">' + I('info') + '<span><b>Illustrative pins</b>' + (ex ? 'Pins show example tender locations by region only (not exact sites).' : 'Pins show open tenders by region only (not exact sites).') + '</span></div>';
       if (ex) {
-        EX.mapPins.forEach(function (p) { pins[p[0]] = '(illustrative)'; });
-        return head + '<div class="mapbox">' + drawMap(pins, '', true) + note + '</div>' +
+        EX.mapPins.forEach(function (p) { counts[p[0]] = '\u2014'; });
+        return head + '<div class="mapgrid"><div class="mapbox">' + drawMap(counts, '', true) + mapNote(true) + '</div>' +
           '<section class="sheet"><i class="handle"></i><div class="row shead"><b class="grow">Selected region: North West (England)</b><span class="tiny muted">2 example tenders</span></div>' +
-          EX.mapSheet.map(function (t) { return '<a class="sitem" href="#/tender/example">' + (t.isNew ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + t.t + '</b><span class="sub clip">' + t.s + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; }).join('') + '</section>';
+          EX.mapSheet.map(function (t) { return '<a class="sitem" href="#/tender/example">' + (t.isNew ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + t.t + '</b><span class="sub clip">' + t.s + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; }).join('') + '</section></div>';
       }
       var count = function (r) { return rows.filter(function (t) { return t.regions.indexOf(r) >= 0; }).length; };
-      BS.data.meta.regions.forEach(function (r) { pins[r] = '(' + count(r) + ' open)'; });
+      BS.data.meta.regions.forEach(function (r) { counts[r] = count(r); });
       region = ctx.query.r || (f.regions[0] && f.regions[0] !== 'England' ? f.regions[0] : '') || BS.data.meta.regions.slice().sort(function (a, b) { return count(b) - count(a); })[0];
       here = rows.filter(function (t) { return t.regions.indexOf(region) >= 0; });
-      var wide = rows.filter(function (t) { return t.regions.indexOf('UK-wide') >= 0; }).length;
-      return head + '<div class="mapbox">' + drawMap(pins, region) + note + '</div>' +
-        '<p class="tiny dim" style="margin:6px 0 0">' + esc(BS.data.regions.credit) + (wide ? ' ' + wide + ' more open tender' + (wide === 1 ? ' covers' : 's cover') + ' the whole UK.' : '') + '</p>' +
-        '<section class="sheet" id="sheet"><i class="handle"></i><div class="row shead"><b class="grow">Selected region: ' + esc(BS.regionLabel(region)) + '</b><span class="tiny muted">' + here.length + ' tender' + (here.length === 1 ? '' : 's') + '</span></div>' +
-        (here.length ? here.slice(0, 12).map(function (t) {
-          return '<a class="sitem" href="#/tender/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' • ' + esc(region) + ' • ' + esc(closesShort(t)) + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>';
-        }).join('') + (here.length > 12 ? '<p class="tiny muted" style="margin:8px 0 0">Showing 12 of ' + here.length + '. <a class="link" href="#/find">Open the list</a> for all of them.</p>' : '')
-          : '<p class="muted small" style="margin:10px 0 0">No open tenders here with the current filters.</p>') + '</section>';
+      var wide = rows.filter(function (t) { return t.regions.indexOf('UK-wide') >= 0; });
+      var abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; });
+      var item = function (t, where) { return '<a class="sitem" href="#/tender/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' \u2022 ' + esc(where) + ' \u2022 ' + esc(closesShort(t)) + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; };
+      var off = '<section class="card offmap" id="offmap"><h3>Not on the map</h3>' +
+        '<p class="small" style="margin:6px 0 0"><b>' + wide.length + '</b> open tender' + (wide.length === 1 ? ' names' : 's name') + ' no single region (listed as UK-wide, or the notice does not say). <a class="link" href="#/find">See them in the list</a>.</p>' +
+        '<h4 class="small" style="margin:12px 0 0">Outside the UK (' + abroad.length + ') ' + BS.prov('inf') + '</h4>' +
+        (abroad.length ? '<p class="tiny muted" style="margin:4px 0 0">The notice text names a place or post abroad. These are left out of the UK map, the UK counts and the price guides.</p>' + abroad.map(function (t) { return item(t, BS.OUTSIDE + ' (' + t.overseas + ')'); }).join('')
+          : '<p class="tiny muted" style="margin:4px 0 0">None open today.</p>') + '</section>';
+      return head + '<div class="mapgrid"><div><div class="mapbox">' + drawMap(counts, region) + mapNote(false) + '</div>' +
+        '<p class="tiny dim" style="margin:6px 0 0">' + esc(BS.data.regions.credit) + '</p></div><div>' +
+        '<section class="sheet" id="sheet"><i class="handle"></i><div class="row shead"><b class="grow">Selected region: ' + esc(BS.regionLabel(region)) + '</b><span class="tiny muted">' + here.length + ' open tender' + (here.length === 1 ? '' : 's') + '</span></div>' +
+        (here.length ? here.slice(0, 12).map(function (t) { return item(t, region); }).join('') + (here.length > 12 ? '<p class="tiny muted" style="margin:8px 0 0">Showing 12 of ' + here.length + '. <a class="link" href="#/find">Open the list</a> for all of them.</p>' : '')
+          : '<p class="muted small" style="margin:10px 0 0">No open tenders here with the current filters.</p>') + '</section>' + off + '</div></div>';
     },
     mount: function (el) {
       var f = filters();
@@ -497,7 +512,7 @@
         if (t.lots > 1) reqs.push('Split into ' + t.lots + ' lots. You can bid for the ones that suit you.');
         var inf = b && b.prepare ? BS.prepareLines(b.prepare) : [];
         var scope = sentences(t.description, 5);
-        m = { title: t.title, tag: '<span class="tag yellow">' + (open ? (BS.left(t).cls === 'urgent' ? 'Closing soon' : 'Open tender') : 'Closed') + '</span>', type: BS.buyerTypeLong(t.buyer_kind), region: t.regions.map(function (r) { return BS.ENGLAND.indexOf(r) >= 0 ? 'England (' + r + ')' : r; }).join(', '),
+        m = { title: t.title, tag: '<span class="tag yellow">' + (open ? (BS.left(t).cls === 'urgent' ? 'Closing soon' : 'Open tender') : 'Closed') + '</span>', type: BS.buyerTypeLong(t.buyer_kind), region: t.overseas ? BS.OUTSIDE + ' (' + t.overseas + '). The notice text mentions \u201c' + t.overseasWhy + '\u201d; the region it lists (' + (t.noticeRegions || []).join(', ') + ') is likely the buyer\u2019s UK address.' : t.regions.map(function (r) { return BS.ENGLAND.indexOf(r) >= 0 ? 'England (' + r + ')' : r; }).join(', '),
           deadline: t.deadline ? BS.dateTime(t.deadline) + ' (' + BS.left(t).text.split(' \u00b7 ')[0].toLowerCase() + ')' : 'Not given (see notice)', scope: scope.length ? scope : ['The notice gives no description. The source notice has the full pack.'], reqs: reqs, inf: inf,
           buyer: '<div class="meta">' + I('bank') + '<span><b>Buyer:</b> <a class="link" href="#/buyer/' + BS.id(t.buyer_id) + '">' + esc(t.buyer) + '</a></span></div>',
           docs: '<a href="' + esc(t.url) + '" target="_blank" rel="noopener">' + I('page') + '<span class="grow">Tender pack and documents (on ' + where + ')</span>' + I('ext') + '</a>',
@@ -506,9 +521,10 @@
       var href = '/tender/' + BS.id(m.id), P = isEx ? '' : ' ' + BS.prov('pub', 'From the notice');
       var reqHtml = (m.reqs.length ? bullets(m.reqs) : '') + (m.inf.length ? '<p class="small" style="margin:10px 0 4px"><b>From Bidly\u2019s brief</b> ' + BS.prov('inf') + '</p>' + bullets(m.inf) : '') +
         (!m.reqs.length && !m.inf.length ? '<p class="small muted">The notice lists no requirements. They are in the tender pack on the source notice.</p>' : '<p class="tiny muted" style="margin:6px 0 0">The full requirements are in the tender pack on the official notice.</p>');
-      return BS.back('/find', 'Find work') + '<h1 class="ptitle">Tender details</h1>' +
+      var shut = !isEx && !BS.isOpen(t) ? '<div class="portal-note closed-note">' + I('clock') + '<span><b>Closed.</b> The deadline (' + esc(BS.dateTime(t.deadline)) + ') has passed. It is not counted as open work and is not listed in Find work.</span></div>' : '';
+      return BS.back('/find', 'Find work') + '<h1 class="ptitle">Tender details</h1>' + shut +
         '<article class="card tdet"><div class="row top-align"><h2 class="grow">' + esc(m.title) + '</h2>' + m.tag + '</div>' + (isEx ? '' : '<p class="tiny" style="margin:6px 0 0">' + BS.prov('pub', 'Published facts from ' + m.where) + '</p>') + (m.buyer || '') +
-        '<div class="meta">' + I('building') + '<span><b>Buyer type:</b> ' + esc(m.type) + '</span></div><div class="meta">' + I('pin') + '<span><b>Region:</b> ' + esc(m.region) + '</span></div>' +
+        '<div class="meta">' + I('building') + '<span><b>Buyer type:</b> ' + esc(m.type) + '</span></div><div class="meta">' + I('pin') + '<span><b>Region:</b> ' + esc(m.region) + (t && t.overseas ? ' ' + BS.prov('inf') : '') + '</span></div>' +
         '<div class="meta">' + I('cal') + '<span><b>Deadline:</b> ' + esc(m.deadline) + '</span></div>' + (m.value || '') +
         eligCard(t, isEx) +
         '<hr class="rule"><h3 class="sec">Scope (summary)' + P + '</h3>' + bullets(m.scope) + '<hr class="rule"><h3 class="sec">Key requirements' + P + '</h3>' + reqHtml +
@@ -522,7 +538,7 @@
 
   // ── bid brief ──
   function comparable(t) {
-    var all = BS.data.awards.filter(function (a) { return a.counted && a.trades.some(function (x) { return t.trades.indexOf(x) >= 0; }); });
+    var all = BS.data.awards.filter(function (a) { return a.counted && !a.overseas && a.trades.some(function (x) { return t.trades.indexOf(x) >= 0; }); });
     var near = all.filter(function (a) { return a.regions.some(function (r) { return t.regions.indexOf(r) >= 0; }); });
     return { list: near.length >= 3 ? near : all, local: near.length >= 3 };
   }
@@ -538,18 +554,19 @@
           comps: X.comps.map(function (c) { return '<a href="#/award/example">' + I('building') + '<span class="grow"><b class="clip2">' + c[0] + '</b><span class="sub clip">' + c[1] + '</span></span><span class="aw">Award: £—</span>' + I('chev', 'chev') + '</a>'; }).join(''),
           caption: 'Recent, broadly similar projects (examples only, not a price quote).', assumptions: X.assumptions, src: '#/sources', extra: '' };
       } else {
-        var b = t.brief, c = comparable(t), vals = c.list.map(function (a) { return a.value; }), enough = vals.length >= 8;
+        var b = t.brief, c = comparable(t), vals = t.overseas ? [] : c.list.map(function (a) { return a.value; }), enough = vals.length >= 8;
         kept = (BS.get('briefs', []) || []).indexOf(t.id) >= 0;
         var wins = b && b.similar_wins && b.similar_wins.length ? b.similar_wins.map(function (w) { return { title: w.title, sub: w.firm, value: w.value, href: w.link, ext: true }; })
-          : c.list.slice(0, 3).map(function (a) { return { title: a.title, sub: a.regions.map(regionWords).join(', ') + ' · ' + BS.date(a.date), value: a.value, href: '#/award/' + BS.id(a.id) }; });
+          : t.overseas ? [] : c.list.slice(0, 3).map(function (a) { return { title: a.title, sub: a.regions.map(regionWords).join(', ') + ' · ' + BS.date(a.date), value: a.value, href: '#/award/' + BS.id(a.id) }; });
         var extra = '';
-        if (b) extra += '<hr class="rule"><div class="row"><h3 class="grow sec">Our read</h3><span class="tag ' + (b.bid_or_skip === 'bid' ? 'green' : 'outline') + '">' + (b.bid_or_skip === 'bid' ? 'Worth a bid' : b.bid_or_skip === 'skip' ? 'Probably skip' : 'Your call') + '</span></div>' +
+        var basis = '<p class="tiny muted ourread-basis" style="margin:4px 0 6px">' + BS.prov('inf') + ' Bidly\u2019s read' + (b && b.researched ? ', written ' + BS.date(b.researched) : '') + ', from the notice and past public awards. It is an opinion, not from the notice: check the tender pack.</p>';
+        if (b) extra += '<hr class="rule"><div class="row"><h3 class="grow sec">Our read</h3><span class="tag ' + (b.bid_or_skip === 'bid' ? 'green' : 'outline') + '">' + (b.bid_or_skip === 'bid' ? 'Worth a bid' : b.bid_or_skip === 'skip' ? 'Probably skip' : 'Your call') + '</span></div>' + basis +
           '<p style="margin:6px 0"><b>' + esc(b.summary || '') + '</b></p><p class="muted small" style="margin:0">' + esc(b.reason || '') + '</p>' + (b.angle ? '<p class="small" style="margin:8px 0 0"><b>Angle:</b> ' + esc(b.angle) + '</p>' : '');
-        if (b && b.likely_bidders && b.likely_bidders.length) extra += '<hr class="rule"><h3 class="sec">Who you may be up against</h3>' + '<ul class="dots">' + b.likely_bidders.map(function (x) { return '<li><b>' + esc(x.firm) + '</b>: ' + esc(x.why || '') + '</li>'; }).join('') + '</ul><p class="tiny muted">From past public awards. Not a prediction of who will bid.</p>';
+        if (b && b.likely_bidders && b.likely_bidders.length) extra += '<hr class="rule"><h3 class="sec">Who you may be up against ' + BS.prov('inf') + '</h3>' + '<ul class="dots">' + b.likely_bidders.map(function (x) { return '<li><b>' + esc(x.firm) + '</b>: ' + esc(x.why || '') + '</li>'; }).join('') + '</ul><p class="tiny muted">Inferred by Bidly from past public awards for similar work. Not a prediction of who will bid.</p>';
         m = { title: t.title, type: BS.buyerTypeLong(t.buyer_kind), region: t.regions.map(regionWords).join(', '), id: t.id,
-          range: enough ? BS.moneyShort(quart(vals, 0.25)) + ' to ' + BS.moneyShort(quart(vals, 0.75)) : '£— to £—', pill: enough ? 'Middle half of ' + vals.length + ' past awards' : 'Not enough verified data',
+          range: enough ? BS.moneyShort(quart(vals, 0.25)) + ' to ' + BS.moneyShort(quart(vals, 0.75)) : '£— to £—', pill: t.overseas ? 'Not shown: the work is outside the UK' : enough ? 'Middle half of ' + vals.length + ' past awards' : 'Not enough published data',
           comps: wins.length ? wins.map(function (w) { return '<a href="' + esc(w.href) + '"' + (w.ext ? ' target="_blank" rel="noopener"' : '') + '>' + I('building') + '<span class="grow"><b class="clip2">' + esc(w.title) + '</b><span class="sub clip">' + esc(w.sub || '') + '</span></span><span class="aw">Award: ' + BS.moneyShort(w.value) + '</span>' + I('chev', 'chev') + '</a>'; }).join('') : '',
-          caption: 'Past awards for similar work' + (c.local ? ' in the same region' : ' across the UK') + ' (published figures, not a price quote).',
+          caption: t.overseas ? 'No UK comparison: the work appears to be outside the UK.' : 'Past awards for similar work' + (c.local ? ' in the same region' : ' across the UK') + ' (published figures, not a price quote). Work outside the UK is left out.',
           assumptions: ['The range is the middle half of ' + (enough ? vals.length + ' ' : '') + 'past award values for ' + (t.trades.map(BS.shortTrade).join(', ') || 'this work') + (c.local ? ' in ' + t.regions.join(', ') : ' across the UK') + '.',
             'Framework ceilings and one-off very large awards are left out, because they are not what one job pays.', 'Scope, specification, access and programme can vary. Price from the tender pack.',
             t.value ? 'The buyer\u2019s own estimate for this tender is ' + BS.money(t.value) + '.' : 'The buyer gives no estimate for this tender.'],
@@ -594,7 +611,7 @@
       var t = tender(ctx), isEx = ctx.params.id === 'example';
       if (!t && !isEx) return missing();
       var q = ctx.query.q || '', a = q && t ? answer(t, q) : null, href = '/tender/' + BS.id(isEx ? 'example' : t.id);
-      var rows = isEx ? EX.ask : [['Title', t.title], ['Region', t.regions.join(', ') + ' (UK)'], ['Trade(s)', t.trades.map(BS.shortTrade).join(', ') || '—'], ['Contract size', t.value ? BS.money(t.value) : 'See notice'], ['Deadline', t.deadline ? BS.dateTime(t.deadline) : 'Not given']];
+      var rows = isEx ? EX.ask : [['Title', t.title], ['Region', t.overseas ? BS.regionsLabel(t.regions, t) : t.regions.join(', ') + ' (UK)'], ['Trade(s)', t.trades.map(BS.shortTrade).join(', ') || '—'], ['Contract size', t.value ? BS.money(t.value) : 'See notice'], ['Deadline', t.deadline ? BS.dateTime(t.deadline) : 'Not given']];
       var qs = [['docs', 'What documents are required?'], ['scope', 'What is the scope?'], ['close', 'When does it close?']];
       return BS.back(href, 'Back to tender', BS.dataTag()) +
         '<div class="asktitle"><h1 class="caps">Ask about this tender</h1><span class="tag outline">Planned feature — preview</span></div><p class="lede">Get quick answers about the tender documents.</p>' +
@@ -610,7 +627,7 @@
 
   // ── my tender alerts ──
   BS.route('/alerts', {
-    title: 'My tender alerts', tab: 'bids', cls: 'alerts',
+    title: 'My tender alerts', tab: 'bids', cls: 'alerts', wide: true,
     view: function () {
       var ex = BS.ex, X = EX.alerts, p = BS.prefs();
       var hits = ex ? [] : BS.data.tenders.filter(function (t) { var d = BS.daysTo(t.deadline); return BS.isOpen(t) && BS.matches(t, p) && (!p.window || d == null || d <= +p.window); });
@@ -620,29 +637,30 @@
       var freq = ex ? X.freq : p.frequency;
       var line1 = ex ? 'Roofing, Groundworks, Electrical • England •' : (p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' • ' + (p.areas[0] || 'All of the UK') + ' •';
       var line2 = ex ? '£10,000 – £250,000 • Deadlines in next 30 days' : (p.min || p.max ? (p.min ? BS.money(p.min) : '£0') + ' – ' + (p.max ? BS.money(p.max) : 'any size') : 'Any size') + ' • ' + (p.window ? 'Deadlines in next ' + p.window + ' days' : 'Any deadline');
-      return BS.back('/bids', 'My bids') + BS.head('My tender alerts', BS.dataTag()) + '<p class="lede i">Get email alerts for new construction tenders that match your trade, area and preferences.</p>' +
-        '<form id="af" class="card aform">' +
+      return BS.back('/bids', 'My bids') + BS.head('My tender alerts', BS.dataTag()) + '<p class="lede i">' + (ex ? 'Get email alerts for new construction tenders that match your trade, area and preferences.' : 'Choose what counts as a match. Matches show on Home and in Find work.') + '</p>' +
+        (ex ? '' : '<div class="portal-note unavail" id="alerts-off">' + I('info') + '<span><b>Email alerts: not available yet.</b> Bidly does not send alert emails from this app yet, so the email settings below are switched off. Your trades, areas, sizes and deadline window are saved and used now.</span></div>') +
+        '<div class="agrid"><div class="amain"><form id="af" class="card aform">' +
         '<div class="fgroup"><h3>Trades <span class="small muted" style="font-weight:400">(select up to 3)</span></h3><div class="multi">' + (chips || '<span class="ph">All trades</span>') + I('down', 'chevr') +
         (!ex && p.trades.length < 3 ? '<select class="addsel" id="add-trade" aria-label="Add a trade">' + BS.tradeOptions('', 'Add a trade') + '</select>' : '') + '</div></div>' +
         '<div class="fgroup"><h3>Areas</h3><div class="search">' + I('pin') + '<select class="field" id="area">' + (ex ? '<option>' + X.area + '</option>' : BS.regionOptions(p.areas[0], 'All of the UK', true)) + '</select></div></div>' +
         '<div class="fgroup"><h3>Contract size range (GBP)</h3><div class="row sizes"><select class="field" id="min" aria-label="From">' + (ex ? '<option>' + X.min + '</option>' : BS.options(sizes, p.min)) + '</select><span>to</span><select class="field" id="max" aria-label="To">' + (ex ? '<option>' + X.max + '</option>' : BS.options(sizes, p.max)) + '</select></div></div>' +
-        '<div class="fgroup cols"><div><h3>Email frequency</h3><div class="radios"><label class="radio"><input type="radio" name="freq" value="weekly"' + (freq === 'weekly' ? ' checked' : '') + '>Weekly</label><label class="radio"><input type="radio" name="freq" value="daily"' + (freq === 'daily' ? ' checked' : '') + '>Daily</label></div></div><i class="vline"></i>' +
+        '<div class="fgroup cols"><div><h3>Email frequency' + (ex ? '' : ' <span class="tag outline xs">Not available yet</span>') + '</h3><div class="radios"><label class="radio' + (ex ? '' : ' off') + '"><input type="radio" name="freq" value="weekly"' + (freq === 'weekly' ? ' checked' : '') + (ex ? '' : ' disabled') + '>Weekly</label><label class="radio' + (ex ? '' : ' off') + '"><input type="radio" name="freq" value="daily"' + (freq === 'daily' ? ' checked' : '') + (ex ? '' : ' disabled') + '>Daily</label></div></div><i class="vline"></i>' +
         '<div><h3>Deadline window</h3><select class="field" id="win">' + (ex ? '<option>' + X.window + '</option>' : BS.options([['14', 'Next 14 days'], ['30', 'Next 30 days'], ['60', 'Next 60 days'], ['', 'Any time']], p.window)) + '</select></div></div>' +
-        '<label class="tglpanel"><span class="grow"><b>Only send matched alerts</b><span class="sub">Receive emails only for tenders that match all of your selected preferences.</span></span>' + BS.toggle('only', ex || p.matchedOnly).replace('class="switch"', 'class="switch lg"') + '</label></form>' +
-        '<section class="card mailprev"><div class="row top-align">' + I('mail', 'ico y') + '<span><b>Example email preview</b><span class="sub">How your alert email could look:</span></span></div>' +
+        '<label class="tglpanel' + (ex ? '' : ' off') + '"><span class="grow"><b>Only send matched alerts</b><span class="sub">' + (ex ? 'Receive emails only for tenders that match all of your selected preferences.' : 'Not available yet: no alert emails are sent.') + '</span></span>' + BS.toggle('only', ex || p.matchedOnly, ex ? '' : ' disabled').replace('class="switch"', 'class="switch lg"') + '</label></form></div><aside class="aside">' +
+        '<section class="card mailprev"><div class="row top-align">' + I('mail', 'ico y') + '<span><b>' + (ex ? 'Example email preview' : 'Your matches today') + '</b><span class="sub">' + (ex ? 'How your alert email could look:' : 'What an alert would hold. Nothing is emailed yet.') + '</span></span></div>' +
         '<div class="inbox"><div class="row top-align"><b class="grow">' + (ex ? 'New matched tenders – 3 opportunities' : hits.length ? 'New matched tenders – ' + hits.length + ' opportunit' + (hits.length === 1 ? 'y' : 'ies') : 'No matched tenders today') + '</b>' + BS.dataTag() + '</div>' +
         '<p class="small muted" style="margin:6px 0 0">' + esc(line1) + '<br>' + esc(line2) + '</p>' +
         (ex ? '' : hits.slice(0, 3).map(function (t) { return '<a class="small link" style="display:block;margin-top:6px" href="#/tender/' + BS.id(t.id) + '">' + esc(t.title) + '</a>'; }).join('')) + '</div></section>' +
         BS.sourceRow('Source notice', ex ? 'Tenders are example data for illustration only.' : 'Tenders come from Find a Tender and Contracts Finder.') +
         '<button class="btn y block savep" type="submit" form="af">' + I('save') + 'Save preferences</button>' +
-        (ex ? '' : '<p class="tiny muted center" style="margin:10px 0 0">' + (BS.get('email', '') ? 'Alerts go to ' + esc(BS.get('email', '')) + '.' : 'Add your email to get these by email: <a class="link" href="#/join">join free</a>.') + '</p>');
+        (ex ? '' : '<p class="tiny muted center" style="margin:10px 0 0">' + (BS.get('email', '') ? 'Saved email: ' + esc(BS.get('email', '')) + '. No alert emails are sent yet.' : 'No alert emails are sent yet. <a class="link" href="#/join">Create a free account</a> to keep these settings on every device.') + '</p>') + '</aside></div>';
     },
     mount: function (el) {
       var $ = function (s) { return el.querySelector(s); };
       if (BS.ex) { $('#af').addEventListener('submit', function (e) { e.preventDefault(); BS.toast('Example data: nothing is saved'); }); return; }
       function read() {
         var p = BS.prefs(), ar = $('#area').value; if (ar !== (p.areas[0] || '')) p.areas = ar ? [ar] : []; p.min = $('#min').value; p.max = $('#max').value;
-        p.frequency = (el.querySelector('input[name=freq]:checked') || { value: 'weekly' }).value; p.window = $('#win').value; p.matchedOnly = $('#only').checked; return p;
+        p.window = $('#win').value; return p;
       }
       el.addEventListener('change', function (e) {
         var p = read();
@@ -657,9 +675,7 @@
       });
       $('#af').addEventListener('submit', function (e) {
         e.preventDefault(); BS.savePrefs(read());
-        var email = BS.get('email', '');
-        if (email && (BS.config.signup_url || '').trim()) BS.sendSignup(email).then(function () { BS.toast('Preferences saved and sent'); }).catch(function () { BS.toast('Saved here. Could not reach the alert service.'); });
-        else BS.toast('Preferences saved' + (BS.auth && BS.auth.signedIn() ? ' to your account' : ' on this device'));
+        BS.toast('Preferences saved' + (BS.auth && BS.auth.signedIn() ? ' to your account' : ' on this device'));
       });
     }
   });
@@ -675,8 +691,8 @@
   function alertsCard() {
     var p = BS.prefs(), email = BS.get('email', '');
     return '<section class="card alsum"><div class="row"><h3 class="grow">Tender alerts</h3>' + BS.prov('you', 'Your settings') + '</div>' +
-      '<p class="small" style="margin:6px 0 4px">' + esc(BS.profileLine(p)) + '</p><p class="small muted" style="margin:0 0 10px">' + (email ? 'Emails ' + esc(p.frequency) + ' to ' + esc(email) + '.' : 'No email saved yet, so nothing is sent.') + '</p>' +
-      '<div class="row wrap"><a class="btn y s" href="#/alerts">' + I('bell') + 'Edit alerts</a>' + (email ? '' : '<a class="btn thin s" href="#/join">Get free tender alerts</a>') + '</div></section>';
+      '<p class="small" style="margin:6px 0 4px">' + esc(BS.profileLine(p)) + '</p><p class="small muted" style="margin:0 0 10px">' + 'Alert emails are not available yet, so nothing is sent' + (email ? ' to ' + esc(email) : '') + '. Matches show on Home.' + '</p>' +
+      '<div class="row wrap"><a class="btn y s" href="#/alerts">' + I('bell') + 'Edit alerts</a>' + (email ? '' : '<a class="btn thin s" href="#/join">Create free account</a>') + '</div></section>';
   }
   BS.route('/bids', {
     title: 'My bids', tab: 'bids', cls: 'saved bids', wide: true,
