@@ -775,3 +775,39 @@ a.bidsum { text-decoration: none; }
 .askoff { margin: 0 0 4px; font-size: 15px; }
 .askans .link { text-align: left; }
 @media (min-width: 1024px) { .r-dash .askbox { max-width: none; } }
+/* find used equipment */
+.usedlk { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--yellow); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.chips .chip { text-decoration: none; }
+.estlink + .estlink { margin-top: 8px; }
+.usedc { margin: 12px 0 16px; }
+.usedc form.usedq { display: flex; gap: 8px; align-items: stretch; }
+.usedc form.usedq .search { flex: 1; min-width: 0; }
+/* promotional EarlyBurd card (v9) */
+.usedc.promo { position: relative; overflow: hidden; border: 1px solid #ffb300; background: linear-gradient(135deg, #ffd24a 0%, #ffb300 55%, #ff8a00 100%); color: #1a1200; box-shadow: 0 6px 22px rgba(255, 160, 0, .28); }
+.usedc.promo::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%; background: rgba(255, 255, 255, .22); pointer-events: none; }
+.promohead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+.eblogo { height: 44px; width: 44px; border-radius: 10px; display: block; }
+
+.promotag { font: 800 11px/1 'Barlow Condensed', Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #1a1200; color: #ffd24a; padding: 5px 8px; border-radius: 99px; }
+.promoh { position: relative; z-index: 1; margin: 10px 0 4px; font: 800 24px/1.05 'Barlow Condensed', Inter, sans-serif; text-transform: uppercase; letter-spacing: .01em; color: #1a1200; }
+.promop { position: relative; z-index: 1; margin: 0 0 12px; font-size: 14px; color: #3a2a00; }
+.promonote { position: relative; z-index: 1; margin: 8px 0 0; font-size: 12px; color: #4a3500; }
+.usedc.promo form.usedq { position: relative; z-index: 1; }
+.usedc.promo .search { background: #fff; border-radius: 10px; }
+.usedc.promo .search .field { color: #111; }
+.usedc.promo .btn.y { background: #1a1200; color: #ffd24a; border-color: #1a1200; white-space: nowrap; }
+@media (max-width: 420px) { .usedc.promo form.usedq { flex-direction: column; } .promoh { font-size: 22px; } }
+/* big banner variant: bottom of Home */
+.usedc.promo.big { margin: 28px 0 24px; padding: 22px 18px 20px; border-width: 2px; border-radius: 18px; box-shadow: 0 10px 34px rgba(255, 150, 0, .45); }
+.usedc.promo.big .eblogo { height: 56px; width: 56px; } .usedc.promo.big .ebword { font-size: 30px; }
+.usedc.promo.big .promoh { font-size: 34px; line-height: 1; margin: 14px 0 8px; }
+.usedc.promo.big .promop { font-size: 16px; font-weight: 600; }
+.usedc.promo.big .search .field { font-size: 17px; min-height: 52px; }
+.usedc.promo.big .btn.y { min-height: 54px; font-size: 18px; font-weight: 800; }
+@media (min-width: 1024px) { .usedc.promo.big { padding: 28px 32px; } .usedc.promo.big .promoh { font-size: 44px; } }
+.ebmark { display: inline-flex; align-items: center; gap: 8px; background: #fff; border-radius: 14px; padding: 6px 12px 6px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.ebword { font: 800 24px/1 Quicksand, Comfortaa, 'Nunito', 'Trebuchet MS', Inter, sans-serif; letter-spacing: -.01em; }
+.ebword b { color: #0b3a4f; font-weight: 800; } .ebword i { color: #14b8a6; font-style: normal; font-weight: 800; }
+.ebmark.sm { padding: 3px 8px 3px 3px; border-radius: 10px; margin-right: 10px; flex: none; background: #fff; }
+.ebmark.sm .eblogo { height: 22px; width: 22px; border-radius: 6px; } .ebmark.sm .ebword { font-size: 14px; }

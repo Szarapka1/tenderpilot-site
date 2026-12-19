@@ -16,7 +16,7 @@ export function overflowAt() {
   });
   return bad;
 }
-export const ALL_ROUTES = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
+export const ALL_ROUTES = ['/welcome', '/start', '/start?s=2', '/start?s=3', '/join', '/', '/more', '/find', '/find/map', '/find/filters', '/alerts', '/bids', '/intel', '/design', '/awards', '/awards/compare', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/pricing', '/account', '/help', '/privacy', '/terms', '/contact', '/sources',
   '/intelligence', '/tender/example', '/tender/example/brief', '/tender/example/ask', '/award/example', '/company/example', '/buyer/example'];
 /* Every screen, both views, at the current width: nothing wider than the window. Run at 360:  await (await import('./tests/e2e.js')).runFit() */
 export async function runFit() {
@@ -140,6 +140,19 @@ export async function run() {
       ok('open header menu is on top of the page (every point of it is the menu, not content under it)', pts.every(q => { const e = document.elementFromPoint(b.x + q[0], b.y + q[1]); return e && e.closest('.hmenu-panel'); }));
       const sum = $('details.hmenu summary'); sum.click(); await W(100); ok('tapping the hamburger again closes it', !d.open); sum.click(); await W(100); ok('tapping the hamburger opens it', d.open);
       document.body.click(); await W(100); ok('tapping elsewhere closes the header menu', !d.open); }
+    /* Find used equipment: opens EarlyBurd with only the search words; nothing else is sent; no "Bonus" wording */
+    { wipe(); BS.set('prefs', { trades: ['scaffolding'], areas: ['London'] }); await go('/', 700);
+      ok('Home has the Find used equipment card', !!$('form.usedq') && /Search EarlyBurd for used equipment/.test($('main').innerText));
+      await go('/costs/used', 600); const L = Array.from(document.querySelectorAll('#usug a, #uproven a'));
+      ok('suggested searches follow the trade (scaffolding: scaffold boards)', L.some(a => a.dataset.used === 'scaffold boards'));
+      ok('every suggestion opens earlyburd.com/app?q=<words> and nothing else', L.length >= 5 && L.every(a => a.href === 'https://www.earlyburd.com/app?q=' + encodeURIComponent(a.dataset.used) && a.target === '_blank' && /noopener/.test(a.rel)));
+      ok('a typed search is cleaned and encoded', BS.usedUrl('cement mixer') === 'https://www.earlyburd.com/app?q=cement%20mixer' && (u => /ladder/.test(u) && !/%3C|%3E|<|>/.test(u))(BS.usedUrl('<b>ladder</b> tools')) && BS.usedUrl('  ') === '');
+      ok('page says only search words are sent, and to check condition and safety', /only your search words are sent/.test($('main').innerText) && /condition/.test($('main').innerText) && /safety/.test($('main').innerText));
+      ok('no "Bonus" wording on the used page, Home, Costs or estimator', !/bonus/i.test(document.body.innerText) && (await (async () => { for (const r of ['/', '/costs', '/costs/estimate', '/more', '/welcome']) { await go(r, 500); if (/bonus/i.test(document.body.innerText)) return false; } return true; })()));
+      await go('/costs', 500); ok('Costs has the EarlyBurd card at the top, with logo', !!document.querySelector('.usedc.promo form.usedq') && !!document.querySelector('.usedc.promo img.eblogo'));
+      await go('/more', 500); ok('More menu has Find used equipment', !!document.querySelector('a[href="#/costs/used"]'));
+      await go('/costs/estimate', 600); const fl = document.querySelector('a[data-used-row]'); ok('estimator line has a Search EarlyBurd link and note', !!fl && /only the item name/.test($('main').innerText));
+      wipe(); }
     const act = p => { const a = document.querySelector('nav.nav5 a[aria-current]'); return a ? a.innerText.trim() : ''; };
     const tabs = [['/', 'Home'], ['/find/map', 'Find work'], ['/bids', 'My bids'], ['/alerts', 'My bids'], ['/intel', 'Intelligence'], ['/awards', 'Intelligence'], ['/companies', 'Intelligence'], ['/buyers', 'Intelligence'], ['/costs/labour', 'Costs']];
     let wrongTab = []; for (const [p, want] of tabs) { await go(p, 400); if (act() !== want) wrongTab.push(p + '=' + act()); }
