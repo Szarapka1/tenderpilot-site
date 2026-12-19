@@ -1,0 +1,8 @@
+app/data/tenders.json
+app/data/awards.json
+app/data/buyers.json
+app/data/suppliers.json
+app/data/series.json
+app/data/meta.json
+raw/
+__pycache__/

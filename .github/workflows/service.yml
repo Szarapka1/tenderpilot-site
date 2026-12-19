@@ -1,4 +1,4 @@
-# BidScaffold daily service: ingest -> read sign-ups -> build site -> send digests -> save state -> deploy Pages.
+# Bidly (formerly BidScaffold) daily service: ingest -> read sign-ups -> build site -> send digests -> save state -> build the Bidly app -> deploy Pages.
 #
 # Lives in the PUBLIC site repository. It REPLACES pages.yml (delete pages.yml when this is added,
 # otherwise a push could redeploy the old preview archive over the live site).
@@ -20,6 +20,9 @@ name: service
 on:
   schedule:
     - cron: "30 5 * * *"   # 05:30 UTC daily; weekly digests go on Mondays
+  push:                    # a change to the Bidly app publishes it straight away (as a dry run: no email is sent)
+    branches: [main]
+    paths: ["app/**", "tools/**", ".github/workflows/service.yml"]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -88,7 +91,7 @@ jobs:
         id: run
         run: |
           set +e
-          python3 -P -m bidscaffold run ${{ inputs.dry_run && '--dry-run' || '' }}
+          python3 -P -m bidscaffold run ${{ (inputs.dry_run || github.event_name == 'push') && '--dry-run' || '' }}
           rc=$?
           set -e
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
@@ -116,6 +119,20 @@ jobs:
           done
           echo "::error::could not push state/ after 5 tries"
           exit 1
+
+      # The site people see is the Bidly app (app/), filled with the data this run just gathered. The pages that
+      # sign-up emails link to (/confirm/, /unsubscribe/) still come from the service and are kept beside it.
+      # If any part of this fails the job stops here and the site already live stays as it is.
+      - name: Build the Bidly app
+        if: steps.run.outputs.site == 'ok'
+        env:
+          SERVICE_DIR: /home/runner/work/_temp/svc
+        run: |
+          python3 tools/fetch_materials.py || echo "::warning::materials prices not refreshed; the last good figures are kept"
+          python3 tools/export_data.py
+          python3 tools/assemble.py --service-site "$SITE_OUT" --out "$RUNNER_TEMP/bidly"
+          rm -rf "$SITE_OUT"
+          mv "$RUNNER_TEMP/bidly" "$SITE_OUT"
 
       - uses: actions/configure-pages@v5
         if: steps.run.outputs.site == 'ok'
