@@ -1,0 +1,23 @@
+name: fix-next10
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          test -f bidly-next10.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git rm -rq app/next
+          base64 -d bidly-next10.tgz.b64.txt | tar xz
+          test -f app/next/index.html
+          grep -q "location" app/next/index.html
+          git rm -q bidly-next10.tgz.b64.txt
+          git add app/next
+          git commit -m "Bidly: /next/ is a redirect to the main app again (the used8 unpack had put the old preview back)"
+          git push
