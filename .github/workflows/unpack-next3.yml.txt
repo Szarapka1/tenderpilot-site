@@ -1,0 +1,20 @@
+name: unpack-next3
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test -f bidly-next3.tgz.b64.txt
+          base64 -d bidly-next3.tgz.b64.txt | tar xz
+          test -f app/next/index.html
+          git rm -q bidly-next3.tgz.b64.txt
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git add app/next
+          git commit -m "Bidly preview: design system, five-destination nav, split panes, onboarding, My bids, Intelligence, tender eligibility"
+          git push
