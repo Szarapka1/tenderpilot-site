@@ -1,0 +1,21 @@
+name: unpack-used8
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          test -f bidly-used8.tgz.b64.txt
+          base64 -d bidly-used8.tgz.b64.txt | tar xz
+          test -f app/next/js/used.js
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          git rm -q bidly-used8.tgz.b64.txt
+          git add app/next
+          git commit -m "Bidly preview at /next/: Find used equipment (opens EarlyBurd search with only the search words)"
+          git push
