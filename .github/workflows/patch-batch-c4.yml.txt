@@ -1,0 +1,414 @@
+name: deploy-batch-c4
+# Bidly batch C4 (19 Dec 2026): batch C3 + the slim earlyburd row back on Home (with earlyburd's real logos), the tender
+# search box says it searches tenders, earlyburd always in lower case, and the CASL sender line (earlyburd Corp, Vancouver,
+# BC, Canada) on the Privacy Notice and in every email. One tree, one deploy.
+# Upload bidly-batch-c4.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-c4.yml, then run
+# it once (Actions > deploy-batch-c4 > Run workflow). It contains batch C, C2 and C3: do not run deploy-batch-c,
+# deploy-batch-c2 or deploy-batch-c3 as well. Whichever of B2, batch C, batch C2 or batch C3 is live, it moves the tree to C4.
+#
+# It writes 42 files and removes 2 that batch C / C2 added and C3/C4 do not have (tools/test_award_stats.py, tools/test_data/awards-real-slice.json).
+# Changed from C3 (16 files, 2 of them new):
+#   app:     Home ends with the slim used-equipment row again (Shane's order): the eb logo (app/img/earlyburd-eb.png, 2x) and
+#            one line, "Used equipment from earlyburd. Results are earlyburd's own, from another site, and not UK-specific";
+#            the used-equipment page shows the bird-bell mark (app/img/earlyburd-bird.png, 2x). Both logos are Bidly's own
+#            copies of earlyburd's files, so the CSP img-src is this site only and showing them sends earlyburd nothing.
+#            earlyburd stays read only: only links out (www.earlyburd.com/app?q=words).
+#            Find work's box says "Search tenders"; the Ask box "Search tenders or ask a question".
+#            earlyburd in lower case on every screen, placeholder, label, Privacy, Terms and Help; Privacy and Terms say
+#            "run by earlyburd Corp, Vancouver, BC, Canada" (no street, no postal code). Build version 20261219-8.
+#   service: v11: the operator is "earlyburd Corp" (any OPERATOR_NAME is put in lower case); every email's sender line reads
+#            "Sent by earlyburd Corp, Vancouver, BC, Canada (Bidly)". Alert emails stay OFF: nothing about sending changes
+#            (SEND_ENABLED and the send gate are as they were).
+#   tests:   a test fails on any spelling of earlyburd but the lower-case one, in the app, the service's code, the site
+#            it publishes and every email.
+# Safety:
+#   - it stops, changing nothing, unless every one of the 44 paths is exactly as batch B2, C, C2 or C3 left it; if they
+#     already are batch C4's, it says C4 is deployed and stops;
+#   - the rollback tag rollback-before-batch-c4-2026-12-19 is made only if it does not exist yet; a tag is never moved;
+#   - it runs every test (service v11, tools incl. the real-state bid cards and backtest, app unit), the state check, a
+#     real-data export + site assembly in a scratch copy, and checks the published app for the old names and spellings;
+#   - it waits for a running daily service (same concurrency group), so the two never push at the same time.
+# After it pushes, it starts the service workflow as a dry run (publishes the site, sends no email).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check, replace, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1   # the tests must leave no __pycache__ behind to be committed
+          test -f bidly-batch-c4.tgz.b64.txt
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 --version; node --version; google-chrome --version || echo "no Chrome: the service's browser tests will be skipped"
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          # 1. what is live: batch B2, C, C2 or C3; never batch C4 again
+          python3 - <<'PY'
+          import hashlib, os, sys
+          B2 = {
+              'app/404.html': 'df4f23dde909e3d517681619bf24097ff082570c85d024fe565792c05a091359',
+              'app/css/screens/auth.css': 'b12072fef134055b9c1890c24691cbc7a9b4e5ebfa9cbaf01cf7d4c4d387b3ea',
+              'app/css/screens/overview.css': 'cfbf473a75d927286d595239a4fca353306b39e5e4747ea46cc963bb54a0c132',
+              'app/css/screens/splash.css': '879a8f8876b4155de9368cd45d7ec30552c24a5216bcac7e9d50b9c180efc9db',
+              'app/css/screens/tender.css': '9edcb4f9a89e4088823658927426e83c127dc000ddbe6d1ec9a0de237528727f',
+              'app/css/screens/used.css': 'd4beb579102e192f13684223cc010dae786ca69114be9307484013e06799e1e5',
+              'app/css/tokens.css': '7e8add7635c11d174087387918ab3070f1264d721b2017ee9fe6a7ecd5b18a3e',
+              'app/css/tools.css': 'c6f1983f5a3910efebcf04d48f5d38a0abd13ae1077f6ad223159bf301fa71f2',
+              'app/img/earlyburd-bird.png': None,
+              'app/img/earlyburd-eb.png': None,
+              'app/index.html': '0560a504e15fd51ac4df00bc7d80a45ad5f22e3583363bf5615d82e77e694a6a',
+              'app/js/app.js': '55079c21e9b0d02c02a66c21c99a8d4bf38023c6838b7b3eeb036466a3efdc42',
+              'app/js/core.js': '93e4c3d6d22440f2f3e0c74251cdf4208b408fe4562811c740d9f9a78a64396d',
+              'app/js/data.js': '50a0807de5205321dc8f86c03102df435d1b984b96fe0fa6adfc2660d368d2b7',
+              'app/js/nudge/fit.js': 'ef871bbad80a862c9c91452b6ed0e4427440f3fc03e22e7e12adc5145a6f135c',
+              'app/js/nudge/market.js': 'dd70e50eafa8be19a7499010a972a3dcf8313cbe5cd2e154cf6511c3d8705ff0',
+              'app/js/nudge/text.js': '5dcbccf84dfe875616b6c6ef6fb75e7612ca8a85ab580aabf074d8ff6c17c2b3',
+              'app/js/screens/awards.js': 'f4c1f68e42f53bd2699cd51d9a655f15303cafbcc1fdb560773e0720a2d0a535',
+              'app/js/screens/brief.js': 'c6c8dde9d028b73d7c2cbe71f91e00b40f08a94e2579b12be31f78e62ea34551',
+              'app/js/screens/buyers.js': '5d32c365b9c3af6289a0127a58e6c31daa1576a462b53cd920eaa1f59ba65101',
+              'app/js/screens/costs.js': '6d32a5d2733fcf98d193b099d001b5f611e67c493eb1fb47ed6a9f496836828e',
+              'app/js/screens/find.js': '7603e98224e7703836394b52b24696c5f0a359bb951db3b995970792c7443abc',
+              'app/js/screens/intel.js': '06b561215a698709937a593e45a024ed03cba77cb4dbadac9c6ab6c77512225a',
+              'app/js/screens/map.js': '463902afaf77238325dd642e71f4235004d663e0650ba24e48cfdee3afa856d0',
+              'app/js/screens/more.js': '34aa9d4e1417c8cc4771e3db261ef7e64fc6a4b0b853cf7ba93df94fab30a0b0',
+              'app/js/screens/overview.js': 'c68bf1f4c0841a4f0fd4861b3f5c767b3a4a365bc23bd8d63cfb385e261eba9d',
+              'app/js/screens/pages.js': 'c232676e0458e79d2757657e0fb6e35de3a98b96bdd23ffdf6ded345dd704e9f',
+              'app/js/screens/splash.js': 'ea11398e27725e21bf5d2da20c4d98f64665270e3f00dee4e943346d94753c49',
+              'app/js/screens/tender.js': '4cdb5ea985182266f62ce51c65c71231350d57d557e09df0087287b34076e55e',
+              'app/js/screens/used.js': 'b7b3a748146003e7543d1eea1d8a1b39fc5bb15bf4cb885af3e5e74be98055b1',
+              'app/js/ui.js': '5af76e5071ecdc18418e3157b0f67a908bd10e1730267339516e1c2604a87994',
+              'app/tests/e2e.js': 'fe07437ec73835919ab85bc5ccce120cf07026720863be71cd8ce67b3123e22a',
+              'app/tests/unit.test.js': 'adf555b07cbdd43c3b4f93add38186ea2ab201cd50c5a0417b9a4675379cbbbf',
+              'service.tgz.b64.txt': '83df7261f1d6f75c26e9cd7ba23aef8dc6d15a31e43cea2077fff4753d9ca017',
+              'tools/assemble.py': '94c42f4e9a1754604de0af1a234ac3cf78bd09080bcbee5fe3cc8b324e7d62e6',
+              'tools/bid_cards.py': None,
+              'tools/export_data.py': '2f8ee81c95ddde08af50fd9e5930fce8b2db92a82a58f5d4552944e7d8238080',
+              'tools/test_bid_cards.py': None,
+              'tools/test_brand.py': '2574266a28e628f554fcc29af8f5b0dd804189852de5b25cdc3aef086ca23082',
+              'tools/test_data/bid-cards-real-slice.json': None,
+              'tools/test_published_links.py': None,
+              'tools/test_tools.py': 'dfd8ae74b21e95fef139f6fe4bb97ad42600b8b8450372f9b63da60e01615eaf',
+              'tools/test_award_stats.py': None,
+              'tools/test_data/awards-real-slice.json': None,
+          }
+          C = {
+              'app/404.html': 'df4f23dde909e3d517681619bf24097ff082570c85d024fe565792c05a091359',
+              'app/css/screens/auth.css': 'b12072fef134055b9c1890c24691cbc7a9b4e5ebfa9cbaf01cf7d4c4d387b3ea',
+              'app/css/screens/overview.css': '1a50c4d2986f789ddaf2d1c8ef38061d19bac55b07276d4dab1f1e744cb82a0a',
+              'app/css/screens/splash.css': '879a8f8876b4155de9368cd45d7ec30552c24a5216bcac7e9d50b9c180efc9db',
+              'app/css/screens/tender.css': 'f6664dd46dac5ab51123d03c6e355f63fbf9c30e5474303e42831251b908480c',
+              'app/css/screens/used.css': 'd4beb579102e192f13684223cc010dae786ca69114be9307484013e06799e1e5',
+              'app/css/tokens.css': '7e8add7635c11d174087387918ab3070f1264d721b2017ee9fe6a7ecd5b18a3e',
+              'app/css/tools.css': 'dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549',
+              'app/img/earlyburd-bird.png': None,
+              'app/img/earlyburd-eb.png': None,
+              'app/index.html': 'a2fd31794b191d17d10912c3a0e1ff2c48e4ccecad6adafe9ce8d058c4667cca',
+              'app/js/app.js': '55079c21e9b0d02c02a66c21c99a8d4bf38023c6838b7b3eeb036466a3efdc42',
+              'app/js/core.js': '93e4c3d6d22440f2f3e0c74251cdf4208b408fe4562811c740d9f9a78a64396d',
+              'app/js/data.js': 'eab80fa87e4f73637804e602dbfc8e55fb2eb5a6f3dea378dfa99909480add73',
+              'app/js/nudge/fit.js': 'ef871bbad80a862c9c91452b6ed0e4427440f3fc03e22e7e12adc5145a6f135c',
+              'app/js/nudge/market.js': '2a5c8d40365692524df8b9227d869faf10ac4a1b88b02ae56d23cb1cafd50439',
+              'app/js/nudge/text.js': '5dcbccf84dfe875616b6c6ef6fb75e7612ca8a85ab580aabf074d8ff6c17c2b3',
+              'app/js/screens/awards.js': 'f4c1f68e42f53bd2699cd51d9a655f15303cafbcc1fdb560773e0720a2d0a535',
+              'app/js/screens/brief.js': '3c7d0f4ed538e2c9d681aa8d1522b8b52f67456ef47d9d025c3479d1d3f466cb',
+              'app/js/screens/buyers.js': '5d32c365b9c3af6289a0127a58e6c31daa1576a462b53cd920eaa1f59ba65101',
+              'app/js/screens/costs.js': '6d32a5d2733fcf98d193b099d001b5f611e67c493eb1fb47ed6a9f496836828e',
+              'app/js/screens/find.js': '7603e98224e7703836394b52b24696c5f0a359bb951db3b995970792c7443abc',
+              'app/js/screens/intel.js': '06b561215a698709937a593e45a024ed03cba77cb4dbadac9c6ab6c77512225a',
+              'app/js/screens/map.js': '463902afaf77238325dd642e71f4235004d663e0650ba24e48cfdee3afa856d0',
+              'app/js/screens/more.js': '34aa9d4e1417c8cc4771e3db261ef7e64fc6a4b0b853cf7ba93df94fab30a0b0',
+              'app/js/screens/overview.js': '9aa5f0c6fe286a0182be144116877813e78433d1ae2d020f6f387cf6083397ee',
+              'app/js/screens/pages.js': '7ce4e9b5bcb182aca1a65d71eced7fdd881936dc02d913ee54a19a7c4b738159',
+              'app/js/screens/splash.js': 'ea11398e27725e21bf5d2da20c4d98f64665270e3f00dee4e943346d94753c49',
+              'app/js/screens/tender.js': 'abe244dcf26cf8f0107bb4f74eb74ee1ee56e8d687462e0066f787b98c0e5a5a',
+              'app/js/screens/used.js': 'b7b3a748146003e7543d1eea1d8a1b39fc5bb15bf4cb885af3e5e74be98055b1',
+              'app/js/ui.js': '9b61b5bf0bef36f3a392468428fec19fa8390d7196e8a156f10d615e11b57841',
+              'app/tests/e2e.js': 'e7fc137dd91413bc5a081785365ceceef7e574950cf6fd970fcef6f9fbe9a510',
+              'app/tests/unit.test.js': 'f8c5a5ae487344b8c2b7a70a678fce3ded0f46b79489f436074a3f441953c761',
+              'service.tgz.b64.txt': '83df7261f1d6f75c26e9cd7ba23aef8dc6d15a31e43cea2077fff4753d9ca017',
+              'tools/assemble.py': 'c04cdb3d0a17cfc1b1bb8cc3bd0194a1991c41e8dca4b9740a5d9109b30fbd3d',
+              'tools/bid_cards.py': None,
+              'tools/export_data.py': 'd25c04758cb8215911cf9f08d9a2fdfc9bcd858c8cadc4cb0403044ce8f0f406',
+              'tools/test_bid_cards.py': None,
+              'tools/test_brand.py': '2210ed30be29191a3117d0ee1d814d787f7213eefb3a7c9a83efeb7e1a214640',
+              'tools/test_data/bid-cards-real-slice.json': None,
+              'tools/test_published_links.py': None,
+              'tools/test_tools.py': '652d429fae53f046798aefc84c1f8f4ba6195a4be12b0b6a829f54b04d1535e1',
+              'tools/test_award_stats.py': 'e6ad5fd28d261ed83d2ef87fe75b805bcdee8f73c2eb8bdc2d04b625eae8af8c',
+              'tools/test_data/awards-real-slice.json': 'bd1237e037ca5ab65cd924b758829a090b83803957316a5192134485be2b1678',
+          }
+          C2 = {
+              'app/404.html': 'df4f23dde909e3d517681619bf24097ff082570c85d024fe565792c05a091359',
+              'app/css/screens/auth.css': '18ff2fbb716be7bb318c0bf800316192b7d42824cee4c2c4dae75830027e342c',
+              'app/css/screens/overview.css': '17a2ca990af748ae842616559143f89793af36dbbcca867bd36d1d22a2afd371',
+              'app/css/screens/splash.css': 'e657da915ca9a7d0620a89e0e0a37db0060285c84f6ef573ddfe9e30a6a36fbf',
+              'app/css/screens/tender.css': 'f6664dd46dac5ab51123d03c6e355f63fbf9c30e5474303e42831251b908480c',
+              'app/css/screens/used.css': 'd4beb579102e192f13684223cc010dae786ca69114be9307484013e06799e1e5',
+              'app/css/tokens.css': '7e8add7635c11d174087387918ab3070f1264d721b2017ee9fe6a7ecd5b18a3e',
+              'app/css/tools.css': 'dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549',
+              'app/img/earlyburd-bird.png': None,
+              'app/img/earlyburd-eb.png': None,
+              'app/index.html': '6e8815b7f9d561cd525a929dfcf3680049a8e8c64773a89cf503cb929437a77d',
+              'app/js/app.js': '63ee8325368931824c5326873981048fef8a61e296136cd31912e984d9a51cfa',
+              'app/js/core.js': '93e4c3d6d22440f2f3e0c74251cdf4208b408fe4562811c740d9f9a78a64396d',
+              'app/js/data.js': 'eab80fa87e4f73637804e602dbfc8e55fb2eb5a6f3dea378dfa99909480add73',
+              'app/js/nudge/fit.js': 'ef871bbad80a862c9c91452b6ed0e4427440f3fc03e22e7e12adc5145a6f135c',
+              'app/js/nudge/market.js': 'd3a0e640a58f5d58fde73a5a3f8ad1cdbcd10bbfff974acd119bc08078eec31b',
+              'app/js/nudge/text.js': '5dcbccf84dfe875616b6c6ef6fb75e7612ca8a85ab580aabf074d8ff6c17c2b3',
+              'app/js/screens/awards.js': 'f4c1f68e42f53bd2699cd51d9a655f15303cafbcc1fdb560773e0720a2d0a535',
+              'app/js/screens/brief.js': '3c7d0f4ed538e2c9d681aa8d1522b8b52f67456ef47d9d025c3479d1d3f466cb',
+              'app/js/screens/buyers.js': '5d32c365b9c3af6289a0127a58e6c31daa1576a462b53cd920eaa1f59ba65101',
+              'app/js/screens/costs.js': '6d32a5d2733fcf98d193b099d001b5f611e67c493eb1fb47ed6a9f496836828e',
+              'app/js/screens/find.js': '0f62485c595ad1b93302f53c1e93a6147a1b898c2a92834f5f060138b55ebfa8',
+              'app/js/screens/intel.js': '0000122cc42f89ec7dc0604b4bbce213ba973f3f787194fbbb3379ffbb35c252',
+              'app/js/screens/map.js': '463902afaf77238325dd642e71f4235004d663e0650ba24e48cfdee3afa856d0',
+              'app/js/screens/more.js': 'a8996728e5ff5496fb4bd38f1283739ee01995fbc1306ab650516e088c27bfaa',
+              'app/js/screens/overview.js': '206a16368849eaa83fc0bd574d57327e73088dbb7097a64799490db27878b559',
+              'app/js/screens/pages.js': '65ab97941f5b9de897d98b4ffc2cebdfc4a3f02082ce225be605cca20edac4df',
+              'app/js/screens/splash.js': 'df8ca41f9635c8cc073c29ca9b343499aa030504dc7b57d3ba55914e57e7452b',
+              'app/js/screens/tender.js': 'abe244dcf26cf8f0107bb4f74eb74ee1ee56e8d687462e0066f787b98c0e5a5a',
+              'app/js/screens/used.js': 'b7b3a748146003e7543d1eea1d8a1b39fc5bb15bf4cb885af3e5e74be98055b1',
+              'app/js/ui.js': '235605b515555e5b08dbf2f6fc89b640bfdb3b71f7b403d544baff7b8bf508eb',
+              'app/tests/e2e.js': '45343021b91f755cb8a12767ab611141ab4fc502fe9e135d9a61a1c610f4d14e',
+              'app/tests/unit.test.js': '74fb5b79581c362e80304fbb38b57f2b622e6f8659aec4a5a1b41f1ef0d9da85',
+              'service.tgz.b64.txt': '50576216b4d3efbd2bae5c5103bb8f37eefaa567b5e1ba1c34993316a8c55979',
+              'tools/assemble.py': 'c04cdb3d0a17cfc1b1bb8cc3bd0194a1991c41e8dca4b9740a5d9109b30fbd3d',
+              'tools/bid_cards.py': None,
+              'tools/export_data.py': 'df3e394354f6c6a923c4cd271040c199b8e300e84ac5ff56952593045e13cd67',
+              'tools/test_bid_cards.py': None,
+              'tools/test_brand.py': '92b1fea8f30360cee41843d0031ee4f42d14f8359d2e90e79f629702524bb9f0',
+              'tools/test_data/bid-cards-real-slice.json': None,
+              'tools/test_published_links.py': 'b94939c2cbac2ab595a68306a713ccdb9f6237680a5bbd993a1d1c40bfa0c9c0',
+              'tools/test_tools.py': '652d429fae53f046798aefc84c1f8f4ba6195a4be12b0b6a829f54b04d1535e1',
+              'tools/test_award_stats.py': '2a69afff221f379f5e63cb15d0cfb7ff6e8ad431c7d55ae5cc58879b5c0e66fb',
+              'tools/test_data/awards-real-slice.json': 'bd1237e037ca5ab65cd924b758829a090b83803957316a5192134485be2b1678',
+          }
+          C3 = {
+              'app/404.html': '0591a8606f69f8ef8626cab653c606fd09a3fdd883ed3037bf644a6ea359a17a',
+              'app/css/screens/auth.css': '18ff2fbb716be7bb318c0bf800316192b7d42824cee4c2c4dae75830027e342c',
+              'app/css/screens/overview.css': '17a2ca990af748ae842616559143f89793af36dbbcca867bd36d1d22a2afd371',
+              'app/css/screens/splash.css': 'e657da915ca9a7d0620a89e0e0a37db0060285c84f6ef573ddfe9e30a6a36fbf',
+              'app/css/screens/tender.css': 'af23fb3ef89341158884e07ca9abe908d0502beee00e4b6d68be66c5b5b9ddcc',
+              'app/css/screens/used.css': 'd4beb579102e192f13684223cc010dae786ca69114be9307484013e06799e1e5',
+              'app/css/tokens.css': '7e8add7635c11d174087387918ab3070f1264d721b2017ee9fe6a7ecd5b18a3e',
+              'app/css/tools.css': 'dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549',
+              'app/img/earlyburd-bird.png': None,
+              'app/img/earlyburd-eb.png': None,
+              'app/index.html': 'adc1a4d3246622845ca6e312101f912fcef854a7c365ae04e1a7a3c27a567406',
+              'app/js/app.js': '63ee8325368931824c5326873981048fef8a61e296136cd31912e984d9a51cfa',
+              'app/js/core.js': 'dde609ab79759bfd97447620b9f00047aef943ea19aeca95c0a9a03b78e92afa',
+              'app/js/data.js': '69ad48e94cc89c225d1bbf7a73c55ff2c555b7d033b8f22b3192bf08d4deeb4b',
+              'app/js/nudge/fit.js': 'ba0e26d03932b168b0380d8a51dbf626fa80fea8684b1265cfa2d2051c15201f',
+              'app/js/nudge/market.js': '2fd4a6b96f6c67b19d9d8830132e53d49ad7d1f0b6922006c111c6208fe1e4a9',
+              'app/js/nudge/text.js': '2cdc9f6d00d04d76dec539efc81fa9c831e53cf6f561f6e5baade883444a3394',
+              'app/js/screens/awards.js': '65815ebc8567930cb3ad5eaac2cff565f31bd20ad2bcb454b3805ff20a77aedf',
+              'app/js/screens/brief.js': '89359cafdac1a507ccaa2ec561f4bf4811d43a2a3c6ac5c3e1a38bba4e85988a',
+              'app/js/screens/buyers.js': 'da5c82b7fb371ae8733200802915b7d69f767d3629c91b17ec208764e87af3f3',
+              'app/js/screens/costs.js': 'd14a1d62197bf8c341a185cfb27d1eb5ed0e0840248917ad95ec2793b121f40f',
+              'app/js/screens/find.js': '0f62485c595ad1b93302f53c1e93a6147a1b898c2a92834f5f060138b55ebfa8',
+              'app/js/screens/intel.js': '0000122cc42f89ec7dc0604b4bbce213ba973f3f787194fbbb3379ffbb35c252',
+              'app/js/screens/map.js': 'e64feee2b452388aca22794d7dc56acc84faff4b2b553af1316337fa1a1c5712',
+              'app/js/screens/more.js': 'a8996728e5ff5496fb4bd38f1283739ee01995fbc1306ab650516e088c27bfaa',
+              'app/js/screens/overview.js': 'c452ca49a4c2c81373e13a5fd80afdad5606497899da4609940845ac10960348',
+              'app/js/screens/pages.js': 'c5fd35ca5843e3150165841c1629ede891c5b2d22b08cdf04b6e4e33725fc256',
+              'app/js/screens/splash.js': 'df8ca41f9635c8cc073c29ca9b343499aa030504dc7b57d3ba55914e57e7452b',
+              'app/js/screens/tender.js': 'ea4ceaf434dccdb6fcb64305ced7087b91220971303e01d6709ae85a9da8485e',
+              'app/js/screens/used.js': '0c1f6d2fcaf20665591073dc64574998debf1424f0bca3ff0e2bb2542cc0acf1',
+              'app/js/ui.js': 'bf07d6441b740c98392da8c6cfc61178c00f3c9561250054d7daee025ddc2e4f',
+              'app/tests/e2e.js': '3a8bae9133ec82d142164ce0f8b338ddb7f1e098f1542bd4652a248f09cdbacd',
+              'app/tests/unit.test.js': 'c2eaa2575a77de6842fecb1ec0baedb7ee99172f6e7f81e79ecb8cee052811df',
+              'service.tgz.b64.txt': '50576216b4d3efbd2bae5c5103bb8f37eefaa567b5e1ba1c34993316a8c55979',
+              'tools/assemble.py': '32d7f168104620cd688d65d207b197b82fa73074fb214d4650760fde8adbc22d',
+              'tools/bid_cards.py': '1dcaa1734dc64d0dd386976826e02da6915be2f53248c00170d97612f2d4642e',
+              'tools/export_data.py': 'c8db2ab39a8bc3aa741fe1153842a30780d56f35fdb60ba3a2d495a7eee9ddc5',
+              'tools/test_bid_cards.py': '1b6b29211e8004fa7ad29740d9c53cf63b3628ad9ce4ec6383ea19f77be2c63f',
+              'tools/test_brand.py': '3d04835b12c47d9a5f2583d4362ac1e462a055957044e1f5cb129eada00adaed',
+              'tools/test_data/bid-cards-real-slice.json': 'c19bcc30fa6ab1487b951dc0af8491b24de99a1e91939aa5051d654daaa64e46',
+              'tools/test_published_links.py': 'b94939c2cbac2ab595a68306a713ccdb9f6237680a5bbd993a1d1c40bfa0c9c0',
+              'tools/test_tools.py': '5223744f1e5c65e986a05884728c14925dd666dc830193824217a9b4f1d8aa93',
+              'tools/test_award_stats.py': None,
+              'tools/test_data/awards-real-slice.json': None,
+          }
+          C4 = {
+              'app/404.html': '0591a8606f69f8ef8626cab653c606fd09a3fdd883ed3037bf644a6ea359a17a',
+              'app/css/screens/auth.css': '18ff2fbb716be7bb318c0bf800316192b7d42824cee4c2c4dae75830027e342c',
+              'app/css/screens/overview.css': '17a2ca990af748ae842616559143f89793af36dbbcca867bd36d1d22a2afd371',
+              'app/css/screens/splash.css': 'e657da915ca9a7d0620a89e0e0a37db0060285c84f6ef573ddfe9e30a6a36fbf',
+              'app/css/screens/tender.css': 'af23fb3ef89341158884e07ca9abe908d0502beee00e4b6d68be66c5b5b9ddcc',
+              'app/css/screens/used.css': '63218f3ba41688c011ab9ca665dcd0e2b5cc29188887689d0280fcf62381e314',
+              'app/css/tokens.css': '59b646490219b0ec9cb5bdd994580b5021610182dd72aabe7320771b1c892a66',
+              'app/css/tools.css': 'dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549',
+              'app/img/earlyburd-bird.png': '772916e90bda9aea30a00ad177dad282800aab89ac0bfa9fd647ee18840a30dc',
+              'app/img/earlyburd-eb.png': '3331c5dd05d0dd341b2a1e524ce8146623531a903be679c539a0531e63112bd9',
+              'app/index.html': 'fbd4e1f0b8452115572a65c9c1425f816f84081922277b997736585293e78671',
+              'app/js/app.js': '63ee8325368931824c5326873981048fef8a61e296136cd31912e984d9a51cfa',
+              'app/js/core.js': 'dde609ab79759bfd97447620b9f00047aef943ea19aeca95c0a9a03b78e92afa',
+              'app/js/data.js': '69ad48e94cc89c225d1bbf7a73c55ff2c555b7d033b8f22b3192bf08d4deeb4b',
+              'app/js/nudge/fit.js': 'ba0e26d03932b168b0380d8a51dbf626fa80fea8684b1265cfa2d2051c15201f',
+              'app/js/nudge/market.js': '2fd4a6b96f6c67b19d9d8830132e53d49ad7d1f0b6922006c111c6208fe1e4a9',
+              'app/js/nudge/text.js': '2cdc9f6d00d04d76dec539efc81fa9c831e53cf6f561f6e5baade883444a3394',
+              'app/js/screens/awards.js': '65815ebc8567930cb3ad5eaac2cff565f31bd20ad2bcb454b3805ff20a77aedf',
+              'app/js/screens/brief.js': '89359cafdac1a507ccaa2ec561f4bf4811d43a2a3c6ac5c3e1a38bba4e85988a',
+              'app/js/screens/buyers.js': 'da5c82b7fb371ae8733200802915b7d69f767d3629c91b17ec208764e87af3f3',
+              'app/js/screens/costs.js': '4f234e132994237c4f8bff054a7699738b9115cde1f802cc9e58282c477abfa7',
+              'app/js/screens/find.js': 'c7455797ccb6cedd622baca3b2e59159a09c4d48276ebfc9535e79b6714ab9b9',
+              'app/js/screens/intel.js': '0000122cc42f89ec7dc0604b4bbce213ba973f3f787194fbbb3379ffbb35c252',
+              'app/js/screens/map.js': 'e64feee2b452388aca22794d7dc56acc84faff4b2b553af1316337fa1a1c5712',
+              'app/js/screens/more.js': '1b445077743f0a0cdeac46391ad437611d3709bcc2d9535bb7a0381f9285af97',
+              'app/js/screens/overview.js': '38f0b153e73f30c81e6b8f323c14978e5728584c0a837698c10a61c407aae4f4',
+              'app/js/screens/pages.js': 'f7ea979bb5a5d7880ab63d2ef3c67493c5fbc0a294122ca31ceb331a493537cd',
+              'app/js/screens/splash.js': 'df8ca41f9635c8cc073c29ca9b343499aa030504dc7b57d3ba55914e57e7452b',
+              'app/js/screens/tender.js': 'ea4ceaf434dccdb6fcb64305ced7087b91220971303e01d6709ae85a9da8485e',
+              'app/js/screens/used.js': '28d5a6ac9fa2f972bc8533e605227ab6be4ff40120b3ee104fe73caaf2d8ee6c',
+              'app/js/ui.js': 'f3cc843b7a165def79bd49f58a8ea84fca703179a3d6c9611ea13baa80f78904',
+              'app/tests/e2e.js': 'f3d0f34f4a4e84aaddcc370bdda4d451e0da7b60bc8a5cb799f849c0a8a78de9',
+              'app/tests/unit.test.js': '19c37b5a51a5de8c7844079d5b295024658a4b9ab29440d28ed59d271a76c6f6',
+              'service.tgz.b64.txt': 'b753f31b61f42fbf6486d2d23cae23282d510ca8bf230d7c61c7755093a20c6a',
+              'tools/assemble.py': '32d7f168104620cd688d65d207b197b82fa73074fb214d4650760fde8adbc22d',
+              'tools/bid_cards.py': '1dcaa1734dc64d0dd386976826e02da6915be2f53248c00170d97612f2d4642e',
+              'tools/export_data.py': 'c8db2ab39a8bc3aa741fe1153842a30780d56f35fdb60ba3a2d495a7eee9ddc5',
+              'tools/test_bid_cards.py': '1b6b29211e8004fa7ad29740d9c53cf63b3628ad9ce4ec6383ea19f77be2c63f',
+              'tools/test_brand.py': 'e786b170fc714cee228c416bbcd3573d6649cd8535f8441a58eba453c95a1c15',
+              'tools/test_data/bid-cards-real-slice.json': 'c19bcc30fa6ab1487b951dc0af8491b24de99a1e91939aa5051d654daaa64e46',
+              'tools/test_published_links.py': 'b94939c2cbac2ab595a68306a713ccdb9f6237680a5bbd993a1d1c40bfa0c9c0',
+              'tools/test_tools.py': '5223744f1e5c65e986a05884728c14925dd666dc830193824217a9b4f1d8aa93',
+              'tools/test_award_stats.py': None,
+              'tools/test_data/awards-real-slice.json': None,
+          }
+          def sha(p):
+              return hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else None
+          now = {p: sha(p) for p in C4}
+          if now == C4:
+              sys.exit("::error::batch C4 is already deployed (every file is as C4 left it): nothing to do")
+          for name, want in (("batch B2", B2), ("batch C", C), ("batch C2", C2), ("batch C3", C3)):
+              if now == want:
+                  print(f"live tree: {name}; batch C4 replaces it")
+                  break
+          else:
+              bad = [p for p in C4 if now[p] not in (B2[p], C[p], C2[p], C3[p])] or sorted(C4)
+              sys.exit("::error::not deployed: these files are neither as batch B2, C, C2 nor C3 left them: " + ", ".join(bad))
+          PY
+          # 2. the rollback point: made only if it does not exist yet, never moved
+          TAG=rollback-before-batch-c4-2026-12-19
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          # 3. unpack into a scratch folder, check the file list and every file's hash, copy over the repo, remove the old files
+          rm -rf /tmp/bc4 && mkdir -p /tmp/bc4
+          base64 -d bidly-batch-c4.tgz.b64.txt | tar xz -C /tmp/bc4
+          (cd /tmp/bc4 && sha256sum -c -) <<'SUMS'
+          0591a8606f69f8ef8626cab653c606fd09a3fdd883ed3037bf644a6ea359a17a  app/404.html
+          18ff2fbb716be7bb318c0bf800316192b7d42824cee4c2c4dae75830027e342c  app/css/screens/auth.css
+          17a2ca990af748ae842616559143f89793af36dbbcca867bd36d1d22a2afd371  app/css/screens/overview.css
+          e657da915ca9a7d0620a89e0e0a37db0060285c84f6ef573ddfe9e30a6a36fbf  app/css/screens/splash.css
+          af23fb3ef89341158884e07ca9abe908d0502beee00e4b6d68be66c5b5b9ddcc  app/css/screens/tender.css
+          63218f3ba41688c011ab9ca665dcd0e2b5cc29188887689d0280fcf62381e314  app/css/screens/used.css
+          59b646490219b0ec9cb5bdd994580b5021610182dd72aabe7320771b1c892a66  app/css/tokens.css
+          dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549  app/css/tools.css
+          772916e90bda9aea30a00ad177dad282800aab89ac0bfa9fd647ee18840a30dc  app/img/earlyburd-bird.png
+          3331c5dd05d0dd341b2a1e524ce8146623531a903be679c539a0531e63112bd9  app/img/earlyburd-eb.png
+          fbd4e1f0b8452115572a65c9c1425f816f84081922277b997736585293e78671  app/index.html
+          63ee8325368931824c5326873981048fef8a61e296136cd31912e984d9a51cfa  app/js/app.js
+          dde609ab79759bfd97447620b9f00047aef943ea19aeca95c0a9a03b78e92afa  app/js/core.js
+          69ad48e94cc89c225d1bbf7a73c55ff2c555b7d033b8f22b3192bf08d4deeb4b  app/js/data.js
+          ba0e26d03932b168b0380d8a51dbf626fa80fea8684b1265cfa2d2051c15201f  app/js/nudge/fit.js
+          2fd4a6b96f6c67b19d9d8830132e53d49ad7d1f0b6922006c111c6208fe1e4a9  app/js/nudge/market.js
+          2cdc9f6d00d04d76dec539efc81fa9c831e53cf6f561f6e5baade883444a3394  app/js/nudge/text.js
+          65815ebc8567930cb3ad5eaac2cff565f31bd20ad2bcb454b3805ff20a77aedf  app/js/screens/awards.js
+          89359cafdac1a507ccaa2ec561f4bf4811d43a2a3c6ac5c3e1a38bba4e85988a  app/js/screens/brief.js
+          da5c82b7fb371ae8733200802915b7d69f767d3629c91b17ec208764e87af3f3  app/js/screens/buyers.js
+          4f234e132994237c4f8bff054a7699738b9115cde1f802cc9e58282c477abfa7  app/js/screens/costs.js
+          c7455797ccb6cedd622baca3b2e59159a09c4d48276ebfc9535e79b6714ab9b9  app/js/screens/find.js
+          0000122cc42f89ec7dc0604b4bbce213ba973f3f787194fbbb3379ffbb35c252  app/js/screens/intel.js
+          e64feee2b452388aca22794d7dc56acc84faff4b2b553af1316337fa1a1c5712  app/js/screens/map.js
+          1b445077743f0a0cdeac46391ad437611d3709bcc2d9535bb7a0381f9285af97  app/js/screens/more.js
+          38f0b153e73f30c81e6b8f323c14978e5728584c0a837698c10a61c407aae4f4  app/js/screens/overview.js
+          f7ea979bb5a5d7880ab63d2ef3c67493c5fbc0a294122ca31ceb331a493537cd  app/js/screens/pages.js
+          df8ca41f9635c8cc073c29ca9b343499aa030504dc7b57d3ba55914e57e7452b  app/js/screens/splash.js
+          ea4ceaf434dccdb6fcb64305ced7087b91220971303e01d6709ae85a9da8485e  app/js/screens/tender.js
+          28d5a6ac9fa2f972bc8533e605227ab6be4ff40120b3ee104fe73caaf2d8ee6c  app/js/screens/used.js
+          f3cc843b7a165def79bd49f58a8ea84fca703179a3d6c9611ea13baa80f78904  app/js/ui.js
+          f3d0f34f4a4e84aaddcc370bdda4d451e0da7b60bc8a5cb799f849c0a8a78de9  app/tests/e2e.js
+          19c37b5a51a5de8c7844079d5b295024658a4b9ab29440d28ed59d271a76c6f6  app/tests/unit.test.js
+          b753f31b61f42fbf6486d2d23cae23282d510ca8bf230d7c61c7755093a20c6a  service.tgz.b64.txt
+          32d7f168104620cd688d65d207b197b82fa73074fb214d4650760fde8adbc22d  tools/assemble.py
+          1dcaa1734dc64d0dd386976826e02da6915be2f53248c00170d97612f2d4642e  tools/bid_cards.py
+          c8db2ab39a8bc3aa741fe1153842a30780d56f35fdb60ba3a2d495a7eee9ddc5  tools/export_data.py
+          1b6b29211e8004fa7ad29740d9c53cf63b3628ad9ce4ec6383ea19f77be2c63f  tools/test_bid_cards.py
+          e786b170fc714cee228c416bbcd3573d6649cd8535f8441a58eba453c95a1c15  tools/test_brand.py
+          c19bcc30fa6ab1487b951dc0af8491b24de99a1e91939aa5051d654daaa64e46  tools/test_data/bid-cards-real-slice.json
+          b94939c2cbac2ab595a68306a713ccdb9f6237680a5bbd993a1d1c40bfa0c9c0  tools/test_published_links.py
+          5223744f1e5c65e986a05884728c14925dd666dc830193824217a9b4f1d8aa93  tools/test_tools.py
+          SUMS
+          test "$(cd /tmp/bc4 && find . -type f | wc -l)" = 42
+          (cd /tmp/bc4 && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bc4/$f" "$f"; done
+          git rm -q --ignore-unmatch -- tools/test_award_stats.py
+          git rm -q --ignore-unmatch -- tools/test_data/awards-real-slice.json
+          # 4. tests: the service (v11, from its archive), the tools (real state: bid cards and the backtest), the app's unit test
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 300 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          grep -q "^Bidly service v11 " "$RUNNER_TEMP/svc/VERSION.txt"
+          grep -q '"bulk-load"' "$RUNNER_TEMP/svc/bidscaffold/cli.py"          # bulk-load.yml's own check
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py"
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          # 5. the repository's own state passes the service's state check (the bulk load's last step)
+          PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -m bidscaffold check-state state
+          # 6. the real data, in a scratch copy (nothing from it is committed): export, then assemble the site
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && python3 - <<'PY'
+          import collections, glob, gzip, json, os
+          s = json.load(open("app/data/bid-cards.json"))
+          cards = s["cards"]
+          files = glob.glob("app/data/bid-cards/*.json")
+          index = len(gzip.compress(open("app/data/bid-cards.json", "rb").read()))
+          big = max(len(gzip.compress(open(f, "rb").read())) for f in files)
+          print("bid-cards: today", s["today"], "| cards", len(cards), "| tiers", dict(collections.Counter(c["tier"] for c in cards.values())),
+                "| verdicts", dict(collections.Counter(c["verdict"] for c in cards.values())), "| backtest", s["backtest"],
+                "| index", index // 1024, "KB gzipped | largest card", big // 1024, "KB gzipped")
+          assert len(files) == len(cards) and s["rules"]["min_n"] == 8 and s["rules"]["taxonomy"], s["rules"]
+          assert all(not c["range"] or c["n"] >= 8 for c in cards.values()), "a range under 8 awards"
+          assert all(not (c["tier"] == "framework" and c["verdict"] == "go") for c in cards.values()), "Worth a bid on a framework"
+          assert index < 200 * 1024 and big < 200 * 1024, "bid-cards files too large for a phone"
+          PY
+          )
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          test -f /tmp/check/site/data/bid-cards.json && test -d /tmp/check/site/data/bid-cards && test ! -e /tmp/check/site/data/award-stats.json
+          test -s /tmp/check/site/img/earlyburd-eb.png && test -s /tmp/check/site/img/earlyburd-bird.png
+          # the app as published says Bidly only (data/ is the text of public notices, not ours), and earlyburd only in lower case
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rlP '(?!earlyburd)(?i:early[ _-]?burd)' --exclude-dir=data --include='*.js' --include='*.css' --include='*.html' --include='*.json' --include='*.txt' /tmp/check/site; then echo "::error::earlyburd is not in lower case in the published app"; exit 1; fi
+          # 7. commit and push (the uploaded archive is removed in the same commit; so are batch C's, C2's and C3's, if uploaded and never run)
+          git rm -q bidly-batch-c4.tgz.b64.txt
+          git rm -q --ignore-unmatch bidly-batch-c.tgz.b64.txt bidly-batch-c2.tgz.b64.txt bidly-batch-c3.tgz.b64.txt
+          (cd /tmp/bc4 && find . -type f | sed 's|^\./||') | xargs git add --
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"   # nothing else changed or left over
+          git commit -m "Bidly batch C4: the slim earlyburd row back on Home with earlyburd's own logos (2x, served from bidly.guru; link out only), the tender search box says Search tenders, earlyburd always in lower case (app, service v11, emails; a test fails on any other spelling), the CASL sender line earlyburd Corp, Vancouver, BC, Canada on the Privacy Notice and in every email (alert emails stay off); contains batch C3" -m "Claude-Session: https://claude.ai/code/session_01LGcaBLC3ntgBixtiDbGymD"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
