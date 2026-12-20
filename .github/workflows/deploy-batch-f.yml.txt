@@ -1,0 +1,138 @@
+name: deploy-batch-f
+# Bidly batch F (20 Dec 2026): what the phone check of live Bidly found. Repository files only (no service change).
+#   1. Home's Suggested bids loaded only when scrolled to: now about 2 s after Home opens like the other tiles; a data file
+#      that has not come in after 45 s is given up on (the tile says it could not load, never "Loading" for ever).
+#   2. the open-tender counts say what they count: Find work "N open tenders in all, every trade and area" or "N ... in your
+#      trades (of M open in all)"; Home's briefing "N open tenders fit your trade and area, out of M open in all".
+#   3. the sources page is titled "Where the data comes from".
+#   4. the real history on the awards page (back to 1996 but dense only from 2025) and the suggester compares with awards
+#      from 2025 on only (tools/bid_cards.py DENSE_FROM; rebuilt by the next daily run / the dry run this starts).
+#   5. an address that is not a screen opens a "We could not find that page" screen (app and 404.html), not Home.
+#   6. the suggested bid names who wins this kind of work (top winners among the similar awards).
+# Upload bidly-batch-f.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-f.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch F's (sha256) and every file it writes is exactly as it is live.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-f.tgz.b64.txt || { echo "::error::upload bidly-batch-f.tgz.b64.txt to the repository root"; exit 1; }
+          echo "0947712ab8b774ac0b6df138598368e7adec7ace44ee55637e211fb5e5f1b2c2  bidly-batch-f.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-f.tgz.b64.txt is not batch F's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bf && mkdir -p /tmp/bf
+          base64 -d bidly-batch-f.tgz.b64.txt | tar xz -C /tmp/bf
+          (cd /tmp/bf && sha256sum -c --quiet -) <<'SUMS'
+          06b98dcb3a76f64a9d57956b2f76c085395cde55c33e4ae7780df4400d84310e  repo/app/404.html
+          10691f9c299f51dc457a1ecc2d5f23501cda44dc977839f670beafafd648897f  repo/app/index.html
+          70d5a7cac04b25d0c23f0e50fe09f0b57735128426b0eada281d7eae3b934a0e  repo/app/js/app.js
+          5b3ff9a5bb162481723a0edad4256c99c9ebd3b9e39d243251166a117f5bc45d  repo/app/js/core.js
+          803b9f4b6092542384b144fb3da920175bbe5ce221e5aa7f9de88dd7d581d443  repo/app/js/data.js
+          bc7f439cfaf1d5fdeed1919c524780ba72123857c98f26a68f2a23a643e2c2f7  repo/app/js/nudge/fit.js
+          71c30f7357e37ffa133cc8da46fb76f99588969e23d658f3425a7a597ae396f9  repo/app/js/screens/awards.js
+          46d9f5ee24919e1a1c0a41266f7925fe7ffd8675ee85414c5ac70ee957a1e932  repo/app/js/screens/find.js
+          0bee7b2991169cf57537e4dd9ebfcba966d81d29e53ab035b1eebe148ba2441f  repo/app/js/screens/overview.js
+          37848ba97f31492a0858209f8d7ee2d1ac379ea6dda8f2947947da841f98a2d4  repo/app/js/screens/pages.js
+          5ed88ddb7b339d5d7994bab1d11ed720b2016d84e9e42013d4ac46c81124acd2  repo/app/js/ui.js
+          fde0b7841788e6ce4141ee78d977cab3127eb5ed90e27c6a25291eaac65daa38  repo/app/tests/unit.test.js
+          4a7ac2e785cef8a7b74cc08d0a8e8b299fe767d3c4f03c6782327283a6ae1c72  repo/tools/bid_cards.py
+          SUMS
+          cat > /tmp/pre.txt <<'PRE'
+          app/404.html 0591a8606f69f8ef8626cab653c606fd09a3fdd883ed3037bf644a6ea359a17a
+          app/index.html 0f768f2010b7704817a897f49bdffe336eff69783212c59df28c220c77685f3f
+          app/js/app.js 648cb3643b35e01f7c2f62f983d166d3479177a3f8f8a7cf0ea43aa90f51d4f2
+          app/js/core.js d16bfca63abe4d5b962049512e07a1353e974edea8b5a49be5f72da177566950
+          app/js/data.js 69ad48e94cc89c225d1bbf7a73c55ff2c555b7d033b8f22b3192bf08d4deeb4b
+          app/js/nudge/fit.js ba0e26d03932b168b0380d8a51dbf626fa80fea8684b1265cfa2d2051c15201f
+          app/js/screens/awards.js 65815ebc8567930cb3ad5eaac2cff565f31bd20ad2bcb454b3805ff20a77aedf
+          app/js/screens/find.js c7455797ccb6cedd622baca3b2e59159a09c4d48276ebfc9535e79b6714ab9b9
+          app/js/screens/overview.js 38f0b153e73f30c81e6b8f323c14978e5728584c0a837698c10a61c407aae4f4
+          app/js/screens/pages.js 9abd022217e3d77bbe8056a6aab543db2f0c776639a6c5690b965e48f3f4d2b4
+          app/js/ui.js f3cc843b7a165def79bd49f58a8ea84fca703179a3d6c9611ea13baa80f78904
+          app/tests/unit.test.js e3aea137305c940966655daa2a40d65e1d91c2905dba0b3260623742190230cb
+          tools/bid_cards.py 657f5c76d247b92cdb2797988b03b35392e1bfb64835e8bb775d595a17e81ecf
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/404.html 06b98dcb3a76f64a9d57956b2f76c085395cde55c33e4ae7780df4400d84310e
+          app/index.html 10691f9c299f51dc457a1ecc2d5f23501cda44dc977839f670beafafd648897f
+          app/js/app.js 70d5a7cac04b25d0c23f0e50fe09f0b57735128426b0eada281d7eae3b934a0e
+          app/js/core.js 5b3ff9a5bb162481723a0edad4256c99c9ebd3b9e39d243251166a117f5bc45d
+          app/js/data.js 803b9f4b6092542384b144fb3da920175bbe5ce221e5aa7f9de88dd7d581d443
+          app/js/nudge/fit.js bc7f439cfaf1d5fdeed1919c524780ba72123857c98f26a68f2a23a643e2c2f7
+          app/js/screens/awards.js 71c30f7357e37ffa133cc8da46fb76f99588969e23d658f3425a7a597ae396f9
+          app/js/screens/find.js 46d9f5ee24919e1a1c0a41266f7925fe7ffd8675ee85414c5ac70ee957a1e932
+          app/js/screens/overview.js 0bee7b2991169cf57537e4dd9ebfcba966d81d29e53ab035b1eebe148ba2441f
+          app/js/screens/pages.js 37848ba97f31492a0858209f8d7ee2d1ac379ea6dda8f2947947da841f98a2d4
+          app/js/ui.js 5ed88ddb7b339d5d7994bab1d11ed720b2016d84e9e42013d4ac46c81124acd2
+          app/tests/unit.test.js fde0b7841788e6ce4141ee78d977cab3127eb5ed90e27c6a25291eaac65daa38
+          tools/bid_cards.py 4a7ac2e785cef8a7b74cc08d0a8e8b299fe767d3c4f03c6782327283a6ae1c72
+          NEW
+          python3 - <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else None
+          now = {k: sha(k) for k in PRE}
+          if now == NEW:
+              sys.exit("::error::batch F is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch F was built (rebuild F on what is live): " + ", ".join(bad))
+          print("live files are as batch F expects:", len(PRE))
+          PY
+          TAG=rollback-before-batch-f-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bf/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bf/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          grep -c '^PASS batch F' /tmp/unit.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^earlyburd$'; then echo "::error::earlyburd written with capitals"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          python3 - <<'PY'
+          import json
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.earlyburd@gmail.com", c
+          m = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          assert m["rules"]["dense_from"] == "2025-01-01", m["rules"]
+          print("published: AI off, contact set, bid cards dense_from", m["rules"]["dense_from"])
+          PY
+          git rm -q bidly-batch-f.tgz.b64.txt
+          git add -- app/404.html app/index.html app/js/app.js app/js/core.js app/js/data.js app/js/nudge/fit.js app/js/screens/awards.js app/js/screens/find.js app/js/screens/overview.js app/js/screens/pages.js app/js/ui.js app/tests/unit.test.js tools/bid_cards.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch F: Suggested bids loads without a scroll; open-tender counts say what they count; Where the data comes from; the real award history (dense from 2025) said plainly and the suggester compares with 2025 on only; a page-not-found screen; the suggester names who wins this kind of work"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
