@@ -11,6 +11,9 @@
    index.html carries a Content-Security-Policy. Every page runs under it; a refused script, style, font or request is a
    console error, and "no console errors" below fails on it. Only the AI checks serve index.html with the stand-in gateway
    added to connect-src, exactly as switching the AI on in config.json would require (tests/unit.test.js checks that).
+   Batch E: signed-in sessions made by signIn() carry an agreement to the current Terms (prefs.consent), as a member who
+   ticked the sign-up box has; the consent checks make members without one. The AI advisor checks route
+   the advisor (supabase.co /functions/v1/ask) to a stand-in (config.json served with ai_enabled true only there).
    Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
    money worked out here, not by the app. */
@@ -24,6 +27,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
 const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
 const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
+const AGREED = { terms: '2026-12-20', at: '2026-12-20T09:00:00.000Z', marketing: false, marketing_at: '2026-12-20T09:00:00.000Z', how: 'signup' };   // batch E
 const TOOLS = ['#/intel', '#/awards', '#/companies', '#/buyers', '#/costs/labour', '#/costs', '#/costs/estimate', '#/find/map', '#/costs/used', '#/pricing', '#/help', '#/contact', '#/sources', '#/privacy', '#/terms'];
 const lines = []; let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { const l = (cond ? 'PASS ' : 'FAIL ') + name + (cond || !extra ? '' : ' :: ' + extra); lines.push(l); console.log(l); cond ? pass++ : fail++; };
@@ -42,7 +46,7 @@ srv.listen(0, '127.0.0.1', async () => {
   /* One browser context = one phone. acct: the stand-in account service; ai: the stand-in gateway and the config served. */
   async function newPage(width, height, opt) {
     opt = opt || {};
-    const st = { supa: [], gateway: [], signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
+    const st = { supa: [], gateway: [], ask: [], askMode: opt.askMode || 'maybe', signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
     const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true });
     await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
     await ctx.route(/supabase\.co\//, r => {
@@ -57,6 +61,14 @@ srv.listen(0, '127.0.0.1', async () => {
       if (/\/auth\/v1\/(logout|otp)/.test(u)) return json(200, {});
       if (/\/rest\/v1\/user_state/.test(u)) return m === 'GET' ? json(200, st.userState) : json(201);
       if (/\/rest\/v1\/rpc\/delete_my_account/.test(u)) return json(200, null);
+      // batch E: Bidly's own AI advisor edge function (supabase/functions/ask), answered here; never the real one
+      if (/\/functions\/v1\/ask/.test(u)) {
+        st.ask.push({ method: m, auth: r.request().headers().authorization, body: body ? JSON.parse(body) : null });
+        if (st.askMode === '503') return json(503, { ok: false, code: 'lane_off' });
+        const ans = { verdict: st.askMode === 'go' ? 'go' : 'maybe', confidence: 'low', headline: 'A call-off framework: each job is small and no work is promised, so there is no single price to aim at.',
+          reasons: [{ text: 'The value is a ceiling for the whole framework, not one job.', cites: [] }], price: '', criteria: 'Check the documents for how bids are scored.', check: ['How call-offs are given out.'], change: ['A firm list of jobs with their values.'] };
+        return json(200, { ok: true, id: 'h1', status: 'done', format: 'json', json: ans });
+      }
       return json(404, { error: 'not in the stand-in' });
     });
     await ctx.route(/gateway\.example\.test/, r => {
@@ -89,8 +101,8 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.evaluate(a => {
       localStorage.setItem('bs:session', JSON.stringify({ access_token: 'test-access', refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u-test', email: a.me } }));
       localStorage.setItem('bs:email', JSON.stringify(a.me)); localStorage.setItem('bs:seen', 'true');
-      if (a.prefs) localStorage.setItem('bs:prefs', JSON.stringify(a.prefs));
-    }, { me: ME, prefs: prefs || null });
+      localStorage.setItem('bs:prefs', JSON.stringify(Object.assign({}, a.prefs || {}, { consent: a.agreed })));   // batch E: a member who ticked the box
+    }, { me: ME, prefs: prefs || null, agreed: AGREED });
     await pg.goto(BASE + '#/'); await W(pg, 900);
   }
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
@@ -267,9 +279,16 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('#locksheet a.btn[href^="#/signup"]'); await W(pg, 500);
     ok('Sign up free opens the short sign-up screen', /#\/signup\?next=/.test(pg.url()) && /Sign up free/i.test(await text(pg, 'main')));
     const gBefore = googleHits.length;
+    await pg.click('main [data-google]'); await W(pg, 400);
+    ok('E: Google from sign-up without the terms tick: stays here, says to tick the box, nothing sent, nothing kept', googleHits.length === gBefore && /#\/signup/.test(pg.url()) && (await text(pg, '#tickerr')) === 'Tick the box to agree to the Terms and Privacy Notice first.' && !(await store(pg, 'consent_pending')) && await pg.evaluate(() => document.activeElement && document.activeElement.id === 'ok-terms'));
+    await shot(pg, 'e-1b-sign-up-tick-needed-390x844');
+    await pg.check('#ok-terms'); await W(pg, 100);
+    ok('E: ticking the box clears the message', (await text(pg, '#tickerr')) === '');
     await pg.click('main [data-google]'); await W(pg, 600);
     ok('one tap Google from sign-up leaves for the account service with the site root as the return address', googleHits.length === gBefore + 1 && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|$)/.test(googleHits[googleHits.length - 1]));
     await pg.goto(BASE + '#access_token=google-test-token&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    const gAgreed = (await store(pg, 'prefs') || {}).consent || {};
+    ok('E: with the tick, Google went ahead; back from Google the tick (news: no) is kept for the new account, not asked again', gAgreed.terms === '2026-12-20' && gAgreed.marketing === false && gAgreed.how === 'signup' && !(await store(pg, 'consent_pending')), JSON.stringify(gAgreed));
     ok('back from Google (new account): signed in and straight into set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && (await store(pg, 'session') || {}).access_token === 'google-test-token', pg.url());
     await pg.click('[data-t="roofing"]'); await pg.click('#next'); await W(pg);
     await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
@@ -277,6 +296,8 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('after set-up Nudge goes back to the same tender the visitor was on', decodeURIComponent(pg.url()).endsWith('#/t/' + UHI), pg.url());
     ok('the same tender now shows Can I bid? (signed in)', /Can I bid\?\s*Matches/.test(await text(pg, 'main')));
     ok('signed-in sync: user_state read and written through the account service', st.supa.some(s => /^GET \/rest\/v1\/user_state/.test(s)) && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)));
+    const sentPrefs = st.supa.filter(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)).pop() || '';
+    ok('E: the agreement went to the account with the settings (user_state prefs.consent: version, time, news no); nothing waits on the device', /"consent":\{"terms":"2026-12-20","at":"[^"]+","marketing":false,"marketing_at":"[^"]+","how":"signup"\}/.test(sentPrefs) && !(await store(pg, 'consent_pending')), sentPrefs.slice(0, 300));
     await ctx.close();
 
     // ── a returning Google user (profile already in the account) lands straight back where they were ──
@@ -287,7 +308,25 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('#locksheet a[href^="#/signin"]'); await W(pg, 400);
     await pg.click('main [data-google]'); await W(pg, 500);
     await pg.goto(BASE + '#access_token=google-test-token-2&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
+    ok('E: back from Google via Sign in, an account with no agreement yet: asked first (#/consent), both boxes unticked', /#\/consent$/.test(pg.url()) && /Before you start/i.test(await text(pg, 'main')) && !(await pg.$eval('#ok-terms', e => e.checked)) && !(await pg.$eval('#ok-news', e => e.checked)), pg.url());
+    await shot(pg, 'e-2-first-use-consent-390x844');
+    await go(pg, '#/find', 500);
+    ok('E: without agreeing, the app does not open (Find work goes back to the question)', /#\/consent$/.test(pg.url()));
+    await go(pg, '#/privacy', 500);
+    ok('E: the Privacy Notice can be read before agreeing', /#\/privacy$/.test(pg.url()) && /Who we are/.test(await text(pg, 'main')));
+    await go(pg, '#/consent', 500);
+    await pg.click('#agree'); await W(pg, 300);
+    ok('E: Continue without the tick: stays, with the plain message', /#\/consent$/.test(pg.url()) && /Tick the box to agree/.test(await text(pg, '#tickerr')));
+    await pg.check('#ok-terms'); await pg.check('#ok-news'); await pg.click('#agree'); await W(pg, 900);
+    const agreed2 = (await store(pg, 'prefs') || {}).consent || {};
+    ok('E: after agreeing: kept (version, time, news yes, first-use) and synced; back on the same tender', agreed2.terms === '2026-12-20' && agreed2.marketing === true && agreed2.how === 'first-use' && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"consent":\{"terms":"2026-12-20"/.test(s)), JSON.stringify(agreed2));
     ok('back from Google (account already set up): lands on the same tender, not Home', decodeURIComponent(pg.url()).endsWith('#/t/' + COLCH) && /Doesn’t look like a fit/.test(await text(pg, '#canbid')), pg.url());
+    await go(pg, '#/settings', 600);
+    ok('E: Settings shows the agreement date, the news tick ticked, and the contact address', /You agreed to the Terms and Privacy Notice on/.test(await text(pg, '#agreement')) && await pg.$eval('#ok-news', e => e.checked) && /info\.earlyburd@gmail\.com/.test(await text(pg, '#agreement')));
+    await pg.$eval('#agreement', e => e.scrollIntoView({ block: 'center' })); await W(pg, 200);
+    await shot(pg, 'e-6-settings-agreement-390x844');
+    await pg.uncheck('#ok-news'); await W(pg, 900);
+    ok('E: unticking news in Settings saves it at once (news no) and syncs it', ((await store(pg, 'prefs') || {}).consent || {}).marketing === false && st.supa.filter(s => /^POST \/rest\/v1\/user_state/.test(s)).pop().indexOf('"marketing":false') > 0);
     await ctx.close();
 
     // ── sign up with email and password, then the 3 set-up steps ──
@@ -296,14 +335,20 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('#getstarted'); await W(pg, 400);
     const up = await text(pg, 'main');
     ok('sign-up screen: one tap Google, or email and password', !!(await pg.$('main [data-google]')) && !!(await pg.$('#em')) && !!(await pg.$('#pw[type=password]')) && /Sign up with Google/.test(up));
-    ok('sign-up has no consent tick-box, only a plain line with Privacy and Terms links', (await pg.$$('main input[type=checkbox]')).length === 0 && /By signing up you agree to the Terms and Privacy Notice\. We only email you what you ask for\./.test(await text(pg, '#legal')) && await pg.$eval('#upgo', b => { const l = document.querySelector('#legal'); return !!l && b.compareDocumentPosition(l) === Node.DOCUMENT_POSITION_FOLLOWING; }) && !!(await pg.$('.legal a[href="#/terms"]')) && !!(await pg.$('.legal a[href="#/privacy"]')));
+    ok('E: sign-up has the terms tick-box (links to Terms and Privacy Notice) and a separate news tick-box, both unticked, above the Google button', (await pg.$$('main input[type=checkbox]')).length === 2 && !(await pg.$eval('#ok-terms', e => e.checked)) && !(await pg.$eval('#ok-news', e => e.checked)) &&
+      /I agree to the Terms and the Privacy Notice\./.test(await text(pg, 'label[for=ok-terms]')) && !!(await pg.$('label[for=ok-terms] a[href="#/terms"]')) && !!(await pg.$('label[for=ok-terms] a[href="#/privacy"]')) && /Optional: email me news about Bidly/.test(await text(pg, 'label[for=ok-news]')) &&
+      await pg.$eval('#ok-news', n => { const g = document.querySelector('main [data-google]'); return !!g && (n.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }) && /info\.earlyburd@gmail\.com/.test(await text(pg, '#legal')));
+    ok('E: the tick-boxes are big enough to tap (label at least 48 px high, box 24 px)', await pg.$$eval('.consent label', ls => ls.every(l => l.getBoundingClientRect().height >= 48)) && await pg.$eval('#ok-terms', e => e.getBoundingClientRect().width >= 24));
     await shot(pg, 'sign-up-390x844');
+    await shot(pg, 'e-1-sign-up-consent-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.freepill', kind: 'text' }]));
     await pg.fill('#em', 'not-an-email'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 200);
     ok('sign-up checks the email address', /Enter a valid email address/.test(await text(pg, '#err')));
     await pg.fill('#em', 'new.builder@example.test'); await pg.fill('#pw', 'short'); await pg.click('#upgo'); await W(pg, 200);
     ok('sign-up asks for a password of at least 8 characters', /at least 8 characters/.test(await text(pg, '#err')));
-    await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 900);
+    await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 400);
+    ok('E: email sign-up without the terms tick: nothing sent, the plain message by the box', !st.supa.some(s => /^POST \/auth\/v1\/signup/.test(s)) && /Tick the box to agree/.test(await text(pg, '#tickerr')));
+    await pg.check('#ok-terms'); await pg.click('#upgo'); await W(pg, 900);
     const signupReq = st.supa.find(s => /^POST \/auth\/v1\/signup/.test(s)) || '';
     ok('sign-up sends email and password to the account service, with the site root as the return address', /"email":"new\.builder@example\.test"/.test(signupReq) && /"password":"right-password-1"/.test(signupReq) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|\s|$)/.test(signupReq), signupReq.slice(0, 160));
     ok('after sign-up: signed in and on set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && /Step 1 of 3/.test(await text(pg, 'main')) && !!(await store(pg, 'session')), pg.url());
@@ -318,12 +363,13 @@ srv.listen(0, '127.0.0.1', async () => {
     const prefs = await store(pg, 'prefs');
     ok('set-up saved trades, area and size', prefs && prefs.trades.join() === 'roofing' && prefs.areas.join() === 'Scotland' && prefs.min === '50000' && prefs.max === '250000', JSON.stringify(prefs));
     ok('set-up ends on Home', /#\/$/.test(pg.url()), pg.url());
+    ok('E: the email sign-up kept the agreement in prefs (news no) and set-up did not drop it', !!prefs && !!prefs.consent && prefs.consent.terms === '2026-12-20' && prefs.consent.marketing === false && prefs.consent.how === 'signup', JSON.stringify(prefs && prefs.consent));
     await ctx.close();
 
     // sign-up when the account service wants the email confirmed first
     ({ ctx, pg, st } = await newPage(390, 844, { signup: 'confirm' }));
     await pg.goto(BASE + '#/signup'); await W(pg, 700);
-    await pg.fill('#em', 'confirm.me@example.test'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 700);
+    await pg.check('#ok-terms'); await pg.fill('#em', 'confirm.me@example.test'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 700);
     ok('sign-up needing email confirmation says so plainly and stays signed out', /Open the link we emailed to confirm\.me@example\.test/.test(await text(pg, 'main')) && !(await store(pg, 'session')));
     // sign in
     await go(pg, '#/signin', 400);
@@ -333,6 +379,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('a wrong password gets a plain message and no session', /That email and password do not match/.test(await text(pg, '#err')) && !(await store(pg, 'session')));
     await pg.fill('#pw', 'right-password-1'); await pg.click('#ingo'); await W(pg, 900);
     ok('the right password signs in (password grant) and goes to set-up when no trade is known', !!(await store(pg, 'session')) && st.supa.some(s => /token\?grant_type=password/.test(s)) && /#\/start\?s=1$/.test(pg.url()), pg.url());
+    ok('E: the tick made before confirming the email is kept for the account at the first sign-in (not asked again)', ((await store(pg, 'prefs') || {}).consent || {}).terms === '2026-12-20' && !(await store(pg, 'consent_pending')));
     await ctx.close();
 
     // ════════ SIGNED IN (simulated session, stand-in account service) ════════
@@ -342,7 +389,9 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('signed in: the overview opens with Nudge’s briefing, then New, My bids, Recently won, the price graph and Look at first', await pg.evaluate(() => { const ids = ['#briefing', '#ov-new', '#ov-bids', '#ov-won', '#ov-price', '.ovlook'].map(s => document.querySelector('main ' + s)); return ids.every(Boolean) && ids.every((e, i) => !i || (ids[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
     ok('signed in: a bare visit to the site root goes straight to the overview, not the splash', await (async () => { await pg.goto(BASE); await W(pg, 900); return !/welcome/.test(pg.url()) && !!(await pg.$('#ov-new')) && !(await pg.$('.sp-hero')); })(), pg.url());
     home = await text(pg, 'main');
-    ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /closing (in 2 days|within 3 days)/.test(home), home.slice(0, 400));
+    // the fixture's soonest tender closes at 12:00 UTC two days after the data was made: before noon UTC that is "in 3 days"
+    // (days are rounded up), after it "in 2 days" (batch E2: the check failed every morning and passed every afternoon)
+    ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /closing (in [23] days|within 3 days)/.test(home), home.slice(0, 400));
     ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Because .*(is your trade|is in your area|is in your range)/.test(home));
     ok('signed in: Look at first lists 3 tenders, best fit first, with light and navy cards mixed', (await pg.$$('.ovcards .scard')).length === 3 && (await pg.$$('.ovcards .scard.lt')).length === 2 && /Look at first/.test(home));
     ok('signed in: My bids tile counts the saved tenders (none yet) and says how to add one', (await text(pg, '#bidcount')) === '0' && /Nothing saved yet/.test(await text(pg, '#ov-bids')));
@@ -945,7 +994,7 @@ srv.listen(0, '127.0.0.1', async () => {
       await pg.goto(BASE + '#/privacy'); await W(pg, 800);
       const pv = await text(pg, 'main');
       ok('Privacy Notice on screen: operator, contact, what is kept, password and Google, processors, transfers, retention, rights, ICO', /Privacy Notice/.test(pv) && /earlyburd Corp/.test(pv) && pv.includes(baseCfg.contact) && /password/.test(pv) && /Continue with Google/.test(pv) && /Supabase/.test(pv) && /GitHub Pages/.test(pv) && /United States/.test(pv) && /until you delete your account/.test(pv) && /Information Commissioner/.test(pv), pv.slice(0, 300));
-      ok('Privacy Notice: no cookies, device storage listed, no marketing without opt-in, no download claim', /no cookies/i.test(pv) && /storage on this device/.test(pv) && /unless you opt in separately/.test(pv) && !/download or delete|can download/i.test(pv) && /There is no download button/.test(pv));
+      ok('Privacy Notice: no cookies, device storage listed, no marketing without opt-in, no download claim', /no cookies/i.test(pv) && /storage on this device/.test(pv) && /unless you tick the separate box for it/.test(pv) && !/download or delete|can download/i.test(pv) && /There is no download button/.test(pv));
       ok('Privacy Notice links to Settings for deletion and to the ICO', !!(await pg.$('main a[href="#/settings"]')) && !!(await pg.$('main a[href^="https://ico.org.uk/"]')) && !!(await pg.$('main a[href^="mailto:"]')));
       await shot(pg, 'privacy-390x844');
       await go(pg, '#/terms', 700);
@@ -1087,7 +1136,7 @@ srv.listen(0, '127.0.0.1', async () => {
         }
       }
       // Home: Suggested bids from the short cards
-      await pg.evaluate(p => localStorage.setItem('bs:prefs', JSON.stringify(p)), PREFS);
+      await pg.evaluate(p => localStorage.setItem('bs:prefs', JSON.stringify(p)), Object.assign({}, PREFS, { consent: AGREED }));   // batch E: a member who agreed
       await pg.evaluate(id => { const s = JSON.parse(localStorage.getItem('bs:saved') || '{}'); s[id] = { at: '2026-12-19' }; localStorage.setItem('bs:saved', JSON.stringify(s)); }, UHI);
       await go(pg, '#/', 1200);
       await pg.$eval('#ov-sbid', e => e.scrollIntoView({ block: 'center' })); await pg.waitForFunction(() => { const e = document.querySelector('#ov-sbid'); return e && !e.querySelector('.ovwait'); }, null, { timeout: 8000 }).catch(() => {});
@@ -1305,6 +1354,77 @@ srv.listen(0, '127.0.0.1', async () => {
         return (t.match(/early[\s_-]?burd/gi) || []).filter(m => m !== 'earlyburd').map(m => h + ': ' + m); }, h));
     }
     ok('C4 every screen: earlyburd only in lower case on screen, in placeholders, labels, alt and titles', !seen.length, seen.join(', '));
+    await ctx.close();
+  }
+
+  // ════════ batch E (20 Dec 2026): the consent screens, the contact address and place, the AI advisor wired in but off ════════
+  {
+    let ctx, pg, st;
+    const waitCard = p => p.waitForFunction(() => { const e = document.querySelector('#sbid'); return e && e.getAttribute('data-state'); }, null, { timeout: 8000 }).catch(() => {});
+    // the pages that show the contact address and the place (signed out)
+    ({ ctx, pg, st } = await newPage(390, 844));
+    await pg.goto(BASE + '#/find'); await W(pg, 600);
+    const mailLink = async () => pg.$$eval('main a[href="mailto:info.earlyburd@gmail.com"]', as => as.filter(a => a.innerText.trim() === 'info.earlyburd@gmail.com').length);
+    for (const [h, name] of [['#/privacy', 'Privacy'], ['#/terms', 'Terms'], ['#/help', 'Help'], ['#/contact', 'Contact']]) {
+      await go(pg, h, 700);
+      const t = await text(pg, 'main');
+      ok('E ' + name + ': shows info.earlyburd@gmail.com in full (a mailto link) and "earlyburd Corp, Vancouver, BC, Canada"', (await mailLink()) >= 1 && /earlyburd Corp, Vancouver, BC, Canada/.test(t) && !/example\.invalid|hello@|\{\{/.test(t), t.slice(0, 200));
+    }
+    await go(pg, '#/privacy', 700);
+    ok('E Privacy: Last updated 20 December 2026; says what the agreement keeps and that the news box is separate and never ticked', /Last updated 20 December 2026/.test(await text(pg, 'main')) && /Your agreement: when you tick the box/.test(await text(pg, 'main')) && /never ticked for you/.test(await text(pg, 'main')) && !/written by an AI/.test(await text(pg, 'main')));
+    await shot(pg, 'e-3-privacy-who-we-are-390x844');
+    await pg.evaluate(() => { const h = [...document.querySelectorAll('main h2')].find(x => /^Emails$/.test(x.innerText.trim())); if (h) h.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); }); await W(pg, 300);
+    await shot(pg, 'e-3b-privacy-emails-390x844');
+    await pg.evaluate(() => { const h = [...document.querySelectorAll('main b')].find(x => /^Your agreement:/.test(x.innerText.trim())); if (h) h.scrollIntoView({ block: 'center' }); }); await W(pg, 300);
+    await shot(pg, 'e-3c-privacy-agreement-kept-390x844');
+    await go(pg, '#/terms', 700);
+    ok('E Terms: Last updated 20 December 2026, and says an account needs the tick and that we keep the date', /Last updated 20 December 2026/.test(await text(pg, 'main')) && /To make an account you tick a box to agree to these terms/.test(await text(pg, 'main')));
+    await shot(pg, 'e-4-terms-390x844');
+    await go(pg, '#/help', 700);
+    await pg.$eval('#helpmail', e => e.scrollIntoView({ block: 'center' })); await W(pg, 300);
+    await shot(pg, 'e-5-help-contact-390x844');
+    await go(pg, '#/contact', 700);
+    await shot(pg, 'e-5b-contact-page-390x844');
+    await ctx.close();
+    // the place is ONE setting: config.json "address" served with a postal code moves every page
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { address: 'Vancouver, BC V6B 1A1, Canada' } }));
+    await pg.goto(BASE + '#/find'); await W(pg, 600);
+    const placed = [];
+    for (const h of ['#/privacy', '#/terms', '#/help', '#/contact']) { await go(pg, h, 600); placed.push(/earlyburd Corp, Vancouver, BC V6B 1A1, Canada/.test(await text(pg, 'main'))); }
+    ok('E one setting: config.json address with a postal code shows on Privacy, Terms, Help and Contact', placed.every(Boolean), placed.join());
+    await ctx.close();
+
+    // the AI advisor, as shipped (ai_enabled false): signed in, the bid brief sends nothing to the advisor and shows the C3 Our read
+    ({ ctx, pg, st } = await newPage(390, 844));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg); await W(pg, 1200);
+    ok('E AI off (shipped config): no call to the advisor, no "Checking…", Our read is the C3 one (Maybe, Bidly\u2019s read)', st.ask.length === 0 && !(await pg.$('#aiwait')) && (await text(pg, '#ourtag')) === 'Maybe' && /Bidly’s read/.test(await text(pg, '#ourread')) && !/Written by AI/.test(await text(pg, 'main')), JSON.stringify(st.ask.slice(0, 1)));
+    await ctx.close();
+    // switched on for this test only, allowlisted: the stand-in answers; Our read is the AI's, labelled, still Maybe
+    const AION = { ai_enabled: true, ai_allowlist: [ME] };
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg);
+    await pg.waitForFunction(() => /Written by AI/.test((document.querySelector('#ourread') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
+    const askBody = st.ask[0] && st.ask[0].body;
+    ok('E AI on (test config): one POST to /functions/v1/ask with the bearer token, the card and the tender\u2019s published fields only', st.ask.length === 1 && st.ask[0].method === 'POST' && /^Bearer test-access/.test(st.ask[0].auth || '') && !!askBody.card && !!askBody.tender && !JSON.stringify(askBody).includes(ME) && !('prefs' in askBody) && !('saved' in askBody), JSON.stringify(st.ask.map(a => a.method)));
+    ok('E AI on: Our read is the AI\u2019s, labelled "Written by AI … checked by code", and the tag stays Maybe on the UHI call-off', /Written by AI from Bidly’s figures and checked by code/.test(await text(pg, '#ourread')) && (await text(pg, '#ourtag')) === 'Maybe' && /call-off framework/.test(await text(pg, '#ourread')));
+    await pg.$eval('#ourread', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
+    await shot(pg, 'e-7-ai-our-read-test-config-only-390x844');
+    await ctx.close();
+    // an AI "go" on the call-off is refused by the checker (twice) and the C3 Our read stays; a 503 leaves it too
+    for (const mode of ['go', '503']) {
+      ({ ctx, pg, st } = await newPage(390, 844, { ai: AION, askMode: mode }));
+      await signIn(pg, PREFS);
+      await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg); await W(pg, 1500);
+      ok('E AI on, the advisor answers ' + (mode === 'go' ? '"go" (refused by the checker, one retry)' : '503') + ': the C3 Our read stays (Maybe, Bidly\u2019s read), no AI label', st.ask.length === (mode === 'go' ? 2 : 1) && (await text(pg, '#ourtag')) === 'Maybe' && /Bidly’s read/.test(await text(pg, '#ourread')) && !/Written by AI/.test(await text(pg, 'main')) && !(await pg.$('#aiwait')), st.ask.length + ' ' + (await text(pg, '#ourread')).slice(0, 120));
+      await ctx.close();
+    }
+    // not on the allowlist: nothing sent
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_allowlist: ['someone.else@example.test'] } }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg); await W(pg, 1000);
+    ok('E AI on but this account not allowlisted: nothing sent, C3 Our read', st.ask.length === 0 && /Bidly’s read/.test(await text(pg, '#ourread')));
     await ctx.close();
   }
 

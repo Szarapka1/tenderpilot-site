@@ -6,6 +6,18 @@
   'use strict';
   var BS = root.BS = { data: {}, config: {}, ex: false };
   var KEY = 'bs:';
+  /* Batch E. Who runs Bidly and where, and the date of the Terms and Privacy Notice. The place is ONE setting: "address"
+     in config.json (the service reads the same value for its emails). Until the owner gives a postal code it is the town,
+     province and country; never a made-up street or code. The legal date is also the version a member agrees to: when
+     the Terms or Privacy Notice change, change it here and every member is asked to agree again. */
+  BS.OPERATOR = 'earlyburd Corp';
+  BS.DEFAULT_PLACE = 'Vancouver, BC, Canada';
+  BS.LEGAL = { version: '2026-12-20', date: '20 December 2026' };
+  BS.operatorLine = function () {
+    var a = String((BS.config && BS.config.address) || '').trim();
+    return BS.OPERATOR + ', ' + (a || BS.DEFAULT_PLACE);
+  };
+  BS.contact = function () { return String((BS.config && BS.config.contact) || '').trim(); };   // config.json contact
 
   // ── helpers ──
   BS.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -170,7 +182,13 @@
     var size = (p.min || p.max) ? (p.min ? BS.moneyShort(p.min) : '£0') + ' to ' + (p.max ? BS.moneyShort(p.max) : 'any size') : 'Any size';
     return (p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' \u00b7 ' + where + ' \u00b7 ' + size;
   };
-  BS.savePrefs = function (p) { BS.set('prefs', p); };
+  /* The member's agreement (batch E, prefs.consent) is kept inside prefs, so it goes to the account with them; a save of
+     the trade, area or size never drops it. */
+  BS.savePrefs = function (p) {
+    var raw = BS.get('prefs', {}) || {};
+    if (raw.consent && !p.consent) p = Object.assign({}, p, { consent: raw.consent });
+    BS.set('prefs', p);
+  };
   BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.get('saved', {}) || {}; };
   BS.isSaved = function (id) { var s = BS.saved()[id]; return !!s && !s.archived; };
   BS.toggleSaved = function (id) {

@@ -13,6 +13,7 @@
   BS.VERSION = document.documentElement.getAttribute('data-version') || '';
   var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null;
   BS.routes = [];
+  var CONSENT_FREE = /^\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;
 
   // ── routes ──
   BS.route = function (pattern, def) {
@@ -55,6 +56,13 @@
     BS.readExample();
     var loc = parse(), hit = findRoute(loc.path);
     if (!hit) { BS.go('/'); return; }
+    /* Batch E: a signed-in member who has not agreed to the current Terms and Privacy Notice (made the account with
+       Google from Sign in, or before the tick-box existed) is asked once, before using the app. The legal pages, Help,
+       Contact, More and Settings (sign out, delete the account) stay open without it. */
+    if (BS.auth && BS.auth.needsConsent && BS.auth.needsConsent() && !CONSENT_FREE.test(loc.path)) {
+      if (!BS.auth.hasPlace()) BS.auth.rememberPlace(location.hash || '#/');   // the first place they were going to wins
+      location.replace('#/consent'); return;
+    }
     var def = hit.def, token = current = {}, ctx = { params: hit.params, query: loc.query, path: loc.path };
     var split = def.split && BS.isWide() ? def.split : null;
     var slow = setTimeout(function () { busy(true); }, 180), back = wentBack, keep = keepOnce; wentBack = false; keepOnce = false;

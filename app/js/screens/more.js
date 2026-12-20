@@ -30,6 +30,15 @@
     if (so) so.addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.redraw(); }); });
   } });
 
+  /* Batch E: what the member agreed to and when, the news and alert emails choice (a tick they can take back at any
+     time: CASL), and the contact address. */
+  function agreement() {
+    var c = BS.auth.consent && BS.auth.consent(), m = !!(c && c.marketing);
+    return '<h2 class="s-h2">Your agreement and emails</h2><div class="card legal" id="agreement">' +
+      '<p class="small" style="margin-top:0" id="agreed">' + (c && c.at ? 'You agreed to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a> on ' + esc(BS.date(String(c.at).slice(0, 10))) + '.' : 'You have not agreed to the Terms and Privacy Notice yet.') + '</p>' +
+      '<label class="cbig tick" for="ok-news"><input type="checkbox" id="ok-news"' + (m ? ' checked' : '') + (c ? '' : ' disabled') + '><span>Email me news about Bidly, and tender alerts once Bidly sends them. I can stop them at any time.</span></label>' +
+      '<p class="small muted" style="margin-bottom:0">Bidly sends no news or alert emails yet. Questions about your data: <a class="link y" href="mailto:' + esc(BS.contact()) + '">' + esc(BS.contact()) + '</a>.</p></div>';
+  }
   // ── Settings (More > Settings; batch C2, was "Account"): who is signed in, sign out, delete the account ──
   BS.route('/settings', { cls: 'settings', tab: 'more', title: 'Settings', view: function () {
     if (!signedIn()) return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Settings</h1>' + lockHtml('settings', '#/settings');
@@ -38,12 +47,14 @@
       '<div class="mlist"><div class="mrow static"><span class="pi">' + I('user') + '</span><span class="pt"><b>Signed in</b><span id="acc-email">' + esc(email) + '</span></span></div>' +
       '<a class="mrow" href="#/start?s=1"><span class="pi">' + I('gear') + '</span><span class="pt"><b>My trade, area and job size</b><span>' + esc(BS.hasProfile() ? BS.profileLine() : 'Not set yet') + '</span></span>' + I('chev', 'chev') + '</a>' +
       '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b><span>Your account stays. Sign in again any time.</span></span></button></div>' +
-      '<p class="small muted" id="aiuse"></p>' +
+      '<p class="small muted" id="aiuse"></p>' + agreement() +
       '<h2 class="s-h2">Delete my account</h2><p class="small">This deletes your Bidly account and everything kept in it (trades, saved bids, settings), and clears this phone. It cannot be undone.</p>' +
       '<button type="button" class="btn big block danger" id="delacc">' + I('x') + '<span>Delete my account</span></button><p class="err" id="delerr" role="alert"></p>';
   }, mount: function (el) {
     if (!signedIn()) return;
     el.querySelector('#signout').addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.go('/more'); }); });
+    var nw = el.querySelector('#ok-news');
+    if (nw) nw.addEventListener('change', function () { if (BS.auth.setMarketing(nw.checked)) BS.toast(nw.checked ? 'Saved: news and alert emails on. Bidly sends none yet.' : 'Saved: no news or alert emails.'); });
     if (BS.ai) BS.ai.status().then(function (st) {
       if (st !== 'on') return;
       var u = BS.ai.usageToday(), x = el.querySelector('#aiuse');

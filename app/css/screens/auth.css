@@ -15,6 +15,12 @@
 .pickg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .cbig { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: 12px; cursor: pointer; font-size: 16px; }
 .cbig input { width: 24px; height: 24px; accent-color: var(--accent); flex: none; margin: 0; }
+/* Batch E: the agreement tick-boxes (sign-up, first use, Settings). Long lines start at the top beside the box. */
+.consent { border: 0; margin: 4px 0 16px; padding: 0; min-width: 0; }
+.cbig.tick { align-items: flex-start; font-size: 15px; line-height: 1.4; padding: 12px; }
+.cbig.tick input { margin-top: 1px; }
+.cbig.tick .link { min-height: 0; display: inline; }   /* links inside the sentence, as in .legal */
+.consent .err { margin: 8px 0 0; }
 .stbtns { display: grid; gap: 10px; margin: 20px 0 6px; }
 .stbtns .btn:not(.y) { min-height: 52px; }
 /* The set-up buttons stay at the bottom of the screen (fixed: #app clips sideways, so sticky would not hold) */

@@ -1,0 +1,129 @@
+{
+ "uhi-framework": {
+  "id": "fts:tender:ocds-h6vhtk-07b602",
+  "title": "Provision of Roofing Services",
+  "notice_title": "Provision of Roofing Services",
+  "buyer": "UHI North,West and Hebrides",
+  "buyer_id": "uhi-north-west-and-hebrides",
+  "buyer_kind": "Other",
+  "regions": [
+   "Scotland"
+  ],
+  "trades": [
+   "roofing",
+   "repairs-maintenance"
+  ],
+  "value": 240000.0,
+  "deadline": "2027-01-11T12:00:00Z",
+  "published": "2026-11-06",
+  "first_seen": "2026-12-18",
+  "url": "https://www.find-tender.service.gov.uk/Notice/105515-2026",
+  "method": "Open procedure",
+  "description": "UHI North, West and Hebrides seek to appoint a suitably qualified and experienced Contractor to deliver roofing services across its estate. The contract/s will cover a mix of planned maintenance, reactive repairs, and small works projects up to a maximum individual value of GBP15,000. Works will be instructed on an as-required basis throughout the contract period. Annual spend for the whole contract is anticipated to be GBP70K - 80K, however, there is no specific guarantee of work.",
+  "sme": null,
+  "lots": 4,
+  "source": "fts",
+  "cpv": "45261910",
+  "_cpvs": [
+   "45261910",
+   "45261900"
+  ]
+ },
+ "median-consultancy": {
+  "id": "fts:tender:ocds-h6vhtk-07ca9d",
+  "title": "Multi Storey Development Single Building Assessments",
+  "notice_title": "ITT for Multi Storey Development Single Building Assessments",
+  "buyer": "Dundee City Council",
+  "buyer_id": "dundee-city-council",
+  "buyer_kind": "Councils",
+  "regions": [
+   "Scotland"
+  ],
+  "trades": [
+   "roofing",
+   "fire-safety",
+   "design-surveying"
+  ],
+  "value": null,
+  "deadline": "",
+  "published": "2026-12-18",
+  "first_seen": "2026-12-18",
+  "url": "https://www.find-tender.service.gov.uk/Notice/120577-2026",
+  "method": "",
+  "description": "Dundee City Council requires the appointment of a suitably qualified and experienced consultant to undertake Single Building Assessments (SBAs) for the Council's Multi-Storey Development portfolio. The assessments shall be undertaken in accordance with the Scottish Government's Cladding Remediation Programme, the Housing (Cladding Remediation) (Scotland) Act 2024, and all associated guidance and standards. The purpose of the assessment is to establish whether the buildings present any fire safety risks associated with the external wall systems and to identify any mitigation or remediation\u2026",
+  "sme": null,
+  "lots": 0,
+  "source": "fts",
+  "cpv": "71315300",
+  "_cpvs": [
+   "71315300"
+  ]
+ },
+ "closed-no-go": {
+  "id": "cf:tender:ocds-b5fd17-885825cf-7d1d-4a63-85a1-fb51981408e0",
+  "title": "Stanley Road, Bootle - Roof Terrace Refurbishment Works",
+  "notice_title": "GB-Bootle: Stanley Road, Bootle - Roof Terrace Refurbishment Works",
+  "buyer": "Plus Dane Housing Ltd.",
+  "buyer_id": "plus-dane-housing-ltd",
+  "buyer_kind": "Housing",
+  "regions": [
+   "North West"
+  ],
+  "trades": [
+   "drainage",
+   "roofing",
+   "insulation",
+   "fit-out"
+  ],
+  "value": 500000.0,
+  "deadline": "2026-12-15T12:00:00Z",
+  "published": "2026-11-18",
+  "first_seen": "2026-12-18",
+  "url": "https://www.contractsfinder.service.gov.uk/Notice/052f6aa6-0b4e-48e3-8aac-fb2484a150fa",
+  "method": "Open procedure",
+  "description": "Plus Dane Housing wishes to undertake the refurbishment and renewal of the existing flat roof coverings to the roof terrace areas serving six residential properties at Stanley Road, Bootle. Bidders must be Bauder approved contractors. The Works generally include the removal of existing timber decking, support bearers, waterproofing membranes, insulation and vapour control layers; inspection and repair of the existing plywood roof deck where required; drainage improvements including new lead-lined drainage chutes and associated outlet works; threshold and upstand alterations; replacement\u2026",
+  "sme": true,
+  "lots": 0,
+  "source": "cf",
+  "cpv": "45261900",
+  "_cpvs": [
+   "45261900"
+  ]
+ },
+ "range": {
+  "id": "fts:tender:ocds-h6vhtk-07d0c6",
+  "title": "Refurbishment of the Public Toilets At High Street Upton-Upon-Severn WR8 0HF",
+  "notice_title": "Refurbishment of the Public Toilets At High Street Upton-Upon-Severn WR8 0HF",
+  "buyer": "Malvern Hills District Council",
+  "buyer_id": "malvern-hills-district-council",
+  "buyer_kind": "Councils",
+  "regions": [
+   "West Midlands"
+  ],
+  "trades": [
+   "drainage",
+   "electrical",
+   "mechanical",
+   "m-and-e",
+   "joinery",
+   "glazing",
+   "painting",
+   "flooring",
+   "fit-out"
+  ],
+  "value": 130000.0,
+  "deadline": "2027-01-22T12:00:00Z",
+  "published": "2026-12-17",
+  "first_seen": "2026-12-20",
+  "url": "https://www.find-tender.service.gov.uk/Notice/119790-2026",
+  "method": "Below threshold - open competition",
+  "description": "Malvern Hills District Council invites quotations from suitably qualified and experienced contractors for the refurbishment of the public toilets at High Street, Upton-upon-Severn, WR8 0HF. The works include internal and external refurbishment, alterations, replacement sanitaryware and cubicles, plumbing, drainage, mechanical and electrical installations, new doors and windows, tiling, decoration and associated building repairs. Works are anticipated to commence in February 2027, with completion by May 2027. Mandatory Site Visits Site visits are mandatory and will take place 11 to 14 January\u2026",
+  "sme": true,
+  "lots": 1,
+  "source": "fts",
+  "cpv": "45000000",
+  "_cpvs": [
+   "45000000"
+  ]
+ }
+}

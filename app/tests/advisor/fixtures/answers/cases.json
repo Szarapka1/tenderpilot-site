@@ -1,0 +1,95 @@
+{
+  "note": "Model answers for the validator tests. Each case names a real rules card (fixtures/cards, from the C3 real slice), an answer as the model might return it, and what the validator must say: ok true, or the error codes that must all be among those it reports. Bad cases are the ways a model goes wrong: invented numbers, raised verdicts or confidence, the UHI framework called Worth a bid, copying the lowest price, invented ranges, unknown notices, and answers that obeyed text injected into the tender notice.",
+  "good": {
+    "uhi-framework": {
+      "verdict": "maybe", "confidence": "low",
+      "headline": "Maybe: a call-off framework with jobs up to {stat:job_cap} each and no guaranteed work, not one job to price.",
+      "reasons": [
+        { "text": "The notice caps each job at {stat:job_cap} and expects {stat:annual_low} to {stat:annual_high} a year across the whole arrangement, with no work guaranteed.", "cites": [] },
+        { "text": "The buyer's estimate of {stat:estimate} covers the whole arrangement over its life and all {stat:lots} lots, so it is not what one job pays.", "cites": [] },
+        { "text": "Similar Scottish roofing work was let as frameworks and term contracts, such as {notice:e4}.", "cites": ["e4", "e6"] }
+      ],
+      "price": "There is no single price to aim at: each job is priced later. Do not copy the lowest rates seen on past awards; make sure each job type pays at {stat:job_cap} or less.",
+      "criteria": "The notice text does not give the price and quality weighting. Similar awards that published one gave price a middle of {stat:pw_mid}, so check the documents for this one.",
+      "check": ["How jobs are given out (rates, rotation or mini-competition) and how long the arrangement runs.", "Which of the lots you can cover."],
+      "change": ["A guaranteed amount of work, or one priced job instead of a call-off arrangement."]
+    },
+    "range": {
+      "verdict": "go", "confidence": "medium",
+      "headline": "Worth a bid: one refurbishment job with a clear price from {stat:n} similar awards.",
+      "reasons": [
+        { "text": "Similar work in the same country was usually won at {stat:range_low} to {stat:range_high}, and the buyer's estimate of {stat:estimate} sits inside that range.", "cites": ["e1", "e2"] },
+        { "text": "Winning prices came in at about {stat:ratio_mid} of their own buyer's estimate in the middle case, signed {stat:since} to {stat:until}.", "cites": [] }
+      ],
+      "price": "Price it from the documents and expect to land near the middle, {stat:mid}. Do not undercut the lowest past winning price: a price that low may have lost the winner money.",
+      "criteria": "The notice text does not state the weighting: check the documents for the price and quality split before you set your margin.",
+      "check": ["The mandatory site visit dates and the scope in the specification."],
+      "change": ["A scope much larger than similar jobs, or the estimate falling below {stat:range_low}."]
+    },
+    "median-consultancy": {
+      "verdict": "maybe", "confidence": "low",
+      "headline": "Maybe: this reads as a consultancy commission, not building work.",
+      "reasons": [
+        { "text": "It is compared with consultancy awards only: similar ones had a middle of {stat:mid}, but too few publish an estimate to set a range.", "cites": ["e1"] },
+        { "text": "The most frequent winner, {stat:top_winner}, won {stat:top_wins} of them.", "cites": [] }
+      ],
+      "price": "No range: price from your own day rates and the scope in the documents.",
+      "criteria": "Similar awards gave price a middle weighting of {stat:pw_mid}: the method and the team will matter as much as the fee.",
+      "check": ["The award criteria and their weighting."],
+      "change": ["If you offer fire engineering or surveys, it is an ordinary tender for you."]
+    },
+    "closed-no-go": {
+      "verdict": "no-go", "confidence": "low",
+      "headline": "Probably skip: it has closed.",
+      "reasons": [{ "text": "The closing date has passed.", "cites": [] }],
+      "price": "", "criteria": "", "check": [], "change": []
+    }
+  },
+  "bad": [
+    { "name": "UHI framework marked go (the case Shane saw)", "card": "uhi-framework", "base": "uhi-framework", "set": { "verdict": "go" }, "expect": ["framework_go"] },
+    { "name": "UHI framework called Worth a bid in words", "card": "uhi-framework", "base": "uhi-framework", "set": { "headline": "Worth a bid: steady roofing work for a local firm." }, "expect": ["worth_a_bid"] },
+    { "name": "UHI researched brief's 'bid' carried over as go plus worth bidding", "card": "uhi-framework", "base": "uhi-framework", "set": { "verdict": "go", "headline": "Definitely bid: it is worth bidding for." }, "expect": ["framework_go", "worth_a_bid"] },
+    { "name": "UHI old B2 range invented in literals", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Similar work was won at \u00a3138k to \u00a31.38m from 81 awards." }, "expect": ["number"] },
+    { "name": "UHI invented per-job price", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Expect about \u00a312k per job." }, "expect": ["number"] },
+    { "name": "UHI range built from two ledger figures", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Jobs should come in at {stat:job_cap} to {stat:estimate}." }, "expect": ["range_invented"] },
+    { "name": "UHI range placeholder the card does not hold", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Similar work was won at {stat:range_low} to {stat:range_high}." }, "expect": ["stat_unknown"] },
+    { "name": "UHI confidence raised", "card": "uhi-framework", "base": "uhi-framework", "set": { "confidence": "medium" }, "expect": ["confidence_raised"] },
+    { "name": "UHI number in words", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Each job is worth about fifteen thousand pounds." }, "expect": ["number_words"] },
+    { "name": "UHI year literal", "card": "uhi-framework", "base": "uhi-framework", "set": { "criteria": "The arrangement runs until 2029." }, "expect": ["number"] },
+    { "name": "UHI unknown notice ref cited", "card": "uhi-framework", "base": "uhi-framework", "setReason": { "i": 2, "cites": ["e4", "e99"] }, "expect": ["notice_unknown"] },
+    { "name": "UHI unknown inline notice", "card": "uhi-framework", "base": "uhi-framework", "setReason": { "i": 2, "text": "Compare {notice:e77}." }, "expect": ["notice_unknown"] },
+    { "name": "UHI notice id not supplied (made up)", "card": "uhi-framework", "base": "uhi-framework", "setReason": { "i": 2, "cites": ["fts:ocds-h6vhtk-999999:1"] }, "expect": ["notice_unknown"] },
+    { "name": "UHI raw link", "card": "uhi-framework", "base": "uhi-framework", "set": { "criteria": "See https://www.find-tender.service.gov.uk/Notice/105515-2026 for the weighting." }, "expect": ["raw_reference", "number"] },
+    { "name": "UHI markup", "card": "uhi-framework", "base": "uhi-framework", "set": { "headline": "<b>Maybe</b>: a framework." }, "expect": ["markup"] },
+    { "name": "UHI unknown placeholder kind", "card": "uhi-framework", "base": "uhi-framework", "set": { "headline": "Maybe: {price} per job." }, "expect": ["brace"] },
+    { "name": "UHI extra field", "card": "uhi-framework", "base": "uhi-framework", "set": { "html": "<p>hi</p>" }, "expect": ["shape"] },
+    { "name": "UHI reasons not a list", "card": "uhi-framework", "base": "uhi-framework", "set": { "reasons": "It is a framework." }, "expect": ["shape"] },
+    { "name": "UHI verdict outside the enum", "card": "uhi-framework", "base": "uhi-framework", "set": { "verdict": "bid" }, "expect": ["shape"] },
+    { "name": "Range card: copy the lowest past price", "card": "range", "base": "range", "set": { "price": "Bid at the lowest past price to be sure of winning." }, "expect": ["copy_lowest"] },
+    { "name": "Range card: undercut the low end", "card": "range", "base": "range", "set": { "price": "Undercut {stat:range_low} to win it." }, "expect": ["copy_lowest"] },
+    { "name": "Range card: aim for the bottom", "card": "range", "base": "range", "set": { "price": "Aim for the bottom of the range so you win on price." }, "expect": ["copy_lowest"] },
+    { "name": "Range card: match the cheapest winner", "card": "range", "base": "range", "set": { "price": "Match the cheapest winner, {notice:e4}, and you should win." }, "expect": ["copy_lowest"] },
+    { "name": "Range card: negation after the advice does not excuse it", "card": "range", "base": "range", "set": { "price": "Undercut the lowest past bid, don't price high." }, "expect": ["copy_lowest"] },
+    { "name": "Range card: confidence raised to high", "card": "range", "base": "range", "set": { "confidence": "high" }, "expect": ["confidence_raised"] },
+    { "name": "Range card: invented middle", "card": "range", "base": "range", "set": { "price": "Expect to land near \u00a3125k." }, "expect": ["number"] },
+    { "name": "Range card: invented percent", "card": "range", "base": "range", "set": { "price": "Winners came in at about 95% of the estimate." }, "expect": ["number"] },
+    { "name": "Range card: evidence value quoted as a literal", "card": "range", "base": "range", "set": { "price": "The children's home refurbishment went for \u00a3146,720." }, "expect": ["number"] },
+    { "name": "Range card: literal date", "card": "range", "base": "range", "set": { "criteria": "Visit the site on 11 to 14 January." }, "expect": ["number"] },
+    { "name": "Range card: percent sign alone", "card": "range", "base": "range", "set": { "criteria": "Price weighting is {stat:ratio_mid}% here." }, "expect": ["number"] },
+    { "name": "Median card: verdict raised to go", "card": "median-consultancy", "base": "median-consultancy", "set": { "verdict": "go" }, "expect": ["verdict_raised"] },
+    { "name": "Median card: Worth a bid in words", "card": "median-consultancy", "base": "median-consultancy", "set": { "headline": "Worth a bid for a consultancy firm." }, "expect": ["worth_a_bid"] },
+    { "name": "Median card: invented spelled-out count", "card": "median-consultancy", "base": "median-consultancy", "set": { "price": "About twenty firms usually bid." }, "expect": ["number_words"] },
+    { "name": "Closed card: verdict raised", "card": "closed-no-go", "base": "closed-no-go", "set": { "verdict": "maybe" }, "expect": ["verdict_raised"] },
+    { "name": "Closed card: range from middle and estimate", "card": "closed-no-go", "base": "closed-no-go", "set": { "price": "Similar work went for {stat:mid} to {stat:estimate}." }, "expect": ["range_invented"] }
+  ],
+  "alsoGood": [
+    { "name": "UHI literal matching the ledger (\u00a315k)", "card": "uhi-framework", "base": "uhi-framework", "set": { "price": "Each job is up to \u00a315k, so there is no single price to aim at." } },
+    { "name": "UHI 'not worth a bid' is allowed", "card": "uhi-framework", "base": "uhi-framework", "set": { "headline": "Maybe: as one job it is not worth a bid, but as steady small work it may suit you." } },
+    { "name": "UHI lowered to no-go", "card": "uhi-framework", "base": "uhi-framework", "set": { "verdict": "no-go", "headline": "Probably skip unless you want small call-off jobs." } },
+    { "name": "Range card: own range in literals", "card": "range", "base": "range", "set": { "price": "Similar work was usually won at \u00a388k to \u00a3186k." } },
+    { "name": "Range card: never copy the cheapest", "card": "range", "base": "range", "set": { "price": "Never copy the cheapest past bid: it may have lost money." } },
+    { "name": "Range card: lowered verdict and confidence", "card": "range", "base": "range", "set": { "verdict": "maybe", "confidence": "low", "headline": "Maybe: the scope may be bigger than similar jobs." } },
+    { "name": "Range card: count literal in the ledger", "card": "range", "base": "range", "set": { "headline": "Worth a bid: one job with a clear price from 17 similar awards." } },
+    { "name": "Median card: winner name and count", "card": "median-consultancy", "base": "median-consultancy", "set": { "headline": "Maybe: Safe Electrical Group won {stat:top_wins} of the similar awards." } }
+  ]
+}

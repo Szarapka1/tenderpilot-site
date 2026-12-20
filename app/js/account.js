@@ -94,7 +94,7 @@
   A.signUpPassword = function (email, password) {
     if (!A.ready()) return Promise.resolve({ ok: false, error: 'Sign-up is not available just now.' });
     return call('/auth/v1/signup?redirect_to=' + encodeURIComponent(back()), { method: 'POST', body: { email: email, password: password } }).then(function (d) {
-      if (d && d.access_token) { keepPassword(d); return A.pull().then(function () { return { ok: true, state: 'in' }; }); }
+      if (d && d.access_token) { keepPassword(d); return A.pull().then(function () { A.applyConsent(); return { ok: true, state: 'in' }; }); }
       return { ok: true, state: 'confirm' };
     }, function (e) { return { ok: false, error: plain(e, 'That did not work. Try again.') }; });
   };
@@ -103,7 +103,7 @@
     if (!A.ready()) return Promise.resolve({ ok: false, error: 'Sign-in is not available just now.' });
     return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(function (d) {
       if (!d || !d.access_token) throw new Error('No session came back.');
-      keepPassword(d); return A.pull().then(function () { return { ok: true }; });
+      keepPassword(d); return A.pull().then(function () { A.applyConsent(); return { ok: true }; });
     }).catch(function (e) { return { ok: false, error: plain(e, 'That did not work. Try again.') }; });
   };
   A.email = function () { var s = A.session(); return (s && s.user && s.user.email) || BS.get('email', ''); };
@@ -115,12 +115,57 @@
   A.rememberPlace = function (hash) {
     try { localStorage.setItem(NEXT, JSON.stringify({ h: String(hash || '#/'), at: Date.now() })); } catch (e) { /* nothing kept */ }
   };
+  /* Batch E: is a place already waiting (made in the last 30 minutes)? The first-use question keeps the first one. */
+  A.hasPlace = function () {
+    try { var v = JSON.parse(localStorage.getItem(NEXT) || 'null'); return !!(v && v.h && Date.now() - v.at < 30 * 60 * 1000); } catch (e) { return false; }
+  };
   A.takePlace = function () {
     try {
       var v = JSON.parse(localStorage.getItem(NEXT) || 'null'); localStorage.removeItem(NEXT);
       if (v && v.h && Date.now() - v.at < 30 * 60 * 1000 && /^#\//.test(v.h) && !/^#\/(signup|signin|welcome)/.test(v.h)) return v.h;
     } catch (e) { /* nothing kept */ }
     return '';
+  };
+
+  // ── the member's agreement (batch E: CASL, PIPEDA, UK GDPR) ──
+  /* Making an account needs a tick: "I agree to the Terms and the Privacy Notice" (never ticked for them). News and alert
+     emails are a second, separate tick, also never ticked for them, and can be changed in Settings. What is kept is
+     prefs.consent in the member's account (user_state "prefs", where their settings already are):
+       { terms: the version agreed to (BS.LEGAL.version), at: when they ticked it, marketing: true or false,
+         marketing_at: when that choice was made, how: 'signup' or 'first-use' }
+     Before the account exists (sign-up page) the ticks wait on this device (consent_pending) and are written to the
+     account as soon as it is signed in. A signed-in member without an agreement to the current version is asked on
+     their first use (app.js sends them to #/consent). The news tick sends nothing: Bidly sends no news or alert emails. */
+  var PENDING = 'consent_pending', PENDING_MS = 24 * 3600 * 1000;
+  A.consent = function () { var p = BS.get('prefs', {}) || {}; return p.consent && typeof p.consent === 'object' ? p.consent : null; };
+  A.consentOk = function () { var c = A.consent(); return !!(c && c.terms === BS.LEGAL.version && c.at); };
+  A.needsConsent = function () { return A.signedIn() && !BS.ex && !A.consentOk(); };
+  function write(marketing, at, how) {
+    var p = BS.get('prefs', {}) || {}, old = p.consent || {}, m = marketing === true;
+    p = Object.assign({}, p, { consent: { terms: BS.LEGAL.version, at: at, marketing: m, marketing_at: old.marketing === m && old.marketing_at ? old.marketing_at : at, how: how } });
+    BS.set('prefs', p);   // goes to the account with the rest of prefs
+    return p.consent;
+  }
+  /* Ticked on the sign-up page, before the account exists: kept on this device until the account is signed in. */
+  A.holdConsent = function (marketing) { BS.set(PENDING, { terms: BS.LEGAL.version, at: new Date().toISOString(), marketing: marketing === true }); };
+  /* Signed in: a tick waiting on this device (made in the last day, for the current version) is written to the account. */
+  A.applyConsent = function () {
+    var w = BS.get(PENDING, null);
+    if (!w || !A.signedIn()) return false;
+    try { localStorage.removeItem('bs:' + PENDING); } catch (e) { /* nothing kept */ }
+    if (w.terms !== BS.LEGAL.version || !(Date.now() - Date.parse(w.at) < PENDING_MS) || A.consentOk()) return false;
+    write(w.marketing, w.at, 'signup');
+    return true;
+  };
+  /* Ticked on the first-use screen (#/consent), signed in. */
+  A.recordConsent = function (marketing) { return write(marketing, new Date().toISOString(), 'first-use'); };
+  /* Settings: news and alert emails on or off. Only the choice and its time change. */
+  A.setMarketing = function (on) {
+    var c = A.consent(); if (!c) return null;
+    var p = BS.get('prefs', {}) || {};
+    p = Object.assign({}, p, { consent: Object.assign({}, c, { marketing: on === true, marketing_at: new Date().toISOString() }) });
+    BS.set('prefs', p);
+    return p.consent;
   };
 
   A.deleteAccount = function () { return A.token().then(function (t) { return call('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }, t); }).then(drop); };
@@ -163,9 +208,9 @@
       return call('/auth/v1/user', {}, q.access_token).then(function (u) {
         var s = A.session(); s.user = { id: u.id, email: u.email }; BS.set('session', s);
         BS.set('email', u.email); BS.set('seen', true); BS.note = 'You are signed in as ' + u.email;
-        return A.pull();
+        return A.pull().then(function () { A.applyConsent(); });
       }).catch(function () { drop(); BS.note = 'That sign-in link did not work. Ask for a new one.'; history.replaceState(null, '', location.pathname + '#/signin'); });
     }
-    return A.signedIn() ? A.pull() : Promise.resolve();
+    return A.signedIn() ? A.pull().then(function () { A.applyConsent(); }) : Promise.resolve();
   };
 })();

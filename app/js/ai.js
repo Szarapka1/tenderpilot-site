@@ -39,18 +39,24 @@
   var CACHE_KEY = 'nudge-ai-cache', USAGE_KEY = 'nudge-ai-usage', CACHE_MAX = 60;
 
   // ── config ──
-  var cfg = { enabled: false, url: '', allow: [] };
+  var cfg = { enabled: false, url: '', allow: [], advisor: '' };
+  var https = function (u) { return typeof u === 'string' && /^https:\/\//.test(u.trim()) ? u.trim() : ''; };
   AI.configure = function (c) {
     c = c || {};
     cfg = {
       enabled: c.ai_enabled === true,
       url: typeof c.ai_gateway_url === 'string' && /^https:\/\//.test(c.ai_gateway_url.trim()) ? c.ai_gateway_url.trim() : '',
-      allow: Array.isArray(c.ai_allowlist) ? c.ai_allowlist.map(function (e) { return String(e || '').trim().toLowerCase(); }).filter(Boolean) : []
+      allow: Array.isArray(c.ai_allowlist) ? c.ai_allowlist.map(function (e) { return String(e || '').trim().toLowerCase(); }).filter(Boolean) : [],
+      advisor: https(c.ai_advisor_url)   // batch E: Bidly's own edge function for "Our read" (out/ai-advisor), https only
     };
     return AI.config();
   };
-  AI.config = function () { return { enabled: cfg.enabled, url: cfg.url, allowlistSize: cfg.allow.length }; };
+  AI.config = function () { return { enabled: cfg.enabled, url: cfg.url, allowlistSize: cfg.allow.length, advisorUrl: cfg.advisor }; };
   AI.switchedOn = function () { return !!(cfg.enabled && cfg.url); };
+  /* Batch E: the "Our read" advisor is on only when ai_enabled is true AND ai_advisor_url is set (https). The shipped
+     config has ai_enabled false: then nothing about it is drawn and nothing is sent. */
+  AI.advisorOn = function () { return !!(cfg.enabled && cfg.advisor); };
+  AI.advisorUrl = function () { return AI.advisorOn() ? cfg.advisor : ''; };
 
   // ── who is asking ──
   function auth() { return BS.auth || null; }
@@ -76,6 +82,13 @@
   /* What the screen should offer right now: 'off' | 'signed-out' | 'not-allowed' | 'on'. */
   AI.status = function () {
     if (!AI.switchedOn()) return Promise.resolve('off');
+    if (!signedIn()) return Promise.resolve('signed-out');
+    return AI.allowed().then(function (y) { return y ? 'on' : 'not-allowed'; });
+  };
+
+  /* The same for the advisor: 'off' | 'signed-out' | 'not-allowed' | 'on'. The edge function checks the account again. */
+  AI.advisorStatus = function () {
+    if (!AI.advisorOn()) return Promise.resolve('off');
     if (!signedIn()) return Promise.resolve('signed-out');
     return AI.allowed().then(function (y) { return y ? 'on' : 'not-allowed'; });
   };

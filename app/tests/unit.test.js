@@ -14,7 +14,9 @@
       is given this test's own "today", so nothing depends on the computer's date.
    7. Batch C2: award tiles without scrolling, Google's first tap, "Low confidence" for a loose range, Intelligence in the
       profile's area, pricing signed in, the closing filter, Settings, no used-equipment row on Home (ui.js and the
-      screens run against a small stand-in page). */
+      screens run against a small stand-in page).
+   8. Batch E: the sign-up tick-boxes and the agreement kept in the account (js/account.js), the first-use screen, the
+      contact address and the one address setting on every page that names them, and the AI advisor wired in but off. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -543,15 +545,15 @@ const before = () => fetches;
     ok('data/labour.json: release date ' + lab.released + ' is not before its edition (' + lab.edition + ')', !!lab.released && lab.released.slice(0, 4) >= ((/(20\d\d)/.exec(lab.edition) || [])[1] || '0'));
     // the Privacy Notice and Terms say what the code does
     const pages = read('js/screens/pages.js'), priv = pages.slice(pages.indexOf("page('/privacy'"), pages.indexOf("page('/contact'")), terms = pages.slice(pages.indexOf("page('/terms'"), pages.indexOf("page('/sources'"));
-    ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, earlyburd)', /earlyburd Corp/.test(priv) && /BS\.config\.contact/.test(pages) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
+    ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, earlyburd)', /BS\.operatorLine\(\)/.test(priv) && /BS\.OPERATOR = 'earlyburd Corp'/.test(read('js/core.js')) && /BS\.contact\(\)/.test(pages) && /BS\.config && BS\.config\.contact/.test(read('js/core.js')) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
     ok('Privacy Notice: password sign-in, no cookies, device storage, retention, rights, ICO and the Canadian regulator', /password/i.test(priv) && /no cookies/i.test(priv) && /storage/.test(priv) && /until you delete your account/.test(priv) && /ico\.org\.uk/.test(priv) && /priv\.gc\.ca/.test(priv) && /under 18/.test(priv));
     ok('Privacy Notice makes no download claim (there is no download button) and points deletion at Settings', !/download/i.test(priv.replace(/There is no download button in the app/g, '')) && /There is no download button in the app/.test(priv) && /#\/settings/.test(priv) && /More &gt; Settings &gt; Delete my account/.test(priv));
     ok('deletion is really wired: Settings > Delete calls delete_my_account and clears this browser', /BS\.auth\.deleteAccount\(\)/.test(read('js/screens/more.js')) && /rpc\/delete_my_account/.test(read('js/account.js')) && /localStorage\.removeItem\(k\)/.test(read('js/screens/more.js')));
-    ok('no marketing email without a separate opt-in; Bidly sends only what was asked for', /unless you opt in separately/.test(priv) && /We only email you what you ask for/.test(priv) && /We only email you what you ask for/.test(terms));
+    ok('no marketing email without a separate opt-in; Bidly sends only what was asked for', /unless you tick the separate box for it/.test(priv) && /never ticked for you/.test(priv) && /We only email you what you ask for/.test(priv) && /We only email you what you ask for/.test(terms));
     ok('Privacy Notice says nothing typed goes to an AI service, and the shipped config keeps AI off', /not sent to us or to any AI service/.test(priv) && cfg.ai_enabled === false && cfg.ai_gateway_url === '');
-    ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /earlyburd Corp/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
+    ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /BS\.operatorLine\(\)/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
     const auth = read('js/screens/auth.js');
-    ok('sign-up: no tick-box, one plain line under the button linking Terms and Privacy Notice', !/type="checkbox"/.test(auth) && /By signing up you agree to the <a class="link y" href="#\/terms">Terms<\/a> and <a class="link y" href="#\/privacy">Privacy Notice<\/a>\. We only email you what you ask for\./.test(auth) && /id="upgo">Sign up<\/button><\/form>' \+ LEGAL/.test(auth));
+    ok('sign-up (batch E): a tick-box for the Terms and Privacy Notice, linking both, and a separate one for news and alert emails; neither ticked for the visitor', /I agree to the <a class="link y" href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice<\/a>\./.test(auth) && (auth.match(/type="checkbox"/g) || []).length === 2 && !/type="checkbox"[^>]*checked/.test(auth) && /Optional: email me news about Bidly/.test(auth));
     ok('the emailed sign-in link never makes an account (create_user false)', /create_user: false/.test(read('js/account.js')) && !/create_user: true/.test(js));
     ok('no disabled do-nothing button on Pricing (Pro is plain text)', !/id="pro"/.test(pages) && /Pro is not available yet/.test(pages));
     // tools/assemble.py (lives beside app/ in the repository): publishes the app's own 404.html, checks the real file names
@@ -900,6 +902,115 @@ const before = () => fetches;
       const priv = R['/privacy'].view({ params: {}, query: {} }), terms = R['/terms'].view({ params: {}, query: {} });
       ok(C4 + 'Privacy and Terms: run by earlyburd Corp, Vancouver, BC, Canada; no postal code or street', /run by earlyburd Corp, Vancouver, BC, Canada \(\u201cwe\u201d\)/.test(priv) && /run by earlyburd Corp, Vancouver, BC, Canada\./.test(terms) && !/V\d[A-Z] ?\d[A-Z]\d|Street|Avenue/.test(priv + terms));
       ok(C4 + 'Privacy: earlyburd is named as another site that gets only the search words, and its logos are served from bidly.guru', /<b>earlyburd<\/b> \(www\.earlyburd\.com\), another site: a used-equipment search opens earlyburd with only your search words\. The earlyburd logos in Bidly are served from bidly\.guru/.test(priv));
+    }
+    // ── batch E (20 Dec 2026): consent tick-boxes, the contact address, one address setting, the AI advisor wired in but off ──
+    {
+      const E = 'batch E: ', cfgE = JSON.parse(read('config.json')), stub = BS.auth, cfgBefore = BS.config;
+      BS.config = Object.assign({}, cfgE); global.GOOGLE_G = '';
+      page('auth');
+      // 1. sign-up: two tick-boxes, never ticked for the visitor; Google and the email form wait for the terms tick
+      BS.auth = Object.assign({}, stub, { ready: () => true, signedIn: () => false, rememberPlace() {} });
+      const up = R['/signup'].view({ params: {}, query: {} });
+      ok(E + 'sign-up shows the terms tick-box (links to Terms and Privacy Notice) and the separate news tick-box, both unticked, before the Google button', /id="ok-terms"/.test(up) && /id="ok-news"/.test(up) && !/checked/.test(up) &&
+        /href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice/.test(up) && up.indexOf('id="ok-terms"') < up.indexOf('data-google') && up.indexOf('id="ok-news"') < up.indexOf('data-google'), up.slice(0, 300));
+      const authSrc = read('js/screens/auth.js');
+      ok(E + 'Google sign-up and the email form are stopped until the terms box is ticked, with a plain message; the ticks are kept for the account', /gb\.addEventListener\('click', function \(e\) \{\s*if \(!ticked\(el\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}\s*BS\.auth\.holdConsent\(news\(\)\);/.test(authSrc) &&
+        /if \(!ticked\(el\)\) \{ err\.textContent = ''; return; \}\s*err\.textContent = ''; go\.disabled = true;\s*BS\.auth\.holdConsent\(news\(\)\);/.test(authSrc) && BS.CONSENT_NEED === 'Tick the box to agree to the Terms and Privacy Notice first.');
+      // 2. the agreement kept in the account (js/account.js, for real: prefs.consent, synced with prefs)
+      delete require.cache[require.resolve(path.join(APP, 'js', 'account.js'))];
+      require(path.join(APP, 'js', 'account.js'));
+      const A2 = BS.auth;
+      const clear = () => { ['bs:session', 'bs:consent_pending'].forEach(k => delete store[k]); store['bs:prefs'] = JSON.stringify(P()); };
+      const sess = () => { store['bs:session'] = JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'tester@example.test' } }); };
+      clear();
+      A2.holdConsent(false);
+      const held = JSON.parse(store['bs:consent_pending']);
+      ok(E + 'ticked before the account exists: kept on this device only (nothing in prefs yet)', held.terms === BS.LEGAL.version && !JSON.parse(store['bs:prefs']).consent && A2.applyConsent() === false && !!store['bs:consent_pending']);
+      sess();
+      ok(E + 'signed in: the tick is written to prefs.consent (version, time, news no) and the waiting copy removed', A2.applyConsent() === true && !store['bs:consent_pending'] && (c => c.terms === '2026-12-20' && c.at === held.at && c.marketing === false && c.marketing_at === held.at && c.how === 'signup')(JSON.parse(store['bs:prefs']).consent) && A2.consentOk() && !A2.needsConsent());
+      BS.savePrefs(BS.prefs());
+      ok(E + 'saving the trade, area or size keeps the agreement (BS.prefs() leaves it out; BS.savePrefs puts it back)', !!JSON.parse(store['bs:prefs']).consent && !('consent' in BS.prefs()));
+      store['bs:prefs'] = JSON.stringify(Object.assign(JSON.parse(store['bs:prefs']), { consent: Object.assign(A2.consent(), { at: '2026-12-20T08:00:00.000Z', marketing_at: '2026-12-20T08:00:00.000Z' }) }));
+      const at0 = A2.consent().at; A2.setMarketing(true);
+      ok(E + 'Settings: news and alert emails on, then off; only that choice and its time change', A2.consent().marketing === true && A2.consent().at === at0 && A2.consent().marketing_at !== at0 && (A2.setMarketing(false), A2.consent().marketing === false && A2.consent().at === at0));
+      A2.holdConsent(); A2.holdConsent(undefined);
+      ok(E + 'the news tick is never yes unless it was ticked (no value means no)', JSON.parse(store['bs:consent_pending']).marketing === false && (A2.holdConsent('yes'), JSON.parse(store['bs:consent_pending']).marketing === false) && (A2.holdConsent(true), JSON.parse(store['bs:consent_pending']).marketing === true));
+      delete store['bs:consent_pending'];
+      clear(); sess();
+      ok(E + 'signed in with no agreement (Google from Sign in, or an older account): asked on first use', A2.needsConsent() === true && A2.consentOk() === false);
+      store['bs:consent_pending'] = JSON.stringify({ terms: BS.LEGAL.version, at: new Date(Date.now() - 25 * 3600e3).toISOString(), marketing: true });
+      ok(E + 'a tick left waiting for over a day is not used (asked again)', A2.applyConsent() === false && A2.needsConsent() && !store['bs:consent_pending']);
+      store['bs:prefs'] = JSON.stringify(Object.assign(P(), { consent: { terms: '2026-12-19', at: '2026-12-19T10:00:00Z', marketing: false } }));
+      ok(E + 'an agreement to an older version of the Terms is asked again; example mode is never asked', A2.needsConsent() === true && (BS.ex = true, !A2.needsConsent()) && (BS.ex = false, true));
+      A2.recordConsent(true);
+      ok(E + 'first-use screen: the tick is kept with the current version, news yes, how "first-use"', (c => c.terms === BS.LEGAL.version && c.marketing === true && c.how === 'first-use' && !!Date.parse(c.at))(A2.consent()) && !A2.needsConsent());
+      const consentCode = read('js/account.js').split("// ── the member's agreement")[1].split('A.deleteAccount')[0];
+      ok(E + 'news and alert emails stay OFF: the agreement code makes no request at all (it only writes prefs, which sync as before)', !!consentCode && !/call\(|fetch\(|XMLHttpRequest|sendBeacon/.test(consentCode));
+      // 3. the first-use gate (app.js) and the /consent screen
+      const appSrc = read('js/app.js');
+      ok(E + 'app.js asks a signed-in member without an agreement before any screen except the legal pages, Help, Contact, More and Settings', appSrc.indexOf("var CONSENT_FREE = /^\\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;") >= 0 && /BS\.auth\.needsConsent\(\) && !CONSENT_FREE\.test\(loc\.path\)\) \{\s*if \(!BS\.auth\.hasPlace\(\)\) BS\.auth\.rememberPlace\(location\.hash \|\| '#\/'\);[^\n]*\n\s*location\.replace\('#\/consent'\); return;/.test(appSrc), (appSrc.match(/CONSENT_FREE[^\n]*/) || [''])[0]);
+      clear(); sess();
+      const cv = R['/consent'].view({ params: {}, query: {} });
+      ok(E + '#/consent: "Before you start", both tick-boxes unticked, Continue, sign out or delete in Settings, the contact address', /Before you start/.test(cv) && /id="ok-terms"/.test(cv) && /id="ok-news"/.test(cv) && !/checked/.test(cv) && /id="agree"/.test(cv) && /#\/settings/.test(cv) && /info\.earlyburd@gmail\.com/.test(cv));
+      store['bs:prefs'] = JSON.stringify(Object.assign(P(), { consent: { terms: '2026-12-19', at: '2026-12-19T10:00:00Z', marketing: false } }));
+      ok(E + '#/consent after a change of Terms says they changed and when', /Our Terms have changed/.test(R['/consent'].view({ params: {}, query: {} })) && /20 December 2026/.test(R['/consent'].view({ params: {}, query: {} })));
+      // 4. Settings: the agreement, the news tick (its real state), the contact address
+      A2.recordConsent(false);
+      const sv2 = R['/settings'].view({ params: {}, query: {} });
+      ok(E + 'Settings shows when the member agreed, the news tick as it is (off), and info.earlyburd@gmail.com', /You agreed to the <a class="link y" href="#\/terms">Terms<\/a>/.test(sv2) && /id="ok-news"(?![^>]*checked)/.test(sv2) && /mailto:info\.earlyburd@gmail\.com/.test(sv2) && /Bidly sends no news or alert emails yet/.test(sv2));
+      A2.setMarketing(true);
+      ok(E + 'Settings: the news tick shows ticked once the member chose it', /id="ok-news" checked/.test(R['/settings'].view({ params: {}, query: {} })));
+      clear(); BS.auth = stub;
+      // 5. the contact address on Privacy, Terms, Help, Contact and Settings; it is written only in config.json
+      const pv = R['/privacy'].view({ params: {}, query: {} }), tv = R['/terms'].view({ params: {}, query: {} }), hv = R['/help'].view({ params: {}, query: {} }), ctv = R['/contact'].view({ params: {}, query: {} });
+      const shown = v => /<a class="link y" href="mailto:info\.earlyburd@gmail\.com">info\.earlyburd@gmail\.com<\/a>/.test(v);
+      ok(E + 'info.earlyburd@gmail.com is shown in full on Privacy, Terms, Help and Contact', cfgE.contact === 'info.earlyburd@gmail.com' && shown(pv) && shown(tv) && shown(hv) && shown(ctv) && /id="helpmail"/.test(hv) && /id="contactmail"/.test(ctv));
+      ok(E + 'the contact address is in config.json only (no copy of it in the code), lower case', !/info\.earlyburd@/.test(allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n')) && cfgE.contact === cfgE.contact.toLowerCase());
+      ok(E + 'Privacy and Terms say "Last updated 20 December 2026" (= BS.LEGAL, the version members agree to) and describe the tick-boxes and what is kept', /Last updated 20 December 2026\./.test(pv) && /Last updated 20 December 2026\./.test(tv) && BS.LEGAL.version === '2026-12-20' &&
+        /<b>Your agreement:<\/b> when you tick the box/.test(pv) && /whether you also ticked the separate box for news and alert emails/.test(pv) && /To make an account you tick a box to agree to these terms and the Privacy Notice/.test(tv));
+      // 6. the address is ONE setting: config.json "address"
+      const place = 'earlyburd Corp, Vancouver, BC, Canada';
+      ok(E + 'the place shown on Privacy, Terms, Help and Contact is config.json address ("Vancouver, BC, Canada"), with no postal code made up', cfgE.address === 'Vancouver, BC, Canada' && [pv, tv, hv, ctv].every(v => v.indexOf(place) >= 0) && !/V\d[A-Z] ?\d[A-Z]\d/.test(pv + tv + hv + ctv));
+      BS.config.address = 'Vancouver, BC V6B 1A1, Canada';
+      const moved = ['/privacy', '/terms', '/help', '/contact'].map(r => R[r].view({ params: {}, query: {} }));
+      ok(E + 'changing only config.json address changes every page that shows it (postal code test value)', moved.every(v => v.indexOf('earlyburd Corp, Vancouver, BC V6B 1A1, Canada') >= 0 && v.indexOf(place) < 0));
+      BS.config.address = cfgE.address;
+      ok(E + 'no other place in the app code writes the town (only core.js\u2019s fallback)', allJs().filter(f => /Vancouver/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(APP, f)).join() === path.join('js', 'core.js'));
+      // 7. the AI advisor: wired in, switched off
+      const html = read('index.html');
+      ok(E + 'config.json: ai_enabled false, ai_advisor_url is the ask function (https), no gateway, empty allowlist', cfgE.ai_enabled === false && cfgE.ai_advisor_url === 'https://yshqpizlwajqiwuozdcd.supabase.co/functions/v1/ask' && cfgE.ai_gateway_url === '' && cfgE.ai_allowlist.length === 0);
+      ok(E + 'CSP connect-src already allows the advisor\u2019s host (the account service host), nothing new', html.indexOf("connect-src 'self' " + new (require('url').URL)(cfgE.ai_advisor_url).origin + ';') >= 0);
+      ok(E + 'js/advisor.js is loaded after nudge/market.js and before ui.js, and is byte-identical to the edge function\u2019s shared copy', html.indexOf('js/nudge/market.js') < html.indexOf('js/advisor.js') && html.indexOf('js/advisor.js') < html.indexOf('js/ui.js') &&
+        fs.readFileSync(path.join(APP, 'js', 'advisor.js')).equals(fs.readFileSync(path.join(APP, '..', 'supabase', 'functions', '_shared', 'advisor.js'))));
+      require(path.join(APP, 'js', 'advisor.js'));
+      page('brief');
+      const FXA = path.join(APP, 'tests', 'advisor', 'fixtures'), uhiCard = JSON.parse(fs.readFileSync(path.join(FXA, 'cards', 'uhi-framework.json'), 'utf8')), uhiT = JSON.parse(fs.readFileSync(path.join(FXA, 'tenders.json'), 'utf8'))['uhi-framework'];
+      const good = JSON.parse(fs.readFileSync(path.join(FXA, 'answers', 'cases.json'), 'utf8')).good['uhi-framework'];
+      const AIm = BS.ai; let waited = 0;
+      AIm.configure(cfgE); signed = true; BS.auth = Object.assign({}, stub, { signedIn: () => true, session: () => ({ user: { email: 'tester@example.test' } }), token: () => Promise.resolve('tok') });
+      let f1 = fetches, got = await BS.aiRead(uhiT, uhiCard, () => waited++);
+      ok(E + 'ai_enabled false (as shipped): Our read gets nothing new, no "Checking…", nothing is sent', got === null && fetches === f1 && waited === 0 && AIm.advisorOn() === false && AIm.advisorUrl() === '');
+      ok(E + 'ai_enabled false: Privacy and Help say nothing about AI writing Our read', !/written by an AI/.test(R['/privacy'].view({ params: {}, query: {} })) && !/written by AI/.test(R['/help'].view({ params: {}, query: {} })));
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_allowlist: ['someone.else@example.test'] }));
+      f1 = fetches; got = await BS.aiRead(uhiT, uhiCard, () => waited++);
+      ok(E + 'switched on but the account is not on the allowlist: nothing is sent, nothing new drawn', got === null && fetches === f1 && waited === 0);
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_advisor_url: 'http://plain.example.test/ask', ai_allowlist: ['tester@example.test'] }));
+      ok(E + 'an advisor address that is not https is ignored (off)', AIm.advisorOn() === false);
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_allowlist: ['tester@example.test'] }));
+      ok(E + 'switched on: Privacy and Help say Our read may be written by AI for test accounts, and exactly what is sent', /may be written by an AI/.test(R['/privacy'].view({ params: {}, query: {} })) && /the Suggested bid card and the tender\u2019s published fields, plus the account\u2019s email address/.test(R['/help'].view({ params: {}, query: {} })));
+      const seen = []; gateway = (url, o) => { seen.push({ url, o }); return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, id: 'h1', status: 'done', format: 'json', json: good })) }); };
+      f1 = fetches; got = await BS.aiRead(uhiT, uhiCard, () => waited++);
+      const sentBody = seen[0] && JSON.parse(seen[0].o.body);
+      ok(E + 'on and allowlisted: one call to ai_advisor_url with the bearer token, the card and the tender\u2019s published fields only (no profile, no email)', seen.length === 1 && seen[0].url === cfgE.ai_advisor_url && seen[0].o.headers.Authorization === 'Bearer tok' && !!sentBody.card && !!sentBody.tender &&
+        !/tester@example\.test|"prefs"|"saved"/.test(seen[0].o.body) && Object.keys(sentBody.tender).every(k => AIm.TENDER_FIELDS.indexOf(k) >= 0) && waited === 1, seen[0] && seen[0].o.body.slice(0, 200));
+      ok(E + 'the AI\u2019s Our read on the UHI framework card shows Maybe, labelled as written by AI and checked by code', !!got && got.verdict === 'maybe' && /id="ourtag">Maybe</.test(got.html) && /Written by AI from Bidly\u2019s figures and checked by code/.test(got.html), got && got.html.slice(0, 300));
+      ok(E + 'an AI "go" is never shown above the card: go on the UHI framework card shows Maybe', BS.aiReadVerdict('go', uhiT, uhiCard) === 'maybe' && BS.aiReadVerdict('no-go', uhiT, uhiCard) === 'no-go');
+      ok(E + 'the AI text is escaped and a cite with a non-https address is not a link', (h => !/<script>/.test(h) && /&lt;script&gt;/.test(h) && !/href="javascript/.test(h))(BS.aiReadHtml({ headline: '<script>x</script>', reasons: [{ text: 'a', cites: [{ title: 't', url: 'javascript:alert(1)' }] }], check: [], change: [] }, 'maybe')));
+      gateway = () => Promise.resolve({ status: 503, text: () => Promise.resolve('{"ok":false,"code":"lane_off"}') });
+      got = await BS.aiRead(uhiT, uhiCard, () => {});
+      ok(E + 'a 503 from the edge function: nothing new (the rules Our read stays as it is)', got === null);
+      gateway = null; AIm.configure(JSON.parse(read('config.json'))); BS.auth = stub; BS.config = cfgBefore; signed = false;
+      ok(E + 'brief.js keeps the C3 Our read when nothing comes back, and only replaces it with a checked AI answer', /if \(got\) box\.innerHTML = .*got\.html; else \{ var w = box\.querySelector\('#aiwait'\); if \(w\) w\.remove\(\); \}/.test(read('js/screens/brief.js')) && /res\.source !== 'ai'/.test(read('js/screens/brief.js')));
     }
     global.setTimeout = realST; global.clearTimeout = realCT; delete BS.data.awards; BS.data.tenders = [];
   }

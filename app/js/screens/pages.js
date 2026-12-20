@@ -1,7 +1,10 @@
 /* Plans and pricing, Help, Privacy Notice, Contact, Terms and Where the data comes from (all reached from More).
    The Privacy Notice and Terms describe only what the code does (checked by tests/unit.test.js and tests/e2e.js): what is
    kept on the device and in the account, who handles it, deletion from Settings, no download button, no marketing email,
-   no AI while config.json has ai_enabled false. Change them together with the code they describe. */
+   no AI while config.json has ai_enabled false. Change them together with the code they describe.
+   Batch E: the operator's place is config.json "address" (BS.operatorLine), the contact is config.json "contact"
+   (BS.contact), shown in full on Help, Contact, Privacy, Terms and Settings; the date at the top is BS.LEGAL, which is also
+   the version a member agrees to with the sign-up tick-box. */
 (function () {
   'use strict';
   var BS = window.BS, esc = BS.esc;
@@ -31,29 +34,35 @@
       qa('What is the suggested bid?', 'Bidly\u2019s rules (no AI) compare a tender with published awards for the same work: the same CPV class, or a trade the award\u2019s own code or title confirms. They start with the same region, size and buyer, and widen one step at a time (region, then country, then the whole UK) until there are at least 8. Land purchases, consultancy, surveys and supplies are never compared with building work, and framework ceilings, term contracts and awards for several lots are set apart. A price range shows only from at least 8 truly similar awards and the buyer\u2019s estimate: the estimate times how similar awards compared with their own estimates, as the range where 8 in 10 of them fell (tested on past awards). With fewer awards, no estimate, or awards that vary too much, it says so and shows no range. A framework or call-off is never \u201cWorth a bid\u201d: its value is a ceiling, not one job. Every card shows its verdict (Worth a bid, Maybe or Probably skip), how confident it is and why, the awards behind it, and what public data cannot see.') +
       qa('Where are my saved tenders kept?', 'On this device, in this browser. When you sign in they are also kept in your account, so they follow you.') +
       qa('Does Bidly email me alerts or reminders?', 'Not yet. Bidly does not send alert or reminder emails. Your matches show on Home and in Find work. A reminder you set on a tender (Set reminder) is kept on this phone and shown on Home; for an alert on your phone, add it to your calendar from the same panel. If you joined the older email list, every email from it has a link to stop them at once.') +
-      '<p class="center" style="margin-top:14px"><a class="btn" href="mailto:' + esc(BS.config.contact || '') + '?subject=Bidly%20help">' + I('mail') + 'Email support</a></p>';
+      (BS.ai && BS.ai.advisorOn && BS.ai.advisorOn() ? qa('Is \u201cOur read\u201d written by AI?', AI_LINE) : '') +
+      '<p class="center" style="margin-top:14px"><a class="btn" href="mailto:' + esc(BS.contact()) + '?subject=Bidly%20help">' + I('mail') + 'Email support</a></p>' +
+      '<p class="center small" id="helpmail">Or write to us at ' + mail() + '. ' + esc(BS.operatorLine()) + '.</p>';
   });
-  /* The Privacy Notice (UK GDPR and PECR; Canada's PIPEDA and CASL). Operator and contact: config.json contact.
-     TODO(Shane): confirm the legal operator name and postal address (design/bidly/BATCH-A-REPORT.md). */
+  /* The Privacy Notice (UK GDPR and PECR; Canada's PIPEDA and CASL). Operator: BS.operatorLine() (config.json address);
+     contact: BS.contact() (config.json contact). The postal code is added to config.json address when the owner gives it. */
   var sec = function (title, html) { return '<section class="card legal"><h2 class="s-h3">' + title + '</h2>' + html + '</section>'; };
   var dots = function (items) { return '<ul class="dots">' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; };
-  function mail() { var c = esc(BS.config.contact || ''); return c ? '<a class="link y" href="mailto:' + c + '">' + c + '</a>' : 'the address on the Contact page'; }
-  var UPDATED = '<p class="small muted">Last updated 19 December 2026.</p>';
+  function mail() { var c = esc(BS.contact()); return '<a class="link y" href="mailto:' + c + '">' + c + '</a>'; }
+  function UPDATED_() { return '<p class="small muted">Last updated ' + esc(BS.LEGAL.date) + '.</p>'; }
+  /* Shown only while the AI advisor is switched on (config.json ai_enabled and ai_advisor_url): with it off, nothing. */
+  var AI_LINE = 'For test accounts only, \u201cOur read\u201d on a bid brief may be written by an AI from Bidly\u2019s own figures, and checked by code before it is shown. What is sent: the Suggested bid card and the tender\u2019s published fields, plus the account\u2019s email address to identify the tester. Nothing else is sent.';
   page('/privacy', 'Privacy Notice', function () {
-    return UPDATED +
-      sec('Who we are', '<p>Bidly (bidly.guru) is run by earlyburd Corp, Vancouver, BC, Canada (\u201cwe\u201d). We decide how the personal data in Bidly is used, so we are its controller. Contact us at ' + mail() + '.</p>') +
+    return UPDATED_() +
+      sec('Who we are', '<p>Bidly (bidly.guru) is run by ' + esc(BS.operatorLine()) + ' (\u201cwe\u201d). We decide how the personal data in Bidly is used, so we are its controller. Contact us at ' + mail() + '.</p>') +
       sec('What we keep, and why', dots([
         '<b>If you only look around,</b> nothing about you is sent to us. Your choices stay in this browser (see \u201cOn your device\u201d below).',
         '<b>Your email address,</b> if you make an account: to make the account, sign you in and send the emails you ask for.',
         '<b>Your password,</b> if you sign up with one: our account service (Supabase) keeps only a scrambled form of it (a hash). We never see it.',
         '<b>If you sign in with Google,</b> Google gives our account service your email address and the basic profile Google shares (such as your name, picture link and a Google account number). Bidly uses only your email address.',
         '<b>What you set in Bidly,</b> when signed in: your trades, area and job size; the tenders you save and the status you give them; saved bid briefs; buyers you follow; your materials watchlist; your labour rates; your estimate; awards you compare. They are kept in your account so they follow you to other devices. Only you can read them.',
-        '<b>Your plan</b> (Free: paid plans are not on sale) and the date your account was made.'
-      ]) + '<p class="small">Why: to give you the account and features you ask for (a contract with you, under UK GDPR), and to keep Bidly secure and working (our legitimate interests).</p>') +
-      sec('Nudge', '<p>Nudge works out its answers in your browser, with plain code, from Bidly\u2019s published data. What you type to Nudge is not sent to us or to any AI service. If we switch on an AI assistant, we will change this notice first and say so in the app.</p>') +
-      sec('Emails', '<p>We only email you what you ask for: the email that confirms your address, and sign-in links. Bidly does not send tender alert emails yet. We will not send you marketing or news unless you opt in separately, and every such email would have a link to stop them.</p><p class="small">If you joined Bidly\u2019s earlier email list, that list is kept apart from accounts. Every email from it has a link to stop them, and you can ask us to delete your address.</p>') +
+        '<b>Your plan</b> (Free: paid plans are not on sale) and the date your account was made.',
+        '<b>Your agreement:</b> when you tick the box to agree to the Terms and this notice, we keep which version you agreed to and when, and whether you also ticked the separate box for news and alert emails (and when). It is kept with your settings in your account.'
+      ]) + '<p class="small">Why: to give you the account and features you ask for (a contract with you, under UK GDPR), to keep Bidly secure and working (our legitimate interests), and to show what you agreed to (our legal obligations).</p>') +
+      sec('Nudge', '<p>Nudge works out its answers in your browser, with plain code, from Bidly\u2019s published data. What you type to Nudge is not sent to us or to any AI service. If we switch on an AI assistant, we will change this notice first and say so in the app.</p>' + (BS.ai && BS.ai.advisorOn && BS.ai.advisorOn() ? '<p id="airead">' + AI_LINE + '</p>' : '')) +
+      sec('Emails', '<p>We only email you what you ask for: the email that confirms your address, and sign-in links. Bidly does not send tender alert emails yet. We will not send you marketing or news unless you tick the separate box for it when you sign up, or later in More &gt; Settings. It is never ticked for you and you do not need it to use Bidly. You can untick it there at any time, and every such email would have a link to stop them.</p><p class="small">If you joined Bidly\u2019s earlier email list, that list is kept apart from accounts. Every email from it has a link to stop them, and you can ask us to delete your address.</p>') +
       sec('On your device: no cookies', '<p>Bidly sets no cookies and has no advertising or analytics trackers. It keeps these in your browser\u2019s storage on this device:</p>' + dots([
         'your sign-in session (so you stay signed in) and your email address;',
+        'the boxes you ticked on the sign-up page, until your account is made (then they are kept in your account);',
         'your choices and saved items listed above, your reminders and bid checklist ticks (these two stay on this device only), the filters you last used, and whether you have seen the welcome page;',
         'until you close the tab: example mode and your conversation with Nudge.'
       ]) + '<p class="small">They are needed for the features you use, so Bidly asks no cookie question. Signing out removes the session; the rest stays on this device until you delete your account or clear this site\u2019s data in your browser.</p>') +
@@ -72,12 +81,12 @@
       sec('Changes', '<p>When this notice changes we update it here and change the date at the top. For an important change we will also tell you in the app.</p>');
   });
   page('/contact', 'Contact', function () {
-    var c = esc(BS.config.contact || '');
-    return '<section class="card"><p style="margin-top:0">Questions, a wrong figure, or a tender we missed: tell us and a person will answer.</p><p><a class="btn y block" href="mailto:' + c + '?subject=Bidly">' + I('mail') + 'Email us</a></p><p class="small muted">To have your email address removed from our list, say so in the email and we will delete it.</p></section>';
+    var c = esc(BS.contact());
+    return '<section class="card"><p style="margin-top:0">Questions, a wrong figure, or a tender we missed: tell us and a person will answer.</p><p><a class="btn y block" href="mailto:' + c + '?subject=Bidly">' + I('mail') + 'Email us</a></p><p id="contactmail">Our email address: ' + mail() + '</p><p class="small" id="contactplace">' + esc(BS.operatorLine()) + '</p><p class="small muted">To have your email address removed from our list, say so in the email and we will delete it.</p></section>';
   });
   page('/terms', 'Terms', function () {
-    return UPDATED +
-      sec('Who we are', '<p>Bidly (bidly.guru) is run by earlyburd Corp, Vancouver, BC, Canada. Contact us at ' + mail() + '. How we use personal data is in the <a class="link y" href="#/privacy">Privacy Notice</a>.</p>') +
+    return UPDATED_() +
+      sec('Who we are', '<p>Bidly (bidly.guru) is run by ' + esc(BS.operatorLine()) + '. Contact us at ' + mail() + '. How we use personal data is in the <a class="link y" href="#/privacy">Privacy Notice</a>.</p>') +
       sec('What Bidly is', dots([
         'Bidly shows UK public procurement notices, past contract award notices and official statistics, with tools to sort, compare and track them.',
         'It is free. Paid plans are not on sale and nothing is charged.',
@@ -91,6 +100,7 @@
       ])) +
       sec('Your account', dots([
         'You must be 18 or over and use Bidly for your work.',
+        'To make an account you tick a box to agree to these terms and the Privacy Notice. We keep the date you agreed. When they change in an important way, we ask you to agree again.',
         'Use an email address you control and keep your password to yourself. One account is for one person.',
         'We only email you what you ask for.',
         'You can delete your account at any time from More &gt; Settings.'
