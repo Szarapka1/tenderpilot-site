@@ -29,12 +29,16 @@
  "cf:award": {
   "back": {
    "cur": {
-    "month": "2025-10",
-    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2025-10-01T00:00:00Z&publishedTo=2025-11-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDI1LTEwLTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDI1LTExLTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NzQ1Mjcy",
-    "to": "2025-10-09T14:45:57Z"
+    "month": "2025-06",
+    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2025-06-01T00:00:00Z&publishedTo=2025-07-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDI1LTA2LTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDI1LTA3LTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NzI5MjQ5",
+    "to": "2025-06-16T15:15:49Z"
    },
    "done": false,
    "months": {
+    "2025-07": "done",
+    "2025-08": "done",
+    "2025-09": "done",
+    "2025-10": "done",
     "2025-11": "done",
     "2025-12": "done",
     "2026-01": "done",
@@ -50,11 +54,11 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-21T06:28:36Z",
+   "target": "2021-12-21T09:18:14Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-20T06:28:36Z"
+  "high": "2026-12-20T09:18:14Z"
  },
  "cf:tender": {
   "back": {
@@ -65,29 +69,31 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2026-10-21T06:28:36Z",
+   "target": "2026-10-21T09:18:14Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-20T06:28:36Z"
+  "high": "2026-12-20T09:18:14Z"
  },
  "fts:all": {
   "back": {
    "cur": {
-    "month": "2026-09",
-    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2026-09-01T01:00:00&updatedTo=2026-10-01T01:00:00&cursor=dXBkYXRlZEZyb209MjAyNi0wOS0wMVQwMTowMDowMHx1cGRhdGVkVG89MjAyNi0xMC0wMVQwMTowMDowMHxuZXh0Q3Vyc29yPTczOTkxOQ==",
-    "to": "2026-09-15T13:34:38Z"
+    "month": "2026-07",
+    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2026-07-01T01:00:00&updatedTo=2026-08-01T01:00:00&cursor=dXBkYXRlZEZyb209MjAyNi0wNy0wMVQwMTowMDowMHx1cGRhdGVkVG89MjAyNi0wOC0wMVQwMTowMDowMHxuZXh0Q3Vyc29yPTU3OTcyMg==",
+    "to": "2026-07-31T14:47:18Z"
    },
    "done": false,
    "months": {
+    "2026-08": "done",
+    "2026-09": "done",
     "2026-10": "done",
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-21T06:28:36Z",
+   "target": "2021-12-21T09:18:14Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-20T06:28:36Z"
+  "high": "2026-12-20T09:18:14Z"
  }
 }

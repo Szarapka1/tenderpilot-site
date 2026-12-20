@@ -1,14 +1,16 @@
 {
- "alarms": [],
+ "alarms": [
+  "the ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+ ],
  "data": {
-  "awards": 17311,
+  "awards": 22481,
   "newest_notice": "2026-12-18T20:18:24Z",
   "open_tenders": 564,
-  "planning": 702,
-  "pruned": 78,
-  "stored": 19329
+  "planning": 974,
+  "pruned": 1,
+  "stored": 24881
  },
- "exit_code": 0,
+ "exit_code": 2,
  "fixtures": false,
  "last_good": {
   "awards": 17311,
@@ -17,9 +19,12 @@
   "stored": 19329
  },
  "mode": "dry-run",
- "problems": [],
- "run_at": "2026-12-20T06:28:36Z",
- "seconds": 2905.4,
+ "problems": [
+  "ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+  "ALARM: the ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+ ],
+ "run_at": "2026-12-20T09:18:14Z",
+ "seconds": 2346.2,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -34,53 +39,8 @@
    "skipped": "refreshed 2026-12-18"
   },
   "ingest": {
-   "ok": true,
-   "streams": {
-    "_budget": {
-     "limit": 400,
-     "pages_left": 0,
-     "pages_used": 400
-    },
-    "cf:award": {
-     "backfill": "14 of 61 months done, reading 2025-10",
-     "errors": [],
-     "high": "2026-12-20T06:28:36Z",
-     "kept": 4046,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 200,
-     "releases": 18862,
-     "skipped": 14816,
-     "written": 3937
-    },
-    "cf:tender": {
-     "backfill": "done",
-     "errors": [],
-     "high": "2026-12-20T06:28:36Z",
-     "kept": 0,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
-    },
-    "fts:all": {
-     "backfill": "3 of 61 months done, reading 2026-09",
-     "errors": [],
-     "high": "2026-12-20T06:28:36Z",
-     "kept": 3786,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 199,
-     "releases": 19526,
-     "skipped": 15740,
-     "written": 4316
-    }
-   }
+   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+   "ok": false
   },
   "members": {
    "awards": 300,
@@ -129,7 +89,7 @@
     "pending": 1,
     "purged": 0,
     "signups_today": 0,
-    "storage_bytes": 86140,
+    "storage_bytes": 86222,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
