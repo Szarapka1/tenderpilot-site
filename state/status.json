@@ -1,30 +1,33 @@
 {
  "alarms": [],
  "data": {
-  "awards": 3991,
-  "newest_notice": "2026-12-18T19:47:53Z",
-  "open_tenders": 58,
-  "planning": 66,
-  "pruned": 0,
-  "stored": 4225
+  "awards": 10481,
+  "newest_notice": "2026-12-18T20:18:24Z",
+  "open_tenders": 546,
+  "planning": 335,
+  "pruned": 41,
+  "stored": 11714
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 3991,
-  "open_tenders": 58,
-  "run_at": "2026-12-19T21:59:36Z",
-  "stored": 4225
+  "awards": 10481,
+  "open_tenders": 546,
+  "run_at": "2026-12-20T00:27:18Z",
+  "stored": 11714
  },
  "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-19T21:59:36Z",
- "seconds": 12.8,
+ "run_at": "2026-12-20T00:27:18Z",
+ "seconds": 2746.8,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
-   "briefs": 8,
-   "problems": []
+   "briefs": 7,
+   "problems": [
+    "2026-12-18.json fts:tender:ocds-h6vhtk-07c87c: reason removed: a pound figure that is not in the sourced data",
+    "2026-12-18.json fts:tender:ocds-h6vhtk-07c87c: no usable reason"
+   ]
   },
   "indices": {
    "ok": true,
@@ -35,86 +38,60 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 395,
-     "pages_used": 5
+     "pages_left": 0,
+     "pages_used": 400
     },
     "cf:award": {
-     "backfill": "done",
+     "backfill": "8 of 61 months done, reading 2026-04",
      "errors": [],
-     "high": "2026-12-19T21:59:36Z",
-     "kept": 0,
+     "high": "2026-12-20T00:27:18Z",
+     "kept": 5107,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
+     "pages": 258,
+     "releases": 24433,
+     "skipped": 19326,
+     "written": 5018
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-19T21:59:36Z",
-     "kept": 0,
+     "high": "2026-12-20T00:27:18Z",
+     "kept": 132,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
+     "pages": 9,
+     "releases": 411,
+     "skipped": 279,
+     "written": 115
     },
-    "fts:award": {
-     "backfill": "done",
+    "fts:all": {
+     "backfill": "1 of 61 months done, reading 2026-11",
      "errors": [],
-     "high": "2026-12-19T21:59:36Z",
-     "kept": 0,
+     "high": "2026-12-20T00:27:18Z",
+     "kept": 3076,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
-    },
-    "fts:planning": {
-     "backfill": "done",
-     "errors": [],
-     "high": "2026-12-19T21:59:36Z",
-     "kept": 0,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
-    },
-    "fts:tender": {
-     "backfill": "done",
-     "errors": [],
-     "high": "2026-12-19T21:59:36Z",
-     "kept": 0,
-     "malformed": 0,
-     "ok": true,
-     "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
+     "pages": 133,
+     "releases": 13053,
+     "skipped": 9977,
+     "written": 3369
     }
    }
   },
   "members": {
    "awards": 300,
-   "briefs": 8,
-   "jobs": 58,
-   "no_pin": 11,
+   "briefs": 7,
+   "jobs": 546,
+   "no_pin": 61,
    "ok": true,
-   "pins_area": 43,
-   "pins_postcode": 4,
+   "pins_area": 480,
+   "pins_postcode": 5,
    "published": false,
-   "total": 58,
+   "total": 546,
    "why": "dry run"
   },
   "send": {
