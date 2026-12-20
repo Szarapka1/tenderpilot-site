@@ -1,5 +1,5 @@
-/* Home: the overview. Nudge's briefing on top; New, My bids, Recently won and the price graph; then three tenders to
-   look at first, and the used-equipment row. Signed out it is the same overview with public counts and sign-up prompts. */
+/* Home: the overview. Nudge's briefing on top; New, My bids, Suggested bids, Recently won and the price graph; then three tenders to
+   look at first; then the slim used-equipment row (earlyburd's own results, batch C4). Signed out it is the same overview with public counts and sign-up prompts. */
 (function () {
   'use strict';
   var BS = window.BS, N = BS.nudge, U = BS.ui, esc = BS.esc;
@@ -14,12 +14,12 @@
     var b = open ? N.briefing(all(), p, BS.saved()) : null, pb = N.publicBriefing(all());
     var html = '<div class="ovhead"><h1 class="s-h1 hello">' + hello() + '</h1>' +
       (prof ? '<p class="profile">' + esc(BS.profileLine(p)) + ' <a class="link y" href="#/start?s=1">Change</a></p>' : !open ? '<p class="profile">Today\u2019s open public construction work, from published notices.</p>' : '') + '</div>';
-    html += '<div class="ovgrid">' + (open ? briefingCard(b) : publicBrief(pb)) + newTile(b, prof) + bidsTile() +
-      '<section class="ovc lt" id="ov-won" aria-labelledby="wonh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('trophy') + '</span><h2 id="wonh">Recently won</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section>' +
-      '<section class="ovc" id="ov-price" aria-labelledby="priceh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('barchart') + '</span><h2 id="priceh">What the work is worth</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section></div>';
+    html += '<div class="ovgrid">' + (open ? briefingCard(b) : publicBrief(pb)) + newTile(b, prof) + bidsTile() + suggestTile() +
+      '<section class="ovc lt wait" id="ov-won" aria-labelledby="wonh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('trophy') + '</span><h2 id="wonh">Recently won</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section>' +
+      '<section class="ovc wait" id="ov-price" aria-labelledby="priceh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('barchart') + '</span><h2 id="priceh">What the work is worth</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section></div>';
     html += lookFirst(b, prof);
     return html + BS.usedBonus();
-  }, mount: function (el) { fillAwards(el); } });
+  }, mount: function (el) { fillAwards(el); fillSuggest(el); } });
   function briefingCard(b) {
     var when = BS.ex ? 'Example briefing' : 'Worked out from today\u2019s notices' + (BS.data.meta && BS.data.meta.updated ? ' (data of ' + BS.date(BS.data.meta.updated, true) + ')' : '');
     return '<section class="brief ovc lt sandy ovwide" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge\u2019s briefing</h2><span class="tiny muted">' + esc(when) + '</span></div></div>' +
@@ -60,6 +60,41 @@
     else html += (live[0] ? '<p class="tiny muted ovlab">Next deadline</p>' + miniT(live[0]) : '<p class="small">None of your saved tenders is still open.</p>') + '<a class="link y ovmore" href="#/bids">Open My bids</a>';
     return html + '</section>';
   }
+  /* Suggested bids: for up to 3 of the visitor's tenders (saved and still open, soonest deadline first, then the best
+     matches), the bid suggester's short card (data/bid-cards.json, tools/bid_cards.py: verdict, range or why none), fetched only when the tile
+     comes on screen). Needs an account: the tenders are the visitor's own. */
+  function sbTenders() {
+    var s = BS.saved(), saved = Object.keys(s).filter(function (id) { return !s[id].archived; }).map(function (id) { return BS.byId('tenders', id); })
+      .filter(function (t) { return t && BS.isOpen(t) && !t.overseas; }).sort(function (a, b) { return (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
+    var p = BS.prefs(), matched = BS.hasProfile(p) ? N.briefing(all(), p, s).matches.map(function (x) { return x.t; }) : [];
+    var out = [];
+    saved.concat(matched).forEach(function (t) { if (out.length < 3 && out.indexOf(t) < 0) out.push(t); });
+    return { list: out, saved: saved.length };
+  }
+  function suggestTile() {
+    var head = '<section class="ovc" id="ov-sbid" aria-labelledby="sbidsh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('coins') + '</span><h2 id="sbidsh">Suggested bids</h2></div>';
+    if (!unlocked()) return head + '<p class="small ovsign"><a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> to see what similar work was awarded for, for each tender you save or match.</p></section>';
+    var x = sbTenders();
+    if (!x.list.length) return head + '<p class="small" id="sbempty">Save a tender, or <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a>, and a suggested bid for each shows here.</p></section>';
+    return head + '<p class="small muted ovwait">Loading published award figures\u2026</p></section>';
+  }
+  function fillSuggest(el) {
+    var box = el.querySelector('#ov-sbid');
+    if (!box || !unlocked() || !box.querySelector('.ovwait')) return;
+    var put = function (html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; };
+    if (BS.ex) { put('<p class="small">Example mode has no award notices, so there is no suggested bid.</p>'); return; }
+    U.whenSeen(box, function () {
+      BS.need(['bid-cards']).then(function () {
+        if (!document.body.contains(box)) return;
+        var x = sbTenders(), idx = BS.data['bid-cards'];
+        put('<p class="tiny muted ovlab">' + (x.saved ? 'Your saved tenders first, then your best matches' : 'Your best matches') + '</p><ul class="won sbrows" id="sbrows">' + x.list.map(function (t) {
+          var c = N.cardOf(t, idx), v = c ? N.verdictFor(c, N.canBid(t)) : null, sh = N.suggestShort(c, idx, v && v.label);
+          return '<li><a href="' + tlink(t) + '" data-state="' + (c ? c.tier : 'none') + '"><b>' + esc(cardHead(t).name) + '</b><span class="sbfig' + (c && c.tier === 'range' ? '' : ' none') + '">' + esc(sh.main) + '</span>' +
+            '<span class="small muted">' + esc(sh.sub) + (t.value ? ' \u00b7 estimate ' + esc(BS.moneyShort(t.value)) : '') + '</span></a></li>';
+        }).join('') + '</ul><p class="tiny muted">Where similar work was usually won (8 in 10 similar awards), from published notices: a guide to aim at, not a promise. Open a tender for the reasons and the awards behind it.</p>');
+      }).catch(function () { if (document.body.contains(box)) put('<p class="small">The award figures could not load. Check your connection.</p>'); });
+    });
+  }
   /* Three tenders to look at first: Nudge's pick and the next best matches; without a profile, open work with time to prepare. */
   function lookFirst(b, prof) {
     var list, sub, more;
@@ -85,10 +120,10 @@
   function fillAwards(el) {
     var won = el.querySelector('#ov-won'), pr = el.querySelector('#ov-price');
     if (!won || !pr) return;
-    var put = function (box, html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; };
+    var put = function (box, html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; box.classList.remove('wait'); };
     if (BS.ex) { put(won, '<p class="small">Example mode has no award notices. Use real data to see who won.</p>'); put(pr, '<p class="small">Example mode has no award notices, so there is no price graph.</p>'); return; }
     var started = false, load = function () { if (!started) { started = true; awards(); } };
-    U.whenSeen(won, load); U.whenSeen(pr, load);
+    U.whenSeen(won, load, U.IDLE_LOAD_MS); U.whenSeen(pr, load, U.IDLE_LOAD_MS);   // on screen, or ~2 s after Home opens
     function awards() { BS.need(['awards-summary']).then(function () {
       if (!document.body.contains(won)) return;
       var p = unlocked() ? BS.prefs() : null, aw = BS.data['awards-summary'] || [];

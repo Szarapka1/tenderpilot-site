@@ -1,5 +1,7 @@
-/* One tender (#/t/<id>): the published facts, Nudge says, Can I bid?, the four helpers (explain requirements, bid
-   checklist, reminder, who won similar jobs), Save and the official notice. The bid brief is its own route (brief.js). */
+/* One tender (#/t/<id>): the published facts, Nudge says, Can I bid?, the Suggested bid (the bid suggester's card from
+   data/bid-cards.json and bid-cards/<f>.json: BS.ui.fillSuggest), the four helpers (explain requirements, bid
+   checklist, reminder, who won similar jobs: the card's own comparable awards), Save and the official notice. The bid
+   brief is its own route (brief.js). */
 (function () {
   'use strict';
   var BS = window.BS, N = BS.nudge, R = BS.reader, U = BS.ui, esc = BS.esc;
@@ -19,6 +21,7 @@
         return '<li class="' + r.s + '"><span class="ci">' + I(r.s === 'ok' ? 'check' : r.s === 'no' ? 'x' : 'info') + '</span><span><b>' + esc(r.k) + ':</b> ' + esc(r.why) + '</span></li>'; }).join('') + '</ul>' +
       '<p class="small muted">' + esc(c.compared) + '</p><p class="small muted" id="unknown">' + esc(c.unknownText) + '</p></div>' +
       '<p class="next" id="nextstep"><b>Next step:</b> ' + esc(N.nextStep(t, c, rec)) + '</p>' : lockHtml('canbid')) + '</section>';
+    html += '<section class="sbid" id="sbid" aria-labelledby="sbidh">' + U.suggestWait() + '</section>';
     // helpers
     html += '<div class="helpers" role="group" aria-label="Nudge helpers">' +
       '<button type="button" class="hbtn" data-panel="explain" aria-expanded="false" aria-controls="p-explain">' + I('doclines') + '<span>Explain requirements</span></button>' +
@@ -31,11 +34,12 @@
       '<section class="panel" id="p-remind" hidden>' + remindPanel(t) + '</section>' +
       '<section class="panel" id="p-won" hidden><p class="small muted">Loading published awards\u2026</p></section>';
     html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' +
-      '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>Guide price from past awards, and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
+      '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>Suggested bid, similar wins and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
       '<a class="mrow" href="#/costs/estimate?t=' + encodeURIComponent(t.id) + '" id="toestimate"><span class="pi">' + I('calc') + '</span><span class="pt"><b>Price it up</b><span>Start an estimate for this job</span></span>' + I('chev', 'chev') + '</a></div>';
     return html;
   }, mount: function (el, ctx) {
     var t = BS.byId('tenders', ctx.params.id); if (!t) return;
+    U.fillSuggest(el.querySelector('#sbid'), t);
     el.querySelectorAll('[data-panel]').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = 'p-' + b.getAttribute('data-panel'), pn = el.querySelector('#' + id), open = pn.hidden;
@@ -90,20 +94,26 @@
       '<button type="button" class="btn line-y big block" data-ics>' + I('cal') + 'Add to my calendar</button>' + (r ? '<button type="button" class="link center-link" data-unremind>Remove the reminder</button>' : '');
     return html;
   }
+  /* Who won similar jobs: the SAME awards the Suggested bid used (the card's evidence), so the two never disagree. Only
+     awards naming a winner and a value are listed; how many were left out for having neither is said. */
   function wonPanel(t, pn) {
     if (BS.ex) { pn.innerHTML = '<p class="small">Example mode has no award notices. Use real data to see who won similar jobs.</p>'; return; }
-    BS.need(['awards']).then(function () {
-      var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });
-      var list = (BS.data.awards || []).filter(function (a) {
-        if (a.overseas || !t.trades.length) return false;
-        if (!(a.trades || []).some(function (x) { return t.trades.indexOf(x) >= 0; })) return false;
-        return !named.length || named.some(function (r) { return BS.inRegion(a, r); });
-      }).slice(0, 5);
-      pn.innerHTML = '<h3 class="s-h3">Who won similar jobs</h3><p class="small muted">Published awards for ' + esc(N.list(t.trades.map(BS.shortTrade))) + (named.length ? ' in ' + esc(named.join(', ')) : '') + ', newest first.</p>' +
-        (list.length ? '<ul class="won">' + list.map(function (a) { return '<li><a href="#/award/' + encodeURIComponent(a.id) + '"><b>' + esc(a.suppliers && a.suppliers[0] || 'Winner not named') + '</b><span>' + esc(a.title) + '</span><span class="small muted">' + esc(a.value ? (a.framework ? 'Ceiling ' : '') + BS.awardMoney(a, true) : 'Value not published') + ' \u00b7 ' + esc(BS.awardDate(a, true)) + '</span></a></li>'; }).join('') + '</ul>'
-          : '<p>No published award for the same trade and region in Bidly\u2019s data.</p>') +
+    U.cardFor(t).then(function (r) {
+      if (r.state === 'no-data') { pn.innerHTML = '<p>The award notices could not load. Check your connection.</p>'; return; }
+      var d = r.card, rows = d ? d.evidence.used : [], f = {};
+      (d ? d.fields : []).forEach(function (k, i) { f[k] = i; });
+      var named = rows.filter(function (a) { return a[f.winner] && a[f.value]; }), dropped = rows.length - named.length, fw = d && d.tier === 'framework';
+      var basis = !d ? 'Bidly has no similar awards for this tender yet.' : fw ? 'Similar framework and term arrangements for the same work in the same area (framework values are ceilings and term contracts run for years: neither is what one job pays).'
+        : 'The same ' + N.plural(d.evidence.used_n, 'award') + ' the Suggested bid used: the same work' + (d.tier === 'range' || d.tier === 'median' ? ', place and size, as far as there were enough' : '') + '. Newest first.';
+      pn.innerHTML = '<h3 class="s-h3">Who won similar jobs</h3><p class="small muted" id="wonbasis">' + esc(basis) + '</p>' +
+        (named.length ? '<ul class="won" id="wonlist">' + named.slice(0, 8).map(function (a) {
+          return '<li><a href="' + BS.href(a[f.url]) + '"' + (BS.isExt(a[f.url]) ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(a[f.winner]) + '</b><span>' + esc(a[f.title]) + '</span><span class="small muted">' +
+            esc(({ 'framework ceiling': 'Ceiling ', 'term contract': 'Term contract ', 'several lots': 'Several lots ' }[a[f.tag]] || '') + BS.money(a[f.value]) + ' \u00b7 ' + a[f.buyer] + ' \u00b7 ' + BS.date(a[f.date])) + '</span></a></li>'; }).join('') + '</ul>'
+          : '<p id="wonnone">No similar award in Bidly\u2019s data names both a winner and a value.</p>') +
+        (named.length > 8 ? '<p class="small muted">The 8 newest of ' + named.length + '. The Suggested bid card lists them all.</p>' : '') +
+        (dropped ? '<p class="small muted" id="wondropped">' + esc(N.plural(dropped, 'similar award') + (dropped === 1 ? ' is' : ' are') + ' not listed because the notice names no winner or gives no value.') + '</p>' : '') +
         '<p class="tiny muted">Counted from published award notices. Many contracts are never published.</p>';
-    }).catch(function () { pn.innerHTML = '<p>The award notices could not load. Check your connection.</p>'; });
+    });
   }
 
 })();

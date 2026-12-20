@@ -30,10 +30,20 @@
         if (f.area && !b.regions.some(function (r) { return r[0] === f.area; })) return false;
         return true;
       });
-      var sorts = { awards: function (a, b) { return b.awards - a.awards; }, open: function (a, b) { return BS.buyerOpen(b.id) - BS.buyerOpen(a.id); }, name: function (a, b) { return a.name.localeCompare(b.name); } };
-      rows = rows.slice().sort(function (a, b) { return (follow.indexOf(b.id) >= 0) - (follow.indexOf(a.id) >= 0) || (sorts[f.sort] || function () { return 0; })(a, b); });
+      var p = BS.prefs(), areas = p.areas || [], trades = p.trades || [];
+      /* Relevance (batch C3): buyers in the profile's area first (by how many of their notices name it), then those
+         buying the profile's trades, then the busiest. A Scotland profile no longer starts with an English council. */
+      var rel = function (b) {
+        var inArea = areas.length ? b.regions.reduce(function (s, r) { return s + (areas.indexOf(r[0]) >= 0 ? r[1] : 0); }, 0) : 0;
+        var inTrade = trades.length ? b.trades.reduce(function (s, t) { return s + (trades.indexOf(t[0]) >= 0 ? t[1] : 0); }, 0) : 0;
+        return [inArea > 0 ? 1 : 0, inTrade > 0 ? 1 : 0, inArea + inTrade, b.awards + BS.buyerOpen(b.id)];
+      };
+      var byRel = function (a, b) { var x = rel(a), y = rel(b); for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
+      var sorts = { '': byRel, awards: function (a, b) { return b.awards - a.awards; }, open: function (a, b) { return BS.buyerOpen(b.id) - BS.buyerOpen(a.id); }, name: function (a, b) { return a.name.localeCompare(b.name); } };
+      rows = rows.slice().sort(function (a, b) { return (follow.indexOf(b.id) >= 0) - (follow.indexOf(a.id) >= 0) || (sorts[f.sort || ''] || byRel)(a, b); });
       var pg = BS.page(rows, ctx, 25);
-      return head + '<div class="row metar"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' buyer' + (rows.length === 1 ? '' : 's') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Relevance'], ['awards', 'Sort: Most awards'], ['open', 'Sort: Open tenders'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
+      var all = BS.data.buyers.length, filtered = rows.length < all;
+      return head + '<div class="row metar"><span class="grow" id="bcount">' + rows.length.toLocaleString('en-GB') + ' buyer' + (rows.length === 1 ? '' : 's') + (filtered ? ' of ' + all.toLocaleString('en-GB') + (f.kind ? ' (' + esc(f.kind) + ' only: tap it again for all kinds)' : ' (filtered)') : '') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Relevance'], ['awards', 'Sort: Most awards'], ['open', 'Sort: Open tenders'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
         (rows.length ? pg.rows.map(function (b) {
           return buyerCard({ go: '/buyer/' + BS.id(b.id), icon: KIND_ICON[b.kind], name: b.name, tag: follow.indexOf(b.id) >= 0 ? '<span class="tag yellow">Following</span>' : '',
             meta: 'Public sector • ' + KIND_WORD[b.kind] + ' • ' + b.awards + ' award' + (b.awards === 1 ? '' : 's') + (BS.buyerOpen(b.id) ? ' • <b>' + BS.buyerOpen(b.id) + ' open</b>' : ''), cats: b.trades.slice(0, 3).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || 'Not classified' });

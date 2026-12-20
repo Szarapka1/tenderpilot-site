@@ -2,7 +2,7 @@
    screen including the tools reached from More.
    node app/tests/e2e.js <the app folder, served as the site root (holds index.html, js/, css/, data/)> <folder for screenshots and results>
    Needs Playwright (PLAYWRIGHT path below) and Chrome. Serves the folder on a random local port, with 404.html for a missing address as GitHub Pages does. Nothing leaves the computer:
-   - EarlyBurd's logo is answered locally so the slim row can draw;
+   - earlyburd's logos are Bidly's own files in img/ (batch C4): any request to earlyburd's site fails the run;
    - the account service (Supabase: sign-up, sign-in, the Google address, user, user_state, delete_my_account) is answered by
      a stand-in in this file, so a signed-in session is simulated exactly as a real one is kept (bs:session), with no network;
    - the Nudge AI gateway is a stand-in at https://gateway.example.test (config.json is served with AI switched on only in
@@ -10,7 +10,10 @@
    any other request to another host fails the run. Data: whatever is in <root>/data (the tests name the fixture tenders).
    index.html carries a Content-Security-Policy. Every page runs under it; a refused script, style, font or request is a
    console error, and "no console errors" below fails on it. Only the AI checks serve index.html with the stand-in gateway
-   added to connect-src, exactly as switching the AI on in config.json would require (tests/unit.test.js checks that). */
+   added to connect-src, exactly as switching the AI on in config.json would require (tests/unit.test.js checks that).
+   Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
+   (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
+   money worked out here, not by the app. */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -18,7 +21,6 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'e2e-out');
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png' };
-const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
 const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
 const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
@@ -42,14 +44,13 @@ srv.listen(0, '127.0.0.1', async () => {
     opt = opt || {};
     const st = { supa: [], gateway: [], signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
     const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true });
-    await ctx.route(/earlyburd\.com\/icons/, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
     await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
     await ctx.route(/supabase\.co\//, r => {
       const u = r.request().url(), m = r.request().method(), body = r.request().postData() || '';
       st.supa.push(m + ' ' + u.replace(/^https:\/\/[^/]+/, '') + (body ? ' ' + body : ''));
       const json = (status, o) => r.fulfill({ status, contentType: 'application/json', body: o === undefined ? '' : JSON.stringify(o) });
       const sess = e => ({ access_token: 'test-access-' + Date.now(), refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer', user: { id: 'u-test', email: e } });
-      if (/\/auth\/v1\/authorize/.test(u)) { googleHits.push(u); return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>caught</p>' }); }
+      if (/\/auth\/v1\/authorize/.test(u)) { googleHits.push(u); const f = () => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>caught</p>' }); return opt.googleDelay ? new Promise(res => setTimeout(() => res(f()), opt.googleDelay)) : f(); }   // googleDelay: a slow phone network (batch C2)
       if (/\/auth\/v1\/signup/.test(u)) { const b = JSON.parse(body); return st.signup === 'confirm' ? json(200, { id: 'u-new', email: b.email, confirmation_sent_at: new Date().toISOString() }) : json(200, sess(b.email)); }
       if (/\/auth\/v1\/token\?grant_type=password/.test(u)) { const b = JSON.parse(body); return b.password === 'right-password-1' ? json(200, sess(b.email)) : json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
       if (/\/auth\/v1\/user/.test(u)) return json(200, { id: 'u-test', email: st.email });
@@ -74,7 +75,7 @@ srv.listen(0, '127.0.0.1', async () => {
     pg.on('console', m => { const at = (m.location() && m.location().url) || ''; if (m.type() === 'error' && !(/Failed to load resource/.test(m.text()) && at && (!at.startsWith(HOST) || /\/(simple|next)\//.test(at)))) errors.push(width + ' ' + pg.url().replace(HOST, '') + ' :: ' + m.text()); });
     pg.on('pageerror', e => errors.push(width + ' pageerror ' + e.message));
     pg.on('response', r => { if (r.status() >= 400 && r.url().startsWith(HOST) && !/^\/(simple|next)\//.test(r.url().slice(HOST.length))) errors.push(width + ' HTTP ' + r.status() + ' ' + r.url().replace(HOST, '')); });
-    pg.on('request', q => { const u = q.url(); if (!u.startsWith(HOST) && !/^data:|^blob:/.test(u) && !/earlyburd\.com\/icons|supabase\.co\/|gateway\.example\.test/.test(u)) foreign.push(u); });
+    pg.on('request', q => { const u = q.url(); if (!u.startsWith(HOST) && !/^data:|^blob:/.test(u) && !/supabase\.co\/|gateway\.example\.test/.test(u)) foreign.push(u); });
     return { ctx, pg, st };
   }
   const W = (pg, ms) => pg.waitForTimeout(ms || 350);
@@ -357,9 +358,7 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('signed in: Recently won = the 3 newest published awards with a named winner in the narrowest scope that has 3 (independent)', shown.length === 3 && shown.slice().sort().join('|') === pick.slice(0, 3).map(a => a.suppliers[0]).sort().join('|'), shown.join('|') + ' vs ' + pick.slice(0, 3).map(a => a.suppliers[0]).join('|'));
       ok('signed in: Recently won opens the past awards screen for the full list', !!(await pg.$('#ov-won a[href="#/awards"]')));
     }
-    const used = await pg.$eval('#used-promo input', e => ({ ph: e.placeholder })).catch(() => null);
-    ok('slim EarlyBurd row with "Search used equipment"', used && used.ph === 'Search used equipment', JSON.stringify(used));
-    ok('EarlyBurd row is one slim row', await pg.$eval('#used-promo', e => e.getBoundingClientRect().height < 80 && e.classList.contains('slim')));
+    ok('batch C4: Home ends with the slim used-equipment row: the eb logo drawn from img/, labelled earlyburd\u2019s own results, not UK-specific', await pg.evaluate(() => { const u = document.querySelector('main #used-promo'), i = u && u.querySelector('img.eblogo'); return !!(u && i && i.complete && i.naturalWidth === 56 && !u.nextElementSibling && /Used equipment from earlyburd\./.test(u.innerText) && /not UK-specific/.test(u.innerText)); }));
     await shot(pg, 'overview-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.brief', kind: 'border' }, { sel: '.brief .nmark', kind: 'fill' }, { sel: '.brief .bline', kind: 'text' }, { sel: '.brief .tiny.muted', kind: 'text' }, { sel: '.brief .btn.y', kind: 'text' }, { sel: '.brief .btn.y', kind: 'border' }, { sel: '.brief .btn:not(.y)', kind: 'text' },
       { sel: '.plabel', kind: 'text' }, { sel: '.ovcards .scard.lt .sstate', kind: 'text' }, { sel: '.ovcards .scard.lt .why', kind: 'text' }, { sel: '.ovcards .scard.lt dt', kind: 'text' }, { sel: '.ovcards .scard.lt .btn.ssave', kind: 'text' },
@@ -398,7 +397,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('Explain requirements uses the notice fields', /How the buyer chooses/.test(ex) && /Open procedure: any firm can send a bid/.test(ex) && /no guaranteed amount of work|guarantee/i.test(ex), ex.slice(0, 300));
     await pg.click('[data-panel=check]'); await W(pg);
     const chk = await text(pg, '#p-check');
-    ok('bid checklist filled from real dates', /Submit on the buyer’s portal before Mon 11 Jan 2027, 12:00/.test(chk) && /Aim for 09 Jan 2027/.test(chk), chk.slice(-300));
+    ok('bid checklist filled from real dates', /Submit on the buyer’s portal before Mon 11 Jan 2027, 12:00/.test(chk) && /Aim for 08 Jan 2027/.test(chk), chk.slice(-300));
     await pg.click('#p-check input[data-check="read"]'); await W(pg, 200);
     ok('a checklist tick is kept', JSON.stringify(await store(pg, 'checks')).includes('read'));
     await pg.click('[data-panel=remind]'); await W(pg);
@@ -451,17 +450,17 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'nudge-tab-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.msg.nudge .bubble', kind: 'border' }, { sel: '#askbar .btn.a', kind: 'fill' }, { sel: '.bubble .btn.a', kind: 'text' }]));
 
-    // More, Account
+    // More, Settings (batch C2: was Account)
     await go(pg, '#/more', 500);
     const hrefs = await pg.$$eval('main a', as => as.map(a => a.getAttribute('href')));
-    const need = TOOLS.concat(['#/account']);
+    const need = TOOLS.concat(['#/settings']);
     ok('More links every tool screen in the same app (no second app, no ../ address)', need.every(h => hrefs.includes(h)) && !hrefs.some(h => /^\.\.\//.test(h || '')), need.filter(h => !hrefs.includes(h)).join());
-    ok('signed in: More shows Account with the email, and Sign out', new RegExp('Signed in as ' + ME.replace('.', '\\.')).test(await text(pg, 'main')) && !!(await pg.$('#signout')) && hrefs.includes('#/account'));
+    ok('signed in: More shows Settings with the email, and Sign out; no "Account" row', new RegExp('Settings\\s+Signed in as ' + ME.replace('.', '\\.')).test(await text(pg, 'main')) && !!(await pg.$('#signout')) && hrefs.includes('#/settings') && !hrefs.includes('#/account') && !/^Account$/m.test(await text(pg, 'main')));
     ok('More has the used-equipment row and no switch to another app', !(await pg.$('#tofull')) && !/full Bidly/i.test(await text(pg, 'main')) && !!(await pg.$('main #used-promo')));
     await shot(pg, 'more-390x844');
-    await pg.click('#toaccount'); await W(pg, 500);
-    ok('More > Account shows the email, sign out and Delete my account', /#\/account$/.test(pg.url()) && (await text(pg, '#acc-email')) === ME && !!(await pg.$('#delacc')));
-    await shot(pg, 'account-390x844');
+    await pg.click('#tosettings'); await W(pg, 500);
+    ok('More > Settings shows the email, sign out and Delete my account, under the heading Settings', /#\/settings$/.test(pg.url()) && (await pg.$eval('main h1', e => e.textContent)) === 'Settings' && (await text(pg, '#acc-email')) === ME && !!(await pg.$('#delacc')) && /Settings · Bidly/.test(await pg.title()));
+    await shot(pg, 'settings-390x844');
     await pg.click('#delacc'); await W(pg, 200);
     ok('Delete asks for a second tap first', /Tap again to delete it for good/.test(await text(pg, '#delacc')) && !st.supa.some(s => /delete_my_account/.test(s)));
     await pg.click('#delacc'); await W(pg, 900);
@@ -591,7 +590,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const desk = async (label) => pg.evaluate(label => {
         const vw = document.documentElement.clientWidth, out = [];
         if (document.documentElement.scrollWidth > vw + 1) out.push(label + ' page scrollWidth ' + document.documentElement.scrollWidth);
-        document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]), #app select, #app .schip, #app .nav5 a, #app .askfab').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && !e.closest('[hidden]') && b.height < 47.5) out.push(label + ' small ' + (e.innerText || e.className).trim().slice(0, 20) + ' ' + Math.round(b.height)); });
+        document.querySelectorAll('#app button, #app .btn, #app input:not([type=checkbox]), #app select, #app .schip, #app .nav5 a, #app .askfab').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && !e.closest('[hidden]') && !e.closest('details:not([open]) > :not(summary)') && b.height < 47.5) out.push(label + ' small ' + (e.innerText || e.className).trim().slice(0, 20) + ' ' + Math.round(b.height)); });
         document.querySelectorAll('#app input, #app select, #app button, #app a').forEach(e => { if (e.closest('[hidden]')) return; const n = (e.getAttribute('aria-label') || (e.id && document.querySelector('label[for="' + e.id + '"]') && 'l') || e.textContent || '').trim(); if (!n) out.push(label + ' unnamed ' + e.tagName + '.' + e.className); });
         return out;
       }, label);
@@ -615,8 +614,8 @@ srv.listen(0, '127.0.0.1', async () => {
     }
 
     // ════════ fit at 360, 390, 430, signed out and signed in ════════
-    const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/account'];
-    const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/account'];
+    const OUTP = ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/start?s=1', '#/more', '#/settings'];
+    const INP = ['#/start?s=1', '#/start?s=2', '#/start?s=3', '#/', '#/find', '#/find?ask=roofing%20under%20150k%20in%20Scotland', '#/t/' + encodeURIComponent(UHI), '#/t/fixture%3Ano-value', '#/bids', '#/nudge', '#/more', '#/settings'];
     for (const w of (process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [360, 390, 430])) {
       ({ ctx, pg } = await newPage(w, 800));
       const bad = [], small = [], unlabelled = [];
@@ -719,8 +718,8 @@ srv.listen(0, '127.0.0.1', async () => {
         const order = await pg.evaluate(() => { const u = document.querySelector('main #used-promo'), cs = [...document.querySelectorAll('main .scard')], last = cs[cs.length - 1]; return { has: !!u, below: !!(u && last && (u.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING)), one: document.querySelectorAll('#used-promo').length }; });
         ok('at ' + w + ' Find work: the slim used-equipment row sits under the tender list (one row only)', order.has && order.below && order.one === 1, JSON.stringify(order));
         const fit = async h => { await go(pg, h, 600); return pg.evaluate(() => { const i = document.querySelector('#used-promo input'); if (!i) return null; const cs = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const tw = c.measureText(i.placeholder).width, avail = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const b = document.querySelector('#used-promo .btn').getBoundingClientRect(), r = document.querySelector('#used-promo').getBoundingClientRect(); return { ph: i.placeholder, tw: Math.round(tw), avail: Math.round(avail), size: cs.fontSize, h: Math.round(i.getBoundingClientRect().height), btnIn: b.right <= r.right + 0.5 }; }); };
-        const f1 = await fit('#/find'), f2 = await fit('#/'), f3 = await fit('#/more');
-        ok('at ' + w + ' the placeholder "Search used equipment" fits whole on Find work, Home and More', [f1, f2, f3].every(f => f && f.ph === 'Search used equipment' && f.tw <= f.avail && f.h >= 47.5 && f.btnIn), JSON.stringify([f1, f2, f3]));
+        const f1 = await fit('#/find'), f3 = await fit('#/more'), f2 = await fit('#/');
+        ok('at ' + w + ' the placeholder "Search used equipment" fits whole on Find work, More and Home (batch C4: Home keeps the row)', [f1, f2, f3].every(f => f && f.ph === 'Search used equipment' && f.tw <= f.avail && f.h >= 47.5 && f.btnIn), JSON.stringify([f1, f2, f3]));
         await go(pg, '#/find', 500);
         await pg.evaluate(() => { window.__opened = null; window.open = u => { window.__opened = u; return {}; }; });
         await pg.fill('main #used-promo input', 'cement mixer'); await pg.click('main #used-promo button'); await W(pg, 200);
@@ -787,7 +786,7 @@ srv.listen(0, '127.0.0.1', async () => {
               const a = document.querySelector('.askdock').getBoundingClientRect(), out = [];
               const meets = b => b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
               /* shown: not hidden, and not scrolled out of sight inside a scrolling pane (the desktop detail pane, the Costs list) */
-              const live = e => { if (e.closest('[hidden], .sr') || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return false; const b = e.getBoundingClientRect(); for (let p = e.parentElement; p && p.id !== 'app'; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === 'auto' || o === 'scroll' || o === 'hidden') { const r = p.getBoundingClientRect(); if (b.bottom <= r.top || b.top >= r.bottom) return false; } } return true; };
+              const live = e => { if (e.closest('[hidden], .sr, details:not([open]) > :not(summary)') || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return false; const b = e.getBoundingClientRect(); for (let p = e.parentElement; p && p.id !== 'app'; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if (o === 'auto' || o === 'scroll' || o === 'hidden') { const r = p.getBoundingClientRect(); if (b.bottom <= r.top || b.top >= r.bottom) return false; } } return true; };
               document.querySelectorAll('#app main button, #app main a, #app main input, #app main select, #app main label, #app main summary').forEach(e => { if (live(e) && meets(e.getBoundingClientRect())) out.push('control ' + e.tagName + ' "' + (e.innerText || '').trim().slice(0, 24) + '"'); });
               const tw = document.createTreeWalker(document.querySelector('#app main'), NodeFilter.SHOW_TEXT);
               for (let n; (n = tw.nextNode());) { if (!n.textContent.trim() || !n.parentElement || !live(n.parentElement)) continue; const rg = document.createRange(); rg.selectNodeContents(n); for (const b of rg.getClientRects()) if (meets(b)) { out.push('text "' + n.textContent.trim().slice(0, 24) + '"'); break; } }
@@ -836,7 +835,7 @@ srv.listen(0, '127.0.0.1', async () => {
         const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.regions.indexOf(rg) >= 0).length; });
         ok('map: each region badge is the count of open UK tenders naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
         await go('/pricing', 500); ok('pricing: Pro is shown as not available, in words (no switched-off button), and no alert emails are claimed', !$('#pro') && /Pro is not available yet/.test($('#pro-why').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
-        await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert emails/.test($('main').textContent));
+        await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert or reminder emails/.test($('main').textContent));
         await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
         const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
         if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
@@ -865,11 +864,11 @@ srv.listen(0, '127.0.0.1', async () => {
     {
       ({ ctx, pg } = await newPage(1280, 800));
       const wide = [];
-      const fit1280 = async h => { await go(pg, h, 600); const o = await pg.evaluate(() => { const vw = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth); document.querySelectorAll('#app main *').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && !e.closest('[hidden]')) out.push(e.tagName + '.' + e.className); }); return out; }); o.forEach(x => wide.push(h + ' ' + x)); };
+      const fit1280 = async h => { await go(pg, h, 600); const o = await pg.evaluate(() => { const vw = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth); document.querySelectorAll('#app main *').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && !e.closest('[hidden]') && !e.closest('details:not([open]) > :not(summary)')) out.push(e.tagName + '.' + e.className); }); return out; }); o.forEach(x => wide.push(h + ' ' + x)); };
       await pg.goto(BASE + '#/welcome'); await W(pg, 800);
-      for (const h of ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/account']) await fit1280(h);
+      for (const h of ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/settings']) await fit1280(h);
       await signIn(pg, PREFS);
-      for (const h of ['#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/account', '#/start?s=1']) await fit1280(h);
+      for (const h of ['#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/settings', '#/start?s=1']) await fit1280(h);
       await go(pg, '#/find', 600); await shot(pg, 'find-work-1280x800');
       await go(pg, '#/t/' + encodeURIComponent(UHI), 700); await shot(pg, 'tender-1280x800');
       await go(pg, '#/more', 600); await shot(pg, 'more-1280x800');
@@ -945,13 +944,13 @@ srv.listen(0, '127.0.0.1', async () => {
       ({ ctx, pg } = await newPage(390));
       await pg.goto(BASE + '#/privacy'); await W(pg, 800);
       const pv = await text(pg, 'main');
-      ok('Privacy Notice on screen: operator, contact, what is kept, password and Google, processors, transfers, retention, rights, ICO', /Privacy Notice/.test(pv) && /EarlyBurd Corp/.test(pv) && pv.includes(baseCfg.contact) && /password/.test(pv) && /Continue with Google/.test(pv) && /Supabase/.test(pv) && /GitHub Pages/.test(pv) && /United States/.test(pv) && /until you delete your account/.test(pv) && /Information Commissioner/.test(pv), pv.slice(0, 300));
+      ok('Privacy Notice on screen: operator, contact, what is kept, password and Google, processors, transfers, retention, rights, ICO', /Privacy Notice/.test(pv) && /earlyburd Corp/.test(pv) && pv.includes(baseCfg.contact) && /password/.test(pv) && /Continue with Google/.test(pv) && /Supabase/.test(pv) && /GitHub Pages/.test(pv) && /United States/.test(pv) && /until you delete your account/.test(pv) && /Information Commissioner/.test(pv), pv.slice(0, 300));
       ok('Privacy Notice: no cookies, device storage listed, no marketing without opt-in, no download claim', /no cookies/i.test(pv) && /storage on this device/.test(pv) && /unless you opt in separately/.test(pv) && !/download or delete|can download/i.test(pv) && /There is no download button/.test(pv));
-      ok('Privacy Notice links to Account for deletion and to the ICO', !!(await pg.$('main a[href="#/account"]')) && !!(await pg.$('main a[href^="https://ico.org.uk/"]')) && !!(await pg.$('main a[href^="mailto:"]')));
+      ok('Privacy Notice links to Settings for deletion and to the ICO', !!(await pg.$('main a[href="#/settings"]')) && !!(await pg.$('main a[href^="https://ico.org.uk/"]')) && !!(await pg.$('main a[href^="mailto:"]')));
       await shot(pg, 'privacy-390x844');
       await go(pg, '#/terms', 700);
       const tm = await text(pg, 'main');
-      ok('Terms on screen: operator, OGL, check before you bid, 18 or over, delete any time, liability', /EarlyBurd Corp/.test(tm) && /Open Government Licence/.test(tm) && /Check the source notice/.test(tm) && /18 or over/.test(tm) && /As far as the law allows/.test(tm));
+      ok('Terms on screen: operator, OGL, check before you bid, 18 or over, delete any time, liability', /earlyburd Corp/.test(tm) && /Open Government Licence/.test(tm) && /Check the source notice/.test(tm) && /18 or over/.test(tm) && /As far as the law allows/.test(tm));
       await go(pg, '#/signin', 600);
       ok('sign-in says that continuing with Google makes an account, with Terms and Privacy Notice links', /Continuing with Google makes a free account/.test(await text(pg, '#legal')) && !!(await pg.$('#legal a[href="#/privacy"]')));
       await go(pg, '#/pricing', 600);
@@ -999,12 +998,261 @@ srv.listen(0, '127.0.0.1', async () => {
         await go(pg, h, 800);
         const r = await pg.evaluate(() => {
           window.scrollTo(0, document.documentElement.scrollHeight); const dock = document.querySelector('.askdock'); if (!dock) return null;
-          const top = dock.getBoundingClientRect().top, els = [...document.querySelectorAll('main *')].filter(e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]'); });
+          const top = dock.getBoundingClientRect().top, els = [...document.querySelectorAll('main *')].filter(e => { const b = e.getBoundingClientRect(); return b.height > 0 && b.width > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]') && !e.closest('details:not([open]) > :not(summary)'); });
           const bottom = Math.max(...els.map(e => e.getBoundingClientRect().bottom)); return { bottom: Math.round(bottom), top: Math.round(top) };
         });
         if (r && r.bottom > r.top) covered.push(h + ' ' + r.bottom + '>' + r.top);
       }
       ok('the Ask Nudge strip never covers content: scrolled to the end, every page\u2019s last line sits above it (10 screens)', !covered.length, covered.join(' | '));
+      await ctx.close();
+    }
+
+    // ════════ batch C3: the bid suggester's card (data/bid-cards.json + bid-cards/<f>.json) and fix list items 3 to 12 ════════
+    if (fs.existsSync(path.join(ROOT, 'data', 'bid-cards.json'))) {
+      const C3 = 'c3-';
+      const idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'bid-cards.json'), 'utf8'));
+      const cardOf = id => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'bid-cards', idx.cards[id].f + '.json'), 'utf8'));
+      /* money as the card writes it, worked out here independently of core.js */
+      const k = v => v >= 1e6 ? '£' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'm' : v >= 1e4 ? '£' + Math.round(v / 1e3) + 'k' : '£' + Math.round(v).toLocaleString('en-GB');
+      const RANGE = Object.keys(idx.cards).find(id => idx.cards[id].tier === 'range' && awardsRaw && fs.existsSync(path.join(ROOT, 'data', 'bid-cards', idx.cards[id].f + '.json')) && id.startsWith('cf:tender:ocds-b5fd17-3664974a'));
+      const hits = { idx: 0, cards: [], awards: 0 };
+      const watch = p => p.on('request', q => { const u = q.url(); if (/\/data\/bid-cards\.json/.test(u)) hits.idx++; if (/\/data\/bid-cards\//.test(u)) hits.cards.push(u.replace(/^.*\/data\//, '')); if (/\/data\/awards\.json/.test(u)) hits.awards++; });
+      const waitCard = p => p.waitForFunction(() => { const e = document.querySelector('#sbid'); return e && e.getAttribute('data-state'); }, null, { timeout: 8000 }).catch(() => {});
+      // 1. the UHI call-off ("jobs up to £15k each, no guaranteed work"): never Worth a bid, no range, the cap and spend stated
+      let ctx, pg;
+      ({ ctx, pg } = await newPage(390, 844)); watch(pg);
+      await pg.goto(BASE + '#/t/' + encodeURIComponent(UHI)); await waitCard(pg); await W(pg, 300);
+      const uc = await text(pg, '#sbid'), ucard = cardOf(UHI);
+      ok('C3 UHI roofing call-off (£240k, jobs up to £15k, no guaranteed work): "Maybe", never "Worth a bid", no range, the £15k cap and £70k to £80k a year said', await pg.$eval('#sbid', e => e.getAttribute('data-state')) === 'framework' &&
+        (await text(pg, '#sbverdict')) === 'Maybe' && !/Worth a bid/.test(uc) && !(await pg.$('#sbrange')) && /jobs are up to £15k each/.test(uc) && /£70k to £80k a year/.test(uc) && ucard.verdict === 'maybe', uc.slice(0, 500));
+      ok('C3 the tender page reads bid-cards.json once and its own card once; never awards.json', hits.idx === 1 && hits.cards.length === 1 && hits.cards[0] === 'bid-cards/' + idx.cards[UHI].f + '.json' && hits.awards === 0, JSON.stringify(hits));
+      await pg.$eval('#sbid', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
+      await shot(pg, C3 + '1-uhi-call-off-maybe-390x844');
+      // Who won similar jobs: the card's own awards, named winner and value only, how many were dropped said
+      await pg.click('[data-panel=won]'); await pg.waitForFunction(() => /Who won similar jobs/.test((document.querySelector('#p-won') || {}).innerText || ''), null, { timeout: 8000 }).catch(() => {});
+      const won = await text(pg, '#p-won'), named = ucard.evidence.used.filter(r => r[3] && r[4]);
+      const shown = await pg.$$eval('#wonlist li b', b => b.map(x => x.innerText.trim()));
+      ok('C3 Who won similar jobs = the Suggested bid\u2019s own awards (independently read from the card file), named winners with values only, newest first', shown.length === Math.min(8, named.length) && shown.every((w, i) => w === named[i][3]) && !/Winner not named|£—|Value not published/.test(won), JSON.stringify(shown.slice(0, 3)));
+      ok('C3 Who won similar jobs says how many similar awards were left out for naming no winner or value', (ucard.evidence.used.length - named.length) === 0 ? !/not listed because/.test(won) : new RegExp((ucard.evidence.used.length - named.length) + ' similar awards? (is|are) not listed because the notice names no winner or gives no value').test(won), won.slice(-300));
+      ok('C3 Who won similar jobs loads no awards.json (it reads the card already loaded)', hits.awards === 0 && hits.cards.length === 1);
+      await pg.$eval('#p-won', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
+      await shot(pg, C3 + '2-uhi-who-won-similar-jobs-390x844');
+      // the bid brief: its researched "bid" is lowered to the card's Maybe
+      await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 800); await waitCard(pg); await W(pg, 400);
+      ok('C3 bid brief for the call-off: Our read shows "Maybe", not "Worth a bid" (its brief said bid; the card lowers it)', (await text(pg, '#ourtag')) === 'Maybe' && !/Worth a bid/.test(await text(pg, 'main')), await text(pg, '#ourtag'));
+      await ctx.close();
+      // 2. a tender with a range: the 8-in-10 range is the file's, the awards behind it open their notices, the ledger shows
+      if (RANGE) {
+        const rc = cardOf(RANGE);
+        ({ ctx, pg } = await newPage(390, 844)); watch(pg);
+        await pg.goto(BASE + '#/t/' + encodeURIComponent(RANGE)); await waitCard(pg); await W(pg, 300);
+        ok('C3 range card: the likely winning range and the middle are the file\u2019s (' + k(rc.range[0]) + ' to ' + k(rc.range[1]) + '), with the verdict and confidence', (await text(pg, '#sbrange')) === k(rc.range[0]) + ' to ' + k(rc.range[1]) && (await text(pg, '#sbmid')) === k(rc.mid) &&
+          (await text(pg, '#sbverdict')) === { go: 'Worth a bid', maybe: 'Maybe', 'no-go': 'Probably skip' }[rc.verdict] && new RegExp({ high: 'High', medium: 'Medium', low: 'Low' }[rc.confidence] + ' confidence').test(await text(pg, '#sbconf')), await text(pg, '#sbid'));
+        await pg.click('[data-sbawards]'); await pg.waitForSelector('#sblist li', { timeout: 8000 }).catch(() => {});
+        const items = await pg.$$eval('#sblist li a', as => as.map(a => [a.querySelector('b').innerText, a.getAttribute('href'), a.target]));
+        ok('C3 the awards behind the range: the card\u2019s own, newest first, each opening its official notice in a new tab', items.length === Math.min(10, rc.evidence.used.length) && items.every((x, i) => x[0] === rc.evidence.used[i][1] && x[1] === rc.evidence.used[i][7] && x[2] === '_blank'), JSON.stringify(items.slice(0, 2)));
+        await pg.click('[data-sbhow]'); await W(pg, 200);
+        const how = await text(pg, '#sbhow');
+        ok('C3 "How Bidly worked this out": what the data shows, what it cannot see, and every number used (the ledger)', /What the data shows/.test(how) && /What it cannot see/.test(how) && /Numbers used/.test(how) && (await pg.$$('#sbledger > div')).length === rc.ledger.filter(x => x.label).length && /no AI/.test(how));
+        const over = await pg.evaluate(() => { const vw = document.documentElement.clientWidth; return [...document.querySelectorAll('#sbid *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > vw + 1; }).length; });
+        ok('C3 the whole card, awards and workings open: nothing past the right edge at 390', over === 0, String(over));
+        contrastAll.push(...await contrast(pg, [{ sel: '#sbverdict', kind: 'text' }, { sel: '#sbconf', kind: 'text' }, { sel: '#sbrange', kind: 'text' }, { sel: '#sbreasons li', kind: 'text' }, { sel: '#sbledger dt', kind: 'text' }, { sel: '#sbledger dd', kind: 'text' }]));
+        await pg.$eval('#sbid', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
+        await shot(pg, C3 + '3-range-card-390x844');
+        await pg.$eval('#sbhow', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
+        await shot(pg, C3 + '4-range-card-workings-ledger-390x844');
+        await ctx.close();
+        // stale data: an old file says when it was last refreshed
+        ({ ctx, pg } = await newPage(390, 844));
+        const old = Object.assign({}, idx, { updated: '2026-11-01T00:27:18Z', today: '2026-11-01' });
+        await ctx.route(/\/data\/bid-cards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(old) }));
+        await pg.goto(BASE + '#/t/' + encodeURIComponent(RANGE)); await waitCard(pg); await W(pg, 300);
+        ok('C3 data out of date: "Data last refreshed 01 Nov 2026 (N days ago)"', /Data last refreshed 01 Nov 2026 \(\d+ days ago\)/.test(await text(pg, '#sbstale')), await text(pg, '#sbstale'));
+        await ctx.close();
+      }
+      // 3. signed in as a roofer: a multi-trade tender says the roofing share cannot be read and takes a rough share
+      ({ ctx, pg } = await newPage(390, 844)); await signIn(pg, PREFS);
+      if (RANGE) {
+        const t = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8')).find(x => x.id === RANGE), rc = cardOf(RANGE);
+        const other = t.trades.find(x => !rc.core.includes(x));
+        if (other) {
+          await pg.evaluate(o => { const p = JSON.parse(localStorage.getItem('bs:prefs')); p.trades = [o]; localStorage.setItem('bs:prefs', JSON.stringify(p)); }, other);
+          await go(pg, '#/t/' + encodeURIComponent(RANGE), 900); await waitCard(pg);
+          const sh = await text(pg, '#sbshare');
+          ok('C3 subcontract caveat: your trade is only part of this job, so its share "cannot be read from public data"', /cannot be read from public data/.test(sh), sh);
+          if (await pg.$('#sbsharepc')) { await pg.fill('#sbsharepc', '30'); await W(pg, 200);
+            ok('C3 a rough share you type gives a rough figure, labelled as your own', new RegExp('At 30%: about ' + k(rc.range[0] * 0.3).replace('£', '£') + ' to ' + k(rc.range[1] * 0.3)).test(await text(pg, '#sbshareout')) && /not from published data/.test(await text(pg, '#sbshareout')), await text(pg, '#sbshareout')); }
+          await pg.$eval('#sbid', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, 160)); await W(pg, 200);
+          await shot(pg, C3 + '5-your-share-of-a-bigger-job-390x844');
+        }
+      }
+      // Home: Suggested bids from the short cards
+      await pg.evaluate(p => localStorage.setItem('bs:prefs', JSON.stringify(p)), PREFS);
+      await pg.evaluate(id => { const s = JSON.parse(localStorage.getItem('bs:saved') || '{}'); s[id] = { at: '2026-12-19' }; localStorage.setItem('bs:saved', JSON.stringify(s)); }, UHI);
+      await go(pg, '#/', 1200);
+      await pg.$eval('#ov-sbid', e => e.scrollIntoView({ block: 'center' })); await pg.waitForFunction(() => { const e = document.querySelector('#ov-sbid'); return e && !e.querySelector('.ovwait'); }, null, { timeout: 8000 }).catch(() => {});
+      const rows = await pg.$$eval('#sbrows li', l => l.map(x => x.innerText));
+      ok('C3 signed in Home: Suggested bids shows the call-off as "Framework: no single price", never a range or Worth a bid', rows.length >= 1 && /Framework: no single price/.test(rows[0]) && !/Worth a bid/.test(rows[0]), JSON.stringify(rows));
+      await pg.evaluate(() => window.scrollBy(0, -60)); await W(pg, 200);
+      await shot(pg, C3 + '6-home-suggested-bids-390x844');
+      // 4. items 3 to 8 in the browser
+      // 3. estimator: "5 days", and Price it up from the tender only
+      await pg.evaluate(() => localStorage.setItem('bs:estimate', JSON.stringify({ project: 'Old job', region: 'Wales', weeks: '5 days', tid: 'old', items: [{ name: 'ladder', qty: '2', cost: '100' }], hours: '', rate: '', overhead: '', contingency: '', done: true })));
+      await go(pg, '#/costs/estimate?t=' + encodeURIComponent(UHI), 900);
+      ok('C3 Price it up from a tender: the project is that tender\u2019s, no "ladder" line, and the earlier estimate can be restored', (await pg.$eval('#project', e => e.value)) === 'Provision of Roofing Services' && !(await pg.$$eval('input[data-k=name]', i => i.map(x => x.value))).includes('ladder') && /Go back to your earlier estimate \(Old job\)/.test(await text(pg, '#prevest')));
+      await pg.click('#restore'); await W(pg, 900);
+      ok('C3 "Go back" restores the earlier estimate, and its "5 days" reads "Per day over 5 days"', (await pg.$eval('#project', e => e.value)) === 'Old job' && /Per day over 5 days/.test(await text(pg, '.kv2')) && !/Per week over 5 weeks/.test(await text(pg, 'main')), await text(pg, '.kv2'));
+      await shot(pg, C3 + '7-estimate-per-day-390x844');
+      // 4. labour: a £220 day rate, saved with Enter, says where it sits
+      await go(pg, '#/costs/labour', 900);
+      const box = 'input[data-rate]';
+      await pg.fill(box, '220'); await pg.press(box, 'Enter'); await W(pg, 800);
+      const where = await text(pg, '.rwhere');
+      ok('C3 labour: £220 a day saved with Enter says where it sits against the median and the middle half', /^Your £220 \/ day is \d+% (above|below) the median \(£\d+\)/.test(where) && /middle half \(£\d+ to £\d+\)/.test(where), where);
+      await pg.$eval('.rwhere', e => e.scrollIntoView({ block: 'center' })); await W(pg, 200);
+      await shot(pg, C3 + '8-labour-where-your-rate-sits-390x844');
+      // 7. map: Glasgow
+      await go(pg, '#/find/map', 900);
+      await pg.fill('#mq', 'Glasgow'); await pg.press('#mq', 'Enter'); await W(pg, 900);
+      ok('C3 map search: "Glasgow" opens Scotland', /r=Scotland/.test(decodeURIComponent(pg.url())) && /Selected region: Scotland/.test(await text(pg, '#sheet')), pg.url());
+      await pg.fill('#mq', 'Atlantis'); await pg.press('#mq', 'Enter'); await W(pg, 400);
+      await pg.type('#mq', 'x'); const still = await pg.$eval('#mq', e => e.value);
+      ok('C3 map search: a place it does not know says so on the page and the box keeps taking input', /does not know where/.test(await text(pg, '#mqmsg')) && still === 'x', still + ' | ' + await text(pg, '#mqmsg'));
+      await shot(pg, C3 + '9-map-search-390x844');
+      // 6. past awards: profile's trade and area first, Compare empty, Export all
+      await pg.evaluate(() => { localStorage.removeItem('bs:awardFilters'); localStorage.removeItem('bs:compare'); });
+      await go(pg, '#/awards', 1500);
+      ok('C3 past awards open on the profile\u2019s trade and area (roofing, Scotland) and say so', (await pg.$eval('[data-f=trade]', e => e.value)) === 'roofing' && (await pg.$eval('[data-f=area]', e => e.value)) === 'Scotland' && /Showing your trade and area/.test(await text(pg, '#autof')));
+      const total = +(await text(pg, '.acount span.grow')).replace(/[^\d]/g, '');
+      const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#csv')]);
+      const csvRows = fs.readFileSync(await dl.path(), 'utf8').trim().split('\n').length - 1;
+      ok('C3 Export writes every award in the list (' + total + '), and says so', csvRows >= total && total > 0, csvRows + ' vs ' + total);
+      await go(pg, '#/awards/compare', 900);
+      ok('C3 Compare starts empty until you choose awards (no automatic picks)', /Choose at least two awards above/.test(await text(pg, '#cmpempty')) && (await pg.$$eval('[data-slot]', s => s.map(x => x.value))).every(v => !v));
+      // 8. buyers: Scotland first for a Scotland profile; the count says which kind of how many
+      await go(pg, '#/buyers', 1200);
+      const firstBuyer = await pg.$eval('.bcard h3', e => e.innerText).catch(() => '');
+      const bRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8')), fb = bRaw.find(b => b.name === firstBuyer);
+      const scotC = bRaw.filter(b => b.kind === 'Councils' && b.regions.some(r => r[0] === 'Scotland'));
+      ok('C3 buyers by relevance on a Scotland profile: a council with notices in Scotland comes first when there is one (' + scotC.length + ' in this data)', !!fb && (!scotC.length || fb.regions.some(r => r[0] === 'Scotland')), firstBuyer);
+      ok('C3 the buyer count says it is the councils of all buyers', new RegExp('of ' + bRaw.length.toLocaleString('en-GB') + ' \\(Councils only').test(await text(pg, '#bcount')), await text(pg, '#bcount'));
+      // 9. copy: the aim date is a working day; empty lines hidden
+      await go(pg, '#/t/' + encodeURIComponent(UHI), 900); await pg.click('[data-panel=check]'); await W(pg, 300);
+      ok('C3 the aim date is a working day (Fri 08 Jan 2027, not Sat 09 Jan)', /Aim for 08 Jan 2027/.test(await text(pg, '#p-check')));
+      await ctx.close();
+      // 12. old addresses land on their app screens, in a real browser, keeping ?query
+      ({ ctx, pg } = await newPage(390, 844));
+      const OLD = { '/privacy/': '#/privacy', '/terms/': '#/terms', '/cookies/': '#/privacy', '/status/': '#/sources', '/pricing/': '#/pricing', '/join/': '#/signup?from=alerts', '/feeds/': '#/find', '/latest-alert/': '#/',
+        '/this-week/': '#/find', '/tenders/': '#/find', '/awards/': '#/awards', '/buyers/': '#/buyers', '/pipeline/': '#/find', '/jobs/': '#/find', '/no-such-page/': '' };
+      const landed = [], e0 = errors.length;
+      for (const p of Object.keys(OLD)) { await pg.goto(HOST + p + '?utm=x'); await W(pg, 500); const u = new URL(pg.url()); landed.push([p, u.pathname + u.search + u.hash]); }
+      ok('C3 every old address (14) lands on its app screen keeping ?query; an unknown one on Home', landed.every(([p, to]) => to === '/?utm=x' + OLD[p]) , JSON.stringify(landed.filter(([p, to]) => to !== '/?utm=x' + OLD[p])));
+      errors.splice(e0);   // GitHub Pages answers an old address with 404.html and a 404 status: expected here, not a fault
+      fs.writeFileSync(path.join(OUT, 'c3-old-addresses.txt'), landed.map(x => x[0] + ' -> ' + x[1]).join('\n') + '\n');
+      await pg.goto(HOST + '/join/'); await W(pg, 900);
+      ok('C3 /join/ opens the sign-up screen', /#\/signup\?from=alerts$/.test(pg.url()) && /Sign up|Create/i.test(await text(pg, 'main')));
+      errors.splice(e0);
+      await ctx.close();
+    }
+
+
+    // ════════ batch C2 (19 Dec 2026): Shane's signed-in and signed-out phone tests, at 390x844 ════════
+    {
+      const C2 = 'c2-';   // screenshot names
+      const reqs = p => { const h = { sum: 0, full: 0, auth: 0 }; p.on('request', q => { const u = q.url(); if (/\/data\/awards-summary\.json/.test(u)) h.sum++; if (/\/data\/awards\.json/.test(u)) h.full++; if (/\/auth\/v1\/authorize/.test(u)) h.auth++; }); return h; };
+      // 1. signed out: the award tiles fill in by themselves about 2 s after the page opens, with no scrolling
+      ({ ctx, pg } = await newPage(390, 844));
+      let h = reqs(pg);
+      await pg.goto(BASE + '#/welcome'); await W(pg, 900);
+      const early = h.sum;
+      await pg.waitForFunction(() => /Won by/.test((document.querySelector('#ex-award') || {}).innerText || ''), null, { timeout: 6000 }).catch(() => {});
+      ok('C2 signed-out splash: the award examples fill in ~2 s after opening without scrolling (summary file once, never awards.json)', early === 0 && h.sum === 1 && h.full === 0 && await pg.evaluate(() => scrollY) === 0 && /Won by/.test(await text(pg, '#ex-award')) && !/Loading published award notices/.test(await text(pg, '#ex-price')), early + ' then ' + h.sum + ', full ' + h.full);
+      await pg.$eval('#ex-award', e => e.scrollIntoView({ block: 'start' })); await W(pg, 300);
+      await shot(pg, C2 + '1-splash-award-tiles-signed-out-390x844');
+      await ctx.close();
+      ({ ctx, pg } = await newPage(390, 844));
+      h = reqs(pg);
+      await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 300);
+      await pg.waitForFunction(() => { const a = document.querySelector('#ov-won'), b = document.querySelector('#ov-price'); return a && b && !a.querySelector('.ovwait') && !b.querySelector('.ovwait'); }, null, { timeout: 6000 }).catch(() => {});
+      ok('C2 signed-out Home: Recently won and the price graph fill in without scrolling (summary file once, never awards.json)', h.sum === 1 && h.full === 0 && await pg.evaluate(() => scrollY) === 0 && !!(await pg.$('#ov-won .won, #ov-won .small')) && !/Loading published award notices/.test(await text(pg, '#ov-price')), JSON.stringify(h));
+      ok('C4 Home signed out: the slim used-equipment row is there too', !!(await pg.$('main #used-promo')));
+      await ctx.close();
+      // 1b/2. nothing below the award tiles moves when they fill in (the splash's Google button, Home's Look at first)
+      for (const [hash, sel, max] of [['#/welcome', '[data-google]', 30], ['#/', '.ovlook', 90]]) {
+        ({ ctx, pg } = await newPage(390, 844));
+        await pg.goto(BASE + '#/find'); await W(pg, 400); await go(pg, hash, 400);
+        const y0 = await pg.$eval(sel, e => Math.round(e.getBoundingClientRect().top + scrollY));
+        await pg.waitForFunction(() => !document.querySelector('.ovwait'), null, { timeout: 6000 }).catch(() => {});
+        const y1 = await pg.$eval(sel, e => Math.round(e.getBoundingClientRect().top + scrollY));
+        ok('C2 ' + hash + ': ' + sel + ' stays put while the award tiles fill in (moved ' + (y1 - y0) + ' px; before C2 about 450 / 900 px)', Math.abs(y1 - y0) <= max, y0 + ' -> ' + y1);
+        await ctx.close();
+      }
+      // 2. Continue with Google: the first tap shows at once that Google is opening; a second tap does not start it again
+      ({ ctx, pg } = await newPage(390, 844, { googleDelay: 2500 }));
+      h = reqs(pg);
+      // what the button shows 60 ms after each tap, kept in this site's storage (the page itself is on its way to Google,
+      // so it cannot be read once the tap has started the navigation; it is read back after)
+      await ctx.addInitScript(() => document.addEventListener('click', e => {
+        if (!e.target.closest || !e.target.closest('[data-google]')) return;
+        setTimeout(() => { const b = document.querySelector('[data-google]'), l = JSON.parse(localStorage.getItem('c2g') || '[]');
+          l.push({ busy: b && b.getAttribute('aria-busy'), text: b && b.innerText.trim(), spin: !!(b && b.querySelector('.gspin')) }); localStorage.setItem('c2g', JSON.stringify(l)); }, 60);
+      }, true));
+      await pg.goto(BASE + '#/welcome'); await W(pg, 2600);
+      await pg.$eval('[data-google]', e => e.scrollIntoView({ block: 'center' })); await W(pg, 300);
+      const gbox = await pg.$eval('[data-google]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      // two real taps 400 ms apart, not awaited (Playwright would wait for the navigation the first one starts)
+      const tap1 = pg.mouse.click(gbox.x, gbox.y).catch(() => {}); await W(pg, 400);
+      const tap2 = pg.mouse.click(gbox.x, gbox.y).catch(() => {});
+      await Promise.all([tap1, tap2]);
+      await pg.waitForURL(/auth\/v1\/authorize/, { timeout: 8000 }).catch(() => {});
+      const reached = pg.url();
+      await pg.goto(BASE + '#/find'); await W(pg, 500);
+      const seen = await pg.evaluate(() => JSON.parse(localStorage.getItem('c2g') || '[]'));
+      ok('C2 Google, first tap: at once the button says "Opening Google…", is busy and spins', seen.length >= 1 && seen[0].busy === 'true' && seen[0].text === 'Opening Google\u2026' && seen[0].spin, JSON.stringify(seen));
+      ok('C2 Google, a second tap while it opens is ignored: one trip to the account service', h.auth === 1 && seen.length === 2 && seen[1].busy === 'true', 'authorize requests ' + h.auth + ', ' + JSON.stringify(seen));
+      ok('C2 Google: the first tap reaches the account service\u2019s Google address with the site root to come back to', /\/auth\/v1\/authorize\?provider=google&redirect_to=/.test(reached), reached);
+      // the picture of the busy state (drawn by the same function, without leaving the page)
+      await go(pg, '#/welcome', 2600); await pg.$eval('[data-google]', e => { e.scrollIntoView({ block: 'center' }); BS.ui.googleBusy(e); }); await W(pg, 200);
+      await shot(pg, C2 + '2-google-first-tap-busy-390x844');
+      await ctx.close();
+      // 4. Intelligence on a Scotland roofing profile: only notices naming Scotland; no nameless winner or buyer, no dash
+      ({ ctx, pg } = await newPage(390, 844));
+      await signIn(pg, PREFS);
+      await go(pg, '#/intel', 1200);
+      const iv = await text(pg, 'main');
+      const scoped = awardsRaw.filter(a => !a.overseas && (a.regions || []).includes('Scotland') && (a.regions || []).length <= 2 && (a.trades || []).includes('roofing') && !(a.date > TODAY));
+      const okWin = new Set(scoped.flatMap(a => a.suppliers || []).filter(Boolean)), okBuy = new Set(scoped.map(a => a.buyer).filter(Boolean));
+      const wins = await pg.$$eval('#iwinners a b.clip', b => b.map(x => x.innerText.trim())).catch(() => []), buys = await pg.$$eval('#ibuyers a b.clip', b => b.map(x => x.innerText.trim())).catch(() => []);
+      ok('C2 Intelligence (Scotland, roofing): Who wins and Who buys come only from notices naming Scotland, independently counted (' + wins.length + ' winners, ' + buys.length + ' buyers)', wins.every(w => okWin.has(w)) && buys.every(b => okBuy.has(b)) && /Only notices that name Scotland/.test(iv), JSON.stringify({ wins, buys }));
+      ok('C2 Intelligence: no row without a winner or buyer name, no "Winner not named", no "£—"', wins.every(Boolean) && buys.every(Boolean) && !/Winner not named|£—/.test(iv));
+      await shot(pg, C2 + '4-intelligence-scotland-390x844');
+      // 5. Plans and pricing: signed in, no "Create free account"
+      await go(pg, '#/pricing', 600);
+      ok('C2 Plans and pricing, signed in: no "Create free account", says you are on Free, nothing to pay', !/Create free account/.test(await text(pg, 'main')) && /You are on Free/.test(await text(pg, 'main')) && !(await pg.$('main input[autocomplete^="cc-"]')));
+      await shot(pg, C2 + '5-pricing-signed-in-390x844');
+      // 6. Closing in 2 weeks: a tap shows it on at once, then the chip and the count say so
+      await go(pg, '#/find', 700);
+      const chip = 'main .schip[href*="s=1"]';
+      const off = await pg.$eval(chip, e => [e.getAttribute('aria-pressed'), getComputedStyle(e).backgroundColor]);
+      await pg.click(chip);
+      const now = await pg.$eval('main .schips a.schip:nth-of-type(3)', e => e.getAttribute('aria-pressed')).catch(() => null);
+      await W(pg, 600);
+      const on = await pg.$$eval('main .schip', es => es.filter(e => /Closing in 2 weeks/.test(e.innerText)).map(e => [e.getAttribute('aria-pressed'), getComputedStyle(e).backgroundColor, !!e.querySelector('svg')])[0]);
+      ok('C2 Closing in 2 weeks: on tap the chip turns on at once, then stays on with a tick and a filled background', off[0] === 'false' && now === 'true' && on && on[0] === 'true' && on[1] !== off[1] && on[2], JSON.stringify({ off, now, on }));
+      ok('C2 Closing in 2 weeks: the count says the filter is on', /closing in the next 2 weeks/.test(await text(pg, '#count')), await text(pg, '#count'));
+      await shot(pg, C2 + '6-closing-in-2-weeks-on-390x844');
+      // 7. Settings (was Account)
+      await go(pg, '#/more', 600);
+      ok('C2 More: the row is "Settings"; the header button says "Settings and more"', /Settings/.test(await text(pg, '#tosettings')) && !(await pg.$('#toaccount')) && (await pg.$eval('header .icon-btn', e => e.getAttribute('aria-label')).catch(() => '')) === 'Settings and more');
+      await go(pg, '#/settings', 600);
+      await shot(pg, C2 + '7-settings-390x844');
+      // 8. Home signed in: no used-equipment row
+      await go(pg, '#/', 900);
+      ok('C4 Home signed in: the slim used-equipment row is there', !!(await pg.$('main #used-promo')));
+      await ctx.close();
+      ({ ctx, pg } = await newPage(390, 844));
+      await pg.goto(BASE + '#/pricing'); await W(pg, 800);
+      ok('C2 Plans and pricing, signed out: "Create free account" is still offered', !!(await pg.$('#createfree')));
       await ctx.close();
     }
 
@@ -1016,6 +1264,50 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('no console errors or failed loads on any screen (app screens and every tool route)', !errors.length, errors.slice(0, 6).join(' | '));
     ok('no request left this computer (account service and AI gateway answered by stand-ins)', !foreign.length, foreign.slice(0, 6).join(' | '));
   } catch (e) { ok('run finished without a crash', false, e.stack); }
+  // ════════ batch C4 (19 Dec 2026): the earlyburd row on Home, the tender search box, the privacy page, lower-case earlyburd ════════
+  {
+    let ctx, pg;
+    ({ ctx, pg } = await newPage(390, 844));
+    await pg.goto(BASE + '#/welcome'); await W(pg, 600);
+    await pg.evaluate(p => { localStorage.setItem('bs:prefs', JSON.stringify(p)); }, PREFS);
+    await go(pg, '#/', 900);
+    const row = await pg.evaluate(() => { const u = document.querySelector('main #used-promo'); if (!u) return null; const r = u.getBoundingClientRect(), i = u.querySelector('img.eblogo'), ir = i.getBoundingClientRect();
+      return { h: Math.round(r.height), w: Math.round(r.width), vw: innerWidth, img: i.naturalWidth, iw: Math.round(ir.width), text: u.innerText, last: !u.nextElementSibling }; });
+    ok('C4 Home (390): the earlyburd row is slim (under 130 px), fits the screen, the eb logo 28 px from a 56 px file, last on the page', !!row && row.h < 130 && row.w <= row.vw && row.img === 56 && row.iw === 28 && row.last, JSON.stringify(row));
+    ok('C4 Home (390): the row says used equipment, earlyburd\u2019s own results, another site, not UK-specific', !!row && /Used equipment from earlyburd\./.test(row.text) && /earlyburd\u2019s own, from another site, and not UK-specific/.test(row.text), row && row.text);
+    await pg.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await W(pg, 400);
+    const clear = await pg.evaluate(() => { const u = document.querySelector('main #used-promo').getBoundingClientRect(), d = document.querySelector('.askdock'), n = document.querySelector('.nav5'); const top = Math.min(d ? d.getBoundingClientRect().top : innerHeight, n ? n.getBoundingClientRect().top : innerHeight); return { bottom: Math.round(u.bottom), top: Math.round(top) }; });
+    ok('C4 Home (390): scrolled to the end, the whole row shows above the Ask dock and the tab bar', clear.bottom <= clear.top, JSON.stringify(clear));
+    await shot(pg, 'c4-1-home-earlyburd-row-390x844');
+    await pg.evaluate(() => { window.__opened = null; window.open = u => { window.__opened = u; return {}; }; });
+    await pg.fill('main #used-promo input', 'ladder'); await pg.click('main #used-promo button'); await W(pg, 200);
+    ok('C4 Home: the row only links out (a new tab to earlyburd with the words)', (await pg.evaluate(() => window.__opened)) === 'https://www.earlyburd.com/app?q=ladder');
+    await go(pg, '#/find', 700);
+    const ph = await pg.$eval('main #fq', e => ({ ph: e.placeholder, label: document.querySelector('label[for=fq]').innerText, fits: (() => { const cs = getComputedStyle(e), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; return c.measureText(e.placeholder).width <= e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() }));
+    ok('C4 Find work (390): the tender box says "Search tenders" and fits whole', ph.ph === 'Search tenders' && ph.label === 'Search tenders' && ph.fits, JSON.stringify(ph));
+    await pg.evaluate(() => scrollTo(0, 0)); await W(pg, 200);
+    await shot(pg, 'c4-2-find-tender-search-box-390x844');
+    await go(pg, '#/privacy', 800);
+    const pv = await text(pg, 'main');
+    ok('C4 Privacy on screen: run by earlyburd Corp, Vancouver, BC, Canada; earlyburd named as another site', /run by earlyburd Corp, Vancouver, BC, Canada/.test(pv) && /earlyburd \(www\.earlyburd\.com\), another site/.test(pv), pv.slice(0, 300));
+    await shot(pg, 'c4-3-privacy-390x844');
+    await pg.evaluate(() => { const b = [...document.querySelectorAll('main b')].find(x => x.innerText === 'earlyburd'); if (b) b.scrollIntoView({ block: 'center' }); }); await W(pg, 300);
+    await shot(pg, 'c4-3b-privacy-processors-390x844');
+    await go(pg, '#/costs/used', 800);
+    const bird = await pg.$eval('main img.ebbird', i => ({ n: i.naturalWidth, w: Math.round(i.getBoundingClientRect().width) })).catch(() => null);
+    ok('C4 used-equipment page: the bird-bell mark drawn (64 px from a 128 px file)', !!bird && bird.n === 128 && bird.w === 64, JSON.stringify(bird));
+    await shot(pg, 'c4-4-used-equipment-page-390x844');
+    // every screen a person can open: no other spelling of earlyburd in what is shown (text, placeholders, labels, alt, title)
+    const seen = [];
+    for (const h of ['#/', '#/find', '#/more', '#/costs', '#/costs/used', '#/costs/estimate', '#/privacy', '#/terms', '#/help', '#/contact', '#/sources']) {
+      await go(pg, h, 500);
+      seen.push(...await pg.evaluate(h => { const t = [document.body.innerText, document.title].concat([...document.querySelectorAll('[placeholder],[aria-label],[alt],[title]')].map(e => [e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('alt'), e.getAttribute('title')].join(' '))).join(' ');
+        return (t.match(/early[\s_-]?burd/gi) || []).filter(m => m !== 'earlyburd').map(m => h + ': ' + m); }, h));
+    }
+    ok('C4 every screen: earlyburd only in lower case on screen, in placeholders, labels, alt and titles', !seen.length, seen.join(', '));
+    await ctx.close();
+  }
+
   const sum = pass + ' passed, ' + fail + ' failed';
   console.log('\n' + sum); lines.push('', sum);
   fs.writeFileSync(path.join(OUT, 'e2e-results.txt'), lines.join('\n') + '\n');

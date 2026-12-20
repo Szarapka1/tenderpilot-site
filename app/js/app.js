@@ -43,7 +43,7 @@
   /* The logo opens the splash page (signed-in visitors land on the overview and reach the splash from here). */
   function header(def) {
     var tools = def.splash ? '<div class="tools">' + (U.signedIn() ? '<a class="toplink" href="#/" id="topover">My overview</a>' : '<a class="toplink" href="#/signin" id="topsignin">Sign in</a>') + '</div>'
-      : def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Account and more">' + I('user') + '</a></div>';
+      : def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Settings and more">' + I('user') + '</a></div>';
     return '<header class="top"><button type="button" class="skip" id="skip">Skip to content</button><a class="brand" href="#/welcome" aria-label="Bidly: about Bidly (welcome page)">' + LOGO + '<span>Bidly</span></a>' + tools + '</header>';
   }
   function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved.</span><a class="link y" href="?example=0#/">Use real data</a></div>' : ''; }
@@ -140,7 +140,14 @@
       var on = BS.toggleSaved(b.getAttribute('data-save-id'));
       BS.toast(on ? 'Saved to My bids' : 'Removed from My bids'); BS.redraw(); return;
     }
-    if (e.target.closest('[data-google]')) { BS.set('seen', true); if (!(BS.auth && BS.auth.google())) BS.toast('Google sign-in is not available just now. Use your email instead.'); return; }
+    var gb = e.target.closest('[data-google]');
+    if (gb) {
+      e.preventDefault();
+      if (gb.getAttribute('aria-busy') === 'true') return;   // already on its way to Google: a second tap would start it again
+      BS.set('seen', true);
+      if (!(BS.auth && BS.auth.google())) { BS.toast('Google sign-in is not available just now. Use your email instead.'); return; }
+      U.googleBusy(gb); return;
+    }
     if (e.target.closest('#askfab')) { U.openAsk(); return; }
     if (e.target.closest('#skip')) { var m = document.querySelector('main h1') || document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } return; }
     var lk = e.target.closest('button[data-lock]'); if (lk) { U.lock(lk.getAttribute('data-lock')); return; }

@@ -98,6 +98,14 @@
   function rateCard(icon, title, desc, rate, mine, label) {
     return '<div class="card rcard"><div class="row"><span class="itile dark">' + I(icon) + '</span><span class="grow rt"><b>' + esc(title) + '</b><span class="sub">' + esc(desc) + '</span></span><i class="vsep tall"></i><span class="rv"><span class="l">' + esc(label || 'Benchmark rate') + '</span><b>' + rate + '</b></span></div>' + (mine || '') + '</div>';
   }
+  /* Where the visitor's own rate sits against ONS median employee pay for the trade (both in the same unit, per day or
+     per hour): "£220 / day is 63% above the median (£135) and above the middle half (£115 to £158)". */
+  BS.rateWhere = function (mine, median, p25, p75, money, unit) {
+    if (!(mine > 0) || !(median > 0)) return '';
+    var pc = Math.round((mine - median) / median * 100), side = pc === 0 ? 'the same as' : Math.abs(pc) + '% ' + (pc > 0 ? 'above' : 'below');
+    var half = p25 != null && p75 != null ? (mine > p75 ? ' and above the middle half (' + money(p25) + ' to ' + money(p75) + ')' : mine < p25 ? ' and below the middle half (' + money(p25) + ' to ' + money(p75) + ')' : ', inside the middle half (' + money(p25) + ' to ' + money(p75) + ')') : '';
+    return 'Your ' + money(mine) + ' / ' + unit + ' is ' + side + (pc === 0 ? ' ' : ' ') + 'the median (' + money(median) + ')' + half + '. Employee pay, not a charge-out rate: a firm\u2019s rate is usually higher.';
+  };
   BS.route('/costs/labour', Object.assign({
     title: 'Labour rates', needs: ['labour'], cls: 'labour', wide: true,
     view: function (ctx) {
@@ -109,12 +117,14 @@
         ('<div><span class="f">Region</span><p class="small fixed" id="lr-note">UK only. ONS does not publish these by region at this level of trade.</p></div></div>') +
         '<label class="f" style="margin-top:12px">Rate type</label><div class="pillseg"><button type="button" data-type="day" aria-pressed="' + (type === 'day') + '">Day rate</button><button type="button" data-type="hour" aria-pressed="' + (type === 'hour') + '">Hourly rate</button></div>';
       var money = function (v) { return v == null ? '£—' : '£' + (v * per).toFixed(type === 'day' ? 0 : 2); };
+      var plain = function (v) { return '£' + (+v).toFixed(type === 'day' ? 0 : 2); };
       var mine = function (name) { var d = rates[name]; if (!d) return ''; return type === 'day' ? d : Math.round(d / HOURS * 100) / 100; };
       var FIRST = ['roofing', 'electrical', 'groundworks'], rank = function (r) { var i = FIRST.indexOf(r.trade); return i < 0 ? 9 : i; };
       var rows = jobs.filter(function (r) { return !trade || r.code === trade; }).sort(function (a, b) { return rank(a) - rank(b); });
       var out = top + '<div class="rcards grid">' + rows.map(function (r) {
         return rateCard(JOB_ICON[r.trade] || 'hat', shortJob(r.name), r.name + (r.jobs_thousand ? ' · ' + Math.round(r.jobs_thousand) + 'k jobs' : ''), money(r.median) + ' / ' + unit,
-          '<div class="row myrate"><span class="small muted grow">' + (r.p25 != null && r.p75 != null ? 'Middle half: ' + money(r.p25) + ' to ' + money(r.p75) : 'Range withheld by ONS') + '</span><label class="rate"><span class="small muted">Your rate</span><b>£</b><input class="field" inputmode="decimal" data-rate="' + esc(r.name) + '" value="' + esc(mine(r.name)) + '" placeholder="—" aria-label="Your ' + unit + ' rate for ' + esc(r.name) + '"></label></div>', 'Median employee pay');
+          '<div class="row myrate"><span class="small muted grow">' + (r.p25 != null && r.p75 != null ? 'Middle half: ' + money(r.p25) + ' to ' + money(r.p75) : 'Range withheld by ONS') + '</span><label class="rate"><span class="small muted">Your rate</span><b>£</b><input class="field" inputmode="decimal" data-rate="' + esc(r.name) + '" value="' + esc(mine(r.name)) + '" placeholder="—" aria-label="Your ' + unit + ' rate for ' + esc(r.name) + '"></label></div>' +
+          (mine(r.name) && r.median != null ? '<p class="small rwhere" data-where="' + esc(r.name) + '">' + esc(BS.rateWhere(+mine(r.name), r.median * per, r.p25 == null ? null : r.p25 * per, r.p75 == null ? null : r.p75 * per, plain, unit)) + '</p>' : ''), 'Median employee pay');
       }).join('') + '</div>' +
         '<p class="note">' + I('info', 'ico-s') + '<span><b>Employee pay, not a charge-out rate.</b> These are the median gross earnings of full-time employees, before overtime. A firm\u2019s or a self-employed day rate is higher: it also carries overheads, travel, tools and profit.' + (type === 'day' ? ' A day here is 8 hours of that pay.' : '') + '</span></p>' +
         (allRow ? '<p class="note">' + I('info', 'ico-s') + '<span>All full-time employees in the UK, for comparison: ' + money(allRow.median) + ' / ' + unit + '.</span></p>' : '') +
@@ -133,6 +143,7 @@
       var st = BS.get('labour', {}) || {}; st.rates = st.rates || {};
       el.querySelector('#lt').addEventListener('change', function (e) { BS.go('/costs/labour' + (e.target.value ? '?t=' + e.target.value : '')); });
       el.addEventListener('click', function (e) { var t = e.target.closest('[data-type]'); if (t) { st.type = t.getAttribute('data-type'); BS.set('labour', st); BS.redraw(); } });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.getAttribute('data-rate') != null) { e.preventDefault(); e.target.blur(); } });   // Enter saves, as leaving the box does
       el.addEventListener('change', function (e) {
         var name = e.target.getAttribute('data-rate'); if (!name) return;
         var v = parseFloat(String(e.target.value).replace(/[^\d.]/g, ''));
@@ -146,6 +157,22 @@
   // ── bid cost estimate ──
   /* A new estimate starts with neutral rows the visitor names. */
   function blank() {  return { project: '', region: '', weeks: '', items: [{ name: 'Material 1', qty: '', cost: '' }, { name: 'Material 2', qty: '', cost: '' }, { name: 'Material 3', qty: '', cost: '' }], hours: '', rate: '', overhead: '', contingency: '' }; }
+  /* The project duration as typed ("5 days", "8 weeks", "3 months", or a bare 8 = weeks): { n, unit } with unit
+     day / week / month, or null. "Per week" is only worked out for weeks; days and months get their own line. */
+  BS.duration = function (v) {
+    var m = /(\d+(?:\.\d+)?)\s*([a-z]*)/i.exec(String(v == null ? '' : v)); if (!m || !(+m[1] > 0)) return null;
+    var u = m[2].toLowerCase(), unit = /^d/.test(u) ? 'day' : /^m/.test(u) ? 'month' : 'week';
+    return { n: +m[1], unit: unit, words: +m[1] + ' ' + unit + (+m[1] === 1 ? '' : 's') };
+  };
+  /* A tender's estimate: started from that tender only (its title and region); an estimate for another job is kept as
+     .prev, one step back, so it can be restored. */
+  BS.estimateFor = function (e, t) {
+    if (!t || e.tid === t.id) return e;
+    var n = blank(); n.project = t.title; n.region = t.regions[0] === 'UK-wide' ? '' : t.regions[0]; n.tid = t.id;
+    var used = e.project || e.done || e.items.some(function (i) { return i.qty || i.cost; });
+    if (used) { n.prev = Object.assign({}, e); delete n.prev.prev; }
+    return n;
+  };
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isNaN(n) ? 0 : n; }
   BS.estimateTotals = function (e) {
     var materials = e.items.reduce(function (s, i) { return s + num(i.qty) * num(i.cost); }, 0), labour = num(e.hours) * num(e.rate), base = materials + labour;
@@ -156,16 +183,18 @@
     title: 'Bid cost estimate', tab: 'more', nav: 'pill', tools: ['search', 'user'], cls: 'estimate', wide: true,
     view: function (ctx) {
       var e = BS.get('estimate', null) || blank(), t = ctx.query.t ? BS.byId('tenders', ctx.query.t) : null;
-      if (t && !e.project) { e.project = t.title; e.region = t.regions[0] === 'UK-wide' ? '' : t.regions[0]; BS.set('estimate', e); }
+      if (t && e.tid !== t.id) { e = BS.estimateFor(e, t); BS.set('estimate', e); }
+      var dur = BS.duration(e.weeks);
       var tot = BS.estimateTotals(e), done = !!e.done && tot.total > 0, rates = (BS.get('labour', {}) || {}).rates || {}, mine = Object.keys(rates);
       var f = function (id, ph, val, mode) { return '<input class="field" id="' + id + '" inputmode="' + (mode || 'decimal') + '" placeholder="' + ph + '" value="' + esc(val) + '">'; };
-      return BS.back('/costs', 'Costs', '', 'chevl') + BS.head('Bid cost estimate', BS.dataTag({ live: 'Your figures' })) + '<p class="lede">' + ('Build a planning estimate for any job from your own quantities, costs and rates.') + '</p>' + '<form id="ef" class="egrid"><div class="emain">' +
+      return BS.back('/costs', 'Costs', '', 'chevl') + BS.head('Bid cost estimate', BS.dataTag({ live: 'Your figures' })) + '<p class="lede">' + ('Build a planning estimate for any job from your own quantities, costs and rates.') + '</p>' +
+        (e.prev ? '<p class="small" id="prevest">Started for this tender. <button type="button" class="link" id="restore">Go back to your earlier estimate' + (e.prev.project ? ' (' + esc(e.prev.project) + ')' : '') + '</button></p>' : '') + '<form id="ef" class="egrid"><div class="emain">' +
         '<section class="card estc"><h3>Project input</h3><label class="f" for="project">Project (required)</label><input class="field" id="project" placeholder="' + ('e.g. School roof repairs') + '" value="' + esc(e.project) + '">' +
-        '<div class="grid-2" style="margin-top:10px"><div><label class="f" for="region">Location / region</label><select class="field" id="region">' + BS.regionOptions(e.region, 'Select region') + '</select></div><div><label class="f" for="weeks">Project duration</label>' + f('weeks', 'e.g. 8 weeks', e.weeks, 'text') + '</div></div></section>' +
+        '<div class="grid-2" style="margin-top:10px"><div><label class="f" for="region">Location / region</label><select class="field" id="region">' + BS.regionOptions(e.region, 'Select region') + '</select></div><div><label class="f" for="weeks">Project duration</label>' + f('weeks', 'e.g. 8 weeks or 5 days', e.weeks, 'text') + '</div></div></section>' +
         '<section class="card estc"><h3>Materials <span class="nb">(edit quantity and unit cost)</span></h3><table class="est"><thead><tr><th>Item</th><th>Quantity</th><th>Unit cost (GBP)</th><th>Total (GBP)</th></tr></thead><tbody>' +
         e.items.map(function (it, i) {
           var line = num(it.qty) * num(it.cost);
-          return '<tr><td><input class="field name" data-i="' + i + '" data-k="name" value="' + esc(it.name) + '" aria-label="Item name">' + ('<a class="link tiny usedlk" target="_blank" rel="noopener noreferrer" data-used-row="' + i + '" href="' + BS.href(BS.usedUrl(it.name) || '#/costs/used') + '">Search EarlyBurd</a>') + '</td><td><input class="field" data-i="' + i + '" data-k="qty" inputmode="decimal" placeholder="e.g. 0" value="' + esc(it.qty) + '" aria-label="Quantity"></td>' +
+          return '<tr><td><input class="field name" data-i="' + i + '" data-k="name" value="' + esc(it.name) + '" aria-label="Item name">' + ('<a class="link tiny usedlk" target="_blank" rel="noopener noreferrer" data-used-row="' + i + '" href="' + BS.href(BS.usedUrl(it.name) || '#/costs/used') + '">Search earlyburd (other site)</a>') + '</td><td><input class="field" data-i="' + i + '" data-k="qty" inputmode="decimal" placeholder="e.g. 0" value="' + esc(it.qty) + '" aria-label="Quantity"></td>' +
             '<td><input class="field" data-i="' + i + '" data-k="cost" inputmode="decimal" placeholder="e.g. 0.00" value="' + esc(it.cost) + '" aria-label="Unit cost"></td><td class="t">' + (line ? BS.money(line) : '£—') + (e.items.length > 3 ? '<button type="button" class="link del" data-del="' + i + '" aria-label="Remove ' + esc(it.name) + '">×</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table><button type="button" class="btn thin s addrow" id="addrow">' + I('plus') + 'Add material</button></section>' +
         '<section class="card estc"><h3>Labour</h3><div class="grid-2"><div><label class="f" for="hours">Labour hours (total)</label>' + f('hours', 'e.g. 0', e.hours) + '</div><div><label class="f" for="rate">Labour rate (GBP/hour)</label>' + f('rate', 'e.g. 0.00', e.rate) + '</div></div>' +
@@ -173,9 +202,9 @@
         '<section class="card estc"><h3>Overheads &amp; contingency</h3><div class="grid-2"><div><label class="f" for="overhead">Overhead (%)</label>' + f('overhead', 'e.g. 0.0', e.overhead) + '</div><div><label class="f" for="contingency">Contingency (%)</label>' + f('contingency', 'e.g. 0.0', e.contingency) + '</div></div></section>' +
         '</div><aside class="eside"><div class="totbar" aria-live="polite"><b class="grow">Total (GBP)</b><b class="total">' + (done ? BS.money(tot.total) : '£—') + '</b></div>' +
         (done ? '<table class="kv2 small brk"><tr><th>Materials</th><td>' + BS.money(tot.materials) + '</td></tr><tr><th>Labour</th><td>' + BS.money(tot.labour) + '</td></tr><tr><th>Overhead (' + num(e.overhead) + '% of materials and labour)</th><td>' + BS.money(tot.overhead) + '</td></tr><tr><th>Contingency (' + num(e.contingency) + '% of all the above)</th><td>' + BS.money(tot.contingency) + '</td></tr>' +
-          (num(e.weeks) ? '<tr><th>Per week over ' + num(e.weeks) + ' weeks</th><td>' + BS.money(tot.total / num(e.weeks)) + '</td></tr>' : '') + '</table>' : '') +
+          (dur ? '<tr><th id="perline">Per ' + dur.unit + ' over ' + esc(dur.words) + '</th><td>' + BS.money(tot.total / dur.n) + '</td></tr>' : '') + '</table>' : '') +
         '<p class="err" id="err" role="alert"></p><button class="btn y big block calcb" type="submit">' + I('calc') + 'Calculate estimate</button>' +
-        '<p class="center foot"><i>Planning estimate, not a quote.</i></p>' + ('<p class="tiny muted center">Search EarlyBurd opens EarlyBurd and sends only the item name. Buying used can lower the cost, but check condition and safety standards yourself.</p>') + ('<p class="center"><button type="button" class="link small" id="reset">Start a new estimate</button></p>') + '</aside></form>';
+        '<p class="center foot"><i>Planning estimate, not a quote.</i></p>' + ('<p class="tiny muted center">Search earlyburd opens earlyburd and sends only the item name. ' + BS.USED_NOT_UK + ' Buying used can lower the cost, but check condition and safety standards yourself.</p>') + ('<p class="center"><button type="button" class="link small" id="reset">Start a new estimate</button></p>') + '</aside></form>';
     },
     mount: function (el) {
       var $ = function (s) { return el.querySelector(s); };
@@ -192,6 +221,7 @@
         else if ((b = ev.target.closest('[data-del]'))) { e = read(); e.items.splice(+b.getAttribute('data-del'), 1); }
         else if ((b = ev.target.closest('[data-userate]'))) { e = read(); e.rate = b.getAttribute('data-userate'); }
         else if (ev.target.closest('#reset')) { e = blank(); }
+        else if (ev.target.closest('#restore')) { e = (BS.get('estimate', null) || {}).prev || blank(); location.hash = '#/costs/estimate'; }
         else return;
         BS.set('estimate', e); BS.redraw();
       });

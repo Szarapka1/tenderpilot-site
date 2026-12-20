@@ -83,7 +83,8 @@
     if (r.k === 'Job size') return !t.value ? 'value not published' : (!p.min && !p.max) ? 'job size not set' : BS.moneyShort(t.value) + (r.s === 'ok' ? ' is in your range' : ' is outside your range');
     if (r.k === 'How to bid') return N.method(t).short;
     if (r.k === 'Time to prepare') return 'closes ' + N.daysText(N.days(t));
-    if (r.k === 'Still open') return r.s === 'no' ? 'closed' : 'no closing date published';
+    if (r.k === 'Still open') return r.s === 'no' ? 'closed' : '';
+    if (r.k === 'Closing date') return 'no closing date published';
     return '';
   };
 

@@ -74,12 +74,7 @@ h2.sec { font-size: 16px; margin: 16px 0 8px; }
 .bmeta { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 10px; white-space: nowrap; }
 .bmeta span { overflow: hidden; text-overflow: ellipsis; }
 .bmeta svg { width: 18px; height: 18px; }
-.gbox { display: flex; align-items: stretch; margin-top: 14px; border: 1px solid var(--line-2); border-radius: 10px; }
-.gbox .gl { flex: 1.45; padding: 12px; border-right: 1px solid var(--line-2); }
-.gbox .gr { flex: 1; padding: 12px; display: flex; align-items: center; justify-content: center; }
-.gbox .gr .tag { font-size: 12px; padding: 8px 10px; border-radius: 6px; font-weight: 600; }
-.gt { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
-.gv { display: block; font-size: 23px; font-weight: 800; margin-top: 6px; white-space: nowrap; letter-spacing: -.3px; }
+.bbrief .sbid { margin: 14px 0 4px; }
 .bbrief h3.sec { margin-top: 16px; display: flex; align-items: center; gap: 6px; font-size: 18px; }
 .cap { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
 .comps a { padding: 8px 12px; min-height: 48px; }

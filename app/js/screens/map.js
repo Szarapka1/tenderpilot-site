@@ -26,13 +26,36 @@
     }).join('');
     return out + '</svg>';
   }
+  /* Towns, cities and counties people type, to their UK region (batch C3: "Glasgow" found nothing). Lower case. */
+  var PLACES = {
+    'Scotland': 'glasgow edinburgh aberdeen dundee inverness perth stirling paisley falkirk livingston ayr kilmarnock dumfries highland highlands fife lothian lanarkshire renfrewshire ayrshire borders moray argyll orkney shetland hebrides lewis skye',
+    'Wales': 'cardiff swansea newport wrexham bangor aberystwyth carmarthen llanelli merthyr bridgend pembrokeshire gwynedd powys anglesey conwy denbighshire flintshire ceredigion monmouthshire',
+    'Northern Ireland': 'belfast derry londonderry lisburn newry armagh omagh enniskillen antrim down tyrone fermanagh coleraine ballymena bangor ni',
+    'North East': 'newcastle sunderland durham middlesbrough gateshead darlington hartlepool stockton northumberland tyneside teesside',
+    'North West': 'manchester liverpool preston bolton blackpool blackburn lancaster carlisle chester stockport wigan warrington salford oldham rochdale burnley cumbria lancashire merseyside cheshire wirral',
+    'Yorkshire and the Humber': 'leeds sheffield bradford hull york doncaster wakefield huddersfield rotherham barnsley halifax harrogate scarborough grimsby humber humberside',
+    'East Midlands': 'nottingham leicester derby lincoln northampton chesterfield mansfield loughborough kettering corby lincolnshire derbyshire nottinghamshire leicestershire northamptonshire rutland',
+    'West Midlands': 'birmingham coventry wolverhampton stoke walsall dudley worcester hereford shrewsbury telford solihull warwick redditch staffordshire shropshire worcestershire herefordshire warwickshire',
+    'East of England': 'norwich cambridge ipswich peterborough luton colchester chelmsford southend watford stevenage bedford norfolk suffolk essex cambridgeshire hertfordshire bedfordshire',
+    'London': 'westminster camden islington hackney croydon southwark lambeth greenwich lewisham ealing brent barnet enfield harrow hounslow wandsworth richmond kingston bromley haringey newham',
+    'South East': 'brighton southampton portsmouth oxford reading milton keynes canterbury maidstone guildford crawley slough basingstoke winchester hastings chichester kent surrey sussex hampshire berkshire buckinghamshire oxfordshire wight',
+    'South West': 'bristol plymouth exeter bath gloucester cheltenham swindon bournemouth poole taunton truro torquay salisbury cornwall devon somerset dorset wiltshire gloucestershire'
+  };
+  /* The region a typed place is in: a region's own name first, then a town, city or county; '' when none. */
+  BS.placeRegion = function (text) {
+    var q = String(text || '').trim().toLowerCase(); if (!q) return '';
+    var hit = BS.data.meta.regions.filter(function (r) { return r.toLowerCase().indexOf(q) >= 0 || (SHORT[r] || '').toLowerCase().indexOf(q) >= 0; })[0];
+    if (hit) return hit;
+    var words = q.replace(/[^a-z ]+/g, ' ').trim();
+    return Object.keys(PLACES).filter(function (r) { return (' ' + PLACES[r] + ' ').indexOf(' ' + words + ' ') >= 0 || words.split(' ').some(function (w) { return w.length > 3 && (' ' + PLACES[r] + ' ').indexOf(' ' + w + ' ') >= 0; }); })[0] || '';
+  };
   var NOTE = '<div class="mapnote">' + I('info') + '<span><b>Regional totals, not sites</b>Each number counts open tenders naming that region. Notices give regions, not exact sites.</span></div>';
   BS.route('/find/map', {
     title: 'Tender map', tab: 'more', needs: ['regions'], cls: 'tmap', wide: true,
     view: function (ctx) {
       var trade = ctx.query.trade || '', rows = BS.applyTenderFilters({ trades: trade ? [trade] : [], regions: [], deadline: '' }), counts = {}, region, here;
       var head = BS.head('Open tenders by region', BS.dataTag({ i: true })) + '<p class="lede">Regional totals, not sites. A tender that names several regions is counted in each of them.</p>' +
-        '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search area (e.g. Yorkshire, Wales)" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form>' +
+        '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search a region, town or county (e.g. Glasgow)" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form><p class="small" id="mqmsg" role="status" aria-live="polite"></p>' +
         '<div class="row mtool"><select class="field slim" id="m-trade" aria-label="Trade">' + BS.tradeOptions(trade, 'All trades') + '</select><a class="btn thin s right" href="#/find">' + I('list') + 'List view</a></div>';
       var count = function (r) { return rows.filter(function (t) { return t.regions.indexOf(r) >= 0; }).length; };
       BS.data.meta.regions.forEach(function (r) { counts[r] = count(r); });
@@ -56,9 +79,9 @@
       var trade = ctx.query.trade || '';
       el.querySelector('#ms').addEventListener('submit', function (e) {
         e.preventDefault();
-        var q = el.querySelector('#mq').value.trim().toLowerCase(); if (!q) return;
-        var hit = BS.data.meta.regions.filter(function (r) { return r.toLowerCase().indexOf(q) >= 0 || (SHORT[r] || '').toLowerCase().indexOf(q) >= 0; })[0];
-        if (!hit) { BS.toast('No UK region matches \u201c' + q + '\u201d'); return; }
+        var box = el.querySelector('#mq'), q = box.value.trim(); if (!q) return;
+        var hit = BS.placeRegion(q), msg = el.querySelector('#mqmsg');
+        if (!hit) { msg.textContent = 'Bidly does not know where \u201c' + q + '\u201d is. Try a region (e.g. Scotland, North West) or a nearby city.'; box.focus(); box.select(); return; }   // the box stays usable
         BS.go('/find/map?r=' + encodeURIComponent(hit) + (trade ? '&trade=' + encodeURIComponent(trade) : ''));
       });
       el.querySelector('#m-trade').addEventListener('change', function (e) { BS.go('/find/map?' + (ctx.query.r ? 'r=' + encodeURIComponent(ctx.query.r) + '&' : '') + 'trade=' + encodeURIComponent(e.target.value)); });

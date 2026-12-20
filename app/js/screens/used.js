@@ -1,6 +1,8 @@
-/* Find used equipment: a search that opens EarlyBurd (earlyburd.com) with the search already run.
+/* Find used equipment: a search that opens earlyburd (earlyburd.com) with the search already run. earlyburd is always
+   written in lower case where people read it (batch C4). Its logos are Bidly's own copies in img/ (earlyburd-eb.png on
+   the rows, earlyburd-bird.png on the page), so showing them sends earlyburd nothing.
    Only the words the visitor typed go in the address. Nothing else from Bidly is sent:
-   not the company, the trades profile, tenders or estimates. EarlyBurd is only linked to: nothing here logs in to it or reads it. */
+   not the company, the trades profile, tenders or estimates. earlyburd is only linked to: nothing here logs in to it or reads it. */
 (function () {
   'use strict';
   var BS = window.BS, esc = BS.esc;
@@ -33,7 +35,7 @@
   var GENERAL = ['scaffold', 'generator', 'power tools', 'generator', 'site cabin'];
   var TERM = /[^\p{L}\p{N}\s'&.\-\/+"]/gu;
   BS.usedClean = function (s) { return String(s || '').replace(TERM, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); };
-  /* The search address on EarlyBurd. Only the words and (if given) the place. */
+  /* The search address on earlyburd. Only the words and (if given) the place. */
   BS.usedUrl = function (words) {
     var w = BS.usedClean(words);
     if (!w) return '';
@@ -45,16 +47,16 @@
     GENERAL.forEach(function (w) { if (out.length < 8 && out.indexOf(w) < 0) out.push(w); });
     return out.filter(function (w) { return PROVEN.indexOf(w) < 0; }).slice(0, 8);
   };
-  var NOTE = 'This opens EarlyBurd; only your search words are sent.';
+  /* earlyburd's search address takes only the words (no place), so Bidly cannot ask it for UK results: every link says
+     the results are earlyburd's own, from another site, and not UK-specific (batch C3, C4). */
+  BS.USED_NOT_UK = 'Results are earlyburd\u2019s own, from another site, and not UK-specific: they may not be in the UK or near you.';
+  var NOTE = 'This opens earlyburd; only your search words are sent. ' + BS.USED_NOT_UK;
   var CHECK = 'Buying used can lower what you spend, but check the condition and the safety standards yourself before you buy or use it. Bidly does not check listings and does not claim any saving.';
-  var ICON = 'https://www.earlyburd.com/icons/icon-192.png';
-  var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="' + ICON + '" alt="" width="22" height="22" decoding="async" referrerpolicy="no-referrer"><span class="ebword"><b>early</b><i>burd</i></span></span>';
-  /* EarlyBurd's logo did not load (offline, or their site is down): hide it and keep the word mark. One listener, no
-     inline handler (the Content-Security-Policy in index.html allows no inline script). */
-  document.addEventListener('error', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('eblogo')) t.hidden = true; }, true);
-  /* One tidy card: bottom of Home. Nothing on it but the logo, the line, a search box and a button. */
+  var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="img/earlyburd-eb.png" alt="" width="28" height="28" decoding="async"><span class="ebword"><b>early</b><i>burd</i></span></span>';
+  /* The slim row: bottom of Home and Find work, and on More. The eb logo, a search box, a button and one line that
+     says what it is: earlyburd's own results for used equipment, not UK-specific (Shane, batch C4: small, promotional). */
   BS.usedBonus = function () {
-    return '<section class="usedc tidy slim" id="used-promo"><form class="usedq" role="search">' + LOGOSM + '<div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="Search used equipment" aria-label="Search EarlyBurd for used equipment"></div><button class="btn y" type="submit">Search</button></form></section>';
+    return '<section class="usedc tidy slim" id="used-promo"><form class="usedq" role="search">' + LOGOSM + '<div class="search">' + I('search') + '<input class="field it" name="w" type="search" maxlength="80" placeholder="Search used equipment" aria-label="Search earlyburd for used equipment"></div><button class="btn y" type="submit">Search</button></form><p class="tiny muted usedlab"><b>Used equipment from earlyburd.</b> ' + BS.USED_NOT_UK + '</p></section>';
   };
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form.usedq'); if (!f) return;
@@ -63,22 +65,22 @@
     if (!window.open(u, '_blank', 'noopener,noreferrer')) location.assign(u);
   }, true);
   BS.usedCard = function () {
-    return '<a class="inforow estlink" href="#/costs/used">' + LOGOSM + '<span class="grow"><b>Search EarlyBurd for used equipment</b></span>' + I('chev', 'chev') + '</a>';
+    return '<a class="inforow estlink" href="#/costs/used">' + LOGOSM + '<span class="grow"><b>Search earlyburd for used equipment</b><span class="sub" id="usednotuk">' + BS.USED_NOT_UK + '</span></span>' + I('chev', 'chev') + '</a>';
   };
   BS.route('/costs/used', {
-    title: 'Search EarlyBurd for used equipment', tab: 'more', nav: 'plain', tools: ['search', 'bell'], cls: 'used', wide: true,
+    title: 'Search earlyburd for used equipment', tab: 'more', nav: 'plain', tools: ['search', 'bell'], cls: 'used', wide: true,
     view: function (ctx) {
       var sug = BS.usedSuggestions(), q = ctx.query.q || '';
-      return BS.back('/costs', 'Costs', '', 'chevl') + '<p class="eyebrow">Costs</p>' + BS.head('Search EarlyBurd for used equipment', '', { caps: true }) +
-        '<p class="lede">Kit is a big part of a job. Search used listings across the marketplaces EarlyBurd covers and see what is out there before you buy new.</p>' +
+      return BS.back('/costs', 'Costs', '', 'chevl') + '<p class="eyebrow">Costs</p>' + BS.head('Used equipment', '', { caps: true }) +
+        '<div class="ebhero"><img class="ebbird" src="img/earlyburd-bird.png" alt="earlyburd logo" width="64" height="64" decoding="async"><p class="lede">Kit is a big part of a job. Search used listings across the marketplaces earlyburd covers and see what is out there before you buy new.</p></div>' +
         '<section class="card"><form id="uf" role="search"><label class="f" for="uq">What do you need?</label><div class="search">' + I('search') + '<input class="field it" id="uq" type="search" placeholder="e.g. scaffold tube, ladder, cement mixer" maxlength="80" value="' + esc(q) + '" aria-label="What used equipment do you need"></div>' +
-        '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search EarlyBurd</button>' +
-        '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' EarlyBurd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +
+        '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search earlyburd</button>' +
+        '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' earlyburd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +
         '<h2 class="sec">Searches that have worked</h2><div class="chips" id="uproven">' +
         PROVEN.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
         '<h2 class="sec">More ideas for ' + (BS.prefs().trades.length ? 'your trades' : 'most trades') + '</h2><p class="tiny muted" style="margin:0">Results depend on what is listed near you. Some words may show none.</p><div class="chips" id="usug">' +
         sug.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
-        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place EarlyBurd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + BS.href(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="ladder" href="' + BS.href(BS.usedUrl('ladder')) + '">ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + BS.href(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
+        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place earlyburd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + BS.href(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="ladder" href="' + BS.href(BS.usedUrl('ladder')) + '">ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + BS.href(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
     },
     mount: function (el) {
       var f = el.querySelector('#uf'); if (!f) return;

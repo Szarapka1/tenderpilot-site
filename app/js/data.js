@@ -1,6 +1,7 @@
 /* Bidly data: the one place data is loaded and kept for the session.
    - Files come from data/<name>.json beside index.html (written daily by the site's data job): meta, tenders, awards,
-     awards-summary, buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that
+     awards-summary, bid-cards (every tender's Suggested bid in short) and bid-cards/<f> (one tender's whole card, fetched
+     on a tap), buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that
      needs it.
    - Tenders are cleaned once on load: work abroad is marked (BS.markAbroad) and several notices of the same tender
      become one (BS.dedupe); an old notice id still opens the tender it was merged into (BS.aliases).

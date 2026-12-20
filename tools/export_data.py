@@ -1,7 +1,7 @@
 """Turns the service's own store (state/notices, state/indices, briefings) into the JSON the app reads.
 
     python tools/export_data.py                    writes app/data/*.json (needs SERVICE_DIR, the unpacked service code)
-    python tools/export_data.py --summary DIR      writes DIR/awards-summary.json from DIR/awards.json (test data)
+    python tools/export_data.py --summary DIR [--today YYYY-MM-DD]   writes DIR/awards-summary.json from DIR/awards.json (test data)
 
 Nothing is invented here: every figure is a field of a published notice, or a sum or count of such
 fields. A value that a notice does not give stays null, and the app says so.
@@ -15,6 +15,12 @@ Awards:
   start/end/max_end, method_type, notice_type, above_threshold, also_url (the same award on the other service);
 - awards-summary.json: the few fields Home's and the splash's award tiles use, so those screens never load the full
   awards file (see awards_summary).
+- bid-cards.json and bid-cards/<f>.json: the bid suggester's card for every tender (verdict, confidence, the ladder rung,
+  the 80% range when there is one, the ledger of computed numbers, the wording and the evidence). Every rule is in
+  tools/bid_cards.py; this file only feeds it the rows (with the stored CPV codes and lot counts it needs).
+
+    python tools/export_data.py --backtest FILE   the bid suggester's backtest on the real rows (needs SERVICE_DIR), to FILE
+    python tools/export_data.py --cards DIR [--today YYYY-MM-DD]   writes DIR/bid-cards.json from DIR/tenders.json and DIR/awards.json
 """
 from __future__ import annotations
 
@@ -160,13 +166,68 @@ def awards_summary(awards: list[dict], today: str, abroad, region_names: list[st
     return {"v": 1, "updated": updated, "today": today, "trades": trades, "regions": regions, "sources": sources, "rows": rows}
 
 
+# ── bid-cards: the bid suggester (tools/bid_cards.py holds every rule; this file only feeds it) ──
+STREAMS = {"fts": "fts:all", "cf": "cf:award"}   # state/ingest.json streams whose award history is read month by month
+
+
+def bid_module():
+    """tools/bid_cards.py, loaded by path (this script also runs as python -I, which leaves its folder off sys.path)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bid_cards", os.path.join(os.path.dirname(os.path.abspath(__file__)), "bid_cards.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def service_taxonomy() -> dict:
+    """The service's trades (CPV prefixes and keywords) for "the same work"; {} when the service code is not at hand
+    (then only CPV codes and trade tags are compared, and the file says so)."""
+    try:
+        sys.path.insert(0, SERVICE)
+        from bidscaffold.trades import TRADES
+        return bid_module().taxonomy(TRADES)
+    except ImportError:
+        return {}
+
+
+def write_cards(index: dict, cards: dict, out: str = OUT) -> None:
+    """bid-cards.json and a fresh bid-cards/ folder (a card left from an earlier run is removed first)."""
+    import shutil
+    folder = os.path.join(out, "bid-cards")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    for name, card in cards.items():
+        with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as fh:
+            json.dump(card, fh, ensure_ascii=False, separators=(",", ":"))
+    write_json("bid-cards", index, out)
+    print(f"bid-cards/: {len(cards)} cards, {sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder)) // 1024} KB")
+
+
+def complete_from(ingest: dict, stream: str, today: str) -> str | None:
+    """The first month ('YYYY-MM') from which the service has read a stream's award history completely, up to today:
+    the months from today's back to it are all 'done' in state/ingest.json (or the whole backfill is done, back to its
+    target). None when even the latest month is not done. Nothing is assumed about months not marked done."""
+    back = ((ingest or {}).get(stream) or {}).get("back") or {}
+    months = back.get("months") or {}
+    if back.get("done") and back.get("target"):
+        return str(back["target"])[:7]
+    y, m = int(today[:4]), int(today[5:7])
+    first = None
+    while months.get(f"{y:04d}-{m:02d}") == "done":
+        first = f"{y:04d}-{m:02d}"
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return first
+
+
 def write_json(name: str, data, out: str = OUT) -> None:
     with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"{name}.json: {len(data)} entries, {os.path.getsize(os.path.join(out, name + '.json')) // 1024} KB")
 
 
-def main() -> None:
+def main(backtest_to: str = "") -> None:
+    """The daily export. With backtest_to, only the bid suggester's backtest on the real rows runs (bid_cards.backtest),
+    written to that file; nothing else is written."""
     sys.path.insert(0, SERVICE)
     from bidscaffold.trades import TRADES
     from bidscaffold.regions import REGION_NAMES
@@ -188,7 +249,7 @@ def main() -> None:
 
     # ── awards ──
     caps = awards_mod.outlier_caps(awards)
-    out_awards = []
+    out_awards, inner = [], []   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
     for a in awards:
         suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
         value = a.get("award_value") if a.get("award_value") else None
@@ -202,6 +263,8 @@ def main() -> None:
             "supplier_ids": [slug(s) for s in suppliers], "url": a.get("url") or "", "method": a.get("procurement_method") or "",
             "description": text(a.get("description"), 400), "source": a.get("source") or "",
         }
+        if main_cpv(a):
+            row["cpv"] = main_cpv(a)
         if a.get("currency") and value:
             row["currency"] = a["currency"]
         for name, field in AWARD_FACTS.items():
@@ -210,7 +273,15 @@ def main() -> None:
         if a.get("criteria"):
             row["criteria"] = [[c.get("type"), c.get("weight")] for c in a["criteria"]]
         out_awards.append(row)
+        inner.append({**row, "_cpvs": [str(c) for c in a.get("cpvs") or []], "_lots": a.get("lots") or 0})
     out_awards.sort(key=lambda a: a["date"], reverse=True)
+    if backtest_to:
+        B = bid_module()
+        result = B.backtest(inner, today, abroad, B.taxonomy(TRADES))
+        with open(backtest_to, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, indent=1)
+        print(json.dumps({k: v for k, v in result.items() if k != "grid_tune_half"}, indent=1))
+        return
     # dated after today: not awarded yet, so in no total (the app leaves them out of every list by the visitor's date)
     future = [a for a in out_awards if a["date"] > today]
     current = [a for a in out_awards if a["date"] <= today]
@@ -257,7 +328,7 @@ def main() -> None:
             s["buyers"][a["buyer"]] += 1
 
     # ── tenders ──
-    out_tenders = []
+    out_tenders, inner_t = [], []
     for n in tenders:
         if n.get("buyer"):
             buyer(n["buyer"])["open_tenders"] += 1
@@ -270,6 +341,9 @@ def main() -> None:
             "description": text(n.get("description"), 1400), "sme": n.get("sme_suitable"), "lots": n.get("lots") or 0,
             "source": n.get("source") or "", "brief": b or None,
         })
+        if main_cpv(n):
+            out_tenders[-1]["cpv"] = main_cpv(n)
+        inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})
     out_tenders.sort(key=lambda t: t["published"], reverse=True)
 
     def top(counter, most=6):
@@ -315,24 +389,62 @@ def main() -> None:
                        "suppliers": len(out_suppliers), "planning": len(planning)},
             "sources": sources, "licence": bulk.ATTRIBUTION if via_ocp else LICENCE}
 
+    ingest_state = {}
+    try:
+        with open(os.path.join(STATE, "ingest.json"), encoding="utf-8") as fh:
+            ingest_state = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    coverage = {src: complete_from(ingest_state, stream, today) for src, stream in STREAMS.items()}
     for name, data in [("tenders", out_tenders), ("awards", out_awards), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta),
                        ("awards-summary", awards_summary(out_awards, today, abroad, REGION_NAMES, updated))]:
         write_json(name, data)
+    B = bid_module()
+    tax = B.taxonomy(TRADES)
+    write_cards(*B.build(inner_t, inner, today, abroad, tax, coverage, updated))
 
 
-def summary_only(folder: str) -> None:
-    """awards-summary.json for a folder that already holds awards.json and meta.json (the app's test data)."""
+def main_cpv(n: dict) -> str:
+    """The notice's main CPV code (the first one it lists), when it is an 8-digit code."""
+    c = str((n.get("cpvs") or [""])[0] or "")[:8]
+    return c if re.fullmatch(r"\d{8}", c) else ""
+
+
+def cards_only(folder: str, today: str = "") -> None:
+    """bid-cards.json for a folder that already holds tenders.json and awards.json (the app's test data). today defaults
+    to the computer's UTC date; a test passes its own so the result never depends on when it runs."""
+    from datetime import datetime, timezone
+    with open(os.path.join(folder, "awards.json"), encoding="utf-8") as fh:
+        awards = json.load(fh)
+    with open(os.path.join(folder, "tenders.json"), encoding="utf-8") as fh:
+        tenders = json.load(fh)
+    meta = {}
+    if os.path.exists(os.path.join(folder, "meta.json")):
+        with open(os.path.join(folder, "meta.json"), encoding="utf-8") as fh:
+            meta = json.load(fh)
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    B = bid_module()
+    write_cards(*B.build(tenders, awards, today, abroad_rule(), service_taxonomy(), meta.get("coverage") or {}, meta.get("updated") or ""), folder)
+
+
+def summary_only(folder: str, today: str = "") -> None:
+    """awards-summary.json for a folder that already holds awards.json and meta.json (the app's test data). today defaults
+    to the computer's UTC date; a test passes its own."""
     with open(os.path.join(folder, "awards.json"), encoding="utf-8") as fh:
         awards = json.load(fh)
     with open(os.path.join(folder, "meta.json"), encoding="utf-8") as fh:
         meta = json.load(fh)
     from datetime import datetime, timezone
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     write_json("awards-summary", awards_summary(awards, today, abroad_rule(), meta.get("regions") or [], meta.get("updated") or ""), folder)
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--summary"]:
-        summary_only(sys.argv[2])
+        summary_only(sys.argv[2], sys.argv[4] if sys.argv[3:4] == ["--today"] else "")
+    elif sys.argv[1:2] == ["--backtest"]:
+        main(sys.argv[2])
+    elif sys.argv[1:2] == ["--cards"]:
+        cards_only(sys.argv[2], sys.argv[4] if sys.argv[3:4] == ["--today"] else "")
     else:
         main()

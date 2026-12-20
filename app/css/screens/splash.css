@@ -28,6 +28,10 @@
 .sp-num { width: 36px; height: 36px; border-radius: 50%; background: var(--yellow); color: var(--ink); font-weight: 800; font-size: 18px; display: grid; place-items: center; flex: none; }
 .sp-ex { display: grid; gap: 12px; margin-top: 12px; }
 .sp-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+/* While its award notices load, each example card keeps about its filled-in height on a phone (BS.ui.whenSeen fills it on
+   screen or ~2 s after opening), so the buttons below never move under a finger. */
+#ex-award.wait { min-height: 285px; }
+#ex-price.wait { min-height: 330px; }
 .sp-k { margin: 0 0 6px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
 .sp-card h3 { font-size: 17px; line-height: 1.25; margin: 0 0 4px; overflow-wrap: anywhere; }
 .sp-card h3 a { text-decoration: none; }

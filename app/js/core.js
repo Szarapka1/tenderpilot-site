@@ -200,7 +200,7 @@
   BS.eligibility = function (t, p) {
     p = p || BS.prefs();
     var rows = [], d = t.deadline;
-    if (!d) rows.push({ k: 'Still open', s: 'check', why: 'The notice gives no closing date.', src: 'pub' });
+    if (!d) rows.push({ k: 'Closing date', s: 'check', why: 'Not published in the notice. Check it before you start.', src: 'pub' });
     else if (!BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: 'It closed on ' + BS.date(d) + '.', src: 'pub' });
     else rows.push({ k: 'Still open', s: 'ok', why: 'Closes ' + BS.date(d) + '.', src: 'pub' });
     var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });

@@ -22,7 +22,7 @@
     var chip = function (on, label, link, dis) { return '<a class="schip' + (dis ? ' off' : '') + '" role="button" aria-pressed="' + on + '" href="' + link + '">' + (on ? I('check', 'ico-s') : '') + esc(label) + '</a>'; };
     var lockChip = function (label) { return '<button type="button" class="schip locked" data-lock="mine">' + I('user', 'ico-s') + esc(label) + '</button>'; };
     var html = '<h1 class="s-h1">Find work</h1>' +
-      '<form class="sfind" role="search" id="sfind"><label class="sr" for="fq">Search for work</label><div class="search">' + I('search') + '<input class="field big" id="fq" name="ask" type="search" maxlength="200" autocomplete="off" placeholder="Try: roofing under 150k in Scotland" value="' + esc(ask) + '"></div><button class="btn y big" type="submit">Search</button></form>' +
+      '<form class="sfind" role="search" id="sfind"><label class="sr" for="fq">Search tenders</label><div class="search">' + I('search') + '<input class="field big" id="fq" name="ask" type="search" maxlength="200" autocomplete="off" placeholder="Search tenders" value="' + esc(ask) + '"></div><button class="btn y big" type="submit">Search</button></form>' +
       '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (ask || soon ? '<a class="schip clear" href="#/find?t=0&a=0">Clear</a>' : '') + '</div>';
     if (parsed) {
       var bits = N.readAs(parsed);
@@ -34,11 +34,17 @@
     }
     if (!open && !ask) html += '<p class="small muted">Searching is free without an account. <a class="link y" href="#/signup?next=' + encodeURIComponent('#/find') + '">Sign up free</a> and Nudge puts the work that fits you first.</p>';
     else if (!p.trades.length && !p.areas.length && !ask) html += '<p class="small muted">Tip: <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a> to see what fits first.</p>';
-    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
+    // the filters that are on, in words (batch C2: "Closing in 2 weeks" says it is on here as well as on its chip)
+    var on = [mineT ? 'in your trades' : '', mineA ? 'in your area' : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
+    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) : '') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
     html += rows.length ? rows.slice(0, lim).map(function (x) { return U.card(x.t); }).join('') : '<div class="empty"><b>Nothing open matches.</b><br>Try fewer words, or turn off a filter.</div>';
     if (rows.length > lim) html += '<a class="btn line-y big block more" href="' + qs({ n: lim + 20 }) + '">Show more</a>';
     return html + BS.usedBonus();
   }, mount: function (el) {
+    /* A tapped filter chip shows its new state at once, before the list is drawn again (batch C2) */
+    el.querySelectorAll('.schips a.schip[aria-pressed]').forEach(function (a) {
+      a.addEventListener('click', function () { a.setAttribute('aria-pressed', String(a.getAttribute('aria-pressed') !== 'true')); });
+    });
     el.querySelector('#sfind').addEventListener('submit', function (e) { e.preventDefault(); var v = el.querySelector('#fq').value.trim(); BS.go('/find' + (v ? '?ask=' + encodeURIComponent(v) : '')); });
   } });
 })();

@@ -13,7 +13,7 @@ or added file is checked without editing this list.
 import argparse, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json", "relay"]  # status.json: the health check; relay/: the relay's code
-NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards.json", "data/awards-summary.json", "data/buyers.json",
+NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards.json", "data/awards-summary.json", "data/bid-cards.json", "data/buyers.json",
           "data/suppliers.json", "data/series.json", "data/materials.json", "data/labour.json", "data/regions.json"]
 
 

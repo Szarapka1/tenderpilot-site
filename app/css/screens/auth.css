@@ -3,6 +3,10 @@
 .w-h1 { font-family: var(--cond); text-transform: uppercase; font-size: 38px; line-height: 1; margin: 4px 0 8px; }
 .gbtn { min-height: 50px; border: 1px solid var(--white); font-weight: 600; font-size: 16px; gap: 12px; background: var(--white); color: var(--google-text); }
 .gbtn .g-logo { width: 22px; height: 22px; flex: none; }
+/* "Continue with Google" while the browser is on its way to Google (BS.ui.googleBusy): says so, spins, takes no second tap */
+.gbtn.busy { cursor: progress; opacity: .85; }
+.gspin { width: 18px; height: 18px; flex: none; border: 2.5px solid var(--google-text); border-right-color: transparent; border-radius: 50%; animation: gspin .8s linear infinite; }
+@keyframes gspin { to { transform: rotate(360deg); } }
 .steps { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; margin: 6px 0 14px; }
 .sdots { display: inline-flex; gap: 6px; } .sdots i { width: 28px; height: 6px; border-radius: 3px; background: var(--line-2); } .sdots i.on { background: var(--accent); }
 .pickg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

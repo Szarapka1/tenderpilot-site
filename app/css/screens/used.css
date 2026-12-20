@@ -1,5 +1,5 @@
-/* Used equipment (EarlyBurd): the /costs/used page, the line on Costs and the estimator, and the slim row at the bottom of
-   Home, Find work and More. Only the search words leave Bidly, in a link to EarlyBurd's site. */
+/* Used equipment (earlyburd): the /costs/used page, the line on Costs and the estimator, and the slim row at the bottom of
+   Home, Find work and More. Only the search words leave Bidly, in a link to earlyburd's site. */
 .usedlk { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--yellow); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .chips .chip { text-decoration: none; }
@@ -11,7 +11,7 @@
 .ebword { font: 800 24px/1 Quicksand, Comfortaa, 'Nunito', 'Trebuchet MS', Inter, sans-serif; letter-spacing: -.01em; }
 .ebword b { color: var(--eb-ink); font-weight: 800; } .ebword i { color: var(--eb-teal); font-style: normal; font-weight: 800; }
 .ebmark.sm { padding: 3px 8px 3px 3px; border-radius: 10px; margin-right: 10px; flex: none; background: var(--white); }
-.ebmark.sm .eblogo { height: 22px; width: 22px; border-radius: 6px; } .ebmark.sm .ebword { font-size: 14px; }
+.ebmark.sm .eblogo { height: 28px; width: 28px; border-radius: 7px; } .ebmark.sm .ebword { font-size: 14px; }
 .usedc.tidy { margin: 22px 0 18px; padding: 14px; border: 1.5px solid var(--yellow); border-radius: 12px; }
 .usedc.tidy .ebmark.sm { margin-right: 0; }
 @media (max-width: 420px) { .usedc.tidy form.usedq .btn { padding-left: 14px; padding-right: 14px; } }
@@ -36,3 +36,9 @@
   .usedc.tidy.slim form.usedq .btn { padding: 0 10px; font-size: 14px; }
 }
 @media (max-width: 380px) { .usedc.tidy.slim form.usedq .search .field, .usedc.tidy.slim form.usedq .search .field::placeholder { font-size: 13px; padding-left: 10px; } .usedc.tidy.slim form.usedq .search > svg { display: none; } }
+/* batch C4: the slim row's own line, and the bird-bell mark on the used-equipment page (Bidly's copies of earlyburd's logos) */
+.usedc.tidy.slim .usedlab { margin: 6px 2px 0; }
+.ebmark.sm .eblogo { display: block; }
+.ebhero { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.ebhero .lede { margin: 0; }
+.ebbird { width: 64px; height: 64px; flex: none; box-sizing: border-box; padding: 5px; background: var(--white); border-radius: 16px; }

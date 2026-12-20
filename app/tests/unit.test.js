@@ -8,7 +8,13 @@
    4. Batch B: awards-summary.json (written by tools/export_data.py --summary, run with python3) gives Home's and the
       splash's award tiles exactly what awards.json gives them.
    5. Batch B2: the product is called Bidly in every file people get (no BidScaffold or TenderPilot), and the splash's
-      sign-up button says "Sign up free" (Bidly sends no alert emails yet). */
+      sign-up button says "Sign up free" (Bidly sends no alert emails yet).
+   6. Batch C3: the Suggested bid card (js/nudge/market.js fillStat, verdictFor and the rest; ui.js suggestHtml), then on the figures
+      tools/export_data.py --stats writes from real award rows (tools/test_data/awards-real-slice.json). Every python3 run
+      is given this test's own "today", so nothing depends on the computer's date.
+   7. Batch C2: award tiles without scrolling, Google's first tap, "Low confidence" for a loose range, Intelligence in the
+      profile's area, pricing signed in, the closing filter, Settings, no used-equipment row on Home (ui.js and the
+      screens run against a small stand-in page). */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -121,9 +127,13 @@ let x = N.explain(T({ description: 'Roof works. Bidders must hold CHAS. Public l
 ok('explain quotes CHAS and insurance from the text', x.flags.some(f => f.what === 'CHAS' && /must hold CHAS/.test(f.quote)) && x.flags.some(f => /insurance/.test(f.what) && /£5m/.test(f.quote)));
 x = N.explain(T({ description: '' }));
 ok('explain with no text says so', x.noText && /not published/.test(x.missing));
-ok('explain: sme unknown = Not published', x.items.some(i => i.k === 'Small firms' && i.text === 'Not published.'));
+x = N.explain(T({ description: '', deadline: '', sme: null, lots: 0 }));
+ok('explain: nothing published for small firms, lots or closing = no empty lines, named once in "Not in the notice" (batch C3)', !x.items.some(i => /^(Small firms|Lots|Closing)$/.test(i.k) || i.text === 'Not published.') && x.items.some(i => i.k === 'Not in the notice' && /closing date/.test(i.text) && /small firms/.test(i.text) && /lots/.test(i.text)), JSON.stringify(x.items));
+ok('explain: published small-firm, lots and closing lines are still shown', (() => { const y = N.explain(T({ sme: true, lots: 3, deadline: '2027-01-11T12:00:00Z' })); return ['Small firms', 'Lots', 'Closing'].every(k => y.items.some(i => i.k === k)) && !y.items.some(i => i.k === 'Not in the notice'); })());
 let cl = N.checklist(T({ deadline: '2027-01-11T12:00:00Z', description: 'Bidders must hold CHAS.' }));
-ok('checklist submit line uses the real deadline', cl.some(i => i.id === 'submit' && /Mon 11 Jan 2027, 12:00/.test(i.text) && /Aim for 09 Jan 2027/.test(i.text)), JSON.stringify(cl.map(i => i.text)));
+ok('checklist submit line uses the real deadline', cl.some(i => i.id === 'submit' && /Mon 11 Jan 2027, 12:00/.test(i.text) && /Aim for 08 Jan 2027/.test(i.text)), JSON.stringify(cl.map(i => i.text)));
+ok('the aim date is a working day: two days before, moved back off a weekend (Mon 11 Jan 2027 -> Fri 08, not Sat 09; Wed -> Mon; Tue -> Fri)', N.aimDate('2027-01-11T12:00:00Z') === '2027-01-08' && N.aimDate('2027-01-13T12:00:00Z') === '2027-01-11' && N.aimDate('2027-01-12') === '2027-01-08' && N.aimDate('2027-01-15') === '2027-01-13');
+ok('no closing date: Can I bid? says "Closing date: not published", never "Still open: no closing date"', (() => { const r = BS.eligibility(T({ deadline: '' }), BS.prefs()).rows[0]; return r.k === 'Closing date' && /Not published/.test(r.why); })());
 ok('checklist names the portal', /Find a Tender/.test(cl[0].text));
 ok('checklist adds CHAS from the text', cl.some(i => /CHAS/.test(i.text)));
 cl = N.checklist(T({ deadline: null }));
@@ -445,6 +455,7 @@ const before = () => fetches;
       if (linked.has(f) || f === 'index.html' || SITE[f]) return false;
       if (/^fonts\/.*\.woff2$/.test(f)) return !css.includes('../' + f);
       if (/^fonts\/LICENSE-/.test(f)) return !files.some(x => x.startsWith('fonts/') && x.endsWith('.woff2'));   // a font's licence travels with it
+      if (/^img\/[a-z-]+\.png$/.test(f)) return !js.includes('src="' + f + '"');                              // an image is named in a screen's code
       return true;
     });
     ok('no file in app/ is unreferenced (' + files.length + ' files; every CSS and JS file is in index.html, every font in base.css)', !unused.length, unused.join());
@@ -463,7 +474,7 @@ const before = () => fetches;
     ok('every in-app link (' + links.length + ') opens a route (' + routes.length + ' routes, one router)', !dead.length, dead.join());
     ok('one router: only js/app.js defines BS.route and listens for hashchange', (js.match(/BS\.route = /g) || []).length === 1 && (js.match(/addEventListener\('hashchange'/g) || []).length === 1);
     const more = read('js/screens/more.js'), toolLinks = (more.match(/'#\/[a-z/]+'/g) || []).map(x => x.slice(2, -1));
-    ok('More links every tool route: ' + toolLinks.join(' '), ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/find/map', '/costs/used', '/pricing', '/help', '/privacy', '/terms', '/contact', '/sources', '/account'].every(t => toolLinks.includes(t)));
+    ok('More links every tool route: ' + toolLinks.join(' '), ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/find/map', '/costs/used', '/pricing', '/help', '/privacy', '/terms', '/contact', '/sources', '/settings'].every(t => toolLinks.includes(t)));
     // sitemap: the one address (screens are #/ fragments, which are not separate pages to a search engine)
     const sm = read('sitemap.xml');
     ok('sitemap lists the one address and nothing under /simple/ or /next/', /<loc>https:\/\/bidly\.guru\/<\/loc>/.test(sm) && !/simple|next/.test(sm));
@@ -471,6 +482,12 @@ const before = () => fetches;
     const page = read('404.html'), code = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
     const run = (pathName, search, hash) => { let to = null; new Function('location', code)({ pathname: pathName, search, hash, replace: u => { to = u; } }); return to; };
     ok('404.html sends /simple/#/t/<id> to /#/t/<id>, /next/?example=1#/find to /?example=1#/find, and /simple/ to /', run('/simple/', '', '#/t/abc') === '/#/t/abc' && run('/next/', '?example=1', '#/find') === '/?example=1#/find' && run('/simple/', '', '') === '/');
+    // batch C3 (C2 fix list item 12): the old site's pages open the app screens that replaced them, keeping ?query and an app #/ screen
+    const OLD404 = { '/privacy/': '/#/privacy', '/terms/': '/#/terms', '/cookies/': '/#/privacy', '/status/': '/#/sources', '/pricing/': '/#/pricing', '/join/': '/#/signup?from=alerts', '/feeds/': '/#/find', '/latest-alert/': '/#/',
+      '/this-week/': '/#/find', '/tenders/': '/#/find', '/awards/': '/#/awards', '/buyers/': '/#/buyers', '/pipeline/': '/#/find', '/jobs/': '/#/find', '/nowhere/': '/', '/privacy': '/#/privacy', '/terms/index.html': '/#/terms', '/Tenders/some-old-id': '/#/find' };
+    const bad404 = Object.keys(OLD404).filter(p => run(p, '', '') !== OLD404[p]);
+    ok('404.html maps every old address to its app screen (14 + unknown, no slash, index.html, a deeper path)', !bad404.length, bad404.map(p => p + ' -> ' + run(p, '', '')).join(', '));
+    ok('404.html keeps ?query on a mapped address, and an app screen already in the address wins', run('/join/', '?utm=x', '') === '/?utm=x#/signup?from=alerts' && run('/tenders/', '?example=1', '#/t/abc') === '/?example=1#/t/abc' && run('/privacy/', '', '#cookies') === '/#/privacy' && run('/nowhere/', '?a=1', '#/find') === '/?a=1#/find');
   }
 
   // ── batch A (19 Dec 2026): security, data correctness, legal text, publishing ──
@@ -488,8 +505,7 @@ const before = () => fetches;
     const conn = dir(csp, 'connect-src') || [];
     ok('CSP connect-src allows the account service named in config.json (' + origin(cfg.supabase_url) + ') and nothing else off-site', conn.indexOf(origin(cfg.supabase_url)) >= 0 && conn.every(x => x === "'self'" || x === origin(cfg.supabase_url) || (cfg.ai_gateway_url && x === origin(cfg.ai_gateway_url))), conn.join(' '));
     ok('switching the AI on needs its gateway in CSP connect-src (none set today)', !cfg.ai_gateway_url || conn.indexOf(origin(cfg.ai_gateway_url)) >= 0);
-    const icon = /var ICON = '([^']+)'/.exec(read('js/screens/used.js'))[1];
-    ok('CSP img-src allows EarlyBurd\u2019s logo host and fonts only from this site', (dir(csp, 'img-src') || []).indexOf(origin(icon)) >= 0 && (dir(csp, 'font-src') || []).join() === "'self'");
+    ok('CSP img-src and font-src: only this site (the earlyburd logos are Bidly\u2019s own copies, batch C4)', (dir(csp, 'img-src') || []).join(' ') === "'self' data:" && (dir(csp, 'font-src') || []).join() === "'self'" && !/https?:\/\/[^'"]*\.(png|jpe?g|webp|svg)/.test(js.replace(/\/\*[\s\S]*?\*\//g, '')), (dir(csp, 'img-src') || []).join(' '));
     ok('no inline script in index.html: every <script> has a src', !/<script(?![^>]*\ssrc=)[^>]*>/.test(html) && (html.match(/<script /g) || []).length > 20);
     ok('the app starts once, from js/app.js when the page has loaded (no BS.start() in index.html)', !/BS\.start/.test(html) && (js.match(/addEventListener\('DOMContentLoaded', BS\.start\)/g) || []).length === 1);
     ok('no inline event handler (onclick=, onerror= ...) and no javascript: address anywhere in the app', !/\son[a-z]+=["\\]/.test(js + html + page404) && !/javascript:/i.test(js.replace(/\/\*[\s\S]*?\*\//g, '') + html));
@@ -515,10 +531,11 @@ const before = () => fetches;
     ok('BS.awardDate: no "not reliable" wording left (future awards are gone, not relabelled)', BS.awardDate({ date: '2025-05-01' }) === '01 May 2025' && BS.awardDate({ date: '' }) === 'Not given' && !/dateGiven|Not reliable/.test(js));
     delete BS.data.awards;
     const needsOf = p => { const m = new RegExp("BS\\.route\\('" + p.replace(/\//g, '\\/') + "', \\{([^}]*)").exec(js); return m ? m[1] : ''; };
-    ok('Home and the splash never ask for awards.json: their award tiles load awards-summary.json, only when the tiles come on screen', !/needs:[^\]]*awards/.test(needsOf('/')) && !/needs:[^\]]*awards/.test(needsOf('/welcome')) &&
-      /U\.whenSeen\(won, load\); U\.whenSeen\(pr, load\)/.test(read('js/screens/overview.js')) && /BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/overview.js')) &&
-      /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/splash.js')) && !/need\(\['awards'\]\)|data\.awards\b/.test(read('js/screens/overview.js') + read('js/screens/splash.js')) &&
-      (read('js/screens/overview.js').match(/BS\.need\(/g) || []).length === 1 && (read('js/screens/splash.js').match(/BS\.need\(/g) || []).length === 1);
+    ok('Home and the splash never ask for awards.json: their award tiles load awards-summary.json, when the tiles come on screen or ~2 s after opening (batch C2)', !/needs:[^\]]*awards/.test(needsOf('/')) && !/needs:[^\]]*awards/.test(needsOf('/welcome')) &&
+      /U\.whenSeen\(won, load, U\.IDLE_LOAD_MS\); U\.whenSeen\(pr, load, U\.IDLE_LOAD_MS\)/.test(read('js/screens/overview.js')) && /BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/overview.js')) &&
+      /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/splash.js')) && /\}, U\.IDLE_LOAD_MS\);/.test(read('js/screens/splash.js')) && !/need\(\['awards'\]\)|data\.awards\b/.test(read('js/screens/overview.js') + read('js/screens/splash.js')) &&
+      (read('js/screens/overview.js').match(/BS\.need\(/g) || []).length === 2 && (read('js/screens/splash.js').match(/BS\.need\(/g) || []).length === 1 &&
+      /U\.whenSeen\(box, function \(\) \{\s*BS\.need\(\['bid-cards'\]\)/.test(read('js/screens/overview.js')));   // batch C3: Suggested bids reads bid-cards.json, also only when on screen
     // labour release date
     const L1 = BS.labourEdition({ edition: '2026 provisional', released: '2026-10-22', table: 'x 2026' }), L2 = BS.labourEdition({ edition: '2026 provisional', released: '2025-10-22', table: 'x 2026' });
     ok('labour: the 2026 edition shows "released 22 Oct 2026"; a release date before the edition\u2019s year is never shown', /released 22 Oct 2026/.test(L1.editionText) && !/earlier/.test(L1.editionWarn) && !/released/.test(L2.editionText), L1.editionText + ' | ' + L2.editionText);
@@ -526,13 +543,13 @@ const before = () => fetches;
     ok('data/labour.json: release date ' + lab.released + ' is not before its edition (' + lab.edition + ')', !!lab.released && lab.released.slice(0, 4) >= ((/(20\d\d)/.exec(lab.edition) || [])[1] || '0'));
     // the Privacy Notice and Terms say what the code does
     const pages = read('js/screens/pages.js'), priv = pages.slice(pages.indexOf("page('/privacy'"), pages.indexOf("page('/contact'")), terms = pages.slice(pages.indexOf("page('/terms'"), pages.indexOf("page('/sources'"));
-    ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, EarlyBurd)', /EarlyBurd Corp/.test(priv) && /BS\.config\.contact/.test(pages) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
+    ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, earlyburd)', /earlyburd Corp/.test(priv) && /BS\.config\.contact/.test(pages) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
     ok('Privacy Notice: password sign-in, no cookies, device storage, retention, rights, ICO and the Canadian regulator', /password/i.test(priv) && /no cookies/i.test(priv) && /storage/.test(priv) && /until you delete your account/.test(priv) && /ico\.org\.uk/.test(priv) && /priv\.gc\.ca/.test(priv) && /under 18/.test(priv));
-    ok('Privacy Notice makes no download claim (there is no download button) and points deletion at Account', !/download/i.test(priv.replace(/There is no download button in the app/g, '')) && /There is no download button in the app/.test(priv) && /#\/account/.test(priv));
-    ok('deletion is really wired: Account > Delete calls delete_my_account and clears this browser', /BS\.auth\.deleteAccount\(\)/.test(read('js/screens/more.js')) && /rpc\/delete_my_account/.test(read('js/account.js')) && /localStorage\.removeItem\(k\)/.test(read('js/screens/more.js')));
+    ok('Privacy Notice makes no download claim (there is no download button) and points deletion at Settings', !/download/i.test(priv.replace(/There is no download button in the app/g, '')) && /There is no download button in the app/.test(priv) && /#\/settings/.test(priv) && /More &gt; Settings &gt; Delete my account/.test(priv));
+    ok('deletion is really wired: Settings > Delete calls delete_my_account and clears this browser', /BS\.auth\.deleteAccount\(\)/.test(read('js/screens/more.js')) && /rpc\/delete_my_account/.test(read('js/account.js')) && /localStorage\.removeItem\(k\)/.test(read('js/screens/more.js')));
     ok('no marketing email without a separate opt-in; Bidly sends only what was asked for', /unless you opt in separately/.test(priv) && /We only email you what you ask for/.test(priv) && /We only email you what you ask for/.test(terms));
     ok('Privacy Notice says nothing typed goes to an AI service, and the shipped config keeps AI off', /not sent to us or to any AI service/.test(priv) && cfg.ai_enabled === false && cfg.ai_gateway_url === '');
-    ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /EarlyBurd Corp/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
+    ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /earlyburd Corp/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
     const auth = read('js/screens/auth.js');
     ok('sign-up: no tick-box, one plain line under the button linking Terms and Privacy Notice', !/type="checkbox"/.test(auth) && /By signing up you agree to the <a class="link y" href="#\/terms">Terms<\/a> and <a class="link y" href="#\/privacy">Privacy Notice<\/a>\. We only email you what you ask for\./.test(auth) && /id="upgo">Sign up<\/button><\/form>' \+ LEGAL/.test(auth));
     ok('the emailed sign-in link never makes an account (create_user false)', /create_user: false/.test(read('js/account.js')) && !/create_user: true/.test(js));
@@ -546,7 +563,7 @@ const before = () => fetches;
       const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { if (e.name === 'tests' || e.name === 'data') continue; const a = path.join(from, e.name), b = path.join(to, e.name); e.isDirectory() ? copy(a, b) : fs.copyFileSync(a, b); } };
       copy(APP, path.join(tmp, 'app')); fs.mkdirSync(path.join(tmp, 'tools')); fs.copyFileSync(ASM, path.join(tmp, 'tools', 'assemble.py'));
       fs.mkdirSync(path.join(tmp, 'app', 'data'));
-      for (const n of ['meta', 'tenders', 'awards', 'awards-summary', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
+      for (const n of ['meta', 'tenders', 'awards', 'awards-summary', 'bid-cards', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
       const svc = path.join(tmp, 'svc'); fs.mkdirSync(path.join(svc, 'confirm'), { recursive: true }); fs.mkdirSync(path.join(svc, 'unsubscribe'));
       fs.writeFileSync(path.join(svc, 'confirm', 'index.html'), 'confirm page'); fs.writeFileSync(path.join(svc, 'unsubscribe', 'index.html'), 'unsubscribe page'); fs.writeFileSync(path.join(svc, 'status.json'), '{"ok":true}');
       fs.writeFileSync(path.join(svc, '404.html'), 'the service\u2019s own 404 that must not be published');
@@ -594,7 +611,7 @@ const before = () => fetches;
       list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       fs.writeFileSync(path.join(tmp, 'awards.json'), JSON.stringify(list));
       fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({ regions: BS.data.meta.regions, updated: BS.today() }));
-      const r = cp.spawnSync('python3', ['-I', EXP, '--summary', tmp], { encoding: 'utf8' });
+      const r = cp.spawnSync('python3', ['-I', EXP, '--summary', tmp, '--today', BS.today()], { encoding: 'utf8' });   // the same "today" as this test's clock (batch C)
       ok('export_data.py --summary writes awards-summary.json', r.status === 0 && fs.existsSync(path.join(tmp, 'awards-summary.json')), r.stderr);
       if (r.status === 0) {
         const files = { 'awards.json': fs.readFileSync(path.join(tmp, 'awards.json'), 'utf8'), 'awards-summary.json': fs.readFileSync(path.join(tmp, 'awards-summary.json'), 'utf8') };
@@ -632,6 +649,259 @@ const before = () => fetches;
     const sp = read('js/screens/splash.js');
     ok('splash: both sign-up buttons say "Sign up free"; "Get free tender alerts" and "Get free alerts" are gone from the app', (sp.match(/<span>Sign up free<\/span><\/a>|id="getstarted">Sign up free<\/a>/g) || []).length === 2 &&
       !allJs().some(f => /Get free (tender )?alerts/i.test(fs.readFileSync(f, 'utf8'))));
+  }
+
+  // ── batch C3 (19 Dec 2026): the bid suggester's card (data/bid-cards.json, tools/bid_cards.py). The app only fills the
+  //    card's placeholders from its ledger and may lower the verdict for the visitor's profile; it never prices. ──
+  {
+    const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const L = [{ id: 'range_low', v: 86181.4, unit: 'gbp', label: 'x' }, { id: 'pc', v: 92.4, unit: 'pct', label: 'y' }, { id: 'sx', v: 2.94, unit: 'times', label: 'z' }, { id: 'since', v: '2025-09-14', unit: 'date', label: 'd' }, { id: 'n', v: 17, unit: 'count', label: 'n' }, { id: 'b', v: 6.5, unit: 'count', label: 'b' }];
+    ok('fillStat: each unit in words (£86k, 92%, 2.9 times, 14 Sep 2025, 17, 6.5)', N.fillStat('{stat:range_low}|{stat:pc}|{stat:sx}|{stat:since}|{stat:n}|{stat:b}', L) === '£86k|92%|2.9 times|14 Sep 2025|17|6.5', N.fillStat('{stat:range_low}|{stat:pc}|{stat:sx}|{stat:since}|{stat:n}|{stat:b}', L));
+    ok('fillStat: a placeholder the ledger does not hold makes the line unusable (null), never a gap', N.fillStat('From {stat:nope} awards', L) === null && N.fillStat('No numbers here.', L) === 'No numbers here.');
+    ok('wording check (design E): a literal number is refused, placeholders from the ledger pass', N.wordingOk('Won at {stat:range_low}, {stat:n} awards.', L) && !N.wordingOk('Won at £86k.', L) && !N.wordingOk('From 17 awards', L) && !N.wordingOk('{stat:missing}', L));
+    const card = (o) => Object.assign({ verdict: 'go', confidence: 'medium', tier: 'range', range: [88000, 186000], mid: 128000, n: 17, core: ['roofing'], est: 130000 }, o || {});
+    ok('verdict: the profile only lowers it (no fit -> Probably skip; needs checking -> at most Maybe), never raises it', N.verdictFor(card(), { state: 'no' }).v === 'no-go' && N.verdictFor(card(), { state: 'check' }).v === 'maybe' &&
+      N.verdictFor(card(), { state: 'ok' }).v === 'go' && N.verdictFor(card({ verdict: 'maybe' }), { state: 'ok' }).v === 'maybe' && N.verdictFor(card({ verdict: 'no-go' }), { state: 'ok' }).v === 'no-go' && N.verdictFor(card(), null).label === 'Worth a bid');
+    ok('verdict words: Worth a bid / Maybe / Probably skip', N.VERDICT.go === 'Worth a bid' && N.VERDICT.maybe === 'Maybe' && N.VERDICT['no-go'] === 'Probably skip');
+    const realToday = BS.today; BS.today = () => '2026-12-28';
+    ok('stale data: the card says when it was last refreshed once the file is older than its stale_days', N.staleDays({ updated: '2026-12-20T00:27:18Z', stale_days: 3 }) === 8 && N.staleDays({ updated: '2026-12-26T00:00:00Z', stale_days: 3 }) === 0 && N.staleDays({}) === 0);
+    BS.today = realToday;
+    const TT = T({ trades: ['building', 'roofing'] });
+    ok('subcontract caveat: the price is for your work only when the tender\u2019s main code is your trade; otherwise your share cannot be read from public data', N.tradeShare(TT, card({ core: ['roofing'] }), P({ trades: ['roofing'] })).kind === 'main' &&
+      N.tradeShare(TT, card({ core: ['building'] }), P({ trades: ['roofing'] })).kind === 'share' && N.tradeShare(TT, card(), P({ trades: ['electrical'] })).kind === '');
+    ok('Home row per tier: a range, a framework (no single price), low confidence, too few, no price', N.suggestShort(card()).main === '£88k to £186k' && /^Worth a bid · medium confidence · 17 similar awards$/.test(N.suggestShort(card()).sub) &&
+      N.suggestShort(card({ tier: 'framework', verdict: 'maybe' })).main === 'Framework: no single price' && N.suggestShort(card({ tier: 'median', verdict: 'maybe' })).main === 'Low confidence' &&
+      /a range needs 8/.test(N.suggestShort(card({ tier: 'few', n: 3 })).sub) && N.suggestShort(card({ tier: 'none' })).main === 'No price' && N.suggestShort(card(), null, 'Probably skip').sub.indexOf('Probably skip') === 0, JSON.stringify(N.suggestShort(card())));
+    ok('coverage note: Find a Tender complete only from Dec 2026', N.coverageNote({ today: '2026-12-20', rules: { window_days: 1095 }, coverage: { fts: '2026-12', cf: '2026-05' } }) === 'Bidly is still reading older award notices: Contracts Finder (smaller contracts) is complete only from May 2026 and Find a Tender (larger contracts) is complete only from Dec 2026.');
+    ok('the app never prices: market.js and ui.js have no quantile, median or ratio of their own for the card (only the visitor\u2019s typed share)', !/quantile|log\(|Math\.exp|p75|p25/.test(read('js/nudge/market.js').split('// ── Suggested bid')[1]) && !/Math\.exp|log\(/.test(read('js/ui.js')));
+    ok('the tender page, the bid brief and Who won similar jobs read the same card (one file, one set of awards); no award-stats file is left', /U\.fillSuggest\(el\.querySelector\('#sbid'\), t\)/.test(read('js/screens/tender.js')) && /BS\.ui\.fillSuggest\(el\.querySelector\('#sbid'\), t\)/.test(read('js/screens/brief.js')) &&
+      /U\.cardFor\(t\)\.then/.test(read('js/screens/tender.js').split('function wonPanel')[1]) && !/BS\.need\(\['awards'\]\)/.test(read('js/screens/tender.js')) && !allJs().some(f => /award-stats/.test(fs.readFileSync(f, 'utf8'))));
+    ok('Our read in the bid brief is never better than the card\u2019s verdict (a researched "bid" on a call-off shows Maybe)', /RANK\[c\] > RANK\[mine\] \? c : mine/.test(read('js/screens/brief.js')) && /id="ourtag"[^>]*hidden/.test(read('js/screens/brief.js')));
+    ok('Help says the rules: same work, widening ladder, 8 truly similar, works only, set apart, framework never Worth a bid', /at least 8/.test(read('js/screens/pages.js')) && /never compared with building work/.test(read('js/screens/pages.js')) && /never \\u201cWorth a bid\\u201d/.test(read('js/screens/pages.js')));
+    ok('AI stays off (config ai_enabled false; the card calls nothing)', JSON.parse(read('config.json')).ai_enabled === false && !/BS\.ai|nudgeAI|fetch\(/.test(read('js/nudge/market.js').split('// ── Suggested bid')[1]));
+    // the real export on real rows (tools/test_data/bid-cards-real-slice.json: the three tenders Shane saw and a few more)
+    const EXP = path.join(APP, '..', 'tools', 'export_data.py'), SLICE = path.join(APP, '..', 'tools', 'test_data', 'bid-cards-real-slice.json');
+    if (fs.existsSync(EXP) && fs.existsSync(SLICE)) {
+      const os = require('os'), cp = require('child_process');
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bidly-cards-'));
+      const sl = JSON.parse(fs.readFileSync(SLICE, 'utf8'));
+      fs.writeFileSync(path.join(tmp, 'awards.json'), JSON.stringify(sl.awards)); fs.writeFileSync(path.join(tmp, 'tenders.json'), JSON.stringify(sl.tenders));
+      fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({ coverage: sl.coverage, updated: sl.today + 'T00:27:18Z' }));
+      const rr = cp.spawnSync('python3', ['-I', EXP, '--cards', tmp, '--today', sl.today], { encoding: 'utf8', env: process.env });
+      ok('export_data.py --cards writes bid-cards.json and one card per tender from real rows', rr.status === 0 && fs.existsSync(path.join(tmp, 'bid-cards.json')), rr.stderr);
+      if (rr.status === 0) {
+        const idx = JSON.parse(fs.readFileSync(path.join(tmp, 'bid-cards.json'), 'utf8')), get = id => JSON.parse(fs.readFileSync(path.join(tmp, 'bid-cards', idx.cards[id].f + '.json'), 'utf8'));
+        const uhi = get('fts:tender:ocds-h6vhtk-07b602'), hhp = get('fts:tender:ocds-h6vhtk-07d3e5'), sba = get('fts:tender:ocds-h6vhtk-07ca9d');
+        ok('real: "Provision of Roofing Services" (UHI, £240k, jobs up to £15k, no guaranteed work) is a framework: Maybe, no range, says the £15k cap and the £70k to £80k a year', uhi.tier === 'framework' && uhi.verdict === 'maybe' && uhi.range === null &&
+          /jobs are up to £15k each, no work is guaranteed, the buyer expects to spend £70k to £80k a year/.test(N.fillStat(uhi.say.reasons[0], uhi.ledger)), N.fillStat(uhi.say.reasons[0], uhi.ledger));
+        ok('real: the HHP Investment Works Framework is a framework: Maybe, no range (was £282k to £6.3m from 221 awards)', hhp.tier === 'framework' && hhp.verdict === 'maybe' && hhp.range === null);
+        ok('real: "Single Building Assessments" (Dundee) reads as consultancy, compared with consultancy only, no range (was £144k to £750k)', sba.class === 'consultancy' && sba.range === null && sba.verdict !== 'go' && sba.evidence.used.every(r => r[8] === 'same work'));
+        const all = Object.keys(idx.cards).map(get);
+        ok('real: every line of every card passes the wording check (numbers only from the ledger)', all.every(c => [].concat(c.say.price || [], c.say.reasons, c.say.proves, c.say.suggests, c.say.cannot, c.say.check, c.say.change).every(x => N.wordingOk(x, c.ledger))),
+          all.map(c => [].concat(c.say.price || [], c.say.reasons, c.say.proves).filter(x => !N.wordingOk(x, c.ledger))).flat().slice(0, 3).join(' | '));
+        ok('real: a range only from at least 8 truly similar awards, with the buyer\u2019s estimate, a true rung and a tight spread', all.every(c => !c.range || (c.n >= 8 && c.est > 0 && ['1', '2', '3a', '3b'].includes(c.rung) && c.method === 'ratio' && c.ledger.find(x => x.id === 'spread_x').v <= 3)) && (!process.env.SERVICE_DIR || all.some(c => c.range)));   // with the service's trade list (SERVICE_DIR, as the deploy runs it) the slice has a range card
+        ok('real: no framework or call-off card says Worth a bid', all.every(c => c.tier !== 'framework' || c.verdict !== 'go'));
+      }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  // ── batch C2 (19 Dec 2026): Shane's phone tests. Award tiles without scrolling, Google's first tap, a firm range only
+  //    when it is tight, Intelligence in the profile's area, pricing signed in, the closing filter, Settings, no
+  //    used-equipment row on Home. ui.js and the screens run here against a small stand-in page (no browser). ──
+  {
+    const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const EXP_SRC = fs.readFileSync(path.join(APP, '..', 'tools', 'export_data.py'), 'utf8');
+    // a stand-in page: elements with attributes, classes and text; timers and IntersectionObserver driven by the test
+    const timers = []; let ioLast = null;
+    const el = (tag) => { const e = { tag, attrs: {}, cls: new Set(), kids: [], textContent: '', parent: null,
+      setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, removeAttribute(k) { delete this.attrs[k]; },
+      classList: null, appendChild(c) { c.parent = this; this.kids.push(c); return c; }, remove() { if (this.parent) this.parent.kids = this.parent.kids.filter(k => k !== this); this.parent = null; },
+      querySelector(sel) { return sel === 'span' ? this.kids.find(k => k.tag === 'span') || null : null; } };
+      e.classList = { add: c => e.cls.add(c), remove: c => e.cls.delete(c), contains: c => e.cls.has(c) }; return e; };
+    const onPage = new Set();
+    global.document = { addEventListener() {}, body: { contains: e => onPage.has(e) }, createElement: el, querySelector: () => null, querySelectorAll: () => [] };
+    const listeners = {};
+    window.addEventListener = (k, f) => { (listeners[k] = listeners[k] || []).push(f); };
+    const realST = global.setTimeout, realCT = global.clearTimeout;
+    global.setTimeout = (f, ms) => { const t = { f, ms, on: true }; timers.push(t); return t; };
+    global.clearTimeout = t => { if (t) t.on = false; };
+    const tick = ms => timers.filter(t => t.on && t.ms <= ms).forEach(t => { t.on = false; t.f(); });
+    global.IntersectionObserver = function (cb) { ioLast = this; this.cb = cb; this.off = false; this.observe = () => {}; this.disconnect = () => { this.off = true; }; };
+    window.IntersectionObserver = global.IntersectionObserver;
+    const toasts = []; BS.toast = t => toasts.push(t);
+    require(path.join(APP, 'js', 'ui.js'));
+    const U = BS.ui;
+
+    // 1. award tiles: on screen, or about 2 s after the page opens, never twice; awards.json never on Home or the splash
+    let runs = 0; const box = el('section'); onPage.add(box);
+    U.whenSeen(box, () => runs++, U.IDLE_LOAD_MS);
+    tick(U.IDLE_LOAD_MS - 1);
+    const before = runs; tick(U.IDLE_LOAD_MS); ioLast.cb([{ isIntersecting: true }]);
+    ok('award tiles load ~2 s after the page opens without scrolling (U.IDLE_LOAD_MS = 2000), once', U.IDLE_LOAD_MS === 2000 && before === 0 && runs === 1 && ioLast.off, before + ' then ' + runs);
+    runs = 0; timers.length = 0; const box2 = el('section'); onPage.add(box2);
+    U.whenSeen(box2, () => runs++, U.IDLE_LOAD_MS); ioLast.cb([{ isIntersecting: true }]); tick(U.IDLE_LOAD_MS);
+    ok('scrolled into view first: loads at once, and the 2 s timer does not load it again', runs === 1);
+    runs = 0; timers.length = 0; const box3 = el('section');
+    U.whenSeen(box3, () => runs++, U.IDLE_LOAD_MS); tick(U.IDLE_LOAD_MS);
+    ok('a screen left before 2 s loads nothing (the tile is no longer on the page)', runs === 0 && ioLast.off);
+    runs = 0; timers.length = 0; const box4 = el('section'); onPage.add(box4);
+    U.whenSeen(box4, () => runs++); tick(60000);
+    ok('without the idle time (signed-in Suggested bids) it still waits for the tile to come on screen', runs === 0);
+    ok('Home and the splash pass U.IDLE_LOAD_MS for their award tiles and still never name awards.json', /U\.whenSeen\(won, load, U\.IDLE_LOAD_MS\)/.test(read('js/screens/overview.js')) && /\}, U\.IDLE_LOAD_MS\);/.test(read('js/screens/splash.js')) &&
+      !/'awards'\]|data\.awards\b|awards\.json/.test(read('js/screens/overview.js').replace(/\/\*[\s\S]*?\*\//g, '') + read('js/screens/splash.js').replace(/\/\*[\s\S]*?\*\//g, '')));
+
+    // 2. Continue with Google: a visible busy state at once, no second start, ready again after Back or a timeout
+    timers.length = 0; toasts.length = 0;
+    const gb = el('button'); onPage.add(gb); const lab = gb.appendChild(el('span')); lab.textContent = 'Continue with Google';
+    U.googleBusy(gb);
+    ok('Google button: "Opening Google…", busy, spinner, on the first tap', gb.getAttribute('aria-busy') === 'true' && gb.getAttribute('aria-disabled') === 'true' && gb.cls.has('busy') && lab.textContent === 'Opening Google\u2026' && gb.kids.some(k => k.className === 'gspin'));
+    (listeners.pageshow || []).forEach(f => f({ persisted: true }));
+    ok('Google button: back from Google (page restored) it is ready again, quietly', gb.getAttribute('aria-busy') === null && lab.textContent === 'Continue with Google' && !gb.kids.some(k => k.className === 'gspin') && !toasts.length);
+    U.googleBusy(gb); tick(U.GOOGLE_WAIT_MS);
+    ok('Google button: still here after 15 s (no connection), ready again with a plain message', gb.getAttribute('aria-busy') === null && /Google did not open/.test(toasts[0] || ''));
+    const app = read('js/app.js');
+    ok('a tap on a busy Google button is ignored (one trip to Google), and every Google button goes through BS.auth.google then U.googleBusy', /if \(gb\.getAttribute\('aria-busy'\) === 'true'\) return;/.test(app) && /BS\.auth\.google\(\)[\s\S]{0,200}U\.googleBusy\(gb\)/.test(app) &&
+      ['js/screens/splash.js', 'js/screens/auth.js'].every(f => /data-google/.test(read(f))) && /\.gspin \{/.test(read('css/screens/auth.css')));
+    // the splash's Google button sits below the award tiles: they now fill in before a visitor scrolls down to it
+
+    // 3. batch C3: the card as drawn (U.suggestHtml): verdict, confidence, the range only when the export gave one, the
+    //    reasons, the visitor's share, how it was worked out (the ledger), and never "Worth a bid" on a framework
+    const LED = [{ id: 'estimate', v: 240000, unit: 'gbp', label: 'the buyer\u2019s estimate' }, { id: 'job_cap', v: 15000, unit: 'gbp', label: 'per-job cap' }];
+    const CD = o => Object.assign({ id: 't1', v: 1, today: '2026-12-20', tier: 'framework', verdict: 'maybe', confidence: 'low', confidence_why: ['a framework or call-off: no single price'], rung: null, range: null, mid: null, n: 0, core: ['roofing'], est: 240000,
+      say: { price: 'No price range: each job is up to {stat:job_cap}.', reasons: ['A framework: jobs are up to {stat:job_cap} each.'], proves: ['The buyer\u2019s estimate is {stat:estimate}.'], suggests: [], cannot: ['Losing bids are never published.'], check: [], change: [] },
+      ledger: LED, evidence: { used: [], used_n: 0, apart: [], apart_n: 0 }, fields: ['id', 'title', 'buyer', 'winner', 'value', 'estimate', 'date', 'url', 'tag'] }, o || {});
+    const IDX = { today: '2026-12-20', updated: '2026-12-20T00:27:18Z', stale_days: 3, coverage: {}, rules: { window_days: 1095, min_n: 8 } };
+    const realTd = BS.today; BS.today = () => '2026-12-20';
+    let html = U.suggestHtml({ state: 'ok', index: IDX, card: CD() }, T());
+    ok('framework card: Maybe, "No single price", the £15k cap, no range, never "Worth a bid"', /id="sbverdict">Maybe</.test(html) && /id="sbconf">No single price</.test(html) && !/id="sbconfwhy"/.test(html) && /each job is up to £15k/.test(html) && !/Worth a bid/.test(html) && !/id="sbrange"/.test(html), html.slice(0, 400));
+    const RL = LED.concat([{ id: 'range_low', v: 88000, unit: 'gbp', label: 'low' }, { id: 'range_high', v: 186000, unit: 'gbp', label: 'high' }, { id: 'mid', v: 128000, unit: 'gbp', label: 'middle' }]);
+    const rc = CD({ tier: 'range', verdict: 'go', confidence: 'medium', confidence_why: ['thin data (under twenty similar awards)'], range: [88000, 186000], mid: 128000, n: 17, rung: '3a', ledger: RL,
+      say: { price: 'Similar work was usually won at {stat:range_low} to {stat:range_high}.', reasons: ['Open, building work, one job to price.'], proves: ['From the awards.'], suggests: [], cannot: [], check: [], change: [] },
+      evidence: { used: [['a1', 'Roof repairs', 'Council', 'Roof Co', 120000, 130000, '2026-10-01', 'https://www.find-tender.service.gov.uk/Notice/1', 'same work']], used_n: 1, apart: [], apart_n: 0 } });
+    html = U.suggestHtml({ state: 'ok', index: IDX, card: rc }, T({ trades: ['roofing'] }));
+    ok('range card: Worth a bid, medium confidence and why, the 8-in-10 range £88k to £186k and the middle, the ledger, the awards behind it', /id="sbverdict">Worth a bid</.test(html) && /id="sbrange">£88k to £186k</.test(html) && /Middle <b id="sbmid">£128k/.test(html) &&
+      /Medium confidence: thin data/.test(html) && /id="sbledger"/.test(html) && /See the award behind it/.test(html) && !/id="sbprice"/.test(html), html.slice(0, 600));
+    BS.today = () => '2026-12-30';
+    ok('stale data: "Data last refreshed 20 Dec 2026 (10 days ago)"', /Data last refreshed 20 Dec 2026 \(10 days ago\)/.test(U.suggestHtml({ state: 'ok', index: IDX, card: rc }, T())));
+    BS.today = realTd;
+    ok('a card that could not load says so; no card yet says so; example mode says so', /could not load/.test(U.suggestHtml({ state: 'no-data' })) && /no bid card for this tender yet/.test(U.suggestHtml({ state: 'none' })) && /Example mode/.test(U.suggestHtml({ state: 'example' })));
+
+
+    // screens run here: BS.route is a stand-in that keeps each screen's definition
+    const R = {}; BS.route = (p, d) => { R[p] = d; }; BS.id = encodeURIComponent;   // js/app.js's two, as it defines them
+    const page = (f) => require(path.join(APP, 'js', 'screens', f + '.js'));
+    ['used', 'intel', 'pages', 'find', 'more'].forEach(page);
+    let signed = false; BS.auth = { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test' };
+
+    // 4. Intelligence in the profile's area: notices naming no region (UK-wide) are left out; no nameless winner or buyer rows
+    const A = (id, o) => Object.assign({ id, title: 'Award ' + id, buyer: 'Buyer ' + id, buyer_id: 'b-' + id, regions: ['Scotland'], trades: ['roofing'], value: 100000, counted: true, framework: false, date: '2026-11-0' + (id.length % 9 + 1), suppliers: ['Firm ' + id], supplier_ids: ['f-' + id], url: 'https://www.find-tender.service.gov.uk/Notice/' + id }, o);
+    BS.data.awards = [A('s1'), A('s2', { suppliers: [], supplier_ids: [] }), A('s3', { value: null, counted: false }),
+      A('uk1', { regions: ['UK-wide'], buyer: 'Hampshire County Council', buyer_id: 'hampshire', suppliers: ['Yeovil Builders Ltd'], supplier_ids: ['yeovil'] }),
+      A('se1', { regions: ['South East'], buyer: 'Southampton City Council', buyer_id: 'soton' }), A('nb', { buyer: '', buyer_id: '' }),
+      A('fw', { value: 5000000, counted: false, framework: true, suppliers: ['Frame Co'], supplier_ids: ['frame'] }),
+      A('nine', { regions: ['Scotland', 'Yorkshire and the Humber', 'North West', 'North East', 'East Midlands', 'South West', 'East of England', 'South East', 'West Midlands'], suppliers: ['D R Jones Yeovil Ltd'], supplier_ids: ['drj'], buyer: 'Places for People', buyer_id: 'pfp' })];
+    BS.data.buyers = []; BS.data.suppliers = []; BS.data.tenders = [];
+    store['bs:prefs'] = JSON.stringify(P({ trades: ['roofing'], areas: ['Scotland'] }));
+    const iv = R['/intel'].view({ params: {}, query: {} });
+    const sect = (h) => iv.split('<h2>' + h + '</h2>')[1].split('</section>')[0];
+    ok('Intelligence on a Scotland profile: no UK-wide (Hampshire, Yeovil), 9-region (Places for People) or other-region (Southampton) notice', !/Hampshire|Yeovil|Southampton|Places for People/.test(iv) && /Firm s1/.test(iv) && /Notices with no region \(listed as UK-wide\) or for more than 2 regions at once are left out/.test(iv), iv.slice(0, 200));
+    ok('Who wins lists named winners only; Recent awards lists named winners only and says how many name none', !/>\s*<\/b>/.test(sect('Who wins this work')) && !/Award s2/.test(sect('Recent awards')) && /Award s1/.test(sect('Recent awards')) && !/Winner not named|undefined/.test(iv) && /1 of these award notices names no winner, so it is not listed here/.test(iv));
+    ok('Who buys lists named buyers only; a winner or buyer with no published value says so in words, never a dash', !/class="clip"><\/b>/.test(sect('Who buys it')) && /no value published/.test(iv) && !/£—/.test(iv));
+    ok('a winner with only a framework ceiling says so, not a total', /Frame Co<\/b><span class="sub clip">1 award · framework ceilings only/.test(sect('Who wins this work')));
+    store['bs:prefs'] = JSON.stringify(P({ trades: [], areas: [], min: '', max: '' }));
+    const iv2 = R['/intel'].view({ params: {}, query: {} });
+    ok('Intelligence with no area set: all UK construction awards, UK-wide notices included', /Hampshire County Council/.test(iv2) && !/Notices with no region/.test(iv2));
+    store['bs:prefs'] = JSON.stringify(P());
+
+    // 5. Plans and pricing: no "Create free account" for a signed-in visitor
+    signed = false; const pOut = R['/pricing'].view({ params: {}, query: {} });
+    signed = true; const pIn = R['/pricing'].view({ params: {}, query: {} });
+    ok('Plans and pricing: "Create free account" signed out only; signed in it says you are on Free; no payment screen', /Create free account/.test(pOut) && !/Create free account/.test(pIn) && /You are on Free/.test(pIn) && !/checkout|card number|Pay now|Buy now/i.test(pIn + pOut));
+
+    // 6. the closing filter says it is on: on its chip and in the count
+    BS.data.tenders = [T({ id: 'soon1', title: 'Roof repairs soon', deadline: at(5), url: 'https://www.find-tender.service.gov.uk/Notice/s1' }), T({ id: 'later1', title: 'Roof repairs later', deadline: at(40), url: 'https://www.find-tender.service.gov.uk/Notice/l1' })];
+    signed = false;
+    const f0 = R['/find'].view({ params: {}, query: {} }), f1 = R['/find'].view({ params: {}, query: { s: '1', t: '0', a: '0' } });
+    ok('Closing in 2 weeks off: chip not pressed, both tenders', /aria-pressed="false" href="[^"]*s=1[^"]*">Closing in 2 weeks/.test(f0) && /2 open tenders,/.test(f0), f0.slice(f0.indexOf('schips'), f0.indexOf('schips') + 400));
+    ok('Closing in 2 weeks on: chip pressed with a tick, and the count says "closing in the next 2 weeks"', /aria-pressed="true" href="[^"]*s=0[^"]*">Closing in 2 weeks/.test(f1) && /1 open tender closing in the next 2 weeks/.test(f1));
+    ok('a tapped chip shows its new state at once (before the list is drawn again)', /a\.setAttribute\('aria-pressed', String\(a\.getAttribute\('aria-pressed'\) !== 'true'\)\)/.test(read('js/screens/find.js')) && /\.schip\[aria-pressed="true"\] \{ background: var\(--accent\)/.test(read('css/base.css')));
+
+    // 7. Account is now Settings
+    signed = true; const mv = R['/more'].view({ params: {}, query: {} }), sv = R['/settings'].view({ params: {}, query: {} });
+    const shipped = allFiles().filter(f => /\.(js|html|css)$/.test(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n');
+    ok('More > Settings (#/settings) with the email; the screen is titled Settings and still deletes the account', /<b>Settings<\/b><span>Signed in as tester@example\.test/.test(mv) && /href="#\/settings"/.test(mv) && R['/settings'].title === 'Settings' && /<h1 class="s-h1">Settings<\/h1>/.test(sv) && /id="delacc"/.test(sv) && !R['/account']);
+    ok('no screen, link or label says Account any more: no #/account, no "Account and more", Privacy and Terms say More > Settings', !/#\/account|'\/account'|Account and more|&gt; Account|>Account</.test(shipped) && /More &gt; Settings &gt; Delete my account/.test(read('js/screens/pages.js')) && /from More &gt; Settings\./.test(read('js/screens/pages.js')));
+
+    // 8. (batch C4: Shane's order) Home keeps the slim used-equipment row at the bottom, with earlyburd's eb logo and its label
+    ok('Home ends with the slim used-equipment row (also on Find work and More), and /costs/used is there', /return html \+ BS\.usedBonus\(\);/.test(read('js/screens/overview.js')) && /BS\.usedBonus\(\)/.test(read('js/screens/more.js')) && /BS\.usedBonus\(\)/.test(read('js/screens/find.js')) && !!R['/costs/used']);
+
+    // ── batch C3 fix list items 3 to 11 (screens run on the stand-in page) ──
+    ['costs', 'awards', 'buyers', 'map'].forEach(page);
+    // 3. estimator: the duration's unit is read; "Price it up" starts from the current tender only
+    ok('estimator: "5 days" is 5 days (per day), "8 weeks" or a bare 8 is weeks, "3 months" is months', BS.duration('5 days').unit === 'day' && BS.duration('5 days').words === '5 days' && BS.duration('8 weeks').unit === 'week' && BS.duration('8').unit === 'week' && BS.duration('3 months').unit === 'month' && BS.duration('') === null && BS.duration('soon') === null);
+    const old = { project: 'Old school roof', region: 'Wales', weeks: '', tid: 'old', items: [{ name: 'ladder', qty: '1', cost: '90' }], hours: '', rate: '', overhead: '', contingency: '' };
+    const fresh = BS.estimateFor(old, T({ id: 'new1', title: 'Provision of Roofing Services', regions: ['Scotland'] }));
+    ok('Price it up from a tender: project and region from that tender only, no leftover item names ("ladder"), the earlier estimate kept one step back', fresh.project === 'Provision of Roofing Services' && fresh.region === 'Scotland' && fresh.tid === 'new1' &&
+      fresh.items.every(i => /^Material \d$/.test(i.name)) && fresh.prev.project === 'Old school roof' && BS.estimateFor(fresh, T({ id: 'new1' })) === fresh);
+    ok('the per-line uses the unit typed ("Per day over 5 days"), never "Per week over 5 weeks" for days', /Per ' \+ dur\.unit \+ ' over ' \+ esc\(dur\.words\)/.test(read('js/screens/costs.js')) && !/Per week over ' \+ num\(e\.weeks\)/.test(read('js/screens/costs.js')));
+    // 4. labour rates: where your rate sits, shown as soon as it is saved (Enter saves, as leaving the box does)
+    const money0 = v => '£' + Math.round(v);
+    ok('labour: £220 a day against a £135 median (middle half £115 to £158): 63% above the median and above the middle half', BS.rateWhere(220, 135, 115, 158, money0, 'day') === 'Your £220 / day is 63% above the median (£135) and above the middle half (£115 to £158). Employee pay, not a charge-out rate: a firm\u2019s rate is usually higher.', BS.rateWhere(220, 135, 115, 158, money0, 'day'));
+    ok('labour: inside, below, the same, and no line without a rate', /inside the middle half/.test(BS.rateWhere(140, 135, 115, 158, money0, 'day')) && /19% below the median \(£135\) and below the middle half/.test(BS.rateWhere(110, 135, 115, 158, money0, 'day')) && /is the same as the median/.test(BS.rateWhere(135, 135, 115, 158, money0, 'day')) && BS.rateWhere(0, 135, 1, 2, money0, 'day') === '');
+    ok('labour: Enter in a rate box saves it (blur, then the change handler)', /e\.key === 'Enter' && e\.target\.getAttribute\('data-rate'\) != null\) \{ e\.preventDefault\(\); e\.target\.blur\(\);/.test(read('js/screens/costs.js')));
+    // 5. used-equipment links say the results are from another site and may not be in the UK
+    ok('used equipment: every earlyburd link and search says its results are from another site and may not be in the UK', /may not be in the UK/.test(BS.USED_NOT_UK) && /BS\.USED_NOT_UK/.test(BS.usedCard()) === false && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 &&
+      /Search earlyburd \(other site\)/.test(read('js/screens/costs.js')) && /' \+ BS\.USED_NOT_UK \+ ' Buying used/.test(read('js/screens/costs.js')));
+    // 6. past awards: the profile's trade and area first; Compare only what was chosen; Export all
+    delete store['bs:awardFilters']; store['bs:prefs'] = JSON.stringify(P({ trades: ['roofing'], areas: ['Scotland'] }));
+    ok('past awards start at the profile\u2019s trade and area (marked as chosen by Bidly); a visitor\u2019s own filters win', JSON.stringify(BS.awardFilters()) === JSON.stringify({ trade: 'roofing', area: 'Scotland', auto: true }) &&
+      (store['bs:awardFilters'] = JSON.stringify({ trade: '' }), BS.awardFilters().trade === '' && !BS.awardFilters().auto));
+    delete store['bs:awardFilters'];
+    ok('Compare starts empty (no automatic picks) and Export writes every award in the list (no 2,000 cap)', /var picks = \(BS\.get\('compare', null\) \|\| \[\]\)\.slice\(0, 3\)/.test(read('js/screens/awards.js')) && !/slice\(0, 2000\)/.test(read('js/screens/awards.js')) && /Exported all /.test(read('js/screens/awards.js')));
+    // 7. map: towns and cities find their region; a miss leaves the box usable with a message
+    BS.data.meta = Object.assign({}, BS.data.meta, { regions: ['North East', 'North West', 'Yorkshire and the Humber', 'East Midlands', 'West Midlands', 'East of England', 'London', 'South East', 'South West', 'Wales', 'Scotland', 'Northern Ireland'] });
+    ok('map search: Glasgow -> Scotland, Leeds -> Yorkshire, Milton Keynes -> South East, Cardiff -> Wales, "north west" -> North West, nonsense -> nothing', BS.placeRegion('Glasgow') === 'Scotland' && BS.placeRegion('leeds') === 'Yorkshire and the Humber' && BS.placeRegion('Milton Keynes') === 'South East' &&
+      BS.placeRegion('Cardiff') === 'Wales' && BS.placeRegion('north west') === 'North West' && BS.placeRegion('Glasgow city centre') === 'Scotland' && BS.placeRegion('zzzz') === '');
+    ok('map search: a miss says so on the page and gives the box back (focus, text selected), no toast over it', /box\.focus\(\); box\.select\(\); return;/.test(read('js/screens/map.js')) && !/BS\.toast\('No UK region/.test(read('js/screens/map.js')));
+    // 8. buyers: relevance puts the profile's area first; the count says it is one kind of all
+    BS.data.buyers = [{ id: 'hants', name: 'Hampshire County Council', kind: 'Councils', awards: 90, open_tenders: 3, trades: [['roofing', 20]], regions: [['South East', 90]] },
+      { id: 'fife', name: 'Fife Council', kind: 'Councils', awards: 12, open_tenders: 0, trades: [['roofing', 2]], regions: [['Scotland', 12]] }, { id: 'nhs', name: 'NHS Tayside', kind: 'NHS', awards: 4, open_tenders: 0, trades: [], regions: [['Scotland', 4]] }];
+    BS.buyerOpen = () => 0; delete store['bs:buyerFilters'];
+    const bv = R['/buyers'].view({ params: {}, query: {} });
+    ok('buyers by relevance on a Scotland roofing profile: Fife Council before Hampshire County Council', bv.indexOf('Fife Council') > 0 && bv.indexOf('Fife Council') < bv.indexOf('Hampshire County Council'));
+    ok('buyers count says it is the councils of all buyers (the 535 vs 1,806 puzzle)', /2 buyers of 3 \(Councils only: tap it again for all kinds\)/.test(bv), (bv.match(/id="bcount">[^<]*/) || [''])[0]);
+    // 11. Help and Set reminder say the same thing about emails
+    ok('Help and Set reminder agree: no alert or reminder emails; the reminder is kept on this phone and shown on Home', /Bidly does not send alert or reminder emails/.test(read('js/screens/pages.js')) && /Bidly does not send reminder emails or texts yet/.test(read('js/screens/tender.js')) && !/does not send alert emails from the app/.test(read('js/screens/pages.js')));
+    // 10. the Privacy Notice's sentences end whole (the reported "...to other dev" is not in the text)
+    ok('Privacy: the account-data sentence is whole ("follow you to other devices. Only you can read them.")', /follow you to other devices\. Only you can read them\./.test(read('js/screens/pages.js')));
+    // ── batch C4 ──
+    {
+      const C4 = 'batch C4: ';
+      const row = BS.usedBonus(), card = BS.usedCard(), page = R['/costs/used'].view({ params: {}, query: {} });
+      // 1. the slim earlyburd row: small, the eb logo (Bidly's copy), says what it is, links out only
+      ok(C4 + 'the slim row shows the eb logo from img/ and says: used equipment, earlyburd\u2019s own results, not UK-specific', /class="usedc tidy slim" id="used-promo"/.test(row) && /<img class="eblogo" src="img\/earlyburd-eb\.png" alt="" width="28" height="28"/.test(row) &&
+        /Used equipment from earlyburd\./.test(row) && /earlyburd\u2019s own/.test(row) && /not UK-specific/.test(row) && /may not be in the UK/.test(row), row);
+      ok(C4 + 'the used-equipment page shows the bird-bell mark (img/earlyburd-bird.png, 64 px from a 128 px file); the Costs line shows the eb logo', /<img class="ebbird" src="img\/earlyburd-bird\.png" alt="earlyburd logo" width="64" height="64"/.test(page) && /img\/earlyburd-eb\.png/.test(card));
+      const png = f => { const b = fs.readFileSync(path.join(APP, f)); return b.slice(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20), b[25]] : null; };
+      ok(C4 + 'the logo files are real PNGs at 2x their shown size, with transparency (eb 56 px for 28, bird-bell 128 px for 64)', JSON.stringify(png('img/earlyburd-eb.png')) === '[56,56,6]' && JSON.stringify(png('img/earlyburd-bird.png')) === '[128,128,6]', JSON.stringify([png('img/earlyburd-eb.png'), png('img/earlyburd-bird.png')]));
+      const jsText = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
+      ok(C4 + 'earlyburd stays read only: Bidly only links to www.earlyburd.com (app?q=words); no fetch, beacon or request to it, not in connect-src', BS.usedUrl('ladder') === 'https://www.earlyburd.com/app?q=ladder' &&
+        !/fetch\([^)]*earlyburd|XMLHttpRequest[^;]*earlyburd|sendBeacon[^;]*earlyburd/.test(jsText) && !/earlyburd/.test(/connect-src[^;]*/.exec(read('index.html'))[0]));
+      // 2. the tender search box says it searches tenders
+      const fv = R['/find'].view({ params: {}, query: {} });
+      ok(C4 + 'Find work: the tender box\u2019s placeholder and label say it searches tenders', /<label class="sr" for="fq">Search tenders<\/label>/.test(fv) && /id="fq"[^>]*placeholder="Search tenders"/.test(fv), (fv.match(/id="fq"[^>]*/) || [''])[0]);
+      ok(C4 + 'the Ask sheet box says it searches tenders too; every search box placeholder says what it searches', /placeholder="Search tenders or ask a question"/.test(read('js/ui.js')) &&
+        (jsText.match(/type="search"[^>]*placeholder="[^"]*"/g) || []).every(m => /placeholder="(Search |e\.g\.)/.test(m)), (jsText.match(/type="search"[^>]*placeholder="[^"]*"/g) || []).join(' | '));
+      // 3. earlyburd is always lower case in everything people can read in the app (code names and addresses are lower case already)
+      const wrong = allFiles().filter(f => /\.(js|css|html|json|txt|xml)$/.test(f) && !/[\/\\](tests|data)[\/\\]/.test(f)).map(f => [f.slice(APP.length + 1), (fs.readFileSync(f, 'utf8').match(/early[\s_-]?burd/gi) || []).filter(m => m !== 'earlyburd')]).filter(x => x[1].length);
+      ok(C4 + 'earlyburd is spelled in lower case in every app file (no other spelling anywhere)', !wrong.length, JSON.stringify(wrong));
+      // 4. CASL: the place on the Privacy Notice (and Terms); no street, no postal code
+      const priv = R['/privacy'].view({ params: {}, query: {} }), terms = R['/terms'].view({ params: {}, query: {} });
+      ok(C4 + 'Privacy and Terms: run by earlyburd Corp, Vancouver, BC, Canada; no postal code or street', /run by earlyburd Corp, Vancouver, BC, Canada \(\u201cwe\u201d\)/.test(priv) && /run by earlyburd Corp, Vancouver, BC, Canada\./.test(terms) && !/V\d[A-Z] ?\d[A-Z]\d|Street|Avenue/.test(priv + terms));
+      ok(C4 + 'Privacy: earlyburd is named as another site that gets only the search words, and its logos are served from bidly.guru', /<b>earlyburd<\/b> \(www\.earlyburd\.com\), another site: a used-equipment search opens earlyburd with only your search words\. The earlyburd logos in Bidly are served from bidly\.guru/.test(priv));
+    }
+    global.setTimeout = realST; global.clearTimeout = realCT; delete BS.data.awards; BS.data.tenders = [];
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

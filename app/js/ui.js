@@ -36,7 +36,7 @@
     ask: ['Sign up free to ask Nudge this', 'Without an account Nudge can search open tenders and count them. Everything else needs a free account.'],
     start: ['Sign up free so Nudge can pick work for you', 'Tell Nudge your trade, area and job size after you sign up. It takes three taps.'],
     mine: ['Sign up free to filter by your trade and area', 'Nudge remembers your trade, area and job size and puts the best fit first.'],
-    account: ['Sign up or sign in first', 'Your account settings appear here once you are signed in.']
+    settings: ['Sign up or sign in first', 'Your settings appear here once you are signed in.']
   };
   function here() { return location.hash && location.hash.length > 1 ? location.hash : '#/'; }
   function lockHtml(why, next, inSheet) {
@@ -139,6 +139,95 @@
       esc(a.value ? (a.framework ? 'Ceiling ' : '') + BS.awardMoney(a, true) : 'Value not published') + ' \u00b7 ' + esc(a.buyer || 'Buyer not named') + ' \u00b7 ' + esc(BS.date(N.awardDay(a), true)) + '</span></a></li>';
   }
 
+  // ── Suggested bid (the tender page and the bid brief): the bid suggester's card ──
+  /* The card is worked out by tools/bid_cards.py (data/bid-cards.json, then bid-cards/<f>.json for one tender): verdict,
+     confidence, the ladder rung, the 80% range when there is one, a ledger of every number and the wording, whose
+     numbers are {stat:id} placeholders filled here from that ledger (N.fillStat). Nothing here works out a price; the
+     only sum is the visitor's own rough share of a range they type in themselves. */
+  var SB_CAVEAT = 'A guide to aim at, not a quote or a rule: it never stops you bidding. Winning prices only (losing bids are never published).';
+  function sbHead() { return '<div class="sbhead"><span class="ovi" aria-hidden="true">' + I('coins') + '</span><h2 id="sbidh">Suggested bid</h2><span class="tag yellow">Guide, not a quote</span></div>'; }
+  U.suggestWait = function () { return sbHead() + '<p class="small muted">Loading published award figures\u2026</p>'; };
+  /* The short card (index) and the whole card (detail) for a tender; the detail is fetched once per tender. */
+  U.cardFor = function (t) {
+    if (BS.ex) return Promise.resolve({ state: 'example' });
+    return BS.need(['bid-cards']).then(function () {
+      var index = BS.data['bid-cards'], c = N.cardOf(t, index);
+      if (!c) return { state: 'none', index: index };
+      return BS.load(N.cardFile(c)).then(function (d) { return { state: 'ok', index: index, short: c, card: d }; }, function () { return { state: 'no-data' }; });
+    }, function () { return { state: 'no-data' }; });
+  };
+  function lines(list, ledger) { return (list || []).map(function (x) { return N.fillStat(x, ledger); }).filter(Boolean); }
+  function ul(list, id) { return list.length ? '<ul class="dots sbl"' + (id ? ' id="' + id + '"' : '') + '>' + list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
+  var TAG = { 'range': 'Price range', 'median': 'No range', 'few': 'Too few similar awards', 'none': 'No price', 'framework': 'Framework', 'abroad': 'Outside the UK' };
+  U.suggestHtml = function (r, t) {
+    if (r.state === 'example') return sbHead() + '<p class="small" id="sbbasis">Example mode has no award notices. Use real data to see a suggested bid.</p>';
+    if (r.state === 'no-data') return sbHead() + '<p class="small" id="sbbasis">The bid figures could not load. Check your connection.</p>';
+    if (r.state === 'none') return sbHead() + '<p class="small" id="sbbasis">Bidly has no bid card for this tender yet. It is made each day from published notices.</p>';
+    var d = r.card, L = d.ledger, say = d.say, open = unlocked();
+    var v = N.verdictFor(d, open ? N.canBid(t) : null), noPrice = d.tier === 'framework' || d.tier === 'abroad', conf = noPrice ? 'No single price' : N.CONF[d.confidence];
+    var html = sbHead() + '<div class="sbtop"><span class="sbv ' + v.v + '" id="sbverdict">' + esc(v.label) + '</span><span class="sbconf ' + d.confidence + '" id="sbconf">' + esc(conf) + '</span></div>';
+    if (d.tier === 'range') html += '<p class="sbrange"><span class="tiny muted">Likely winning range (8 in 10 similar awards)</span><b id="sbrange">' + esc(BS.moneyShort(d.range[0]) + ' to ' + BS.moneyShort(d.range[1])) + '</b>' +
+      '<span class="sbmid">Middle <b id="sbmid">' + esc(BS.moneyShort(d.mid)) + '</b></span></p>';
+    var price = d.tier === 'range' ? '' : N.fillStat(say.price, L);   // a range is already shown in figures above
+    if (price) html += '<p class="sbadv" id="sbprice">' + esc(price) + '</p>';
+    var own = lines(say.reasons, L);
+    html += '<h3 class="sbh">Why ' + esc(v.label.toLowerCase()) + '</h3>' + (v.lowered.length ? ul(v.lowered, 'sbreasons') + '<p class="small muted" id="sbown">On the notice and the awards alone: ' + esc(N.VERDICT[d.verdict]) + '. ' + esc(own.join(' ')) + '</p>' : ul(own, 'sbreasons'));
+    if (!noPrice && d.confidence_why && d.confidence_why.length) html += '<p class="small muted" id="sbconfwhy">' + esc(conf) + ': ' + esc(N.list(d.confidence_why)) + '.</p>';
+    var share = open && !noPrice ? N.tradeShare(t, d, BS.prefs()) : { kind: '' };
+    if (share.kind === 'share') html += '<div class="sbshare" id="sbshare"><p class="small"><b>Your ' + esc(N.list(share.trades.map(N.lowTrade))) + ' part.</b> This job is more than ' + esc(N.list(share.trades.map(N.lowTrade))) +
+      '. Award notices give the whole contract only, so the ' + esc(N.lowTrade(share.trades[0])) + ' share cannot be read from public data.' + (d.tier === 'range' ? ' Enter a rough share to see what it might come to:' : '') + '</p>' +
+      (d.tier === 'range' ? '<label class="sbshin"><span class="small">Your share</span><input class="field slim" id="sbsharepc" type="number" inputmode="decimal" min="1" max="100" step="1" placeholder="e.g. 30"><span class="small">%</span></label><p class="small" id="sbshareout" aria-live="polite"></p>' : '') + '</div>';
+    else if (share.kind === 'main') html += '<p class="small muted" id="sbshare">The price is for ' + esc(N.list(share.trades.map(N.lowTrade))) + ' work: the tender\u2019s main code is your trade\u2019s.</p>';
+    var stale = N.staleDays(r.index);
+    if (stale) html += '<p class="sbwarn" id="sbstale">' + I('info', 'ico-s') + '<span>Data last refreshed ' + esc(BS.date(String(r.index.updated || r.index.today).slice(0, 10))) + ' (' + stale + ' days ago): new notices since then are not in it.</span></p>';
+    var cov = N.coverageNote(r.index);
+    if (cov) html += '<p class="tiny muted" id="sbcov">' + esc(cov) + '</p>';
+    var n = d.evidence.used_n;
+    if (n) html += '<button type="button" class="btn line-y block sbbtn" data-sbawards aria-expanded="false" aria-controls="sbawards">' + I('doclines') + '<span>See the ' + (n === 1 ? 'award' : n + ' awards') + ' behind it</span></button><div id="sbawards" hidden></div>';
+    var more = [['What the data shows', lines(say.proves, L)], ['What it suggests', lines(say.suggests, L)], ['What it cannot see', lines(say.cannot, L)], ['Check in the documents', lines(say.check, L)], ['What would change this', lines(say.change, L)]];
+    html += '<button type="button" class="link center-link" data-sbhow aria-expanded="false" aria-controls="sbhow">How Bidly worked this out</button><div id="sbhow" hidden>' +
+      more.filter(function (m) { return m[1].length; }).map(function (m) { return '<h3 class="sbh">' + esc(m[0]) + '</h3>' + ul(m[1]); }).join('') +
+      '<h3 class="sbh">Numbers used</h3><dl class="sbledger" id="sbledger">' + L.filter(function (x) { return x.label; }).map(function (x) { return '<div><dt>' + esc(x.label.charAt(0).toUpperCase() + x.label.slice(1)) + '</dt><dd>' + esc(N.statWords(x)) + '</dd></div>'; }).join('') + '</dl>' +
+      '<p class="tiny muted">' + esc(TAG[d.tier] || '') + (d.rung ? ' \u00b7 ladder step ' + esc(d.rung) : '') + ' \u00b7 worked out ' + esc(BS.date(d.today)) + ' by Bidly\u2019s rules (no AI).</p></div>';
+    return html + '<p class="tiny muted sbcav">' + esc(SB_CAVEAT) + '</p>';
+  };
+  /* The awards behind a card: title, buyer, winner, value, the buyer's own estimate, date, each opening its notice. */
+  function sbItems(rows, fields) {
+    var f = {}; fields.forEach(function (k, i) { f[k] = i; });
+    return rows.map(function (a) {
+      var url = a[f.url], who = [a[f.buyer] || 'Buyer not named', a[f.winner] ? 'won by ' + a[f.winner] : 'winner not named'].join(' \u00b7 ');
+      var val = a[f.value] ? (a[f.tag] === 'framework ceiling' ? 'Ceiling ' : '') + BS.money(a[f.value]) : 'Value not published';
+      return '<li><a href="' + BS.href(url) + '"' + (BS.isExt(url) ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(a[f.title] || 'Award') + '</b><span class="small">' + esc(who) + '</span>' +
+        '<span class="small muted">' + esc(val + (a[f.estimate] ? ' (estimate ' + BS.moneyShort(a[f.estimate]) + ')' : '') + ' \u00b7 ' + BS.date(a[f.date]) + ' \u00b7 ' + a[f.tag]) + '</span></a></li>';
+    }).join('');
+  }
+  /* Draws the card into box for tender t, then wires its buttons (the awards behind it, how it was worked out, the share). */
+  U.fillSuggest = function (box, t) {
+    if (!box) return Promise.resolve();
+    return U.cardFor(t).then(function (r) {
+      box.innerHTML = U.suggestHtml(r, t); box.setAttribute('data-state', r.card ? r.card.tier : r.state);
+      if (!r.card) return r;
+      var d = r.card, btn = box.querySelector('[data-sbawards]'), how = box.querySelector('[data-sbhow]'), pc = box.querySelector('#sbsharepc');
+      if (btn) btn.addEventListener('click', function () {
+        var out = box.querySelector('#sbawards'), op = out.hidden;
+        out.hidden = !op; btn.setAttribute('aria-expanded', String(op));
+        if (!op || out.getAttribute('data-done')) return;
+        var rows = d.evidence.used, all = rows.length > 10 ? '<button type="button" class="link center-link" data-sball>Show all ' + rows.length + '</button>' : '';
+        out.innerHTML = '<p class="tiny muted">Newest first. Each opens the official award notice.' + (d.evidence.used_n > rows.length ? ' The newest ' + rows.length + ' of ' + d.evidence.used_n + ' are listed.' : '') + '</p><ul class="won sblist" id="sblist">' + sbItems(rows.slice(0, 10), d.fields) + '</ul>' + all +
+          (d.evidence.apart_n ? '<h3 class="sbh">Set apart, not used for the price</h3><p class="tiny muted">Framework ceilings, term contracts and awards for several lots at once: not what one job pays.' + (d.evidence.apart_n > d.evidence.apart.length ? ' The newest ' + d.evidence.apart.length + ' of ' + d.evidence.apart_n + '.' : '') + '</p><ul class="won sblist" id="sbapart">' + sbItems(d.evidence.apart, d.fields) + '</ul>' : '');
+        out.setAttribute('data-done', '1');
+        var a = out.querySelector('[data-sball]');
+        if (a) a.addEventListener('click', function () { out.querySelector('#sblist').innerHTML = sbItems(rows, d.fields); a.remove(); });
+      });
+      if (how) how.addEventListener('click', function () { var x = box.querySelector('#sbhow'); x.hidden = !x.hidden; how.setAttribute('aria-expanded', String(!x.hidden)); });
+      if (pc) pc.addEventListener('input', function () {
+        var v = +pc.value, o = box.querySelector('#sbshareout');
+        o.textContent = v > 0 && v <= 100 ? 'At ' + v + '%: about ' + BS.moneyShort(d.range[0] * v / 100) + ' to ' + BS.moneyShort(d.range[1] * v / 100) + '. Your own rough share, not from published data.' : '';
+      });
+      return r;
+    });
+  };
+
   // ── Ask Nudge: the sheet behind the docked strip ──
   var EXAMPLES = ['Roofing under 150k in Scotland', 'What closes this week?', 'How many open tenders?', 'Remind me 3 days before my bids close', 'Who wins most roofing work in Scotland?', '20% of £45,000'];
   function sheet() {
@@ -146,7 +235,7 @@
     var d = document.createElement('div');
     d.id = 'asksheet'; d.className = 'nsheet'; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'askh');
     d.innerHTML = '<div class="nsheet-bg" data-close></div><div class="nsheet-in"><div class="bhead">' + nmark() + '<h2 id="askh">Ask Nudge</h2><button type="button" class="icon-btn sclose" data-close aria-label="Close">' + I('x') + '</button></div>' +
-      '<form id="askform"><label class="sr" for="askq">What are you looking for?</label><input class="field big" id="askq" type="text" maxlength="200" autocomplete="off" placeholder="e.g. roofing under 150k in Scotland"><button class="btn a big block" type="submit">Ask</button></form>' +
+      '<form id="askform"><label class="sr" for="askq">Search tenders or ask a question</label><input class="field big" id="askq" type="text" maxlength="200" autocomplete="off" placeholder="Search tenders or ask a question"><button class="btn a big block" type="submit">Ask</button></form>' +
       '<div id="askout" aria-live="polite"></div><p class="tiny muted">Searches, counts, reminders and sums are worked out in plain code from Bidly\u2019s data.</p><div class="sugg">' + EXAMPLES.slice(0, 4).map(function (x) { return '<button type="button" class="schip" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) U.closeAsk(); var b = e.target.closest('[data-q]'); if (b) U.ask(b.getAttribute('data-q')); });
@@ -170,15 +259,38 @@
     out.querySelectorAll('[data-lock-go]').forEach(function (a) { a.addEventListener('click', function () { U.closeAsk(); }); });
   };
 
-  /* Runs fn once, when the box first comes on screen. Home and the splash use it for their award tiles, so even their
-     small awards-summary.json is fetched only when a visitor gets that far down, never on the first paint of a phone. */
-  U.whenSeen = function (box, fn) {
-    if (!('IntersectionObserver' in window)) { fn(); return; }
-    var done = false, io = new IntersectionObserver(function (es) {
-      if (done || !es.some(function (x) { return x.isIntersecting; })) return;
-      done = true; io.disconnect(); fn();
-    });
+  /* Runs fn once, when the box first comes on screen, or after idleMs when that is given and the box is still on the
+     page. Home and the splash use it for their award tiles: their small awards-summary.json is never fetched on the
+     first paint of a phone, yet the tiles fill in about 2 s after the page opens without any scrolling (batch C2: a
+     visitor who did not scroll saw "Loading published award notices" for ever). The 9 MB awards.json is never used. */
+  U.IDLE_LOAD_MS = 2000;
+  U.whenSeen = function (box, fn, idleMs) {
+    var done = false, io = null, timer = null;
+    var go = function () { if (done) return; done = true; if (io) io.disconnect(); clearTimeout(timer); fn(); };
+    if (idleMs) timer = setTimeout(function () { if (document.body.contains(box)) go(); else if (io) io.disconnect(); }, idleMs);
+    if (!('IntersectionObserver' in window)) { go(); return; }
+    io = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) go(); });
     io.observe(box);
+  };
+
+  /* "Continue with Google" leaves for the account service, which sends the browser on to Google. On a phone that takes a
+     second or more with nothing changing on screen, so a first tap looked like it did nothing and a second tap started
+     it again (batch C2). The button now says at once that Google is opening and ignores further taps; if the page is
+     still here after GOOGLE_WAIT_MS (no connection) or comes back from Google (Back), the button is ready again. */
+  U.GOOGLE_WAIT_MS = 15000;
+  U.googleBusy = function (btn) {
+    var label = btn.querySelector('span'), was = label ? label.textContent : '';
+    btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-disabled', 'true'); btn.classList.add('busy');
+    if (label) label.textContent = 'Opening Google\u2026';
+    var spin = document.createElement('i'); spin.className = 'gspin'; spin.setAttribute('aria-hidden', 'true'); btn.appendChild(spin);
+    var reset = function (why) {
+      if (!document.body.contains(btn) || btn.getAttribute('aria-busy') !== 'true') return;
+      btn.removeAttribute('aria-busy'); btn.removeAttribute('aria-disabled'); btn.classList.remove('busy'); spin.remove();
+      if (label) label.textContent = was;
+      if (why) BS.toast(why);
+    };
+    setTimeout(function () { reset('Google did not open. Check your connection and tap again.'); }, U.GOOGLE_WAIT_MS);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) reset(''); }, { once: true });
   };
 
   /* A new screen closes both sheets. */

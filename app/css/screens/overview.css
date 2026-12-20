@@ -26,7 +26,15 @@
 .ovsign .link, .ovscope .link { display: inline; min-height: 0; }
 .ovscope { margin: 0 0 4px; }
 .ovwait { margin: 6px 0; }
-.ovwon li:first-child { border-top: 0; }
+/* While Recently won and the price graph load (on screen or ~2 s after Home opens), a phone keeps about their filled-in
+   height, so Look at first below them does not jump down under a finger (batch C2). */
+@media (max-width: 1023px) { #ov-won.wait { min-height: 560px; } #ov-price.wait { min-height: 470px; } }
+.ovwon li:first-child, .sbrows li:first-child { border-top: 0; }
+.sbrows a { padding: 8px 0; }
+.sbrows a b { font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.sbfig { font-family: var(--cond); font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--accent); }
+.sbfig.none { font-family: var(--font); font-size: 15px; font-weight: 600; color: var(--muted); }
+.sbrows .small { overflow-wrap: anywhere; }
 .ovwon a { padding: 8px 0; }
 .ovwon a .small { overflow-wrap: anywhere; }
 .tile .lock { margin: 4px 0 0; padding: 0; border: 0; background: none; }

@@ -1,5 +1,5 @@
 /* More: the visitor's account and settings, every Bidly tool (Intelligence, awards, companies, buyers, costs, estimator,
-   map, used equipment), example mode, help and the legal pages. Account: who is signed in, sign out, delete. */
+   map, used equipment), example mode, help and the legal pages. Settings (#/settings): who is signed in, sign out, delete. */
 (function () {
   'use strict';
   var BS = window.BS, U = BS.ui, esc = BS.esc;
@@ -10,14 +10,14 @@
     ['building', 'Companies', 'Firms that win public work', '#/companies'], ['bank', 'Buyers', 'Councils, NHS, schools and housing', '#/buyers'],
     ['people', 'Labour rates', 'Typical pay by trade', '#/costs/labour'], ['coins', 'Materials prices', 'Official price trends', '#/costs'],
     ['calc', 'Estimator', 'Price a job line by line', '#/costs/estimate'], ['map', 'Map', 'Open work by region', '#/find/map'],
-    ['wrench', 'Used equipment', 'Search EarlyBurd\u2019s listings', '#/costs/used'], ['star', 'Plans and pricing', 'What is free', '#/pricing']
+    ['wrench', 'Used equipment', 'Search earlyburd\u2019s listings', '#/costs/used'], ['star', 'Plans and pricing', 'What is free', '#/pricing']
   ];
   BS.route('/more', { cls: 'menu', tab: 'more', title: 'More', view: function () {
     var inn = signedIn(), email = BS.auth && BS.auth.email ? BS.auth.email() : BS.get('email', '');
     var row = function (icon, label, sub, h, ext, id) { return '<a class="mrow" href="' + h + '"' + (id ? ' id="' + id + '"' : '') + (ext ? ' target="_blank" rel="noopener"' : '') + '><span class="pi">' + I(icon) + '</span><span class="pt"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>' + I('chev', 'chev') + '</a>'; };
     return '<h1 class="s-h1">More</h1>' +
       '<h2 class="s-h2">You</h2><div class="mlist">' +
-      (inn ? row('user', 'Account', email ? 'Signed in as ' + email : 'Signed in', '#/account', false, 'toaccount') + row('gear', 'My trade, area and job size', BS.hasProfile() ? BS.profileLine() : 'Not set yet', '#/start?s=1') +
+      (inn ? row('user', 'Settings', email ? 'Signed in as ' + email : 'Signed in', '#/settings', false, 'tosettings') + row('gear', 'My trade, area and job size', BS.hasProfile() ? BS.profileLine() : 'Not set yet', '#/start?s=1') +
           '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b></span></button>'
         : row('user', 'Sign up free', 'Save tenders, reminders and Nudge\u2019s picks', '#/signup', false, 'tosignup') + row('logout', 'Sign in', 'I already have an account', '#/signin', false, 'tosignin')) + '</div>' +
       '<h2 class="s-h2">Bidly tools</h2><div class="mlist" id="tools">' + TOOLS.map(function (x) { return row(x[0], x[1], x[2], x[3]); }).join('') + '</div>' +
@@ -30,11 +30,11 @@
     if (so) so.addEventListener('click', function () { BS.auth.signOut().then(function () { BS.toast('Signed out'); BS.redraw(); }); });
   } });
 
-  // ── Account (More > Account): who is signed in, sign out, delete the account ──
-  BS.route('/account', { cls: 'acct', tab: 'more', title: 'Account', view: function () {
-    if (!signedIn()) return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Account</h1>' + lockHtml('account', '#/account');
+  // ── Settings (More > Settings; batch C2, was "Account"): who is signed in, sign out, delete the account ──
+  BS.route('/settings', { cls: 'settings', tab: 'more', title: 'Settings', view: function () {
+    if (!signedIn()) return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Settings</h1>' + lockHtml('settings', '#/settings');
     var email = BS.auth.email();
-    return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Account</h1>' +
+    return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Settings</h1>' +
       '<div class="mlist"><div class="mrow static"><span class="pi">' + I('user') + '</span><span class="pt"><b>Signed in</b><span id="acc-email">' + esc(email) + '</span></span></div>' +
       '<a class="mrow" href="#/start?s=1"><span class="pi">' + I('gear') + '</span><span class="pt"><b>My trade, area and job size</b><span>' + esc(BS.hasProfile() ? BS.profileLine() : 'Not set yet') + '</span></span>' + I('chev', 'chev') + '</a>' +
       '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b><span>Your account stays. Sign in again any time.</span></span></button></div>' +

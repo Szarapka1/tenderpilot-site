@@ -36,8 +36,10 @@
       '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd>' + esc(closes(t)) + '</dd></div></dl>' +
       '<p class="tiny muted sp-src">Source: ' + esc(srcName(t.url)) + ' notice' + (t.published ? ', published ' + esc(BS.date(t.published, true)) : '') + '. Value is the buyer\u2019s estimate.</p>'
       : '<p class="small">' + (BS.ex ? 'Example mode shows no real tenders.' : 'No open tender with a published value is in Bidly\u2019s data just now.') + '</p>') + '</article>';
-    html += '<article class="sp-card" id="ex-award"><p class="sp-k">A recent award</p><p class="small muted ovwait">Loading published award notices\u2026</p></article>';
-    html += '<article class="sp-card lt" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
+    // "wait": the two award cards keep about their filled-in height while they load, so nothing below them (the sign-up
+    // and Google buttons) jumps down when they fill in (batch C2: a tap aimed at Google landed on what moved in)
+    html += '<article class="sp-card wait" id="ex-award"><p class="sp-k">A recent award</p><p class="small muted ovwait">Loading published award notices\u2026</p></article>';
+    html += '<article class="sp-card lt wait" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
         : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
@@ -50,9 +52,9 @@
     if (BS.auth) BS.auth.rememberPlace('#/');
     el.addEventListener('click', function (e) { if (!BS.ex && e.target.closest('#findwork, #getalerts, #getstarted')) BS.set('seen', true); });
     var aw = el.querySelector('#ex-award'), pr = el.querySelector('#ex-price');
-    var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; };
+    var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; box.classList.remove('wait'); };
     if (BS.ex) { put(aw, '<p class="small">Example mode has no award notices.</p>'); put(pr, '<p class="small">Example mode has no award notices.</p>'); return; }
-    U.whenSeen(aw, function () { BS.need(['awards-summary']).then(function () {   // the award tiles' small file, once they are on screen
+    U.whenSeen(aw, function () { BS.need(['awards-summary']).then(function () {   // the award tiles' small file: on screen, or ~2 s after opening
       if (!document.body.contains(aw)) return;
       var w = N.recentWins(BS.data['awards-summary'] || [], null, 1), a = w.list[0];
       put(aw, a ? '<h3><a href="#/award/' + encodeURIComponent(a.id) + '">' + esc(N.clip(a.title || 'Award', 70)) + '</a></h3><p class="sp-win">Won by <b>' + esc(a.suppliers[0]) + '</b></p>' +
@@ -62,6 +64,6 @@
     }).catch(function () {
       if (!document.body.contains(aw)) return;
       put(aw, '<p class="small">The award notices could not load just now.</p>'); put(pr, '<p class="small">The award notices could not load just now.</p>');
-    }); });
+    }); }, U.IDLE_LOAD_MS);
   } });
 })();

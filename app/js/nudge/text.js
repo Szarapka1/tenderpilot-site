@@ -127,9 +127,12 @@
     var items = [], m = N.method(t);
     items.push({ k: 'How the buyer chooses', text: m.why });
     items.push({ k: 'Value', text: t.value ? 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' : 'Not published.' });
-    items.push({ k: 'Closing', text: t.deadline ? BS.dateTime(t.deadline) + '.' : 'Not published.' });
-    items.push({ k: 'Small firms', text: t.sme === true ? 'The notice says it is suitable for small firms.' : t.sme === false ? 'The notice says it is not aimed at small firms.' : 'Not published.' });
-    items.push({ k: 'Lots', text: t.lots > 1 ? 'Split into ' + t.lots + ' lots: you can bid for part of it.' : t.lots === 1 ? 'One lot.' : 'Not published.' });
+    /* Lines the notice gives nothing for are not drawn empty (batch C3): they are named once, in "Not in the notice". */
+    var none = [];
+    if (t.deadline) items.push({ k: 'Closing', text: BS.dateTime(t.deadline) + '.' }); else none.push('the closing date');
+    if (t.sme === true || t.sme === false) items.push({ k: 'Small firms', text: t.sme ? 'The notice says it is suitable for small firms.' : 'The notice says it is not aimed at small firms.' }); else none.push('whether it suits small firms');
+    if (t.lots >= 1) items.push({ k: 'Lots', text: t.lots > 1 ? 'Split into ' + t.lots + ' lots: you can bid for part of it.' : 'One lot.' }); else none.push('lots');
+    if (none.length) items.push({ k: 'Not in the notice', text: N.list(none).charAt(0).toUpperCase() + N.list(none).slice(1) + '. Check the tender pack.' });
     var flags = N.flags(t);
     return {
       items: items, flags: flags,
@@ -142,6 +145,13 @@
   // ── bid checklist: a fixed template filled from the notice ──
   var PORTALS = [[/find-tender/, 'Find a Tender'], [/contractsfinder/, 'Contracts Finder'], [/publiccontractsscotland/, 'Public Contracts Scotland'], [/sell2wales/, 'Sell2Wales'], [/etendersni/, 'eTendersNI']];
   N.portal = function (t) { var u = String(t.url || ''); for (var i = 0; i < PORTALS.length; i++) if (PORTALS[i][0].test(u)) return PORTALS[i][1]; return ''; };
+  /* The day to aim to submit by: two days before the deadline, moved back to a working day (Monday to Friday) when that
+     falls on a weekend, so the advice never says "aim for Saturday" (batch C3). */
+  N.aimDate = function (deadline) {
+    var d = new Date(Date.parse(String(deadline).slice(0, 10) + 'T12:00:00Z') - 2 * DAY);
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() - DAY);
+    return d.toISOString().slice(0, 10);
+  };
   N.checklist = function (t) {
     var out = [], m = N.method(t), flags = N.flags(t), portal = N.portal(t);
     out.push({ id: 'read', text: 'Read the full notice' + (portal ? ' on ' + portal : '') + '.' });
@@ -154,7 +164,7 @@
     out.push({ id: 'docs', text: 'Gather your insurance certificates and any accreditations the pack asks for.' });
     out.push({ id: 'price', text: 'Work out your price, including materials, labour and your margin.', link: '#/costs/estimate?t=' + encodeURIComponent(t.id), linkText: 'Open the estimator' });
     if (t.deadline) {
-      var aim = new Date(Date.parse(t.deadline) - 2 * DAY).toISOString().slice(0, 10);
+      var aim = N.aimDate(t.deadline);
       out.push({ id: 'submit', text: 'Submit on the buyer\u2019s portal before ' + BS.dateTime(t.deadline) + '. Aim for ' + BS.date(aim) + ' so a portal problem does not stop you.' });
     } else out.push({ id: 'submit', text: 'Submit on the buyer\u2019s portal. The closing date is not published in Bidly\u2019s data: check the notice.' });
     return out;

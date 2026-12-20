@@ -9,6 +9,7 @@ import gzip
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -50,7 +51,8 @@ class Export(unittest.TestCase):
         os.makedirs(os.path.join(cls.tmp, "state", "notices"))
         os.makedirs(os.path.join(cls.tmp, "app", "js"))
         os.makedirs(os.path.join(cls.tmp, "tools"))
-        shutil.copy(os.path.join(TOOLS, "export_data.py"), os.path.join(cls.tmp, "tools"))
+        for f in ("export_data.py", "bid_cards.py"):
+            shutil.copy(os.path.join(TOOLS, f), os.path.join(cls.tmp, "tools"))
         shutil.copy(os.path.join(ROOT, "app", "js", "core.js"), os.path.join(cls.tmp, "app", "js"))
         from bidscaffold.state import State
         State(os.path.join(cls.tmp, "state")).save_notices(store)
@@ -63,7 +65,7 @@ class Export(unittest.TestCase):
                            env=dict(os.environ, SERVICE_DIR=SERVICE))
         assert r.returncode == 0, r.stderr
         cls.data = {}
-        for n in ("awards", "buyers", "suppliers", "meta", "awards-summary"):
+        for n in ("awards", "buyers", "suppliers", "meta", "awards-summary", "bid-cards", "tenders"):
             with open(os.path.join(cls.tmp, "app", "data", n + ".json"), encoding="utf-8") as fh:
                 cls.data[n] = json.load(fh)
 
@@ -111,6 +113,28 @@ class Export(unittest.TestCase):
         dates = [r[0] for r in s["rows"]]
         self.assertEqual(dates, sorted(dates, reverse=True))
         self.assertTrue(all(len(r) in (6, 12) for r in s["rows"]))
+
+
+    def test_bid_cards_are_written_for_every_tender_from_the_same_awards(self):
+        """batch C3: the daily export writes bid-cards.json and one card per tender; every award a card uses is an exported,
+        counted award dated on or before today; no range under the minimum; the backtest ran on the same rows."""
+        idx, aw = self.data["bid-cards"], self.data["awards"]
+        self.assertEqual(idx["today"], "2026-12-19")
+        self.assertEqual(set(idx["cards"]), {t["id"] for t in self.data["tenders"]})
+        by = {a["id"]: a for a in aw}
+        for tid, c in idx["cards"].items():
+            with open(os.path.join(self.tmp, "app", "data", "bid-cards", c["f"] + ".json"), encoding="utf-8") as fh:
+                card = json.load(fh)
+            self.assertEqual(card["id"], tid)
+            for row in card["evidence"]["used"]:
+                self.assertIn(row[0], by)
+                self.assertLessEqual(by[row[0]]["date"], "2026-12-19")
+            if card["range"]:
+                self.assertGreaterEqual(card["n"], idx["rules"]["min_n"])
+        self.assertTrue(all(re.fullmatch(r"\d{8}", a["cpv"]) for a in aw if "cpv" in a) and any("cpv" in a for a in aw))
+        self.assertEqual(set(idx["coverage"]), {"fts", "cf"})
+        self.assertIn("n", idx["backtest"])
+        self.assertTrue(idx["rules"]["taxonomy"])
 
 
 class Labour(unittest.TestCase):

@@ -1,6 +1,6 @@
 /* Plans and pricing, Help, Privacy Notice, Contact, Terms and Where the data comes from (all reached from More).
    The Privacy Notice and Terms describe only what the code does (checked by tests/unit.test.js and tests/e2e.js): what is
-   kept on the device and in the account, who handles it, deletion from Account, no download button, no marketing email,
+   kept on the device and in the account, who handles it, deletion from Settings, no download button, no marketing email,
    no AI while config.json has ai_enabled false. Change them together with the code they describe. */
 (function () {
   'use strict';
@@ -14,7 +14,7 @@
         '<div class="plans"><section class="card plan"><h2>Free</h2><p class="small muted" style="margin:4px 0 8px">£0. What works today:</p><ul>' +
         li('ck-y', 'Find work', '(open UK public-sector tenders, with an eligibility check)') + li('ck-y', 'Bid briefs and guide prices', '(where enough published awards exist)') + li('ck-y', 'Intelligence', '(past awards, winners and buyers)') +
         li('ck-y', 'Costs', '(official materials indices, ONS employee pay, your own estimate)') + li('ck-y', 'My bids', '(track tenders and set your own status)') + li('soon', 'Email alerts — not available yet') + '</ul>' +
-        '<a class="btn y block" href="#/signup">Create free account</a></section>' +
+        (BS.ui.signedIn() ? '<p class="small" id="onfree"><b>You are on Free.</b> Everything ticked above is yours now.</p>' : '<a class="btn y block" href="#/signup" id="createfree">Create free account</a>') + '</section>' +
         '<section class="card plan pro off" id="pro-plan"><h2>Pro</h2><p class="small muted" style="margin:4px 0 8px">Not available yet. No price is set and there is no waiting list.</p><ul>' +
         li('soon', 'Tender questions — planned', '(typed questions about a tender)') + li('soon', 'Email alerts — planned') + '</ul>' +
         '<p class="small" id="pro-why" style="margin:6px 0 0"><b>Pro is not available yet.</b> There is nothing to buy or join, and nothing is charged.</p></section></div>' +
@@ -28,9 +28,9 @@
   page('/help', 'Help', function () {
     return qa('Where do the tenders come from?', 'From the two official UK notice services, Find a Tender and Contracts Finder. Every tender and award links to its source notice.') +
       qa('Why does a value show as a dash?', 'The buyer did not publish it. We never fill in a figure the notice does not give.') +
-      qa('What is the guide price range?', 'The middle half of past award values for similar work. It shows only when there are at least 8 past awards to draw on. It is a guide, not a quote.') +
+      qa('What is the suggested bid?', 'Bidly\u2019s rules (no AI) compare a tender with published awards for the same work: the same CPV class, or a trade the award\u2019s own code or title confirms. They start with the same region, size and buyer, and widen one step at a time (region, then country, then the whole UK) until there are at least 8. Land purchases, consultancy, surveys and supplies are never compared with building work, and framework ceilings, term contracts and awards for several lots are set apart. A price range shows only from at least 8 truly similar awards and the buyer\u2019s estimate: the estimate times how similar awards compared with their own estimates, as the range where 8 in 10 of them fell (tested on past awards). With fewer awards, no estimate, or awards that vary too much, it says so and shows no range. A framework or call-off is never \u201cWorth a bid\u201d: its value is a ceiling, not one job. Every card shows its verdict (Worth a bid, Maybe or Probably skip), how confident it is and why, the awards behind it, and what public data cannot see.') +
       qa('Where are my saved tenders kept?', 'On this device, in this browser. When you sign in they are also kept in your account, so they follow you.') +
-      qa('Does Bidly email me alerts?', 'Not yet. Bidly does not send alert emails from the app. Your matches show on Home and in Find work. If you joined the older email list, every email from it has a link to stop them at once.') +
+      qa('Does Bidly email me alerts or reminders?', 'Not yet. Bidly does not send alert or reminder emails. Your matches show on Home and in Find work. A reminder you set on a tender (Set reminder) is kept on this phone and shown on Home; for an alert on your phone, add it to your calendar from the same panel. If you joined the older email list, every email from it has a link to stop them at once.') +
       '<p class="center" style="margin-top:14px"><a class="btn" href="mailto:' + esc(BS.config.contact || '') + '?subject=Bidly%20help">' + I('mail') + 'Email support</a></p>';
   });
   /* The Privacy Notice (UK GDPR and PECR; Canada's PIPEDA and CASL). Operator and contact: config.json contact.
@@ -41,7 +41,7 @@
   var UPDATED = '<p class="small muted">Last updated 19 December 2026.</p>';
   page('/privacy', 'Privacy Notice', function () {
     return UPDATED +
-      sec('Who we are', '<p>Bidly (bidly.guru) is run by EarlyBurd Corp (\u201cwe\u201d). We decide how the personal data in Bidly is used, so we are its controller. Contact us at ' + mail() + '.</p>') +
+      sec('Who we are', '<p>Bidly (bidly.guru) is run by earlyburd Corp, Vancouver, BC, Canada (\u201cwe\u201d). We decide how the personal data in Bidly is used, so we are its controller. Contact us at ' + mail() + '.</p>') +
       sec('What we keep, and why', dots([
         '<b>If you only look around,</b> nothing about you is sent to us. Your choices stay in this browser (see \u201cOn your device\u201d below).',
         '<b>Your email address,</b> if you make an account: to make the account, sign you in and send the emails you ask for.',
@@ -61,10 +61,10 @@
         '<b>Supabase</b> runs our account service: it stores the account data above and sends the account emails.',
         '<b>GitHub Pages</b> (GitHub, part of Microsoft) hosts the website. Like any web host, it receives your IP address and browser details when you open a page.',
         '<b>Google,</b> only if you choose \u201cContinue with Google\u201d.',
-        '<b>EarlyBurd</b> (www.earlyburd.com): the Used equipment row shows EarlyBurd\u2019s logo, loaded from their site, which gives their server your IP address. A used-equipment search opens EarlyBurd with only your search words.'
+        '<b>earlyburd</b> (www.earlyburd.com), another site: a used-equipment search opens earlyburd with only your search words. The earlyburd logos in Bidly are served from bidly.guru, so showing them sends earlyburd nothing.'
       ]) + '<p class="small">Bidly\u2019s fonts come from bidly.guru itself, not from Google Fonts. We do not sell your data or share it for advertising.</p>') +
       sec('Where your data goes', '<p>We are based in Canada. Supabase, GitHub and Google may process data in the United States or elsewhere. Where UK law requires it, these transfers rely on UK adequacy regulations (Canada has one) or on the providers\u2019 standard data protection contract terms.</p>') +
-      sec('How long we keep it', '<p>We keep your account data until you delete your account. You can do that at any time: <a class="link y" href="#/account">More &gt; Account &gt; Delete my account</a>. It removes your account and everything kept with it from our account database straight away, and clears Bidly\u2019s data from this browser. Copies in our providers\u2019 backups or logs, if any, go when those expire.</p>' +
+      sec('How long we keep it', '<p>We keep your account data until you delete your account. You can do that at any time: <a class="link y" href="#/settings">More &gt; Settings &gt; Delete my account</a>. It removes your account and everything kept with it from our account database straight away, and clears Bidly\u2019s data from this browser. Copies in our providers\u2019 backups or logs, if any, go when those expire.</p>' +
         '<p class="small">Accounts made on the earlier version of Bidly (before 19 December 2026) were kept in a separate database that this version does not use. If you had one, email us and we will tell you what we hold and what we can delete.</p>') +
       sec('Your rights', '<p>You can ask us for a copy of your data, to correct it, to delete it, to restrict or object to how we use it, or to have it in a form you can take elsewhere. There is no download button in the app: email ' + mail() + ' and we will answer within one month. Most of it you can also see and change in Bidly.</p>' +
         '<p class="small">If you are unhappy with how we use your data, tell us first if you can. You also have the right to complain to the UK Information Commissioner\u2019s Office (<a class="link y" href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">ico.org.uk</a>) or, in Canada, the Office of the Privacy Commissioner of Canada (<a class="link y" href="https://www.priv.gc.ca/" target="_blank" rel="noopener">priv.gc.ca</a>).</p>') +
@@ -77,7 +77,7 @@
   });
   page('/terms', 'Terms', function () {
     return UPDATED +
-      sec('Who we are', '<p>Bidly (bidly.guru) is run by EarlyBurd Corp. Contact us at ' + mail() + '. How we use personal data is in the <a class="link y" href="#/privacy">Privacy Notice</a>.</p>') +
+      sec('Who we are', '<p>Bidly (bidly.guru) is run by earlyburd Corp, Vancouver, BC, Canada. Contact us at ' + mail() + '. How we use personal data is in the <a class="link y" href="#/privacy">Privacy Notice</a>.</p>') +
       sec('What Bidly is', dots([
         'Bidly shows UK public procurement notices, past contract award notices and official statistics, with tools to sort, compare and track them.',
         'It is free. Paid plans are not on sale and nothing is charged.',
@@ -93,7 +93,7 @@
         'You must be 18 or over and use Bidly for your work.',
         'Use an email address you control and keep your password to yourself. One account is for one person.',
         'We only email you what you ask for.',
-        'You can delete your account at any time from More &gt; Account.'
+        'You can delete your account at any time from More &gt; Settings.'
       ])) +
       sec('Fair use', '<p>Do not use Bidly to break the law, try to get into anyone else\u2019s account, or attack or overload the service. We may suspend an account that does.</p>') +
       sec('If something goes wrong', '<p>Bidly is provided as it is. We try to keep it working and accurate but cannot promise it always will be, and we may change, pause or stop features. As far as the law allows, we are not responsible for losses from relying on Bidly, such as a lost bid, profit or business. Nothing in these terms limits a liability the law does not allow us to limit, or your rights under consumer law.</p>') +
@@ -105,7 +105,7 @@
       m.sources.map(function (s) { return '<a href="' + BS.href(s[1]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b></span>' + I('ext', 'chev') + '</a>'; }).join('') +
       '<a href="https://www.ons.gov.uk/" target="_blank" rel="noopener"><span class="grow"><b>Office for National Statistics</b><span class="sub">Construction output price indices, earnings by trade</span></span>' + I('ext', 'chev') + '</a>' +
       (BS.data.materials ? '<a href="' + BS.href(BS.data.materials.url) + '" target="_blank" rel="noopener"><span class="grow"><b>Department for Business and Trade</b><span class="sub">' + esc(BS.data.materials.release) + '</span></span>' + I('ext', 'chev') + '</a>' : '') + '</div>' +
-      '<p class="small muted">' + esc(m.licence) + '</p><table class="kv2"><tr><th>Open UK tenders</th><td>' + BS.openTenders().length + '</td></tr><tr><th>Closed tender notices (not listed)</th><td>' + BS.data.tenders.filter(function (t) { return !BS.isOpen(t); }).length + '</td></tr><tr><th>Open tenders outside the UK</th><td>' + BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; }).length + '</td></tr><tr><th>Award notices</th><td>' + m.counts.awards.toLocaleString('en-GB') + '</td></tr><tr><th>Buyers</th><td>' + m.counts.buyers.toLocaleString('en-GB') + '</td></tr><tr><th>Suppliers</th><td>' + m.counts.suppliers.toLocaleString('en-GB') + '</td></tr><tr><th>Last updated</th><td>' + esc(BS.date(String(m.updated).slice(0, 10))) + '</td></tr></table>' +
+      '<p class="small muted">' + esc(m.licence) + '</p><table class="kv2"><tr><th>Open UK tenders</th><td>' + BS.openTenders().length + '</td></tr><tr><th>Closed tender notices (not listed)</th><td>' + BS.data.tenders.filter(function (t) { return !BS.isOpen(t); }).length + '</td></tr><tr><th>Open tenders outside the UK</th><td>' + BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; }).length + '</td></tr><tr><th>Award notices</th><td>' + m.counts.awards.toLocaleString('en-GB') + '</td></tr><tr><th>Buyers (all kinds: councils, NHS, education, housing and other public bodies)</th><td>' + m.counts.buyers.toLocaleString('en-GB') + '</td></tr><tr><th>Suppliers</th><td>' + m.counts.suppliers.toLocaleString('en-GB') + '</td></tr><tr><th>Last updated</th><td>' + esc(BS.date(String(m.updated).slice(0, 10))) + '</td></tr></table>' +
       '<p class="small muted">An award notice dated after today has not been awarded yet, so Bidly leaves it out of every list, count and chart of awards.</p>' +
       '<p class="small muted">Guide prices are guides, not quotes. Check the source notice before you bid.</p></section>';
   }, ['materials']);
