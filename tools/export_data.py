@@ -167,7 +167,7 @@ def awards_summary(awards: list[dict], today: str, abroad, region_names: list[st
 
 
 # ── bid-cards: the bid suggester (tools/bid_cards.py holds every rule; this file only feeds it) ──
-STREAMS = {"fts": "fts:all", "cf": "cf:award"}   # state/ingest.json streams whose award history is read month by month
+STREAMS = {"fts": "fts:all", "cf": "cf:award", "pcs": "pcs:notices", "s2w": "s2w:notices"}   # state/ingest.json streams whose award history is read month by month
 
 
 def bid_module():
@@ -232,6 +232,7 @@ def main(backtest_to: str = "") -> None:
     from bidscaffold.trades import TRADES
     from bidscaffold.regions import REGION_NAMES
     from bidscaffold import awards as awards_mod, bulk, ingest
+    from bidscaffold.normalize import SOURCE_NAMES
     abroad = abroad_rule()
     os.makedirs(OUT, exist_ok=True)
     tenders = [n for n in load("tenders.json.gz") if n.get("stage") == "tender"]
@@ -262,6 +263,7 @@ def main(backtest_to: str = "") -> None:
             "date": (a.get("date_signed") or a.get("published") or "")[:10], "suppliers": suppliers,
             "supplier_ids": [slug(s) for s in suppliers], "url": a.get("url") or "", "method": a.get("procurement_method") or "",
             "description": text(a.get("description"), 400), "source": a.get("source") or "",
+            "source_name": SOURCE_NAMES.get(a.get("source"), a.get("source") or ""),
         }
         if main_cpv(a):
             row["cpv"] = main_cpv(a)
@@ -339,7 +341,8 @@ def main(backtest_to: str = "") -> None:
             "value": n.get("value") or None, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
             "first_seen": (n.get("first_seen") or "")[:10], "url": n.get("url") or "", "method": n.get("procurement_method") or "",
             "description": text(n.get("description"), 1400), "sme": n.get("sme_suitable"), "lots": n.get("lots") or 0,
-            "source": n.get("source") or "", "brief": b or None,
+            "source": n.get("source") or "", "source_name": SOURCE_NAMES.get(n.get("source"), n.get("source") or ""),
+            "brief": b or None,
         })
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
@@ -379,8 +382,9 @@ def main(backtest_to: str = "") -> None:
                        "url": d.get("download_url"), "licence": d.get("licence"), "retrieved": d.get("retrieved"), "points": months[-60:]})
 
     sources = [["Find a Tender", "https://www.find-tender.service.gov.uk/"], ["Contracts Finder", "https://www.contractsfinder.service.gov.uk/"]]
-    if any(a.get("source") == "pcs" for a in awards):
-        sources.append(["Public Contracts Scotland", "https://www.publiccontractsscotland.gov.uk/"])
+    for src, site in (("pcs", "https://www.publiccontractsscotland.gov.uk/"), ("s2w", "https://www.sell2wales.gov.wales/")):
+        if any(a.get("source") == src for a in awards) or any(n.get("source") == src for n in tenders):
+            sources.append([SOURCE_NAMES[src], site])
     via_ocp = any(a.get("via") == "ocp" for a in awards)
     if via_ocp:  # the bulk load's own attribution (bidscaffold/bulk.py), and the registry it came from
         sources.append(["Open Contracting Partnership Data Registry", "https://data.open-contracting.org/"])
@@ -396,6 +400,11 @@ def main(backtest_to: str = "") -> None:
     except (OSError, ValueError):
         pass
     coverage = {src: complete_from(ingest_state, stream, today) for src, stream in STREAMS.items()}
+    # when each service last answered (Public Contracts Scotland and Sell2Wales are read by their own modules and can
+    # be down for days: Sell2Wales' API answered HTTP 500 on 19 Dec 2026); nothing stored is dropped meanwhile
+    meta["source_status"] = {src: {"name": SOURCE_NAMES[src], "last_refreshed": (ingest_state.get(stream) or {}).get("last_ok"),
+                                   "last_error_at": ((ingest_state.get(stream) or {}).get("last_error") or {}).get("at")}
+                             for src, stream in (("pcs", "pcs:notices"), ("s2w", "s2w:notices"))}
     for name, data in [("tenders", out_tenders), ("awards", out_awards), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta),
                        ("awards-summary", awards_summary(out_awards, today, abroad, REGION_NAMES, updated))]:
         write_json(name, data)

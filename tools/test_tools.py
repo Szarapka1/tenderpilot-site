@@ -132,7 +132,11 @@ class Export(unittest.TestCase):
             if card["range"]:
                 self.assertGreaterEqual(card["n"], idx["rules"]["min_n"])
         self.assertTrue(all(re.fullmatch(r"\d{8}", a["cpv"]) for a in aw if "cpv" in a) and any("cpv" in a for a in aw))
-        self.assertEqual(set(idx["coverage"]), {"fts", "cf"})
+        self.assertEqual(set(idx["coverage"]), {"fts", "cf", "pcs", "s2w"})
+        # batch D: every tender and award names its service, and meta says when PCS and Sell2Wales last answered
+        names = {"Find a Tender", "Contracts Finder", "Public Contracts Scotland", "Sell2Wales"}
+        self.assertTrue(all(r["source_name"] in names for r in self.data["tenders"] + aw))
+        self.assertEqual(set(self.data["meta"]["source_status"]), {"pcs", "s2w"})
         self.assertIn("n", idx["backtest"])
         self.assertTrue(idx["rules"]["taxonomy"])
 

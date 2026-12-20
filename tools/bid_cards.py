@@ -22,7 +22,7 @@ A. Comparables, a widening ladder (the first rung with at least MIN_N awards is 
    the tender's own class count; the others are counted by tag, never silently dropped.
    Set apart (listed as outliers, not used for figures): framework or DPS ceilings, multi-year term contracts, a value
    published for several lots at once. Duplicates (the same ocid and value; or the same buyer, title and value) are one.
-   Public Contracts Scotland is not loaded yet: Scottish cards say so.
+   Until Public Contracts Scotland awards are in the rows (service pcs.py, batch D), Scottish cards say they are not.
 B. Statistics: with the buyer's estimate, the ratio award / estimate of comparables whose own estimate is independent (a
    Contracts Finder award usually repeats its value as its "estimate": ratio exactly 1 is not an independent estimate);
    otherwise the award values. Log scale: centre = median, spread = 1.4826 x MAD. The centre and spread are shrunk towards
@@ -650,7 +650,7 @@ def context_part(c: Card, pools: dict, work_all: list) -> None:
         c.stat("no_winner", noname, "count", "similar awards that name no winner")
 
 
-def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | None = None) -> dict:
+def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | None = None, pcs_loaded: bool = False) -> dict:
     """One tender's whole card (see the module notes)."""
     f = tender_features(t, tax)
     c = Card(t, f, today)
@@ -667,7 +667,7 @@ def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | N
     if c.out["tier"] != "abroad":
         context_part(c, pools, work_all)
     say = c.say
-    if f["country"] == "Scotland":
+    if f["country"] == "Scotland" and not pcs_loaded:
         say["cannot"].append("Public Contracts Scotland awards are not in Bidly yet, so smaller Scottish jobs are under-counted.")
     say["cannot"].append("Losing bids are never published: these are winning prices only. Subcontract prices are not in award notices.")
     say["cannot"].append("Bidly does not read the tender documents (drawings, specification, pricing schedule): they decide the real scope.")
@@ -732,6 +732,7 @@ def build(tenders: list, awards: list, today: str, abroad, tax: dict, coverage: 
     bt = run_backtest(pool, pools, tax, (SHRINK_K,), (CAL,))
     note = {"n": bt["all"]["n"], "hit": round(bt["all"]["hit"], 4), "width_median": bt["all"]["width_median"]}
     cards = {}
+    pcs_loaded = any(a.get("source") == "pcs" for a in awards)   # Public Contracts Scotland's own awards (service pcs.py)
     index = {"v": 1, "today": today, "updated": updated, "coverage": coverage or {}, "stale_days": STALE_DAYS,
              "rules": {"min_n": MIN_N, "thin_n": THIN_N, "max_spread": MAX_SPREAD, "few_min": FEW_MIN, "window_days": WINDOW_DAYS,
                        "size_factor": SIZE_FACTOR, "shrink_k": SHRINK_K, "cal": CAL, "range": "80% (centre +- 1.2816 x spread, log scale)",
@@ -739,7 +740,7 @@ def build(tenders: list, awards: list, today: str, abroad, tax: dict, coverage: 
              "pool": {"awards": len(pool), "left_out": left, "by_class": {k: len(p.rows) for k, p in pools.items()}},
              "backtest": note, "files": "bid-cards/<f>.json", "cards": {}}
     for t in tenders:
-        c = card_for(t, pools, today, abroad, tax, note)
+        c = card_for(t, pools, today, abroad, tax, note, pcs_loaded)
         cards[file_name(t.get("id"))] = c
         index["cards"][t.get("id")] = summary(c)
     return index, cards
