@@ -1,8 +1,9 @@
 name: deploy-batch-d
-# Bidly batch D (19 Dec 2026): the sources programme, service side only (app/ and the site copy are not touched).
-# Upload bidly-batch-d.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-d.yml, then run it
-# once (Actions > deploy-batch-d > Run workflow). Batch C3 must be live (or C3 + C4: C4 changes app/, site copy and email
-# templates; RUN C4's OWN DEPLOY FIRST if it is to go out, because C4's deploy expects batch C3's service.tgz.b64.txt).
+# Bidly batch D2 (20 Dec 2026): batch D (the sources programme, service side only; app/ and the site copy are not touched)
+# REBUILT ON BATCH C4 (service v11), which is live. The first D was built on C3 and stopped at its own check (settings.py).
+# Upload out/bidly-batch-d2.tgz.b64.txt to the repository root AS bidly-batch-d.tgz.b64.txt (replacing the old one) and this
+# file as .github/workflows/deploy-batch-d.yml (replacing the old one), then run it once (Actions > deploy-batch-d > Run workflow).
+# Batch C4 must be live: settings.py is C4's with D's one change (SOURCES default fts,cf,pcs,s2w) merged in.
 #
 # What it changes:
 #   service (inside service.tgz.b64.txt, merged FILE BY FILE so whatever else is live in the service, e.g. batch C4's
@@ -13,11 +14,12 @@ name: deploy-batch-d
 #            answered), bid_cards.py (Scottish cards stop saying PCS is missing once its awards are in), test_tools.py,
 #            test_sources_d.py (new).
 # Safety:
-#   - it stops, changing nothing, unless each of the 19 files it writes is exactly as batch C3 left it (a new file must
+#   - it stops, changing nothing, unless the uploaded archive is D2's (by its sha256), and unless each of the 19 files
+#     it writes is exactly as batch C4 left it (a new file must
 #     be absent); if they already are batch D's, it says D is deployed and stops; any other service file may differ
 #     (it is listed, and kept);
-#   - the rollback tag rollback-before-batch-d-2026-12-19 is made only if it does not exist yet; a tag is never moved;
-#   - it runs every test (service incl. batch D's 29, tools, app unit), the state check, an offline trial of the daily
+#   - the rollback tag rollback-before-batch-d-2026-12-20 is made only if it does not exist yet; a tag is never moved;
+#   - it runs every test (service incl. batch D's 30, tools, app unit), the state check, an offline trial of the daily
 #     tidy on a scratch copy of state/, a real-data export + site assembly in a scratch copy (every tender and award
 #     must name its source);
 #   - it waits for a running daily service (same concurrency group), so the two never push at the same time.
@@ -46,7 +48,8 @@ jobs:
         run: |
           set -e
           export PYTHONDONTWRITEBYTECODE=1
-          test -f bidly-batch-d.tgz.b64.txt
+          test -f bidly-batch-d.tgz.b64.txt || { echo "::error::upload out/bidly-batch-d2.tgz.b64.txt to the repository root as bidly-batch-d.tgz.b64.txt"; exit 1; }
+          echo "58f9ed7eeedf0d199d5d09f38dd86d8ed5d7220adbc3aa745023754166b5578b  bidly-batch-d.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-d.tgz.b64.txt is not batch D2's archive (the old C3-based one?): upload out/bidly-batch-d2.tgz.b64.txt under that name"; exit 1; }
           python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
           python3 --version; node --version; openssl version
           git config user.name "bidly-bot"
@@ -55,7 +58,7 @@ jobs:
           rm -rf /tmp/bd && mkdir -p /tmp/bd
           base64 -d bidly-batch-d.tgz.b64.txt | tar xz -C /tmp/bd
           (cd /tmp/bd && sha256sum -c -) <<'SUMS'
-          3c82cc847b38c10c6d40be646e51292e9ff1b42418b769085506960aaabef37f  batch-d/VERSION-line.txt
+          31d83eb96504f8118e980b5ca72db64807895f4be6a7a22596b5458e7733c5b7  batch-d/VERSION-line.txt
           8c2720b1b4f64ca7db9353cfbd742aaf26880ca48777d7e006759ec6e3e94414  service/bidscaffold/audit.py
           466f7c9271492d4d3c0622f88047a8bee71cf58d1d5e39db00f2701df4b134db  service/bidscaffold/bulk.py
           afec166c2a3e30a9e1642af0d983aabc09203dadd30044e59103bfd24602988f  service/bidscaffold/certs/sectigo-intermediates.pem
@@ -66,18 +69,18 @@ jobs:
           44f197c5cdb48425daa9f9957fa1323ddba8bd869f39ff3737552fd5aea8db07  service/bidscaffold/portal.py
           6a700bba8ebce26b07a67478415f11389ae8351630741f05dcc011088f66f9e0  service/bidscaffold/sell2wales.py
           e904d558c06cdb6f9d22093e67eaf5208b5bee0d577d5d96eb41ababe22537df  service/bidscaffold/service.py
-          39da9760dd013ac00453cafdb5ee15750dbc05b8327338c2629eb6a528db9a2d  service/bidscaffold/settings.py
+          9941f89e2c7d5f8e5c3594e3c18af9e9af8e6270678076952b2d62c86fcc7dd6  service/bidscaffold/settings.py
           bb3f054ce43e1930d63cf8256852323090c95760d1772bb658be7407fa4e23e8  service/tests/portal/pcs-type2-2026-11.json
           d924b57d50c2f9d3617dcf1af282dd8f451cfa3c6fdcf9ad39d32f0fc5cc3c53  service/tests/portal/pcs-type3-2026-11.json
           9b1800cb89e39b0f1a4f9201adf4fcf6da524bc2bb29599173a7a99017479ace  service/tests/portal/s2w-type54-2026-11.json
-          a3de07561368fdd479a337e3b73963e49aa53141c6456a746c8b5446cde4dcfb  service/tests/test_sources_d.py
+          c458a61c60daa8028ee2e61615d3718f4d71e04defee1ca14da4aa3831ca9a8f  service/tests/test_sources_d.py
           657f5c76d247b92cdb2797988b03b35392e1bfb64835e8bb775d595a17e81ecf  tools/bid_cards.py
           18030f3177b7ba5c4def4193692cf92188275e78ee01d8bf74d07423b43b0ee7  tools/export_data.py
           94b2e39c722a13b548f71ccd7c6103fa35097b84489de296e5236253a4fe7b6e  tools/test_sources_d.py
           490c825388fdc4412ca3ce9011b412e8b8768ee404d496a05706f862eb35c4df  tools/test_tools.py
           SUMS
           test "$(cd /tmp/bd && find . -type f | wc -l)" = 20
-          # 2. the live service, unpacked; what is live must be batch C3's in every file D writes
+          # 2. the live service, unpacked; what is live must be batch C4's in every file D writes
           LIVE="$RUNNER_TEMP/live"
           rm -rf "$LIVE" && mkdir -p "$LIVE"
           base64 -d service.tgz.b64.txt | tar xz -C "$LIVE"
@@ -95,7 +98,7 @@ jobs:
                   'service:bidscaffold/portal.py': None,
                   'service:bidscaffold/sell2wales.py': None,
                   'service:bidscaffold/service.py': '3050180b1a58ce6b1acf5b0e2c0dfb03946ba15250c3023884c854fca9b9c459',
-                  'service:bidscaffold/settings.py': '913556edb67cac688cda3ee324d2ec630255f6f44a5960a90ddeb174ffa226fc',
+                  'service:bidscaffold/settings.py': '65ddd13998aec012281b7c9ac36bdd795c98908b6450e3b73f72ad5ba22f678e',
                   'service:tests/portal/pcs-type2-2026-11.json': None,
                   'service:tests/portal/pcs-type3-2026-11.json': None,
                   'service:tests/portal/s2w-type54-2026-11.json': None,
@@ -116,31 +119,31 @@ jobs:
                   'service:bidscaffold/portal.py': '44f197c5cdb48425daa9f9957fa1323ddba8bd869f39ff3737552fd5aea8db07',
                   'service:bidscaffold/sell2wales.py': '6a700bba8ebce26b07a67478415f11389ae8351630741f05dcc011088f66f9e0',
                   'service:bidscaffold/service.py': 'e904d558c06cdb6f9d22093e67eaf5208b5bee0d577d5d96eb41ababe22537df',
-                  'service:bidscaffold/settings.py': '39da9760dd013ac00453cafdb5ee15750dbc05b8327338c2629eb6a528db9a2d',
+                  'service:bidscaffold/settings.py': '9941f89e2c7d5f8e5c3594e3c18af9e9af8e6270678076952b2d62c86fcc7dd6',
                   'service:tests/portal/pcs-type2-2026-11.json': 'bb3f054ce43e1930d63cf8256852323090c95760d1772bb658be7407fa4e23e8',
                   'service:tests/portal/pcs-type3-2026-11.json': 'd924b57d50c2f9d3617dcf1af282dd8f451cfa3c6fdcf9ad39d32f0fc5cc3c53',
                   'service:tests/portal/s2w-type54-2026-11.json': '9b1800cb89e39b0f1a4f9201adf4fcf6da524bc2bb29599173a7a99017479ace',
-                  'service:tests/test_sources_d.py': 'a3de07561368fdd479a337e3b73963e49aa53141c6456a746c8b5446cde4dcfb',
+                  'service:tests/test_sources_d.py': 'c458a61c60daa8028ee2e61615d3718f4d71e04defee1ca14da4aa3831ca9a8f',
                   'tools/bid_cards.py': '657f5c76d247b92cdb2797988b03b35392e1bfb64835e8bb775d595a17e81ecf',
                   'tools/export_data.py': '18030f3177b7ba5c4def4193692cf92188275e78ee01d8bf74d07423b43b0ee7',
                   'tools/test_sources_d.py': '94b2e39c722a13b548f71ccd7c6103fa35097b84489de296e5236253a4fe7b6e',
                   'tools/test_tools.py': '490c825388fdc4412ca3ce9011b412e8b8768ee404d496a05706f862eb35c4df',
               }
-          C3_SERVICE = {
+          C4_SERVICE = {
                   'PAYMENTS.md': 'c7093e70c22b30d38c7ae47640e726c82a73a4b96c595787580340a22961fdcf',
                   'README.md': '52e0256ba4111f477a061ab6e8fc604482917afed0ad3dd94c26281a2c8edcbd',
-                  'VERSION.txt': '7d5468ca0c81f7ee03469bde05d682893cb79fbce28801b1b686e9317ec25ced',
+                  'VERSION.txt': 'b7598437ba94c601fbf4d2fff794be460d8bfe92025ee196f8fae3f21828668a',
                   'bidscaffold/__init__.py': '5b25bd32f8966c2515b8509330095cf1d163b950b82941eca867b0aa895d86bd',
                   'bidscaffold/__main__.py': '13a1a5b340cdcfc1902b62be90e508c7c71886000d5bf087e7854aadf09fb35e',
                   'bidscaffold/adapters.py': 'e15bc6a3f3f7bd6bb0b11df51f09ce804477b268315d61016361dcef6cb2bcb6',
-                  'bidscaffold/alerts.py': 'defc7892f9fd58b2f478e98b23c8034584e5738afb1e9c4b339419c3d5d920f0',
+                  'bidscaffold/alerts.py': '42f9d077e501af6f3d356c7881b32b5d481ebe175c1bd17b733028168b460e39',
                   'bidscaffold/ask.py': 'e78eb0e36b18949469b915f707f8f7cffcbbb08181b06ca192278e110bfeb453',
                   'bidscaffold/assets/extra.css': '8f5a820e1ac1274127cde1539a1328185eef42b004344d0cddcd2244ab05dcf7',
                   'bidscaffold/assets/jobs.css': '17a935c6847ae9976cbb6cf2c1c6fe8c9020b390c7a5c6483167107ac107fce6',
                   'bidscaffold/assets/jobs.js': '11d5e233633e80513dbe83bfd32b35d9fd31cb6499c6ae17f9886089433663fc',
                   'bidscaffold/assets/links.js': '01a6d0f8d6600874fea186f1361f71cb81e7a05b6cbeb1b6e03b022ec6cf5ebc',
                   'bidscaffold/assets/loader.gs': 'cbb647353da9a6134f0d773d054b3b0c6555beca273d3f4358cf55e6f1f2aa46',
-                  'bidscaffold/assets/relay.js': '6ca48218fc1b7e020369302411ec55e5edc68c6aa24a6cde87e36074f3b97111',
+                  'bidscaffold/assets/relay.js': '8516593965721dab9f78a43d803e17b3fcbcb16c57182fa0161b83e7382c9f03',
                   'bidscaffold/assets/site.js': '87194d10ef3f4da6ae8821d7ef51e654707e6da2cc9207ecba47687e95ea4ff1',
                   'bidscaffold/assets/try.css': '16502bbcd41b418f24b0da17a930395e8f37ffb99cf263e6fd3ddd74898dbb6b',
                   'bidscaffold/assets/try.js': 'afba19d3d41036a77e4b2f2ab017a10037f4607537864b07635b3f33f3fd2525',
@@ -177,11 +180,11 @@ jobs:
                   'bidscaffold/preview.py': 'f502d0d0ee15087987a108d83f3136dc4f72e8e771ee0d38319333bb0c1f56a1',
                   'bidscaffold/regions.py': '096a4f0e6a1e5b33ae2caa9bc341e58cbd744649717af00e09cc21f8f296928a',
                   'bidscaffold/relay.py': '5f8c3d058cf78b14b64b8e4f905f6610f6017c73e5b68c3d51e212ffe932cd58',
-                  'bidscaffold/relaycode.py': '41578d18f9a9a14a75538ebe2ce6ed6fb4a6cf92ba5eb8d2272e9a0327ccc11b',
+                  'bidscaffold/relaycode.py': 'e8f305334a34300d626b083948f13f5668a0c76455a9a0065387c87752dfeda8',
                   'bidscaffold/render.py': 'f8108469fff4d6baeb67e678550ea46d5f368d55ef145b08b9942664d151e831',
                   'bidscaffold/restyle.py': '52753cafd35ffb09a7d902f9d3612feb6746534acb6a6d817c9958e3c848fe18',
                   'bidscaffold/service.py': '3050180b1a58ce6b1acf5b0e2c0dfb03946ba15250c3023884c854fca9b9c459',
-                  'bidscaffold/settings.py': '913556edb67cac688cda3ee324d2ec630255f6f44a5960a90ddeb174ffa226fc',
+                  'bidscaffold/settings.py': '65ddd13998aec012281b7c9ac36bdd795c98908b6450e3b73f72ad5ba22f678e',
                   'bidscaffold/signups.py': '8a06d627cf49c36edf22e144d24d47f5e1f945f6b1a451667b79c7b7f7fbd1e7',
                   'bidscaffold/site.py': '70f10d48f9342242ab3cc2b26f685cf00beed098621adaa8192979846ba2e3af',
                   'bidscaffold/sitecheck.py': '5d4964e5182784cbf8833df160f437ad6aed94eb5bd56360ac96cba7e911c580',
@@ -192,9 +195,9 @@ jobs:
                   'bidscaffold/trades.py': 'd571725f521264dde643e39054bad5bb07c02e5e9c7a1618ae46540eb956e951',
                   'briefings/2026-12-18.json': 'e97efc020c8546c25b13afee2e7897c7b217d44dd601b316c99a168923ee47d4',
                   'deploy/workflows/health.yml.txt': '475adf22f36ec17ba896f15d62a5bda5dbf44b05feb8967cf885bf79d5403f6a',
-                  'deploy/workflows/service.yml.txt': '8c7af60d994ede13f6148689ac659f47c4615f71d6ebc6ebd037e1f215c275e4',
+                  'deploy/workflows/service.yml.txt': '3b11eef438fbb52aa008858e5acf861379bb9f463e302defcfbb8834d192c921',
                   'tests/__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-                  'tests/_relay_tmp.js': 'f9e2cef17021216ea53bb219df367e2cb5537c342d2b48afdb349978a66f9a98',
+                  'tests/_relay_tmp.js': 'adf28308e265a65374e30ca4b68ff3bdf7b34347f983d20952a3187dbb3b8c22',
                   'tests/jobs_filter.test.js': '69b9d80f6b4139a79caf9acd874c62e64e397fb099a50eeea826faebb492709f',
                   'tests/links_page.test.js': '41ec9fd0d1366b48dab738378664a5d816f420e296ee424307729eea301b9cb0',
                   'tests/make_relay_tmp.py': '43cf032f1617c759d6af426bb1b482eb1ad1f65ec4a94f4b3e363e71187b976d',
@@ -209,19 +212,19 @@ jobs:
                   'tests/relay_google.test.js': '59f293a753519617d6d6d2b4bceed5dda1f2eff28d5e1d63a67cb374cc5138cb',
                   'tests/relay_jobs.test.js': 'd9858f2fe1b9701fc881c52e5b4b6a7bd2407794d6ae4e14ebc66cb9ce5fe33d',
                   'tests/relay_links.test.js': '063fc45cbd56577bec7751a0ddf7de8af67c1903b29920a6271e366596bb5037',
-                  'tests/relay_pages.test.js': 'bd81d77460b1d802fcc2bd6cd37bd1b2f5a7bd803c2d960991a8dae67058070e',
+                  'tests/relay_pages.test.js': 'bd35a8e0a89aefd71187b6d6dfa30299788e11d603218c17e7ccd07e05af9cdb',
                   'tests/test_app_links.py': '1eb7be954be2a216ed1cc1818f1bb1c2a5390fa5da63ef365289c97e5d0679c7',
                   'tests/test_award_data.py': 'c3763683e5bc60d16174ea553dcaf2edc17069ba615430aed08d88acd2f7e088',
-                  'tests/test_brand.py': '24563274fd9633fbb6ce6ed3387579f0421a8816049f97b57acc1830944c1307',
+                  'tests/test_brand.py': '9392457056f76162a1424a714508ad93de9485ef399f3036ffc3dcfd49b09977',
                   'tests/test_briefs.py': 'd5772e0c8a4a1eba80e2947ca43fc0549c46c549b658db59866c6bee4e82c203',
                   'tests/test_email_scrub.py': '03e1af148353423971dbd9bde5aa93a5b2ec5d122b0289dd5319cbea73754999',
                   'tests/test_email_width.py': 'e6d1aef0df78e9a77866e352dd348993fb2b2914f619801f7f59ab1c8c53d427',
                   'tests/test_history.py': '526224c0149cec34ddc74f92f968ddc34577d698de665863fe57e0eb335d4d98',
-                  'tests/test_links.py': '3c130df45d98e254a6b4caf7dae82a88e87d7ea299954b54ec4849f22fb22d3d',
+                  'tests/test_links.py': '93e6170d9a4ee90bc5141ce4d23ff7432a4f0dd7b3a48befa857b7a0b06e25be',
                   'tests/test_links_browser.py': '76b9f8aa5e4decbb1e6bb427a9369bdb3ce23bd158d44e87ce00580ac0946cbe',
-                  'tests/test_members.py': '561a3dd017b75798b61da3e133d17f09788f0a0008cf92449367d85146d2e084',
-                  'tests/test_security.py': '41df4a12ed84b97c80a6c6aab38ade92c1f100ddcbd11841bc7beda64947bacb',
-                  'tests/test_site_rules.py': 'bfba5475fef3018ef504588578e86601c7ca44fe41ca31fd85af73c6c1276599',
+                  'tests/test_members.py': '8df6771b730e11748ad515e3f34e60eb886eff58689a40b94648c7daef8c3bb6',
+                  'tests/test_security.py': '562e8e5bd7a708fe1ed5bfcff7c6a97daa968ab8533f79d27752054c39b4f3a0',
+                  'tests/test_site_rules.py': '94263203e3254ffc2ec8e6bb63dcdce56c5a456451725af5f09e2bc5d7f7f86c',
               }
           live = os.environ["LIVE"]
           def path(k):
@@ -233,17 +236,17 @@ jobs:
               sys.exit("::error::batch D is already deployed (every file is as D left it): nothing to do")
           bad = [k for k in PRE if now[k] != PRE[k]]
           if bad:
-              sys.exit("::error::not deployed: these files are not as batch C3 left them (rebuild D on what is live): " + ", ".join(bad))
+              sys.exit("::error::not deployed: these files are not as batch C4 left them (rebuild D on what is live): " + ", ".join(bad))
           if "Bidly service batch D " in open(os.path.join(live, "VERSION.txt"), encoding="utf-8").read():
               sys.exit("::error::VERSION.txt already names batch D: nothing to do")
-          other = sorted(k for k, v in C3_SERVICE.items() if sha(os.path.join(live, k)) != v and "service:" + k not in PRE and k != "VERSION.txt")
+          other = sorted(k for k, v in C4_SERVICE.items() if sha(os.path.join(live, k)) != v and "service:" + k not in PRE and k != "VERSION.txt")
           extra = sorted(os.path.relpath(os.path.join(r, f), live) for r, _, fs in os.walk(live) for f in fs
-                         if os.path.relpath(os.path.join(r, f), live) not in C3_SERVICE and "service:" + os.path.relpath(os.path.join(r, f), live) not in PRE)
-          print("live: batch C3 in every file batch D writes; other service files that differ from C3 (kept as they are):", other or "none",
-                "| added since C3 (kept):", extra or "none")
+                         if os.path.relpath(os.path.join(r, f), live) not in C4_SERVICE and "service:" + os.path.relpath(os.path.join(r, f), live) not in PRE)
+          print("live: batch C4 in every file batch D writes; other service files that differ from C4 (kept as they are):", other or "none",
+                "| added since C4 (kept):", extra or "none")
           PY
           # 3. the rollback point: made only if it does not exist yet, never moved
-          TAG=rollback-before-batch-d-2026-12-19
+          TAG=rollback-before-batch-d-2026-12-20
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "tag $TAG already exists: left where it is"
           else
@@ -302,7 +305,7 @@ jobs:
           git add -- service.tgz.b64.txt tools/export_data.py tools/bid_cards.py tools/test_tools.py tools/test_sources_d.py
           git status --short
           test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
-          git commit -m "Bidly batch D: sources programme, service side (Find a Tender UK1-UK17 by type, UK15 not an award, UK12 cancels, UK5/UK6/UK7 of one award one row, estimates kept on award rows, phones scrubbed; Public Contracts Scotland and Sell2Wales modules with OGL attribution, 2 s throttle, 429/503, Sectigo intermediates + AIA, graceful degradation; source name on every notice; sources-audit command)" -m "Claude-Session: https://claude.ai/code/session_01LGcaBLC3ntgBixtiDbGymD"
+          git commit -m "Bidly batch D (D2, rebuilt on C4): sources programme, service side (Find a Tender UK1-UK17 by type, UK15 not an award, UK12 cancels, UK5/UK6/UK7 of one award one row, estimates kept on award rows, phones scrubbed; Public Contracts Scotland and Sell2Wales modules with OGL attribution, 2 s throttle, 429/503, Sectigo intermediates + AIA, graceful degradation; source name on every notice; sources-audit command)" -m "Claude-Session: https://claude.ai/code/session_01LGcaBLC3ntgBixtiDbGymD"
           git push
       - name: Publish (service workflow, dry run, no email)
         env:
