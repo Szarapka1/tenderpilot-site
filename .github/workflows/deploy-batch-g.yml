@@ -1,0 +1,180 @@
+name: deploy-batch-g
+# Bidly batch G (20 Dec 2026): what the phone check of batch F found. Repository files only (no service change).
+#   1. Home's Suggested bids took about 10 s on a phone: the 34 scripts loaded one after another (about 7 s on a phone
+#      connection before any data was asked for), then the tile waited 2 s more. Scripts are now deferred (fetched
+#      together), meta.json and tenders.json are preloaded, and the tile's bid-cards.json is asked for beside the tenders
+#      and used at once. (The tile never read awards.json.)
+#   2. "Who wins this kind of work" showed £133 and £87: Dalmuir Park Housing Association's framework lots are published
+#      at £22 to £62.50 each (Find a Tender 048326-2026). An award value under £1,000 is not a contract total: exported
+#      with no value (value_published keeps it) and in no sum; a framework ceiling is named, never added into "in all".
+#   3. Home said 8 open tenders fit the trade and area, Find work 17: Home also applied the job size. Both now count with
+#      one function (N.mine: open, UK, trade and area); Home says how many of them also fit the job size.
+#   4. awards.json (31 MB) is replaced by data/awards/: index.json, list files by year (about 9 MB in all) and 64 text
+#      files fetched one at a time for an award's page. tools/assemble.py refuses a site that still has awards.json.
+#   5. Find work's My trades / My area: turning off works with real taps (not reproduced); an e2e check now proves it.
+# Upload bidly-batch-g.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-g.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch G's (sha256) and every file it writes is exactly as it is live
+# (a file batch G adds must not exist yet).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-g.tgz.b64.txt || { echo "::error::upload bidly-batch-g.tgz.b64.txt to the repository root"; exit 1; }
+          echo "dc85e38feb68286e3b02dc8aae6fe132ad7037340e5e3d47a3664ef10f91f2f6  bidly-batch-g.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-g.tgz.b64.txt is not batch G's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bg && mkdir -p /tmp/bg
+          base64 -d bidly-batch-g.tgz.b64.txt | tar xz -C /tmp/bg
+          (cd /tmp/bg && sha256sum -c --quiet -) <<'SUMS'
+          9f525c4df9d44c86f6ecfb353edeb96309746ed9fdab1ee4dd581b4066579d56  repo/app/index.html
+          eb4e06dfea5b502634718b0724555c050d65b4ce34524d666021a80d05fee50d  repo/app/js/app.js
+          33a463b731a38caa2553e5973d9780f485c167c7da315055aec1e4303b5b577c  repo/app/js/core.js
+          821dc6b39b53af7cd041f867056fdcccb631d2f9e4e74fc2aa6fc71276cbf148  repo/app/js/data.js
+          13c8a0c243bf675177d2ada5f0194c41cb83052d6dd252592041cbd8e7c3d96d  repo/app/js/nudge/ask.js
+          5be7d7f941e527d3b583784f7a2bd9a1202439a2cdb9613a7572aa288c54954f  repo/app/js/nudge/fit.js
+          ee9204985aea830a7de4b7b36bf907ef8c4cfcbfdfb3c8e5fa20fded553be554  repo/app/js/reader.js
+          11dfc1322552936d7d50704700c30d97e9a462c362341004d5d80745b3b97b78  repo/app/js/screens/awards.js
+          eb944d324d789d58b366206912a54e7dae406649ffca25f405196da9de5711c7  repo/app/js/screens/find.js
+          53b87ff44d7e09eba150239f522c5ebdd0e488a69ecf05e59b62edf79ee7ccb5  repo/app/js/screens/overview.js
+          d55d3104603dc1bc485920c31e1556ef475047c7c454e22b2db4e5c9981aa961  repo/app/js/ui.js
+          d257d269449e8fce68ff1f25b95b907ee06640761341c05c766371c7c4c3d3b5  repo/app/tests/e2e.js
+          0cdc895c447f35b31ad29af38bb943c5ae9cac7f3ecd4e3059fdc3dbcc8f64db  repo/app/tests/unit.test.js
+          63577866d59352175df19e31e6a42eb2f0fb5e3f5ced38cca397115eef717fd0  repo/tools/assemble.py
+          482effbb23723e141319bfc0867fb86560b1f144cc22870d3b92e5120d3677ef  repo/tools/bid_cards.py
+          5393acdf43ca06cb519eb3722b9b44ba4d781ab37a7ef28d31193561fba2acb2  repo/tools/export_data.py
+          d96a80be146fa3dd65a4c1a67d35f861b250e5a510c2dc1c9a9b1d149c08ec52  repo/tools/test_batch_g.py
+          2964e487b5aefa1bc1a06fb1ad130c83b14434e3bd792754cfb070904fc1eb84  repo/tools/test_bid_cards.py
+          3e2d6fac22b15739961b6505b57c868f4673b6073d7d80b11be901906a0182e9  repo/tools/test_brand.py
+          0057a30c5dc61d8bcec220ce3bddda214094624c50650d346b9b8870d7f0a28c  repo/tools/test_data/awards-small-values-2026-12-20.json
+          f703e73931f1f522dc150c50637b85e7e0b3866c4fad8fcd1d44f50521d67253  repo/tools/test_tools.py
+          SUMS
+          test "$(cd /tmp/bg/repo && find . -type f | wc -l)" = "21" || { echo "::error::the archive does not hold exactly 21 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/index.html 10691f9c299f51dc457a1ecc2d5f23501cda44dc977839f670beafafd648897f
+          app/js/app.js 70d5a7cac04b25d0c23f0e50fe09f0b57735128426b0eada281d7eae3b934a0e
+          app/js/core.js 5b3ff9a5bb162481723a0edad4256c99c9ebd3b9e39d243251166a117f5bc45d
+          app/js/data.js 803b9f4b6092542384b144fb3da920175bbe5ce221e5aa7f9de88dd7d581d443
+          app/js/nudge/ask.js 19b29b0f5c9706034b2a25cc442e87f57ea3d0ac13508065e589c53e81292fa6
+          app/js/nudge/fit.js bc7f439cfaf1d5fdeed1919c524780ba72123857c98f26a68f2a23a643e2c2f7
+          app/js/reader.js d85860d5eee3d65c50ebd922cd01dd3da738a493fa58f24fe20551d8707070da
+          app/js/screens/awards.js 71c30f7357e37ffa133cc8da46fb76f99588969e23d658f3425a7a597ae396f9
+          app/js/screens/find.js 46d9f5ee24919e1a1c0a41266f7925fe7ffd8675ee85414c5ac70ee957a1e932
+          app/js/screens/overview.js 0bee7b2991169cf57537e4dd9ebfcba966d81d29e53ab035b1eebe148ba2441f
+          app/js/ui.js 5ed88ddb7b339d5d7994bab1d11ed720b2016d84e9e42013d4ac46c81124acd2
+          app/tests/e2e.js 5e94788f5f5b57d0abc33a6f2617031c1ce16bd7b0a88c49808c972a8e9d26c5
+          app/tests/unit.test.js fde0b7841788e6ce4141ee78d977cab3127eb5ed90e27c6a25291eaac65daa38
+          tools/assemble.py 32d7f168104620cd688d65d207b197b82fa73074fb214d4650760fde8adbc22d
+          tools/bid_cards.py 4a7ac2e785cef8a7b74cc08d0a8e8b299fe767d3c4f03c6782327283a6ae1c72
+          tools/export_data.py 18030f3177b7ba5c4def4193692cf92188275e78ee01d8bf74d07423b43b0ee7
+          tools/test_batch_g.py -
+          tools/test_bid_cards.py 1b6b29211e8004fa7ad29740d9c53cf63b3628ad9ce4ec6383ea19f77be2c63f
+          tools/test_brand.py e786b170fc714cee228c416bbcd3573d6649cd8535f8441a58eba453c95a1c15
+          tools/test_data/awards-small-values-2026-12-20.json -
+          tools/test_tools.py 490c825388fdc4412ca3ce9011b412e8b8768ee404d496a05706f862eb35c4df
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/index.html 9f525c4df9d44c86f6ecfb353edeb96309746ed9fdab1ee4dd581b4066579d56
+          app/js/app.js eb4e06dfea5b502634718b0724555c050d65b4ce34524d666021a80d05fee50d
+          app/js/core.js 33a463b731a38caa2553e5973d9780f485c167c7da315055aec1e4303b5b577c
+          app/js/data.js 821dc6b39b53af7cd041f867056fdcccb631d2f9e4e74fc2aa6fc71276cbf148
+          app/js/nudge/ask.js 13c8a0c243bf675177d2ada5f0194c41cb83052d6dd252592041cbd8e7c3d96d
+          app/js/nudge/fit.js 5be7d7f941e527d3b583784f7a2bd9a1202439a2cdb9613a7572aa288c54954f
+          app/js/reader.js ee9204985aea830a7de4b7b36bf907ef8c4cfcbfdfb3c8e5fa20fded553be554
+          app/js/screens/awards.js 11dfc1322552936d7d50704700c30d97e9a462c362341004d5d80745b3b97b78
+          app/js/screens/find.js eb944d324d789d58b366206912a54e7dae406649ffca25f405196da9de5711c7
+          app/js/screens/overview.js 53b87ff44d7e09eba150239f522c5ebdd0e488a69ecf05e59b62edf79ee7ccb5
+          app/js/ui.js d55d3104603dc1bc485920c31e1556ef475047c7c454e22b2db4e5c9981aa961
+          app/tests/e2e.js d257d269449e8fce68ff1f25b95b907ee06640761341c05c766371c7c4c3d3b5
+          app/tests/unit.test.js 0cdc895c447f35b31ad29af38bb943c5ae9cac7f3ecd4e3059fdc3dbcc8f64db
+          tools/assemble.py 63577866d59352175df19e31e6a42eb2f0fb5e3f5ced38cca397115eef717fd0
+          tools/bid_cards.py 482effbb23723e141319bfc0867fb86560b1f144cc22870d3b92e5120d3677ef
+          tools/export_data.py 5393acdf43ca06cb519eb3722b9b44ba4d781ab37a7ef28d31193561fba2acb2
+          tools/test_batch_g.py d96a80be146fa3dd65a4c1a67d35f861b250e5a510c2dc1c9a9b1d149c08ec52
+          tools/test_bid_cards.py 2964e487b5aefa1bc1a06fb1ad130c83b14434e3bd792754cfb070904fc1eb84
+          tools/test_brand.py 3e2d6fac22b15739961b6505b57c868f4673b6073d7d80b11be901906a0182e9
+          tools/test_data/awards-small-values-2026-12-20.json 0057a30c5dc61d8bcec220ce3bddda214094624c50650d346b9b8870d7f0a28c
+          tools/test_tools.py f703e73931f1f522dc150c50637b85e7e0b3866c4fad8fcd1d44f50521d67253
+          NEW
+          python3 - <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if now == NEW:
+              sys.exit("::error::batch G is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch G was built (rebuild G on what is live): " + ", ".join(bad))
+          print("live files are as batch G expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          TAG=rollback-before-batch-g-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bg/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bg/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          grep -c '^PASS batch G' /tmp/unit.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^earlyburd$'; then echo "::error::earlyburd written with capitals"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.earlyburd@gmail.com", c
+          m = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          assert m["rules"]["dense_from"] == "2025-01-01", m["rules"]
+          d = "/tmp/check/site/data/awards"
+          ix = json.load(open(d + "/index.json"))
+          small = 0
+          lists = 0
+          for f in ix["files"]:
+              p = json.load(open(d + "/" + f["name"] + ".json"))
+              lists += os.path.getsize(d + "/" + f["name"] + ".json")
+              small += sum(1 for r in p["rows"] if r[5] is not None and r[5] < 1000)
+          assert small == 0, small
+          assert len(os.listdir(d + "/text")) == ix["text_files"] == 64
+          text = sum(os.path.getsize(d + "/text/" + f) for f in os.listdir(d + "/text"))
+          print("published: AI off, contact set, bid cards dense_from", m["rules"]["dense_from"], "; awards:", ix["n"], "in", len(ix["files"]), "list files,", lists // 1024, "KB, text", text // 1024, "KB; no award value under 1000; no awards.json")
+          PY
+          git rm -q bidly-batch-g.tgz.b64.txt
+          git add -- app/index.html app/js/app.js app/js/core.js app/js/data.js app/js/nudge/ask.js app/js/nudge/fit.js app/js/reader.js app/js/screens/awards.js app/js/screens/find.js app/js/screens/overview.js app/js/ui.js app/tests/e2e.js app/tests/unit.test.js tools/assemble.py tools/bid_cards.py tools/export_data.py tools/test_batch_g.py tools/test_bid_cards.py tools/test_brand.py tools/test_data/awards-small-values-2026-12-20.json tools/test_tools.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch G: Home's Suggested bids in about 2 s (deferred scripts, preloaded data, its file asked for with the tenders); award values under GBP 1,000 are not contract totals and framework ceilings are never added up (the GBP 133 winner); Home and Find work count open tenders with one function; awards published as small list files by year and text files, not a 31 MB awards.json; a tap test for My trades / My area"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
