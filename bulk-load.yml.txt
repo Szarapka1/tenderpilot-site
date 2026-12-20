@@ -1,0 +1,173 @@
+name: bulk-load
+# One-off load of 2024-2026 construction award notices from the Open Contracting Partnership's (OCP) Data Registry into
+# state/notices, the same files and rows the daily service keeps. Upload as .github/workflows/bulk-load.yml AFTER
+# deploy-batch-b2 has run (it needs service v8, or v7: the bulk-filter and bulk-load commands). Free: standard GitHub runners in a
+# public repository. Run it by hand: first with dry_run ticked (downloads, filters, loads into a copy and reports, commits
+# nothing), then without. Do not start it near 05:30 UTC: it shares the "service" concurrency group with the daily run
+# (so they never write state at the same time), and GitHub keeps only one waiting run per group.
+#
+# Files (publication pages read 19 Dec 2026; every one is the publisher's data under the Open Government Licence v3.0):
+#   Find a Tender            https://data.open-contracting.org/en/publication/41   2024 30 MB, 2025 46 MB, 2026 87 MB (weekly)
+#   Contracts Finder         https://data.open-contracting.org/en/publication/128  2024 47 MB, 2025 28 MB, 2026 17 MB (monthly)
+#   Public Contracts Scotland https://data.open-contracting.org/en/publication/39  2024 11 MB, 2025 11 MB, 2026 11 MB (monthly)
+#   download address: https://data.open-contracting.org/en/publication/<pub>/download?name=<year>.jsonl.gz
+# Size: no file is too big for one runner step (largest 87 MB compressed; it is read line by line, one contracting
+# process at a time, never whole into memory). The work is still split one job per file (9 jobs, 3 at a time), so a
+# failed or slow download is retried alone; only the small filtered files (construction processes with an award since
+# `since`) go on to the load job. The all-time files (236/249/85 MB) are not used.
+# Each year file holds the processes whose latest change falls in that year, so 2024-2026 together cover every process
+# with an award in 2024-2026 that OCP harvested. OCP's harvest may miss some requests ("over 85% of requests must
+# succeed"), so the daily API backfill still reads every month itself; rows from both are merged by award (one row per
+# award: <source>:<ocid>:<award id>), and the row per notice stored before Dec 2026 is replaced by the rows per award.
+# Attribution: bidscaffold/bulk.py ATTRIBUTION; tools/export_data.py puts it on the Sources page (meta.licence) with a
+# link to the registry whenever bulk-loaded rows are present.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: report what would be loaded, commit nothing"
+        type: boolean
+        default: true
+      since:
+        description: "Keep processes with an award on or after this day"
+        default: "2024-01-01"
+      retrieved:
+        description: "When OCP last retrieved each source (shown on each publication page)"
+        default: "fts=2026-12-19,cf=2026-12-03,pcs=2026-11-29"
+      sources:
+        description: "Which sources (fts cf pcs)"
+        default: "fts cf pcs"
+      years:
+        description: "Which yearly files"
+        default: "2024 2025 2026"
+permissions:
+  contents: write
+  actions: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          SOURCES: ${{ inputs.sources }}
+          YEARS: ${{ inputs.years }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, re
+          src = [s for s in os.environ["SOURCES"].split() if s in ("fts", "cf", "pcs")]
+          yrs = [y for y in os.environ["YEARS"].split() if re.fullmatch(r"20\d\d", y)]
+          assert src and yrs, "no source or year chosen"
+          print("matrix=" + json.dumps({"include": [{"source": s, "year": y} for s in src for y in yrs]}))
+          PY
+
+  filter:
+    needs: plan
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: service.tgz.b64.txt
+          sparse-checkout-cone-mode: false
+      - name: Unpack service code
+        run: |
+          mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          cat "$RUNNER_TEMP/svc/VERSION.txt"
+          grep -q "bulk-load" "$RUNNER_TEMP/svc/bidscaffold/cli.py" || { echo "::error::the service with bulk-load (v8, deploy-batch-b2) is not deployed yet"; exit 1; }
+      - name: Download ${{ matrix.source }} ${{ matrix.year }} from the OCP Data Registry
+        env:
+          SRC: ${{ matrix.source }}
+          YEAR: ${{ matrix.year }}
+        run: |
+          case "$SRC" in fts) PUB=41;; cf) PUB=128;; pcs) PUB=39;; esac
+          URL="https://data.open-contracting.org/en/publication/$PUB/download?name=$YEAR.jsonl.gz"
+          echo "$URL"
+          curl -fL --retry 5 --retry-delay 30 --retry-all-errors -A "bidly-bulk-load (GitHub Actions)" -o "$RUNNER_TEMP/raw.jsonl.gz" "$URL"
+          ls -l "$RUNNER_TEMP/raw.jsonl.gz"
+          gzip -t "$RUNNER_TEMP/raw.jsonl.gz"
+      - name: Keep construction processes with an award since the chosen day
+        env:
+          PYTHONPATH: ${{ runner.temp }}/svc
+          PYTHONDONTWRITEBYTECODE: "1"
+          SRC: ${{ matrix.source }}
+          YEAR: ${{ matrix.year }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          mkdir -p out
+          python3 -P -m bidscaffold bulk-filter "$RUNNER_TEMP/raw.jsonl.gz" "out/$SRC-$YEAR.jsonl.gz" --source "$SRC" --since "$SINCE" \
+            | tee "out/$SRC-$YEAR.report.json"
+          rm -f "$RUNNER_TEMP/raw.jsonl.gz"
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kept-${{ matrix.source }}-${{ matrix.year }}
+          path: out/
+          retention-days: 7
+
+  load:
+    needs: filter          # only when every chosen file was downloaded and filtered (re-run failed jobs to finish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: service
+      cancel-in-progress: false
+    env:
+      PYTHONPATH: ${{ runner.temp }}/svc
+      PYTHONDONTWRITEBYTECODE: "1"
+      DRY_RUN: ${{ inputs.dry_run }}
+      SINCE: ${{ inputs.since }}
+      RETRIEVED: ${{ inputs.retrieved }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack service code
+        run: |
+          mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kept-*
+          path: ${{ runner.temp }}/kept
+          merge-multiple: true
+      - name: Load into state/notices (one row per award; merged with what the daily service already holds)
+        run: |
+          set -e
+          ls -l "$RUNNER_TEMP/kept"
+          cat "$RUNNER_TEMP"/kept/*.report.json
+          FILES=$(ls "$RUNNER_TEMP"/kept/*.jsonl.gz)
+          test -n "$FILES"
+          if [ "$DRY_RUN" = "true" ]; then
+            cp -a state "$RUNNER_TEMP/state-copy"
+            python3 -P -m bidscaffold bulk-load --state "$RUNNER_TEMP/state-copy" --retrieved "$RETRIEVED" --since "$SINCE" $FILES
+            python3 -P -m bidscaffold check-state "$RUNNER_TEMP/state-copy"
+            du -sh state/notices "$RUNNER_TEMP/state-copy/notices"
+            echo "Dry run: nothing committed."
+          else
+            python3 -P -m bidscaffold bulk-load --state state --retrieved "$RETRIEVED" --since "$SINCE" $FILES
+            python3 -P -m bidscaffold check-state state
+            du -sh state/notices
+          fi
+      - name: Commit state (not on a dry run)
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state
+          if git diff --cached --quiet; then echo "state unchanged"; exit 0; fi
+          git commit -q -m "state: award history 2024-2026 loaded from the OCP Data Registry (Find a Tender, Contracts Finder, Public Contracts Scotland; OGL v3.0) [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "state saved"; exit 0; fi
+            echo "push failed, retry $i"; sleep $((i * 10))
+          done
+          echo "::error::could not push state/ after 5 tries"; exit 1
+      - name: Publish with the new history (service workflow, dry run, no email)
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
