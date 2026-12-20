@@ -3,7 +3,7 @@
      elsewhere), mount(el, ctx) after drawing, title, tab (which bottom tab is lit), needs (data files, see data.js),
      cls (body class r-<cls>), bare (no tabs: splash, sign-in, set-up), wide (wider content on a desktop),
      tabs(ctx) (a section bar drawn above the page), split (desktop list + detail panes, see paneFor), ask: false (no
-     Ask Nudge strip: the Nudge tab has its own box).
+     Ask Nudge strip: the Nudge tab has its own box), early(ctx) (batch G: data files asked for at once, not waited for).
    - The frame: header (logo to the splash, More), the example banner, the page, the docked Ask Nudge strip and the five
      tabs (a rail on a tablet or desktop). Colours come from css/tokens.css only. */
 (function () {
@@ -75,6 +75,8 @@
     var split = def.split && BS.isWide() ? def.split : null;
     var slow = setTimeout(function () { busy(true); }, 180), back = wentBack, keep = keepOnce; wentBack = false; keepOnce = false;
     if (!keep && U.closeSheets) U.closeSheets();   // a new screen closes the Ask and sign-up sheets
+    // batch G: early(ctx) names files the screen will want once drawn; they are asked for now, beside its needs, not waited for
+    if (def.early) def.early(ctx).forEach(function (n) { BS.load(n).catch(function () { /* the screen says so when it asks */ }); });
     BS.need(['meta', 'tenders'].concat(def.needs || [], split && split.needs || [])).then(function () {
       clearTimeout(slow); busy(false);
       if (token !== current) return;
@@ -207,7 +209,8 @@
       if (BS.note) { BS.toast(BS.note); BS.note = ''; }
     });
   };
-  /* Every script is loaded by now (index.html loads them in order, none async), so every screen has registered its route.
+  /* Every script is loaded by now (index.html loads them in order with defer, none async: batch G, so a phone fetches
+     them all at once instead of one after another), so every screen has registered its route.
      There is no inline script in index.html: its Content-Security-Policy allows only files from this site. */
   document.addEventListener('DOMContentLoaded', BS.start);
 })();

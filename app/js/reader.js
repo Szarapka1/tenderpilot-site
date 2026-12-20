@@ -267,7 +267,8 @@
     if (p.route === 'empty') { A.headline = 'Type a question, for example: ' + R.HELP[0] + '.'; return Promise.resolve(A); }
     if (p.route === 'ai') { A.why = p.why; return Promise.resolve(A); }
     var needAwards = p.subject === 'awards' || p.subject === 'winners' || p.subject === 'buyers';
-    return (needAwards ? BS.need(['awards']) : Promise.resolve()).then(function () {
+    // batch G: award descriptions are in their own files; only a question that searches award words fetches them all
+    return (needAwards ? BS.need(['awards']).then(function () { return p.f && p.f.q ? BS.allAwardText() : null; }) : Promise.resolve()).then(function () {
       A.read = readLine(p);
       var f = p.f, r, vals, n;
       if (p.intent === 'help') { A.headline = 'Ask for tenders, counts, award figures, reminders or sums. These are worked out on Bidly\u2019s data in plain code, with no AI.'; A.examples = R.HELP; return A; }

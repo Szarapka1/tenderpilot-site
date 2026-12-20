@@ -8,7 +8,7 @@ fields. A value that a notice does not give stays null, and the app says so.
 
 Awards:
 - the same award published on two services is exported once (the service's ingest.dedupe_awards);
-- an award dated after today has not been awarded yet: it stays in awards.json (the app leaves it out by the visitor's
+- an award dated after today has not been awarded yet: it stays in the award files (the app leaves it out by the visitor's
   own date) but is counted in no buyer, supplier or meta total;
 - per-award facts are exported only when the notice gives them: currency, bids (number of tenders received), criteria
   and price_weight, estimate (the lot's or tender's estimated value, net) and estimate_gross, value_gross, contract
@@ -21,6 +21,18 @@ Awards:
 
     python tools/export_data.py --backtest FILE   the bid suggester's backtest on the real rows (needs SERVICE_DIR), to FILE
     python tools/export_data.py --cards DIR [--today YYYY-MM-DD]   writes DIR/bid-cards.json from DIR/tenders.json and DIR/awards.json
+    python tools/export_data.py --awards DIR      writes DIR/awards/ (the published award files, below) from DIR/awards.json (test data)
+
+Batch G (20 Dec 2026):
+- an award value under MIN_CONTRACT_VALUE (GBP 1,000) is not a contract total: it is published, but as a rate, a lot
+  score or a placeholder (Dalmuir Park Housing Association's 17-lot framework, Find a Tender 048326-2026, gives each lot
+  GBP 22 to GBP 62.50; GBP 1 and GBP 0.01 placeholders; bus routes priced by the day). Such an award is exported with no
+  value (so it is in no sum, median, range or "in all" total) and the published figure is kept as value_published;
+- the full awards.json (31 MB on 20 Dec 2026) is no longer published. The awards are app/data/awards/: index.json, one
+  list file per year from 2025 (older years in one file) with only what the award screens list and filter on, and
+  text/NN.json (TEXT_FILES of them, by a hash of the award id) with each award's description, procedure and per-award
+  facts, fetched only for an award's own page (or an Ask question that searches award text). read_awards() puts the rows
+  back together exactly as awards.json had them.
 """
 from __future__ import annotations
 
@@ -44,6 +56,12 @@ AWARD_FACTS = {"bids": "bids", "price_weight": "price_weight", "estimate": "esti
                "value_gross": "award_value_gross", "contract_start": "contract_start", "contract_end": "contract_end",
                "contract_max_end": "contract_max_end", "method_type": "method_type", "notice_type": "notice_type",
                "above_threshold": "above_threshold", "also_url": "also_url"}
+# Batch G: a published award value under this (GBP) is not a contract total (a rate, a lot score or a placeholder).
+MIN_CONTRACT_VALUE = 1000
+# Batch G: the published award files (app/data/awards/). The app has the same numbers (app/js/data.js; tests check).
+TEXT_FILES = 64            # text/00.json .. text/63.json
+LIST_FROM_YEAR = "2025"    # a list file per year from this one; earlier (and undated) awards are in older.json
+TEXT_KEYS = ["description", "method", "source", "source_name", "cpv", "value_published"] + list(AWARD_FACTS) + ["criteria"]
 
 
 def load(pattern: str) -> list[dict]:
@@ -219,6 +237,125 @@ def complete_from(ingest: dict, stream: str, today: str) -> str | None:
     return first
 
 
+def award_value(a: dict) -> tuple:
+    """(the value Bidly uses, the published value when it is too small to be a contract total). Batch G item 2."""
+    v = a.get("award_value")
+    if not v or isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None, None
+    return (None, v) if v < MIN_CONTRACT_VALUE else (v, None)
+
+
+# ── the published award files (batch G item 4) ──
+def text_file(award_id: str, files: int = TEXT_FILES) -> str:
+    """Which text/NN.json holds an award's text: FNV-1a (32 bit) of the id's UTF-16 code units, as BS.textFile in
+    app/js/data.js, so the app finds the file from the id alone. The file is the hash's top bits (scaled to files): its
+    low bits depend only on the low bits of each character, and ids are mostly hex digits, so they bunch up."""
+    h = 0x811C9DC5
+    b = str(award_id).encode("utf-16-le")
+    for i in range(0, len(b), 2):
+        h ^= b[i] | (b[i + 1] << 8)
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return "%02d" % ((h * files) >> 32)
+
+
+def list_file(a: dict) -> str:
+    y = str(a.get("date") or "")[:4]
+    return y if y >= LIST_FROM_YEAR else "older"
+
+
+def publish_awards(rows: list[dict], out: str, abroad, updated: str = "", today: str = "") -> dict:
+    """Writes out/awards/ from the exported award rows (newest first) and removes out/awards.json if an older run left it.
+    A list file: {"buyers": [[name, id]], "suppliers": [[name, id]], "regions": [...], "trades": [...], "hosts": [...],
+    "rows": [[id, title, buyer, [regions], [trades], value, flags (1 counted, 2 framework), date, [suppliers], host,
+    rest of the url, currency or "", the overseas place the app's abroad rule found or ""]]}. A text file:
+    {"keys": TEXT_KEYS, "rows": {id: [the values in that order, null when not given, trailing nulls left off]}}.
+    Returns the index."""
+    import shutil
+    folder = os.path.join(out, "awards")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(os.path.join(folder, "text"))
+    if os.path.exists(os.path.join(out, "awards.json")):
+        os.remove(os.path.join(out, "awards.json"))
+    groups: dict[str, list] = {}
+    for a in rows:
+        groups.setdefault(list_file(a), []).append(a)
+    order = sorted((k for k in groups if k != "older"), reverse=True) + (["older"] if "older" in groups else [])
+    texts: dict[str, dict] = {"%02d" % i: {} for i in range(TEXT_FILES)}
+    files = []
+    for name in order:
+        tables = {k: [] for k in ("buyers", "suppliers", "regions", "trades", "hosts")}
+        seen = {k: {} for k in tables}
+
+        def ix(kind, value):
+            key = json.dumps(value, ensure_ascii=False)
+            if key not in seen[kind]:
+                seen[kind][key] = len(tables[kind])
+                tables[kind].append(value)
+            return seen[kind][key]
+        out_rows = []
+        for a in groups[name]:
+            url = a.get("url") or ""
+            m = re.match(r"https?://[^/]+/", url)
+            host = m.group(0) if m else ""
+            found = abroad.search(" ".join([a.get("title") or "", a.get("description") or "", a.get("buyer") or ""]))
+            out_rows.append([a["id"], a.get("title") or "", ix("buyers", [a.get("buyer") or "", a.get("buyer_id") or ""]),
+                             [ix("regions", r) for r in a.get("regions") or []], [ix("trades", t) for t in a.get("trades") or []],
+                             a.get("value"), (1 if a.get("counted") else 0) | (2 if a.get("framework") else 0), a.get("date") or "",
+                             [ix("suppliers", [s, ((a.get("supplier_ids") or [])[j:j + 1] or [""])[0]]) for j, s in enumerate(a.get("suppliers") or [])],
+                             ix("hosts", host), url[len(host):], a.get("currency") or "", found.group(1) if found else ""])
+            t = [a[k] if a.get(k) not in (None, "") else None for k in TEXT_KEYS]
+            while t and t[-1] is None:
+                t.pop()
+            if t:
+                texts[text_file(a["id"])][a["id"]] = t
+        with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as fh:
+            json.dump(dict(tables, v=1, rows=out_rows), fh, ensure_ascii=False, separators=(",", ":"))
+        files.append({"name": name, "n": len(out_rows), "bytes": os.path.getsize(os.path.join(folder, name + ".json"))})
+    for k, t in texts.items():
+        with open(os.path.join(folder, "text", k + ".json"), "w", encoding="utf-8") as fh:
+            json.dump({"v": 1, "keys": TEXT_KEYS, "rows": t}, fh, ensure_ascii=False, separators=(",", ":"))
+    index = {"v": 1, "updated": updated, "today": today, "n": len(rows), "files": files, "text_files": TEXT_FILES,
+             "text_keys": TEXT_KEYS, "about": "Published award notices. One list file per year (older: before " + LIST_FROM_YEAR +
+             "); each award's description, procedure and facts are in text/NN.json (NN from the award id)."}
+    with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
+    size = sum(f["bytes"] for f in files) // 1024
+    tsize = sum(os.path.getsize(os.path.join(folder, "text", f)) for f in os.listdir(os.path.join(folder, "text"))) // 1024
+    print(f"awards/: {len(rows)} awards in {len(files)} list files, {size} KB; text/: {TEXT_FILES} files, {tsize} KB")
+    return index
+
+
+def read_awards(out: str, text: bool = True) -> list[dict]:
+    """The award rows from out/awards/ exactly as awards.json had them (with text: also the description and the facts;
+    without: what the list files hold). For tests and tools; the app does the same in app/js/data.js (BS.awardsFrom)."""
+    folder = os.path.join(out, "awards")
+    with open(os.path.join(folder, "index.json"), encoding="utf-8") as fh:
+        index = json.load(fh)
+    texts = {}
+    if text:
+        for i in range(index["text_files"]):
+            with open(os.path.join(folder, "text", "%02d.json" % i), encoding="utf-8") as fh:
+                t = json.load(fh)
+            texts.update({k: {key: v for key, v in zip(t["keys"], vals) if v is not None} for k, vals in t["rows"].items()})
+    rows = []
+    for f in index["files"]:
+        with open(os.path.join(folder, f["name"] + ".json"), encoding="utf-8") as fh:
+            part = json.load(fh)
+        for r in part["rows"]:
+            b = part["buyers"][r[2]]
+            sup = [part["suppliers"][i] for i in r[8]]
+            a = {"id": r[0], "title": r[1], "buyer": b[0], "buyer_id": b[1], "regions": [part["regions"][i] for i in r[3]],
+                 "trades": [part["trades"][i] for i in r[4]], "value": r[5], "counted": bool(r[6] & 1), "framework": bool(r[6] & 2),
+                 "date": r[7], "suppliers": [s[0] for s in sup], "supplier_ids": [s[1] for s in sup], "url": part["hosts"][r[9]] + r[10]}
+            if r[11]:
+                a["currency"] = r[11]
+            if text:
+                a.update({"method": "", "description": "", "source": "", "source_name": ""})
+                a.update(texts.get(r[0]) or {})
+            rows.append(a)
+    return rows
+
+
 def write_json(name: str, data, out: str = OUT) -> None:
     with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
@@ -249,11 +386,12 @@ def main(backtest_to: str = "") -> None:
             briefs.update(json.load(fh).get("briefs") or {})
 
     # ── awards ──
-    caps = awards_mod.outlier_caps(awards)
+    # batch G: a value too small to be a contract total is not a value at all, for the outlier caps too
+    caps = awards_mod.outlier_caps([dict(a, award_value=award_value(a)[0]) for a in awards])
     out_awards, inner = [], []   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
     for a in awards:
         suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
-        value = a.get("award_value") if a.get("award_value") else None
+        value, small = award_value(a)
         row = {
             "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": slug(a.get("buyer") or ""),
             "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
@@ -267,6 +405,8 @@ def main(backtest_to: str = "") -> None:
         }
         if main_cpv(a):
             row["cpv"] = main_cpv(a)
+        if small is not None:
+            row["value_published"] = small   # batch G: published, but too small to be a contract total
         if a.get("currency") and value:
             row["currency"] = a["currency"]
         for name, field in AWARD_FACTS.items():
@@ -405,9 +545,10 @@ def main(backtest_to: str = "") -> None:
     meta["source_status"] = {src: {"name": SOURCE_NAMES[src], "last_refreshed": (ingest_state.get(stream) or {}).get("last_ok"),
                                    "last_error_at": ((ingest_state.get(stream) or {}).get("last_error") or {}).get("at")}
                              for src, stream in (("pcs", "pcs:notices"), ("s2w", "s2w:notices"))}
-    for name, data in [("tenders", out_tenders), ("awards", out_awards), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta),
+    for name, data in [("tenders", out_tenders), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta),
                        ("awards-summary", awards_summary(out_awards, today, abroad, REGION_NAMES, updated))]:
         write_json(name, data)
+    publish_awards(out_awards, OUT, abroad, updated, today)   # batch G: app/data/awards/, not one 31 MB awards.json
     B = bid_module()
     tax = B.taxonomy(TRADES)
     write_cards(*B.build(inner_t, inner, today, abroad, tax, coverage, updated))
@@ -448,8 +589,22 @@ def summary_only(folder: str, today: str = "") -> None:
     write_json("awards-summary", awards_summary(awards, today, abroad_rule(), meta.get("regions") or [], meta.get("updated") or ""), folder)
 
 
+def awards_only(folder: str) -> None:
+    """folder/awards/ (the published award files) from folder/awards.json (the app's test data). folder/awards.json is kept."""
+    with open(os.path.join(folder, "awards.json"), encoding="utf-8") as fh:
+        awards = json.load(fh)
+    keep = os.path.join(folder, "awards.json.keep")
+    os.replace(os.path.join(folder, "awards.json"), keep)
+    try:
+        publish_awards(awards, folder, abroad_rule())
+    finally:
+        os.replace(keep, os.path.join(folder, "awards.json"))
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--summary"]:
+    if sys.argv[1:2] == ["--awards"]:
+        awards_only(sys.argv[2])
+    elif sys.argv[1:2] == ["--summary"]:
         summary_only(sys.argv[2], sys.argv[4] if sys.argv[3:4] == ["--today"] else "")
     elif sys.argv[1:2] == ["--backtest"]:
         main(sys.argv[2])

@@ -5,9 +5,13 @@
      needs it.
    - Tenders are cleaned once on load: work abroad is marked (BS.markAbroad) and several notices of the same tender
      become one (BS.dedupe); an old notice id still opens the tender it was merged into (BS.aliases).
-   - Awards dated after today are left out on load (BS.futureAward). awards.json is about 3 MB, so only the screens
-     that list awards ask for it. Home's and the splash's award tiles use awards-summary.json instead (about 150 KB:
-     BS.summaryAwards), fetched only when those tiles come on screen (BS.ui.whenSeen).
+   - Awards dated after today are left out on load (BS.futureAward). Batch G: the awards are data/awards/ (written by
+     tools/export_data.py publish_awards), no longer one awards.json (31 MB on 20 Dec 2026): index.json, then the list
+     files it names (one a year from 2025, older ones in one), fetched together and only by the screens that list awards
+     ('awards'). Each award's description, procedure and facts are in data/awards/text/NN.json (BS.textFile: NN from the
+     award id), fetched only for an award's own page or an Ask question that searches award text (BS.awardText).
+     Home's and the splash's award tiles use awards-summary.json instead (BS.summaryAwards), and Home's Suggested bids
+     uses bid-cards.json: neither ever loads the award files.
    - Example mode (?example=1, left with ?example=0) uses made-up tenders from examples.js and never loads the real
      tender list. Everything else (awards, buyers, costs) is always the published data. */
 (function (root) {
@@ -76,6 +80,44 @@
     }).filter(function (a) { return !BS.futureAward(a); });
   };
 
+  /* Batch G: one list file of data/awards/ (tools/export_data.py publish_awards) as award objects: the fields the award
+     screens list, filter and count on. Its row: [id, title, buyer, [regions], [trades], value, flags (1 counted,
+     2 framework), date, [suppliers], host, rest of the url, currency or '', the overseas place the export's abroad rule
+     (this app's own, read from core.js) found or '']. */
+  BS.awardsFrom = function (part) {
+    var pick = function (list) { return function (i) { return list[i]; }; };
+    return (part.rows || []).map(function (r) {
+      var b = part.buyers[r[2]] || ['', ''], sup = r[8].map(pick(part.suppliers));
+      var a = { id: r[0], title: r[1], buyer: b[0], buyer_id: b[1], regions: r[3].map(pick(part.regions)), trades: r[4].map(pick(part.trades)), value: r[5],
+        counted: (r[6] & 1) === 1, framework: (r[6] & 2) === 2, date: r[7], suppliers: sup.map(function (x) { return x[0]; }), supplier_ids: sup.map(function (x) { return x[1]; }), url: (part.hosts[r[9]] || '') + r[10] };
+      if (r[11]) a.currency = r[11];
+      return BS.markAbroad(a, r[12] || '');
+    });
+  };
+  /* Which data/awards/text/NN.json holds an award's text: FNV-1a (32 bit) of the id, its top bits scaled to the number of
+     files, as tools/export_data.py text_file (the low bits bunch up: ids are mostly hex digits). */
+  BS.AWARD_TEXT_FILES = 64;
+  BS.textFile = function (id) {
+    var h = 0x811c9dc5, s = String(id);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    var n = (BS.data.awardsIndex && BS.data.awardsIndex.text_files) || BS.AWARD_TEXT_FILES, k = Math.floor(h * n / 4294967296);
+    return 'awards/text/' + (k < 10 ? '0' : '') + k;
+  };
+  /* An award with its description, procedure and facts, once its text file is in: {keys, rows: {id: [values in keys'
+     order, null when not given]}}. BS.awardText(list) fetches the files a list of awards needs, then does this. */
+  BS.withText = function (a) {
+    var t = a && BS.data[BS.textFile(a.id)], x = t && t.rows && t.rows[a.id];
+    if (x && !a.textIn) x.forEach(function (v, i) { if (v != null) a[t.keys[i]] = v; });
+    if (t && a) a.textIn = true;
+    return a;
+  };
+  BS.awardText = function (list) {
+    var names = [];
+    (list || []).forEach(function (a) { var n = BS.textFile(a.id); if (names.indexOf(n) < 0) names.push(n); });
+    return BS.need(names).then(function () { (list || []).forEach(BS.withText); return list; });
+  };
+  BS.allAwardText = function () { return BS.awardText(BS.data.awards || []); };
+
   // ── loading ──
   var loading = {};
   /* A file that has not come in 45 s is given up on, so a tile says it could not load instead of saying Loading for ever (batch F). */
@@ -86,7 +128,11 @@
   BS.load = function (name) {
     if (BS.data[name]) return Promise.resolve(BS.data[name]);
     if (!loading[name]) {
-      var get = name === 'tenders' && BS.ex ? Promise.resolve(BS.example.tenders.map(function (t) { return Object.assign({}, t); })) : fetchJson('data/' + name + '.json');
+      var get = name === 'tenders' && BS.ex ? Promise.resolve(BS.example.tenders.map(function (t) { return Object.assign({}, t); })) :
+        name === 'awards' ? fetchJson('data/awards/index.json').then(function (ix) {   // batch G: the index, then its list files together
+          BS.data.awardsIndex = ix;
+          return Promise.all((ix.files || []).map(function (f) { return fetchJson('data/awards/' + f.name + '.json'); }));
+        }).then(function (parts) { return [].concat.apply([], parts.map(BS.awardsFrom)); }) : fetchJson('data/' + name + '.json');
       if (name === 'meta' && BS.ex) get = get.catch(function () { return BS.example.meta; });
       loading[name] = get.then(function (d) {
         if (name === 'tenders') return useTenders(d);
@@ -105,6 +151,8 @@
     return loading[name];
   };
   BS.need = function (names) { return Promise.all(names.map(BS.load)); };
+  /* Forget a loaded file, so the next BS.load fetches it again (the unit tests serve different files in one run). */
+  BS.forget = function (name) { delete BS.data[name]; delete loading[name]; };
   /* An item by id. A tender id dropped as a duplicate opens the tender it was merged into. */
   BS.byId = function (name, id) {
     if (name === 'tenders') id = BS.aliases[id] || id;

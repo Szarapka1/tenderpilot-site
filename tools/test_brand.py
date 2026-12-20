@@ -64,11 +64,13 @@ def publish(d):
                     ignore=shutil.ignore_patterns("tests", "__pycache__"))
     data = os.path.join(repo, "app", "data")
     os.makedirs(data, exist_ok=True)
-    for n in ("meta", "tenders", "awards", "awards-summary", "bid-cards", "buyers", "suppliers", "series"):
+    for n in ("meta", "tenders", "awards/index", "awards-summary", "bid-cards", "buyers", "suppliers", "series"):
         p = os.path.join(data, n + ".json")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
         if not os.path.exists(p):
-            with open(p, "w") as fh:
-                fh.write('[{"id": "a", "title": "A stand-in tender"}]' if n == "tenders" else '{"stand_in": "a stand-in data file for this test"}')
+            with open(p, "w") as fh:   # batch G: the awards are data/awards/ (index.json names no list file here)
+                fh.write('[{"id": "a", "title": "A stand-in tender"}]' if n == "tenders" else
+                         '{"stand_in": "a stand-in award index for this test", "files": [], "text_files": 0}' if n == "awards/index" else '{"stand_in": "a stand-in data file for this test"}')
     os.makedirs(os.path.join(repo, "tools"))
     shutil.copy(os.path.join(TOOLS, "assemble.py"), os.path.join(repo, "tools"))
     out = os.path.join(d, "site")

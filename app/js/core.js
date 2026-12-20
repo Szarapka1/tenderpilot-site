@@ -79,9 +79,11 @@
   var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place)\b/i;
   var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA' };
   BS.OUTSIDE = 'Outside the UK';
-  BS.markAbroad = function (x) {
+  /* found (batch G): for an award from the list files, the place the export found with this same rule on the title,
+     description and buyer ('' when none), since the description is no longer in those files. */
+  BS.markAbroad = function (x, found) {
     if (x.overseas != null) return x;
-    var m = ABROAD.exec([x.title, x.description || '', x.buyer || ''].join(' '));
+    var m = typeof found === 'string' ? (found ? [found, found] : null) : ABROAD.exec([x.title, x.description || '', x.buyer || ''].join(' '));
     if (!m) { x.overseas = ''; return x; }
     var w = m[1].toLowerCase();
     x.overseas = ABROAD_PLACE[w] || (/embassy|commission|consulate/.test(w) ? 'a UK post abroad' : m[1]);

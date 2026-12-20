@@ -65,9 +65,11 @@ class Export(unittest.TestCase):
                            env=dict(os.environ, SERVICE_DIR=SERVICE))
         assert r.returncode == 0, r.stderr
         cls.data = {}
-        for n in ("awards", "buyers", "suppliers", "meta", "awards-summary", "bid-cards", "tenders"):
+        for n in ("buyers", "suppliers", "meta", "awards-summary", "bid-cards", "tenders"):
             with open(os.path.join(cls.tmp, "app", "data", n + ".json"), encoding="utf-8") as fh:
                 cls.data[n] = json.load(fh)
+        # batch G: the awards are published as app/data/awards/ (no awards.json); read back as awards.json had them
+        cls.data["awards"] = module("export_data").read_awards(os.path.join(cls.tmp, "app", "data"))
 
     @classmethod
     def tearDownClass(cls):

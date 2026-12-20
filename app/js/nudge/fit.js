@@ -118,6 +118,24 @@
      title (title compared without case, spacing, punctuation or a leading "GB-Town:" prefix). The latest notice
      (published, then deadline, then the one listed last) is kept. The returned array has .aliases, a map of each dropped id to the kept id. */
 
+  /* Batch G: THE list of open tenders in the visitor's trades and area, the one function Home's briefing and Find work's
+     "My trades" / "My area" both count with (they said 8 and 17 for the same profile: Home also applied the job size and
+     called it "trade and area"). Open, in the UK, one card per tender; use.trades / use.areas say which of the two apply
+     (both when left out). A profile with no trades (or no area) is not limited by them. */
+  N.isMine = function (t, p, use) {
+    p = p || BS.prefs(); use = use || { trades: true, areas: true };
+    if (!BS.isOpen(t) || t.overseas) return false;
+    if (use.trades && p.trades.length && !(t.trades || []).some(function (x) { return p.trades.indexOf(x) >= 0; })) return false;
+    if (use.areas && p.areas.length && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return false;
+    return true;
+  };
+  N.mine = function (tenders, p, use) {
+    p = p || BS.prefs();
+    return BS.dedupe(tenders || []).filter(function (t) { return N.isMine(t, p, use); });
+  };
+  /* What N.mine applied, in the briefing's words. */
+  function mineWords(p) { return p.trades.length && p.areas.length ? 'fit your trade and area' : p.trades.length ? 'fit your trade' : p.areas.length ? 'are in your area' : 'are open'; }
+
   N.briefing = function (tenders, p, saved) {
     p = p || BS.prefs(); saved = saved || {};
     var open = BS.dedupe(tenders).filter(function (t) { return BS.isOpen(t) && !t.overseas; });
@@ -129,17 +147,25 @@
       out.lines.push('Tell me your trade and where you work, and I will pick the ones worth your time.');
       return out;
     }
-    var ranked = N.rank(open.filter(function (t) { return BS.matches(t, p); }), p).filter(function (x) { return x.c.state !== 'no'; });
-    out.matches = ranked;
+    /* matches: N.mine (as Find work counts them), best fit first; fits: those of them that do not fail the job size or
+       the procedure (a framework call-off), from which the pick and Look at first come */
+    var ranked = N.rank(N.mine(open, p), p), fits = ranked.filter(function (x) { return x.c.state !== 'no'; });
+    out.matches = ranked; out.fits = fits;
     out.fresh = ranked.filter(function (x) { return BS.isNew(x.t); });
     out.soon = ranked.filter(function (x) { var d = N.days(x.t); return d != null && d <= 3; });
     var head = [];
     head.push(out.fresh.length ? plural(out.fresh.length, 'new match', 'new matches') + ' this week' : 'No new matches this week');
     if (out.soon.length) { var d0 = N.days(out.soon[0].t); head.push(out.soon.length === 1 ? '1 closing ' + N.daysText(d0) : out.soon.length + ' closing within 3 days'); }
-    out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' fit' + (ranked.length === 1 ? 's' : '') + ' your trade and area, out of ' + open.length + ' open in all.' : 'Nothing open fits your work right now.'));
+    var words = mineWords(p), but = [];
+    if (ranked.length === 1) words = words.replace(/^fit /, 'fits ').replace(/^are /, 'is ');
+    ['Job size', 'How to bid'].forEach(function (k) {   // what the others fail on, job size first
+      if (ranked.some(function (x) { return x.c.rows.some(function (r) { return r.k === k && r.s === 'no'; }); })) but.push(k === 'Job size' ? 'within your job size' : 'open to any firm (not a framework call-off)');
+    });
+    var also = fits.length < ranked.length ? ' ' + (fits.length ? fits.length + ' of them ' : 'None of them ') + (fits.length > 1 ? 'are ' : 'is ') + but.join(' and ') + '.' : '';
+    out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' ' + words + ', out of ' + open.length + ' open in all.' + also : 'Nothing open fits your work right now.'));
     if (out.savedSoon.length) out.lines.push(plural(out.savedSoon.length, 'of your saved bids closes', 'of your saved bids close') + ' within 3 days.');
     if (out.due.length) out.lines.push('Reminder: ' + out.due[0].title + ' closes ' + N.daysText(N.days(out.due[0])) + '.');
-    var best = ranked.filter(function (x) { var d = N.days(x.t); return d == null || d >= 3; })[0] || ranked[0];
+    var best = fits.filter(function (x) { var d = N.days(x.t); return d == null || d >= 3; })[0] || fits[0];
     if (best) out.pick = { t: best.t, c: best.c, why: N.pickWhy(best.t, best.c) };
     if (!ranked.length) out.lines.push('Widen your area or job size, or try Find work.');
     return out;

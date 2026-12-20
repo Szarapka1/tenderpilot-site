@@ -247,7 +247,8 @@ def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
         shape = "framework" if a.get("framework") else "term" if (span and span > MULTI_YEAR_DAYS) or re.search(r"\bterm (?:contract|maintenance)\b|\bmeasured term\b", title, re.I) else "job"
         multi_lot = (a.get("_lots") or 0) > 1 and not re.search(r":ocds-[^:]+:.+$", str(a.get("id") or ""))
         r = {"id": a.get("id"), "title": title, "buyer": a.get("buyer") or "", "bnorm": norm(a.get("buyer")), "winner": (a.get("suppliers") or [""])[0] or "",
-             "value": v, "counted": bool(a.get("counted")) and v is not None, "date": d, "url": a.get("url") or "", "source": a.get("source") or "",
+             "value": v, "counted": bool(a.get("counted")) and v is not None, "date": d,
+             "published": a.get("value_published") if isinstance(a.get("value_published"), (int, float)) and not isinstance(a.get("value_published"), bool) else None, "url": a.get("url") or "", "source": a.get("source") or "",
              "regions": [x for x in a.get("regions") or [] if x and x != "UK-wide"], "codes": codes, "c5": cpv5(codes), "div": (codes[0][:2] if codes else ""),
              "cls": work_class(title, a.get("description") or "", codes), "shape": "lots" if multi_lot and shape == "job" else shape,
              "strong": strong_trades(a.get("trades"), codes, title, tax), "bids": a.get("bids") if isinstance(a.get("bids"), int) else None,
@@ -261,13 +262,17 @@ def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
                 r["est"] = est
         r["size"] = r["est"] or v
         rows.append(r)
-    # one row per award: the same ocid and value, or the same buyer, title and value (UK6 + UK7, old and new rows)
+    # one row per award: the same ocid and value, or the same buyer, title and value (UK6 + UK7, old and new rows).
+    # Batch G: a value under GBP 1,000 is no value (tools/export_data.py MIN_CONTRACT_VALUE), but the published figure
+    # (value_published) still tells rows apart here, as before: the 17 lots of one framework notice (Dalmuir Park Housing
+    # Association, 048326-2026, GBP 22 to GBP 62.50 each) stay 17 awards instead of becoming one.
     keep, seen, dup = [], {}, 0
     rows.sort(key=lambda r: r["date"], reverse=True)
     for r in sorted(rows, key=lambda r: (r["est"] is None, not r["winner"])):
-        keys = [("t", r["bnorm"], norm(r["title"]), round(r["value"] or 0))]
+        same = r["value"] or r["published"] or 0
+        keys = [("t", r["bnorm"], norm(r["title"]), round(same))]
         if r["ocid"]:
-            keys.append(("o", r["ocid"], round(r["value"] or 0)))
+            keys.append(("o", r["ocid"], round(same)))
         if any(k in seen for k in keys):
             dup += 1
             continue

@@ -157,17 +157,27 @@
     }, function () { return { state: 'no-data' }; });
   };
   /* Who won the similar awards behind the card (Shane asked for the competitors): the winners among the comparables, most wins
-     first. Only winners are published, never the other bidders, so this is who wins this kind of work, not who will bid. */
+     first. Only winners are published, never the other bidders, so this is who wins this kind of work, not who will bid.
+     Batch G: a framework's value is a ceiling for all its work, often repeated for every firm on it, so it is never added
+     into a winner's "in all"; it is named as a ceiling instead. (Values under £1,000, which are not contract totals, are
+     not in the cards at all: tools/export_data.py MIN_CONTRACT_VALUE.) */
   U.competitors = function (d) {
     var ev = d.evidence || {}, f = {}, count = {};
     (d.fields || []).forEach(function (k, i) { f[k] = i; });
     var rows = (ev.used && ev.used.length ? ev.used : []);
-    rows.forEach(function (a) { var w = a[f.winner]; if (!w) return; var c = count[w] || (count[w] = { n: 0, v: 0 }); c.n++; if (a[f.value]) c.v += a[f.value]; });
+    rows.forEach(function (a) {
+      var w = a[f.winner]; if (!w) return; var c = count[w] || (count[w] = { n: 0, v: 0, ceil: 0, nc: 0 }), v = a[f.value];
+      c.n++;
+      if (!v) return;
+      if (a[f.tag] === 'framework ceiling') { c.nc++; c.ceil = Math.max(c.ceil, v); } else c.v += v;
+    });
     var top = Object.keys(count).sort(function (x, y) { return count[y].n - count[x].n || count[y].v - count[x].v || x.localeCompare(y); }).slice(0, 5);
     if (!top.length) return '';
     var named = rows.length;
     return '<div class="sbcomp" id="sbcomp"><h3 class="sbh">Who wins this kind of work</h3><ul class="dots sbl">' + top.map(function (w) {
-      return '<li><b>' + esc(w) + '</b>: ' + (count[w].n === 1 ? '1 win' : count[w].n + ' wins') + ' of the ' + named + ' similar awards' + (count[w].v ? ', ' + esc(BS.moneyShort(count[w].v)) + ' in all' : '') + '</li>';
+      var c = count[w];
+      return '<li><b>' + esc(w) + '</b>: ' + (c.n === 1 ? '1 win' : c.n + ' wins') + ' of the ' + named + ' similar awards' + (c.v ? ', ' + esc(BS.moneyShort(c.v)) + ' in all' : '') +
+        (c.ceil ? (c.v ? '; ' : ', ') + (c.nc === 1 ? 'a framework ceiling of ' : 'framework ceilings up to ') + esc(BS.moneyShort(c.ceil)) + ' (not what was paid)' : '') + '</li>';
     }).join('') + '</ul><p class="tiny muted">These are the winners of the similar awards behind this card. Only winners are published, never the other bidders, so they show who wins this kind of work, not who will bid.</p></div>';
   };
   function lines(list, ledger) { return (list || []).map(function (x) { return N.fillStat(x, ledger); }).filter(Boolean); }
@@ -278,7 +288,7 @@
   /* Runs fn once, when the box first comes on screen, or after idleMs when that is given and the box is still on the
      page. Home and the splash use it for their award tiles: their small awards-summary.json is never fetched on the
      first paint of a phone, yet the tiles fill in about 2 s after the page opens without any scrolling (batch C2: a
-     visitor who did not scroll saw "Loading published award notices" for ever). The 9 MB awards.json is never used. */
+     visitor who did not scroll saw "Loading published award notices" for ever). The award files (data/awards/) are never used. */
   U.IDLE_LOAD_MS = 2000;
   U.whenSeen = function (box, fn, idleMs) {
     var done = false, io = null, timer = null;

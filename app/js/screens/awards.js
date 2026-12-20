@@ -80,10 +80,23 @@
   }, awardsFrame));
 
   // ── award details ──
+  /* Batch G: the description, the procedure and any published value too small to be a contract total come from the
+     award's text file (data/awards/text/NN.json, BS.awardText), fetched when the award opens; until then they say Loading. */
+  function detailValue(a) {
+    if (a.value) return BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>';
+    if (a.value_published) return '£—<span class="tiny muted cur-note" id="avalnote" style="display:block">' + esc('The notice gives \u00a3' + (a.value_published % 1 ? a.value_published.toFixed(2) : a.value_published.toLocaleString('en-GB')) + ', too small to be what the contract is worth (probably a rate, a score or a placeholder), so Bidly leaves it out of every figure.') + '</span>';
+    return '£—';
+  }
+  function fillText(el, a) {
+    var v = el.querySelector('#aval'), p = el.querySelector('#aproc'), d = el.querySelector('#adesc');
+    if (v) v.innerHTML = detailValue(a);
+    if (p) p.textContent = a.method || 'Not given';
+    if (d) { d.textContent = a.description || ''; d.hidden = !a.description; }
+  }
   BS.route('/award/:id', Object.assign({
     title: 'Award details', needs: ['awards'], cls: 'award',
     view: function (ctx) {
-      var a = BS.byId('awards', ctx.params.id);
+      var a = BS.withText(BS.byId('awards', ctx.params.id));
       if (!a) return BS.back('/awards', 'Award history', '', 'chevl') + '<div class="empty"><b>This award is not in the list.</b></div>';
       var kv = function (icon, k, v) { return '<div class="kvr">' + I(icon) + '<span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; };
       var top = BS.back('/awards', 'Award history', BS.dataTag({ cls: 'outline' }), 'chevl') + '<h1>Award details</h1><p class="lede">Contract award notice information as published.</p>';
@@ -92,10 +105,10 @@
       return top + '<article class="card adet"><div class="row top-align"><h2 class="grow">' + esc(a.title) + '</h2>' + BS.dataTag({ live: 'From the notice' }) + '</div><div class="kvs">' +
         kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
         kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
-        kv('coins', 'Award value', a.value ? BS.awardMoney(a) + (a.framework ? ' (framework ceiling)' : '') + '<span class="tiny muted cur-note" style="display:block">' + esc(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE) + '</span>' : '£—') + kv('cal', 'Awarded date', esc(BS.awardDate(a))) +
+        kv('coins', 'Award value', '<span id="aval">' + detailValue(a) + '</span>') + kv('cal', 'Awarded date', esc(BS.awardDate(a))) +
         kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
-        kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', esc(a.method || 'Not given')) + '</div>' +
-        (a.description ? '<p class="small muted" style="margin:10px 0 0">' + esc(a.description) + '</p>' : '') +
+        kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', '<span id="aproc">' + (a.textIn ? esc(a.method || 'Not given') : 'Loading\u2026') + '</span>') + '</div>' +
+        '<p class="small muted" id="adesc" style="margin:10px 0 0"' + (a.textIn && a.description ? '' : ' hidden') + '>' + (a.textIn ? esc(a.description || '') : '') + '</p>' +
         '<a class="btn y block srcbtn" href="' + BS.href(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +
         '<button class="btn block thin" id="cmp" style="margin-top:10px">' + I('scales') + (inCmp ? 'In your comparison' : 'Add to comparison') + '</button></article>' +
         '<h2 class="rel">Related awards</h2><p class="small muted" style="margin:2px 0 10px">Other award notices with similar works, trade or area.</p>' +
@@ -103,6 +116,8 @@
         '<a class="srcdet" href="#/sources">' + I('info') + '<span class="u">Source details</span>' + I('chev', 'ico-s') + '</a>';
     },
     mount: function (el, ctx) {
+      var a = BS.byId('awards', ctx.params.id);
+      if (a && !a.textIn) BS.awardText([a]).then(function () { if (document.body.contains(el)) fillText(el, a); }, function () { var p = el.querySelector('#aproc'); if (p) p.textContent = 'Could not load: see the notice'; });
       var b = el.querySelector('#cmp'); if (!b) return;
       b.addEventListener('click', function () {
         var c = BS.get('compare', []) || [], id = ctx.params.id;

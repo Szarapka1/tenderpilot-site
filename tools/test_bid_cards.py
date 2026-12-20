@@ -330,6 +330,13 @@ class RealSlice(unittest.TestCase):
 
 
 @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "state", "notices")), "the repository's state/ is not here")
+def load_export():
+    spec = importlib.util.spec_from_file_location("export_data", os.path.join(TOOLS, "export_data.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 class RealState(unittest.TestCase):
     """The whole real state (in the repository and in the deploy workflow): the three cases and the backtest."""
 
@@ -358,6 +365,35 @@ class RealState(unittest.TestCase):
         for c in cards.values():
             self.assertFalse(c["range"] and c["n"] < 8)
             self.assertFalse(c["tier"] == "framework" and c["verdict"] == "go")
+
+    def test_g_no_award_value_under_1000_on_the_real_state(self):
+        """Batch G item 2: on Provision of Roofing Services (UHI) the winners' totals read "\u00a3133" and "\u00a387" beside
+        \u00a340.5m to \u00a3400m: Dalmuir Park Housing Association's lots published at \u00a322 to \u00a362.50 were summed."""
+        X = load_export()
+        out = os.path.join(self.tmp, "app", "data")
+        awards = X.read_awards(out)
+        self.assertFalse([a["id"] for a in awards if a["value"] is not None and a["value"] < 1000])
+        dal = [a for a in awards if "048326-2026" in a["url"]]
+        if dal:
+            self.assertTrue(all(a["value"] is None and a["value_published"] < 1000 for a in dal))
+        for f in os.listdir(os.path.join(out, "bid-cards")):
+            with open(os.path.join(out, "bid-cards", f), encoding="utf-8") as fh:
+                c = json.load(fh)
+            vi = c["fields"].index("value")
+            self.assertFalse([r for r in c["evidence"]["used"] + c["evidence"]["apart"] if r[vi] is not None and r[vi] < 1000], f)
+
+    def test_g_the_published_awards_are_small(self):
+        """Batch G item 4: no awards.json; the list files the Awards screen loads are under 40% of what awards.json was."""
+        X = load_export()
+        out = os.path.join(self.tmp, "app", "data")
+        self.assertFalse(os.path.exists(os.path.join(out, "awards.json")))
+        full = len(json.dumps(X.read_awards(out), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        with open(os.path.join(out, "awards", "index.json"), encoding="utf-8") as fh:
+            ix = json.load(fh)
+        lists = sum(os.path.getsize(os.path.join(out, "awards", f["name"] + ".json")) for f in ix["files"])
+        self.assertLess(lists, 0.4 * full, (lists, full))
+        biggest = max(os.path.getsize(os.path.join(out, "awards", "text", f)) for f in os.listdir(os.path.join(out, "awards", "text")))
+        self.assertLess(biggest, 400 * 1024)
 
     def test_backtest_hit_rate_is_near_eighty_percent(self):
         bt = self.idx["backtest"]

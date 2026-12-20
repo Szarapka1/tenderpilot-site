@@ -48,6 +48,21 @@ function allJs() { return allFiles().filter(f => /\.js$/.test(f)); }
 /* The working names before Bidly (batch B2). Bidly is the only name people may see. */
 const OLD_NAME = /bid[\s_-]?scaffold|tender[\s_-]?pilot/i;
 
+/* Batch G: award rows as data/awards/ serves them (tools/export_data.py publish_awards: one list file here), through the
+   test's fetch stand-in. The batch G block below checks the app against files the real export wrote. */
+function awardPart(list) {
+  const t = { buyers: [], suppliers: [], regions: [], trades: [], hosts: [] }, ix = (k, v) => { const j = JSON.stringify(v); let i = t[k].findIndex(x => JSON.stringify(x) === j); if (i < 0) { i = t[k].length; t[k].push(v); } return i; };
+  const rows = list.map(a => { const u = a.url || '', h = (/^https?:\/\/[^/]+\//.exec(u) || [''])[0];
+    return [a.id, a.title || '', ix('buyers', [a.buyer || '', a.buyer_id || '']), (a.regions || []).map(r => ix('regions', r)), (a.trades || []).map(x => ix('trades', x)), a.value == null ? null : a.value,
+      (a.counted ? 1 : 0) | (a.framework ? 2 : 0), a.date || '', (a.suppliers || []).map((s, i) => ix('suppliers', [s, (a.supplier_ids || [])[i] || ''])), ix('hosts', h), u.slice(h.length), a.currency || '', ''];
+  });
+  return Object.assign({ v: 1, rows }, t);
+}
+function awardFiles(list, extra) {
+  const files = Object.assign({ 'data/awards/index.json': { v: 1, files: [{ name: 'all', n: list.length }], text_files: 64 }, 'data/awards/all.json': awardPart(list) }, extra || {});
+  return (url) => url in files ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(files[url]))) }) : Promise.reject(new Error('no network: ' + url));
+}
+
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('PASS ' + name); } else { fail++; console.log('FAIL ' + name + (extra ? ' :: ' + extra : '')); } };
 const at = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10) + 'T12:00:00Z';
@@ -527,8 +542,8 @@ const before = () => fetches;
     const futureList = [{ id: 'f1', date: '2099-01-01', title: 'Future', regions: ['Scotland'], trades: [], suppliers: [], value: 1 }, { id: 'p1', date: '2025-05-01', title: 'Past', regions: ['Scotland'], trades: [], suppliers: [], value: 2 },
       { id: 'p2', date: BS.today(), title: 'Today', regions: ['Scotland'], trades: [], suppliers: [], value: 3 }, { id: 'n1', date: '', title: 'No date', regions: ['Scotland'], trades: [], suppliers: [], value: 4 }];
     delete BS.data.awards;
-    gateway = (url) => /data\/awards\.json$/.test(url) ? Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(futureList))) }) : Promise.reject(new Error('no network'));
-    const aw = await BS.load('awards'); gateway = null;
+    gateway = awardFiles(futureList);   // batch G: the awards come as data/awards/ (index and list files), not awards.json
+    const aw = await BS.load('awards').catch(e => [{ id: String(e.message) }]); gateway = null;
     ok('awards dated after today are left out on load (kept: today, past, undated), newest first', aw.map(a => a.id).join() === 'p2,p1,n1' && BS.data.awardsLeftOut === 1, aw.map(a => a.id).join());
     ok('BS.awardDate: no "not reliable" wording left (future awards are gone, not relabelled)', BS.awardDate({ date: '2025-05-01' }) === '01 May 2025' && BS.awardDate({ date: '' }) === 'Not given' && !/dateGiven|Not reliable/.test(js));
     delete BS.data.awards;
@@ -537,7 +552,7 @@ const before = () => fetches;
       /U\.whenSeen\(won, load, U\.IDLE_LOAD_MS\); U\.whenSeen\(pr, load, U\.IDLE_LOAD_MS\)/.test(read('js/screens/overview.js')) && /BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/overview.js')) &&
       /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/splash.js')) && /\}, U\.IDLE_LOAD_MS\);/.test(read('js/screens/splash.js')) && !/need\(\['awards'\]\)|data\.awards\b/.test(read('js/screens/overview.js') + read('js/screens/splash.js')) &&
       (read('js/screens/overview.js').match(/BS\.need\(/g) || []).length === 2 && (read('js/screens/splash.js').match(/BS\.need\(/g) || []).length === 1 &&
-      /U\.whenSeen\(box, function \(\) \{\s*BS\.need\(\['bid-cards'\]\)/.test(read('js/screens/overview.js')));   // batch C3: Suggested bids reads bid-cards.json, also only when on screen
+      /BS\.need\(\['bid-cards'\]\)/.test(read('js/screens/overview.js')));   // batch C3: Suggested bids reads bid-cards.json (batch G: at once, see below)
     // labour release date
     const L1 = BS.labourEdition({ edition: '2026 provisional', released: '2026-10-22', table: 'x 2026' }), L2 = BS.labourEdition({ edition: '2026 provisional', released: '2025-10-22', table: 'x 2026' });
     ok('labour: the 2026 edition shows "released 22 Oct 2026"; a release date before the edition\u2019s year is never shown', /released 22 Oct 2026/.test(L1.editionText) && !/earlier/.test(L1.editionWarn) && !/released/.test(L2.editionText), L1.editionText + ' | ' + L2.editionText);
@@ -565,7 +580,8 @@ const before = () => fetches;
       const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { if (e.name === 'tests' || e.name === 'data') continue; const a = path.join(from, e.name), b = path.join(to, e.name); e.isDirectory() ? copy(a, b) : fs.copyFileSync(a, b); } };
       copy(APP, path.join(tmp, 'app')); fs.mkdirSync(path.join(tmp, 'tools')); fs.copyFileSync(ASM, path.join(tmp, 'tools', 'assemble.py'));
       fs.mkdirSync(path.join(tmp, 'app', 'data'));
-      for (const n of ['meta', 'tenders', 'awards', 'awards-summary', 'bid-cards', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
+      for (const n of ['meta', 'tenders', 'awards-summary', 'bid-cards', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
+      fs.mkdirSync(path.join(tmp, 'app', 'data', 'awards')); fs.writeFileSync(path.join(tmp, 'app', 'data', 'awards', 'index.json'), JSON.stringify({ test: 'a stand-in award index (batch G)', files: [], text_files: 0 }));
       const svc = path.join(tmp, 'svc'); fs.mkdirSync(path.join(svc, 'confirm'), { recursive: true }); fs.mkdirSync(path.join(svc, 'unsubscribe'));
       fs.writeFileSync(path.join(svc, 'confirm', 'index.html'), 'confirm page'); fs.writeFileSync(path.join(svc, 'unsubscribe', 'index.html'), 'unsubscribe page'); fs.writeFileSync(path.join(svc, 'status.json'), '{"ok":true}');
       fs.writeFileSync(path.join(svc, '404.html'), 'the service\u2019s own 404 that must not be published');
@@ -1019,7 +1035,7 @@ const before = () => fetches;
   {
     const F = 'batch F: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8');
     const ov = read('js/screens/overview.js'), fs_ = ov.slice(ov.indexOf('function fillSuggest'), ov.indexOf('/* Three tenders'));
-    ok(F + 'Home\u2019s Suggested bids loads about 2 s after Home opens, not only when scrolled to (it said Loading for ever)', /U\.whenSeen\(box, function \(\) \{[\s\S]*\}, U\.IDLE_LOAD_MS\);/.test(fs_));
+    ok(F + 'Home\u2019s Suggested bids loads without a scroll (it said Loading for ever); batch G: at once, no 2 s wait', !/whenSeen/.test(fs_) && /BS\.need\(\['bid-cards'\]\)/.test(fs_));
     ok(F + 'a data file that has not come in is given up on, so a tile says it could not load', /AbortController/.test(read('js/data.js')) && /45000/.test(read('js/data.js')));
     ok(F + 'the Where the data comes from page is titled so', /page\('\/sources', 'Where the data comes from'/.test(read('js/screens/pages.js')));
     ok(F + 'an address that is not a screen opens a not-found screen, not Home', /NOT_FOUND/.test(read('js/app.js')) && !/if \(!hit\) \{ BS\.go\('\/'\)/.test(read('js/app.js')) && /not-found/.test(read('404.html')));
@@ -1029,6 +1045,116 @@ const before = () => fetches;
     const ch = BS.ui.competitors(card);
     ok(F + 'the suggester names the competitors: top winners among the similar awards, most wins first, and says losing bidders are never published', /Acme Ltd<\/b>: 2 wins of the 4 similar awards/.test(ch) && ch.indexOf('Acme Ltd') < ch.indexOf('Beta Ltd') && /never the other bidders/.test(ch) && BS.ui.competitors({ fields: card.fields, evidence: { used: [], used_n: 0 } }) === '');
     ok(F + 'the bid cards compare only with awards from 2025 on (tools/bid_cards.py DENSE_FROM)', /DENSE_FROM = "2025-01-01"/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'bid_cards.py'), 'utf8')));
+  }
+
+  // ── batch G (20 Dec 2026): Suggested bids at once, the "£133" winner totals, one count for Home and Find work, the
+  //    award files instead of one 31 MB awards.json, Find work's My trades / My area turning off ──
+  {
+    const G = 'batch G: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8'), os = require('os'), cp = require('child_process');
+    const EXP = path.join(APP, '..', 'tools', 'export_data.py'), forget = n => (BS.forget ? BS.forget(n) : delete BS.data[n]);
+    const R = {}; BS.route = (p, d) => { R[p] = d; };
+    const fresh = f => { const m = path.join(APP, 'js', 'screens', f + '.js'); delete require.cache[require.resolve(m)]; require(m); };
+    ['overview', 'find', 'awards'].forEach(fresh);
+    const realAuth = BS.auth, realNeed = BS.need;
+    let signed = true; BS.auth = Object.assign({}, realAuth || {}, { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test', needsConsent: () => false });
+    const prefsBefore = store['bs:prefs']; store['bs:prefs'] = JSON.stringify(P());
+
+    // 1. Suggested bids: the scripts download together (defer), the two data files every screen needs are fetched while
+    //    they load, and the tile's own file is asked for beside the tenders and used at once (10 s on a phone before)
+    const html = read('index.html'), scripts = html.match(/<script[^>]*>/g) || [];
+    ok(G + 'every script in index.html is deferred (fetched together, run in order), none async', scripts.length > 20 && scripts.every(t => /^<script defer src="js\/[^"]+\?v=[^"]+"><\/script>|^<script defer src=/.test(t)) && !/\basync\b/.test(scripts.join('')), scripts.filter(t => !/ defer /.test(t)).join());
+    ok(G + 'index.html preloads data/meta.json and data/tenders.json as fetch (same origin, connect-src self)', /<link rel="preload" href="data\/meta\.json" as="fetch" crossorigin>/.test(html) && /<link rel="preload" href="data\/tenders\.json" as="fetch" crossorigin>/.test(html) && html.indexOf('data/tenders.json') < html.indexOf('<body>'));
+    ok(G + 'Home names bid-cards early for a signed-in visitor (nothing for a visitor signed out, nothing in example mode)', !!R['/'].early && JSON.stringify(R['/'].early()) === '["bid-cards"]' && (signed = false, JSON.stringify(R['/'].early()) === '[]') && (signed = true, BS.ex = true, JSON.stringify(R['/'].early()) === '[]') && (BS.ex = false, true));
+    ok(G + 'app.js asks for a screen\u2019s early files before waiting for its needs', /if \(def\.early\) def\.early\(ctx\)\.forEach\(function \(n\) \{ BS\.load\(n\)\.catch\(/.test(read('js/app.js')) && read('js/app.js').indexOf('def.early(ctx)') < read('js/app.js').indexOf("BS.need(['meta', 'tenders']"));
+    {
+      const asked = []; BS.need = names => { asked.push(names.join()); return new Promise(() => {}); };
+      const node = sel => ({ sel, innerHTML: '', outerHTML: '', querySelector: q => q === '.ovwait' ? {} : null });
+      const box = node('#ov-sbid'), el = { querySelector: q => q === '#ov-sbid' ? box : null };
+      global.document = Object.assign({}, global.document || {}, { body: { contains: () => true } });
+      R['/'].mount(el);
+      BS.need = realNeed;
+      ok(G + 'Home\u2019s Suggested bids asks for bid-cards.json the moment Home is drawn (no scroll, no 2 s wait)', asked.join('|') === 'bid-cards', asked.join('|'));
+    }
+
+    // 2. "Who wins this kind of work": a framework's ceiling is never added into a winner's "in all"
+    const card = { fields: ['id', 'title', 'buyer', 'winner', 'value', 'estimate', 'date', 'url', 'tag'], evidence: { used: [
+      ['1', 'Roofing Systems', 'LHC', 'A.C. Whyte & Co. Ltd.', 400000000, null, '2025-10-13', 'u', 'framework ceiling'],
+      ['2', 'Roof and Render', 'East Renfrewshire Council', 'Ailsa Building Contractors Ltd', 10000000, null, '2025-10-19', 'u', 'term contract'],
+      ['3', 'Re-roofing', 'A Council', 'Ailsa Building Contractors Ltd', 250000, null, '2025-11-01', 'u', 'single job'],
+      ['4', 'Out of Hours', 'Dalmuir Park Housing Association', 'Caledonian Maintenance Services Ltd', null, null, '2026-05-21', 'u', 'framework ceiling']], used_n: 4 } };
+    const comp = BS.ui.competitors(card);
+    ok(G + 'a framework ceiling is named as a ceiling, never "in all"; single jobs and term contracts still add up', /A\.C\. Whyte &amp; Co\. Ltd\.<\/b>: 1 win of the 4 similar awards, a framework ceiling of £400m \(not what was paid\)/.test(comp) && !/£400m in all/.test(comp) && /Ailsa Building Contractors Ltd<\/b>: 2 wins of the 4 similar awards, £10\.3m in all/.test(comp) &&
+      /Caledonian Maintenance Services Ltd<\/b>: 1 win of the 4 similar awards<\/li>/.test(comp), comp);
+
+    // 3. Home and Find work count the same open tenders: N.mine, one function (8 and 17 before for Roofing, Scotland, £50k to £250k)
+    const tl = [T({ id: 'g1', title: 'In size' }), T({ id: 'g2', title: 'Too big', value: 1000000 }), T({ id: 'g3', title: 'No value', value: null }), T({ id: 'g4', title: 'London', regions: ['London'] }),
+      T({ id: 'g5', title: 'Electrics', trades: ['electrical'] }), T({ id: 'g6', title: 'Call-off', method: 'Call-off from a framework agreement' }), T({ id: 'g7', title: 'UK-wide roof', regions: ['UK-wide'], value: 60000 })];
+    BS.data.tenders = BS.dedupe(tl); BS.data.latestPublished = BS.today();
+    const cnt = v => +(/id="count" role="status">(\d+) open tender/.exec(v) || [])[1];
+    const findOn = R['/find'].view({ params: {}, query: {}, path: '/find' }), b = N.briefing(tl, P(), {}), homeN = +(/(\d+) open tenders? fits? your trade and area/.exec(b.lines[0]) || [])[1];
+    ok(G + 'Home\u2019s briefing and Find work (My trades and My area on) give the same number for the same profile', homeN === 5 && cnt(findOn) === 5 && /5 open tenders in your trades and in your area/.test(findOn), b.lines[0] + ' / Find ' + cnt(findOn));
+    ok(G + 'Home says how many of them fit the job size and the procedure, in words', / 3 of them are within your job size and open to any firm \(not a framework call-off\)\.$/.test(b.lines[0]), b.lines[0]);
+    ok(G + 'Home\u2019s pick and Look at first come from those that fit; "See all N matches" is Find work\u2019s N', b.pick && ['g1', 'g3', 'g7'].indexOf(b.pick.t.id) >= 0 && (b.fits || []).length === 3 && b.fits.every(x => x.c.state !== 'no') && b.matches.length === 5 &&
+      /See all 5 matches/.test(R['/'].view({ params: {}, query: {}, path: '/' })), b.pick && b.pick.t.id);
+    ok(G + 'both screens count with N.mine (fit.js); Find applies My trades / My area through it', /N\.mine\(N\.filter\(all\(\), f, p\), p, \{ trades: useT, areas: useA \}\)/.test(read('js/screens/find.js')) && /N\.rank\(N\.mine\(open, p\), p\)/.test(read('js/nudge/fit.js')));
+    const mineOf = use => N.mine ? N.mine(tl, P(), use).length : -1;   // -1: no N.mine (older code)
+    [[{ t: '0' }, { trades: false, areas: true }], [{ a: '0' }, { trades: true, areas: false }], [{ t: '0', a: '0' }, { trades: false, areas: false }]].forEach(([q, use]) => {
+      const v = R['/find'].view({ params: {}, query: q, path: '/find' });
+      ok(G + 'Find work with ' + JSON.stringify(q) + ' counts N.mine with ' + JSON.stringify(use) + ' (' + mineOf(use) + ')', cnt(v) === mineOf(use), cnt(v) + ' vs ' + mineOf(use));
+    });
+
+    // 5. My trades / My area: off is off (aria-pressed false, the count widens) and the chip's link turns it on again
+    {
+      const off = R['/find'].view({ params: {}, query: { t: '0', a: '1', s: '0' }, path: '/find' });
+      const chipOf = (v, name) => (new RegExp('<a class="schip[^"]*" role="button" aria-pressed="(true|false)" href="([^"]+)">' + name)).exec(v) || [];
+      ok(G + 'My trades off: aria-pressed false, its link turns it on (t=1), My area still on with a link that turns it off (a=0)', chipOf(off, 'My trades')[1] === 'false' && /[?&]t=1/.test(chipOf(off, 'My trades')[2]) && chipOf(off, 'My area')[1] === 'true' && /[?&]a=0/.test(chipOf(off, 'My area')[2]), chipOf(off, 'My trades').join() + ' ' + chipOf(off, 'My area').join());
+      const on = R['/find'].view({ params: {}, query: {}, path: '/find' });
+      ok(G + 'both on by default for a profile with trades and an area; each chip\u2019s link turns only itself off', chipOf(on, 'My trades')[1] === 'true' && /t=0&a=1/.test(chipOf(on, 'My trades')[2]) && chipOf(on, 'My area')[1] === 'true' && /t=1&a=0/.test(chipOf(on, 'My area')[2]));
+    }
+
+    // 4. the award files: what the export writes, the app reads back the same; Home never loads them
+    if (fs.existsSync(EXP)) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bidly-g-'));
+      const sl = JSON.parse(fs.readFileSync(path.join(APP, '..', 'tools', 'test_data', 'bid-cards-real-slice.json'), 'utf8')).awards.sort((x, y) => (y.date || '').localeCompare(x.date || ''))
+        .map((a, i) => Object.assign({}, a, { buyer_id: 'b-' + i, supplier_ids: a.suppliers.map((s, j) => 's-' + i + '-' + j), method: '', description: '', source_name: '' }));   // as the export writes them
+      sl[0] = Object.assign({}, sl[0], { title: 'Office refurbishment', description: 'Refurbishment of the office in Tokyo.', value: null, counted: false, value_published: 62.5 });   // as the export writes a value under £1,000
+      fs.writeFileSync(path.join(tmp, 'awards.json'), JSON.stringify(sl));
+      const r = cp.spawnSync('python3', ['-I', EXP, '--awards', tmp], { encoding: 'utf8' });
+      ok(G + 'export_data.py --awards writes data/awards/ (index, list files, 64 text files)', r.status === 0 && fs.existsSync(path.join(tmp, 'awards', 'index.json')) && fs.readdirSync(path.join(tmp, 'awards', 'text')).length === 64, r.stderr);
+      if (r.status === 0) try {
+        const served = {}; const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p2 = path.join(d, e.name); if (e.isDirectory()) walk(p2); else served['data/' + path.relative(tmp, p2).split(path.sep).join('/')] = JSON.parse(fs.readFileSync(p2, 'utf8')); });
+        walk(path.join(tmp, 'awards'));
+        const asked = []; gateway = url => { asked.push(url); return url in served ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(served[url]))) }) : Promise.reject(new Error('no network: ' + url)); };
+        forget('awards'); Object.keys(BS.data).filter(k => /^awards\//.test(k)).forEach(forget);
+        const aw = await BS.load('awards').catch(() => []);
+        const listed = ['id', 'title', 'buyer', 'buyer_id', 'regions', 'trades', 'value', 'counted', 'framework', 'date', 'suppliers', 'supplier_ids', 'url'];
+        const want = sl.filter(a => !BS.futureAward(a)), byId = {}; aw.forEach(a => { byId[a.id] = a; });
+        const same = want.every(a => listed.every(k => JSON.stringify(k === 'regions' && byId[a.id] && byId[a.id].noticeRegions ? byId[a.id].noticeRegions : byId[a.id] && byId[a.id][k]) === JSON.stringify(a[k])) && (a.currency || '') === (byId[a.id].currency || ''));
+        ok(G + 'the app reads the list files back as awards.json had every listed field (' + want.length + ' real awards)', aw.length === want.length && same && asked.every(u => /^data\/awards\/(index|\d{4}|older)\.json$/.test(u)) && !asked.some(u => /awards\.json$/.test(u)), asked.join());
+        const tokyo = byId[sl[0].id];
+        const direct = BS.markAbroad(JSON.parse(JSON.stringify(sl[0])));
+        ok(G + 'work abroad is still marked, from the place the export found with the app\u2019s own rule (the description is not in the list files)', tokyo && tokyo.overseas === 'Japan' && tokyo.overseasWhy === 'Tokyo' && tokyo.regions[0] === BS.OUTSIDE && !('description' in tokyo) &&
+          direct.overseas === tokyo.overseas && direct.overseasWhy === tokyo.overseasWhy && JSON.stringify(direct.regions) === JSON.stringify(tokyo.regions), tokyo && tokyo.overseas);
+        ok(G + 'BS.textFile is the export\u2019s text_file (FNV-1a of the id, 64 files)', ['fts:075320-2025', 'fts:ocds-h6vhtk-05edb7:048326-2026-2', 'pcs:ocds-r6ebe6-0000769690:CHG06/24-02-1', 'x\u00e9\u20ac\ud83d\ude00'].map(BS.textFile).join() === 'awards/text/60,awards/text/43,awards/text/42,awards/text/42');
+        asked.length = 0;
+        await BS.awardText([tokyo]);
+        ok(G + 'an award\u2019s text (description, procedure, the too-small published value) comes from its one text file', asked.length === 1 && asked[0] === 'data/' + BS.textFile(tokyo.id) + '.json' && tokyo.description === 'Refurbishment of the office in Tokyo.' && tokyo.value_published === 62.5 && tokyo.textIn, asked.join());
+        const dv = R['/award/:id'].view({ params: { id: tokyo.id }, query: {} });
+        ok(G + 'the award page says a value too small to be a contract total is left out of every figure', /id="avalnote"[^>]*>The notice gives £62\.50, too small to be what the contract is worth/.test(dv) && /id="adesc"[^>]*>Refurbishment of the office in Tokyo\./.test(dv), dv.slice(dv.indexOf('Award value'), dv.indexOf('Award value') + 300));
+        const other = aw.find(a => !a.textIn && a.id !== tokyo.id), realText = BS.awardText, wanted = [];
+        BS.awardText = list => { wanted.push(list.map(a => a.id).join()); return new Promise(() => {}); };
+        R['/award/:id'].mount({ querySelector: () => null }, { params: { id: other.id }, query: {} });
+        BS.awardText = realText;
+        ok(G + 'opening an award whose text is not in yet asks for that award\u2019s text (its page says Loading until then)', wanted.join('|') === other.id && /id="aproc">Loading/.test(R['/award/:id'].view({ params: { id: other.id }, query: {} })), wanted.join('|'));
+        gateway = null; forget('awards');
+      } catch (e) { gateway = null; ok(G + 'the award file checks ran to the end', false, e.message); }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    ok(G + 'Home and the splash load neither awards.json nor the award files; data.js names no awards.json', !/'awards'\]|awards\.json|data\/awards\//.test(read('js/screens/overview.js').replace(/\/\*[\s\S]*?\*\//g, '') + read('js/screens/splash.js').replace(/\/\*[\s\S]*?\*\//g, '')) &&
+      !/fetchJson\('data\/awards\.json/.test(read('js/data.js')) && /fetchJson\('data\/awards\/index\.json'\)/.test(read('js/data.js')));
+    ok(G + 'tools/assemble.py needs data/awards/index.json and refuses the old data/awards.json', /"data\/awards\/index\.json"/.test(fs.readFileSync(path.join(APP, '..', 'tools', 'assemble.py'), 'utf8')) && /data\/awards\.json is the old full award file/.test(fs.readFileSync(path.join(APP, '..', 'tools', 'assemble.py'), 'utf8')));
+
+    BS.auth = realAuth; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore; BS.data.tenders = [];
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

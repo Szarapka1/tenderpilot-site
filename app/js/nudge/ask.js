@@ -69,7 +69,7 @@
       if (f.kind && t.buyer_kind !== f.kind) return false;
       if (f.isNew && !BS.isNew(t)) return false;
       if (f.sme && t.sme !== true) return false;
-      if (f.mine && !BS.matches(t, p)) return false;
+      if (f.mine && !N.isMine(t, p)) return false;   // batch G: "your trades and area", the same test as Home and the chips
       return true;
     });
   };

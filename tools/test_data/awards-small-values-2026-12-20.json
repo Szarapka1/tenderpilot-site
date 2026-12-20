@@ -1,0 +1,474 @@
+{
+ "about": "Real award rows as stored in state/notices on 20 Dec 2026 (batch G item 2): three lots of Dalmuir Park Housing Association's 17-lot framework (Find a Tender 048326-2026) whose published award values are £25 to £62.50, three lots of a Contracts Finder award by Kingstown Works Ltd (£8,976, £850 and £900), and East Renfrewshire's £10m roof and render term contract as a normal value.",
+ "rows": [
+  {
+   "award_id": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-1",
+   "award_value": 8976.0,
+   "buyer": "Kingstown Works Ltd",
+   "buyer_region": null,
+   "contract_end": "2026-12-31",
+   "contract_start": "2025-01-01",
+   "cpvs": [
+    "45000000"
+   ],
+   "currency": "GBP",
+   "date_signed": "2025-01-06T00:00:00Z",
+   "deadline": "2024-11-29T17:00:00Z",
+   "delivery_regions": [
+    "Yorkshire and the Humber"
+   ],
+   "delivery_subregions": [],
+   "description": "KWL are seeking contractors to carry out Construction of 4 Bay sheds in Kingston upon Hull. The work will be awarded in 3 Individual Lots and sub-contractor may submit bids for 1 or more Lots The Lots are as follows: Lot 1 - Building Lot…",
+   "estimate_net": 200000.0,
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": false,
+   "id": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-1",
+   "is_construction": true,
+   "key": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-1",
+   "lots": 0,
+   "method_type": "open",
+   "notice": "58112637-948d-464c-b4db-aa2d041ef639",
+   "ocid": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c",
+   "procurement_method": "Open procedure (below threshold)",
+   "published": "2025-01-07T08:59:10Z",
+   "release_date": "2025-01-07T08:59:10Z",
+   "sample": false,
+   "sme_suitable": true,
+   "source": "cf",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-COH-6898393",
+     "name": "CMM",
+     "scale": "sme"
+    }
+   ],
+   "title": "Construction of 4 Bay Sheds",
+   "trades": [
+    "roofing",
+    "scaffolding"
+   ],
+   "url": "https://www.contractsfinder.service.gov.uk/Notice/58112637-948d-464c-b4db-aa2d041ef639",
+   "value": 200000.0
+  },
+  {
+   "award_id": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-2",
+   "award_value": 850.0,
+   "buyer": "Kingstown Works Ltd",
+   "buyer_region": null,
+   "contract_end": "2026-12-31",
+   "contract_start": "2025-01-01",
+   "cpvs": [
+    "45000000"
+   ],
+   "currency": "GBP",
+   "date_signed": "2025-01-06T00:00:00Z",
+   "deadline": "2024-11-29T17:00:00Z",
+   "delivery_regions": [
+    "Yorkshire and the Humber"
+   ],
+   "delivery_subregions": [],
+   "description": "KWL are seeking contractors to carry out Construction of 4 Bay sheds in Kingston upon Hull. The work will be awarded in 3 Individual Lots and sub-contractor may submit bids for 1 or more Lots The Lots are as follows: Lot 1 - Building Lot…",
+   "estimate_net": 200000.0,
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": false,
+   "id": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-2",
+   "is_construction": true,
+   "key": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-2",
+   "lots": 0,
+   "method_type": "open",
+   "notice": "58112637-948d-464c-b4db-aa2d041ef639",
+   "ocid": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c",
+   "procurement_method": "Open procedure (below threshold)",
+   "published": "2025-01-07T08:59:10Z",
+   "release_date": "2025-01-07T08:59:10Z",
+   "sample": false,
+   "sme_suitable": true,
+   "source": "cf",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-COH-10240320",
+     "name": "Fosters Roofing",
+     "scale": "sme"
+    }
+   ],
+   "title": "Construction of 4 Bay Sheds",
+   "trades": [
+    "roofing",
+    "scaffolding"
+   ],
+   "url": "https://www.contractsfinder.service.gov.uk/Notice/58112637-948d-464c-b4db-aa2d041ef639",
+   "value": 200000.0
+  },
+  {
+   "award_id": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-3",
+   "award_value": 900.0,
+   "buyer": "Kingstown Works Ltd",
+   "buyer_region": null,
+   "contract_end": "2026-12-31",
+   "contract_start": "2025-01-01",
+   "cpvs": [
+    "45000000"
+   ],
+   "currency": "GBP",
+   "date_signed": "2025-01-06T00:00:00Z",
+   "deadline": "2024-11-29T17:00:00Z",
+   "delivery_regions": [
+    "Yorkshire and the Humber"
+   ],
+   "delivery_subregions": [],
+   "description": "KWL are seeking contractors to carry out Construction of 4 Bay sheds in Kingston upon Hull. The work will be awarded in 3 Individual Lots and sub-contractor may submit bids for 1 or more Lots The Lots are as follows: Lot 1 - Building Lot…",
+   "estimate_net": 200000.0,
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": false,
+   "id": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-3",
+   "is_construction": true,
+   "key": "cf:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c:ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c-3",
+   "lots": 0,
+   "method_type": "open",
+   "notice": "58112637-948d-464c-b4db-aa2d041ef639",
+   "ocid": "ocds-b5fd17-05f08679-6152-4a88-ba2f-175d202e0c6c",
+   "procurement_method": "Open procedure (below threshold)",
+   "published": "2025-01-07T08:59:10Z",
+   "release_date": "2025-01-07T08:59:10Z",
+   "sample": false,
+   "sme_suitable": true,
+   "source": "cf",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-COH-6834484",
+     "name": "S and P Scaffolding",
+     "scale": "sme"
+    }
+   ],
+   "title": "Construction of 4 Bay Sheds",
+   "trades": [
+    "roofing",
+    "scaffolding"
+   ],
+   "url": "https://www.contractsfinder.service.gov.uk/Notice/58112637-948d-464c-b4db-aa2d041ef639",
+   "value": 200000.0
+  },
+  {
+   "award_value": 10000000.0,
+   "buyer": "East Renfrewshire Council",
+   "buyer_region": "Scotland",
+   "cpvs": [
+    "45260000",
+    "45261100",
+    "45261200",
+    "45261210",
+    "45261211",
+    "45261212",
+    "45261221",
+    "45261220"
+   ],
+   "currency": null,
+   "date_signed": "2025-10-19T23:00:00Z",
+   "deadline": null,
+   "delivery_regions": [
+    "Scotland"
+   ],
+   "delivery_subregions": [
+    "West Central Scotland"
+   ],
+   "description": "East Renfrewshire Council are looking to appoint a suitably experienced contractor to undertake the installation of roof and render works at various domestic addresses within the East Renfrewshire geographical area as part of a planned…",
+   "first_seen": "2026-12-18T04:00:31Z",
+   "id": "fts:075320-2025",
+   "is_construction": true,
+   "key": "fts:075320-2025",
+   "lots": 1,
+   "ocid": "ocds-h6vhtk-051a9b",
+   "procurement_method": "Open procedure",
+   "published": "2025-11-19T15:12:07Z",
+   "release_date": "2025-11-19T15:12:07Z",
+   "sample": false,
+   "sme_suitable": null,
+   "source": "fts",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "name": "Ailsa Building Contractors Ltd",
+     "scale": "sme"
+    }
+   ],
+   "title": "Roof and Render Measured Term Contract 2025-2029",
+   "trades": [
+    "roofing",
+    "plastering"
+   ],
+   "url": "https://www.find-tender.service.gov.uk/Notice/075320-2025",
+   "value": null
+  },
+  {
+   "award_id": "048326-2026-15",
+   "award_value": 38.85,
+   "bids": 3,
+   "buyer": "Dalmuir Park Housing Association",
+   "buyer_region": "Scotland",
+   "cpvs": [
+    "50000000",
+    "45000000",
+    "50711000",
+    "45311000",
+    "45421000",
+    "45330000",
+    "45261210",
+    "90911200"
+   ],
+   "criteria": [
+    {
+     "name": "TQQ Quality",
+     "type": "quality",
+     "weight": 70.0
+    },
+    {
+     "name": null,
+     "type": "price",
+     "weight": 30.0
+    }
+   ],
+   "currency": "GBP",
+   "date_signed": "2026-05-21T23:00:00Z",
+   "deadline": null,
+   "delivery_regions": [
+    "Scotland"
+   ],
+   "delivery_subregions": [
+    "West Central Scotland"
+   ],
+   "description": "The successful Candidate(s) will be selected to join any of 17 framework Lots as one of the Providers responsible for reactive & planned maintenance works and services throughout the Associations’ 877 occupied (tenanted and factored)…",
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": true,
+   "id": "fts:ocds-h6vhtk-05edb7:048326-2026-15",
+   "is_construction": true,
+   "key": "fts:ocds-h6vhtk-05edb7:048326-2026-15",
+   "legal_basis": "32014L0024",
+   "lots": 17,
+   "method_type": "open",
+   "notice": "048326-2026",
+   "ocid": "ocds-h6vhtk-05edb7",
+   "price_weight": 30.0,
+   "procurement_method": "Open procedure",
+   "published": "2026-05-25T08:13:52Z",
+   "release_date": "2026-05-25T08:13:52Z",
+   "sample": false,
+   "sme_suitable": null,
+   "source": "fts",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-FTS-27611",
+     "name": "Caledonian Maintenance Services Ltd",
+     "scale": "sme"
+    },
+    {
+     "id": "GB-FTS-182191",
+     "name": "EBS Construction Limited",
+     "scale": "sme"
+    },
+    {
+     "id": "GB-FTS-126259",
+     "name": "C-B-C Stone Restoration and Conservation Limited",
+     "scale": "sme"
+    }
+   ],
+   "title": "Stonework",
+   "trades": [
+    "civils",
+    "drainage",
+    "roofing",
+    "bricklaying",
+    "electrical",
+    "mechanical",
+    "joinery",
+    "glazing",
+    "plastering",
+    "painting",
+    "flooring",
+    "repairs-maintenance",
+    "design-surveying"
+   ],
+   "url": "https://www.find-tender.service.gov.uk/Notice/048326-2026",
+   "value": null
+  },
+  {
+   "award_id": "048326-2026-2",
+   "award_value": 62.5,
+   "bids": 1,
+   "buyer": "Dalmuir Park Housing Association",
+   "buyer_region": "Scotland",
+   "cpvs": [
+    "50000000",
+    "45000000",
+    "50711000",
+    "45311000",
+    "45421000",
+    "45330000",
+    "45261210",
+    "90911200"
+   ],
+   "criteria": [
+    {
+     "name": "TQQ Quality",
+     "type": "quality",
+     "weight": 70.0
+    },
+    {
+     "name": null,
+     "type": "price",
+     "weight": 30.0
+    }
+   ],
+   "currency": "GBP",
+   "date_signed": "2026-05-21T23:00:00Z",
+   "deadline": null,
+   "delivery_regions": [
+    "Scotland"
+   ],
+   "delivery_subregions": [
+    "West Central Scotland"
+   ],
+   "description": "The successful Candidate(s) will be selected to join any of 17 framework Lots as one of the Providers responsible for reactive & planned maintenance works and services throughout the Associations’ 877 occupied (tenanted and factored)…",
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": true,
+   "id": "fts:ocds-h6vhtk-05edb7:048326-2026-2",
+   "is_construction": true,
+   "key": "fts:ocds-h6vhtk-05edb7:048326-2026-2",
+   "legal_basis": "32014L0024",
+   "lots": 17,
+   "method_type": "open",
+   "notice": "048326-2026",
+   "ocid": "ocds-h6vhtk-05edb7",
+   "price_weight": 30.0,
+   "procurement_method": "Open procedure",
+   "published": "2026-05-25T08:13:52Z",
+   "release_date": "2026-05-25T08:13:52Z",
+   "sample": false,
+   "sme_suitable": null,
+   "source": "fts",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-FTS-27611",
+     "name": "Caledonian Maintenance Services Ltd",
+     "scale": "sme"
+    }
+   ],
+   "title": "Out of Hours",
+   "trades": [
+    "civils",
+    "drainage",
+    "roofing",
+    "bricklaying",
+    "electrical",
+    "mechanical",
+    "joinery",
+    "glazing",
+    "plastering",
+    "painting",
+    "flooring",
+    "repairs-maintenance",
+    "design-surveying"
+   ],
+   "url": "https://www.find-tender.service.gov.uk/Notice/048326-2026",
+   "value": null
+  },
+  {
+   "award_id": "048326-2026-6",
+   "award_value": 34.0,
+   "bids": 2,
+   "buyer": "Dalmuir Park Housing Association",
+   "buyer_region": "Scotland",
+   "cpvs": [
+    "50000000",
+    "45000000",
+    "50711000",
+    "45311000",
+    "45421000",
+    "45330000",
+    "45261210",
+    "90911200"
+   ],
+   "criteria": [
+    {
+     "name": "TQQ Quality",
+     "type": "quality",
+     "weight": 70.0
+    },
+    {
+     "name": null,
+     "type": "price",
+     "weight": 30.0
+    }
+   ],
+   "currency": "GBP",
+   "date_signed": "2026-05-21T23:00:00Z",
+   "deadline": null,
+   "delivery_regions": [
+    "Scotland"
+   ],
+   "delivery_subregions": [
+    "West Central Scotland"
+   ],
+   "description": "The successful Candidate(s) will be selected to join any of 17 framework Lots as one of the Providers responsible for reactive & planned maintenance works and services throughout the Associations’ 877 occupied (tenanted and factored)…",
+   "first_seen": "2026-12-20T14:56:31Z",
+   "framework": true,
+   "id": "fts:ocds-h6vhtk-05edb7:048326-2026-6",
+   "is_construction": true,
+   "key": "fts:ocds-h6vhtk-05edb7:048326-2026-6",
+   "legal_basis": "32014L0024",
+   "lots": 17,
+   "method_type": "open",
+   "notice": "048326-2026",
+   "ocid": "ocds-h6vhtk-05edb7",
+   "price_weight": 30.0,
+   "procurement_method": "Open procedure",
+   "published": "2026-05-25T08:13:52Z",
+   "release_date": "2026-05-25T08:13:52Z",
+   "sample": false,
+   "sme_suitable": null,
+   "source": "fts",
+   "stage": "award",
+   "status": "complete",
+   "suppliers": [
+    {
+     "id": "GB-FTS-182183",
+     "name": "Allsorts Recycling Limited",
+     "scale": "sme"
+    },
+    {
+     "id": "GB-FTS-134256",
+     "name": "Hi-Flow Heating & Plumbing Ltd",
+     "scale": "sme"
+    }
+   ],
+   "title": "Joinerwork",
+   "trades": [
+    "civils",
+    "drainage",
+    "roofing",
+    "bricklaying",
+    "electrical",
+    "mechanical",
+    "joinery",
+    "glazing",
+    "plastering",
+    "painting",
+    "flooring",
+    "repairs-maintenance",
+    "design-surveying"
+   ],
+   "url": "https://www.find-tender.service.gov.uk/Notice/048326-2026",
+   "value": null
+  }
+ ]
+}

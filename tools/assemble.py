@@ -9,11 +9,13 @@ code from relay/code.txt, so the relay's own emails and pages change with the se
 Stops with an error, writing nothing usable, if the app or its data is missing, so a broken build is never published.
 The files the app needs are read from app/index.html itself (every local stylesheet and script it loads), so a renamed
 or added file is checked without editing this list.
+Batch G: the awards are published as data/awards/ (index.json, the list files it names, text/NN.json), never as the
+one 31 MB data/awards.json; a site that still has data/awards.json, or misses a file the index names, is not published.
 """
 import argparse, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json", "relay"]  # status.json: the health check; relay/: the relay's code
-NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards.json", "data/awards-summary.json", "data/bid-cards.json", "data/buyers.json",
+NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards/index.json", "data/awards-summary.json", "data/bid-cards.json", "data/buyers.json",
           "data/suppliers.json", "data/series.json", "data/materials.json", "data/labour.json", "data/regions.json"]
 
 
@@ -42,7 +44,14 @@ def main():
     open(os.path.join(a.out, ".nojekyll"), "w").close()
     index = os.path.join(a.out, "index.html")
     needed = NEEDED + (loaded_by(open(index, encoding="utf-8").read()) if os.path.isfile(index) else [])
-    missing = [n for n in needed if not os.path.isfile(os.path.join(a.out, n)) or os.path.getsize(os.path.join(a.out, n)) < 20]
+    idx = os.path.join(a.out, "data", "awards", "index.json")
+    if os.path.isfile(idx):
+        with open(idx, encoding="utf-8") as fh:
+            ai = json.load(fh)
+        needed += ["data/awards/" + f["name"] + ".json" for f in ai.get("files") or []] + ["data/awards/text/%02d.json" % i for i in range(ai.get("text_files") or 0)]
+    if os.path.exists(os.path.join(a.out, "data", "awards.json")):
+        sys.exit("not publishing: data/awards.json is the old full award file (batch G publishes data/awards/ instead)")
+    missing = [n for n in needed if not os.path.isfile(os.path.join(a.out, n)) or os.path.getsize(os.path.join(a.out, n)) < (2 if n.startswith("data/awards/text/") else 20)]
     if missing:
         sys.exit("not publishing: missing " + ", ".join(missing))
     with open(os.path.join(a.out, "data", "tenders.json"), encoding="utf-8") as fh:

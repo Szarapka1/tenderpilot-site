@@ -19,7 +19,10 @@
       '<section class="ovc wait" id="ov-price" aria-labelledby="priceh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('barchart') + '</span><h2 id="priceh">What the work is worth</h2></div><p class="small muted ovwait">Loading published award notices\u2026</p></section></div>';
     html += lookFirst(b, prof);
     return html + BS.usedBonus();
-  }, mount: function (el) { fillAwards(el); fillSuggest(el); } });
+  }, mount: function (el) { fillAwards(el); fillSuggest(el); },
+  /* Batch G: a signed-in visitor's Suggested bids file (bid-cards.json, about 35 KB on the wire) is asked for at the same
+     time as the tenders, not after Home is drawn (app.js starts what early() names without waiting for it). */
+  early: function () { return unlocked() && !BS.ex ? ['bid-cards'] : []; } });
   function briefingCard(b) {
     var when = BS.ex ? 'Example briefing' : 'Worked out from today\u2019s notices' + (BS.data.meta && BS.data.meta.updated ? ' (data of ' + BS.date(BS.data.meta.updated, true) + ')' : '');
     return '<section class="brief ovc lt sandy ovwide" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge\u2019s briefing</h2><span class="tiny muted">' + esc(when) + '</span></div></div>' +
@@ -61,12 +64,12 @@
     return html + '</section>';
   }
   /* Suggested bids: for up to 3 of the visitor's tenders (saved and still open, soonest deadline first, then the best
-     matches), the bid suggester's short card (data/bid-cards.json, tools/bid_cards.py: verdict, range or why none), fetched only when the tile
-     comes on screen). Needs an account: the tenders are the visitor's own. */
+     matches), the bid suggester's short card (data/bid-cards.json, tools/bid_cards.py: verdict, range or why none), fetched with the
+     tenders (batch G: early). Needs an account: the tenders are the visitor's own. */
   function sbTenders() {
     var s = BS.saved(), saved = Object.keys(s).filter(function (id) { return !s[id].archived; }).map(function (id) { return BS.byId('tenders', id); })
       .filter(function (t) { return t && BS.isOpen(t) && !t.overseas; }).sort(function (a, b) { return (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
-    var p = BS.prefs(), matched = BS.hasProfile(p) ? N.briefing(all(), p, s).matches.map(function (x) { return x.t; }) : [];
+    var p = BS.prefs(), b = BS.hasProfile(p) ? N.briefing(all(), p, s) : null, matched = b ? b.fits.concat(b.matches).map(function (x) { return x.t; }) : [];
     var out = [];
     saved.concat(matched).forEach(function (t) { if (out.length < 3 && out.indexOf(t) < 0) out.push(t); });
     return { list: out, saved: saved.length };
@@ -83,23 +86,23 @@
     if (!box || !unlocked() || !box.querySelector('.ovwait')) return;
     var put = function (html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; };
     if (BS.ex) { put('<p class="small">Example mode has no award notices, so there is no suggested bid.</p>'); return; }
-    U.whenSeen(box, function () {
-      BS.need(['bid-cards']).then(function () {
-        if (!document.body.contains(box)) return;
-        var x = sbTenders(), idx = BS.data['bid-cards'];
-        put('<p class="tiny muted ovlab">' + (x.saved ? 'Your saved tenders first, then your best matches' : 'Your best matches') + '</p><ul class="won sbrows" id="sbrows">' + x.list.map(function (t) {
-          var c = N.cardOf(t, idx), v = c ? N.verdictFor(c, N.canBid(t)) : null, sh = N.suggestShort(c, idx, v && v.label);
-          return '<li><a href="' + tlink(t) + '" data-state="' + (c ? c.tier : 'none') + '"><b>' + esc(cardHead(t).name) + '</b><span class="sbfig' + (c && c.tier === 'range' ? '' : ' none') + '">' + esc(sh.main) + '</span>' +
-            '<span class="small muted">' + esc(sh.sub) + (t.value ? ' \u00b7 estimate ' + esc(BS.moneyShort(t.value)) : '') + '</span></a></li>';
-        }).join('') + '</ul><p class="tiny muted">Where similar work was usually won (8 in 10 similar awards), from published notices: a guide to aim at, not a promise. Open a tender for the reasons and the awards behind it.</p>');
-      }).catch(function () { if (document.body.contains(box)) put('<p class="small">The award figures could not load. Check your connection.</p>'); });
-    }, U.IDLE_LOAD_MS);   // on screen, or ~2 s after Home opens (batch F: it waited for a scroll that a phone visitor never made)
+    /* Batch G: at once, not on a scroll or a 2 s wait (it took 10 s on a phone: the scripts loaded one by one, then the
+       tile waited 2 s more). Its file was asked for with the tenders (early), so it is usually here already. */
+    BS.need(['bid-cards']).then(function () {
+      if (!document.body.contains(box)) return;
+      var x = sbTenders(), idx = BS.data['bid-cards'];
+      put('<p class="tiny muted ovlab">' + (x.saved ? 'Your saved tenders first, then your best matches' : 'Your best matches') + '</p><ul class="won sbrows" id="sbrows">' + x.list.map(function (t) {
+        var c = N.cardOf(t, idx), v = c ? N.verdictFor(c, N.canBid(t)) : null, sh = N.suggestShort(c, idx, v && v.label);
+        return '<li><a href="' + tlink(t) + '" data-state="' + (c ? c.tier : 'none') + '"><b>' + esc(cardHead(t).name) + '</b><span class="sbfig' + (c && c.tier === 'range' ? '' : ' none') + '">' + esc(sh.main) + '</span>' +
+          '<span class="small muted">' + esc(sh.sub) + (t.value ? ' \u00b7 estimate ' + esc(BS.moneyShort(t.value)) : '') + '</span></a></li>';
+      }).join('') + '</ul><p class="tiny muted">Where similar work was usually won (8 in 10 similar awards), from published notices: a guide to aim at, not a promise. Open a tender for the reasons and the awards behind it.</p>');
+    }).catch(function () { if (document.body.contains(box)) put('<p class="small">The award figures could not load. Check your connection.</p>'); });
   }
   /* Three tenders to look at first: Nudge's pick and the next best matches; without a profile, open work with time to prepare. */
   function lookFirst(b, prof) {
     var list, sub, more;
     if (prof) {
-      list = (b.pick ? [b.pick] : []).concat(b.matches.filter(function (x) { return !b.pick || x.t.id !== b.pick.t.id; })).slice(0, 3);
+      list = (b.pick ? [b.pick] : []).concat(b.fits.filter(function (x) { return !b.pick || x.t.id !== b.pick.t.id; })).slice(0, 3);
       sub = 'Picked by Nudge from your matches, best fit first.';
       more = b.matches.length > list.length ? '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches</a>' : '';
     } else {

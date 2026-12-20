@@ -47,7 +47,7 @@ srv.listen(0, '127.0.0.1', async () => {
   async function newPage(width, height, opt) {
     opt = opt || {};
     const st = { supa: [], gateway: [], ask: [], askMode: opt.askMode || 'maybe', signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
-    const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true });
+    const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true, hasTouch: !!opt.touch });   // touch: batch G taps
     await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
     await ctx.route(/supabase\.co\//, r => {
       const u = r.request().url(), m = r.request().method(), body = r.request().postData() || '';
@@ -109,7 +109,29 @@ srv.listen(0, '127.0.0.1', async () => {
   const want = data.filter(t => t.trades.includes('roofing') && (t.regions.includes('Scotland') || t.regions.includes('UK-wide')) && t.value != null && t.value <= 150000 && Date.parse(t.deadline) > Date.now()).map(t => t.id).sort();
   const openCount = data.filter(t => Date.parse(t.deadline) > Date.now()).length;
   const TODAY = new Date().toISOString().slice(0, 10);
-  const awardsRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards.json'), 'utf8'));
+  /* Batch G: the awards are data/awards/ (index.json, its list files, text/NN.json), read here independently of data.js;
+     each row keeps the export's overseas place as _ab, so a planted copy can be served the same way (awardFiles). */
+  function readAwards() {
+    const dir = path.join(ROOT, 'data', 'awards'), ix = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')), out = [];
+    ix.files.forEach(f => { const p = JSON.parse(fs.readFileSync(path.join(dir, f.name + '.json'), 'utf8'));
+      p.rows.forEach(r => { const b = p.buyers[r[2]], sp = r[8].map(i => p.suppliers[i]);
+        const a = { id: r[0], title: r[1], buyer: b[0], buyer_id: b[1], regions: r[3].map(i => p.regions[i]), trades: r[4].map(i => p.trades[i]), value: r[5], counted: !!(r[6] & 1), framework: !!(r[6] & 2),
+          date: r[7], suppliers: sp.map(x => x[0]), supplier_ids: sp.map(x => x[1]), url: p.hosts[r[9]] + r[10], _ab: r[12] };
+        if (r[11]) a.currency = r[11];
+        if (r[12]) a.overseas = r[12];
+        out.push(a); }); });
+    return out;
+  }
+  function awardFiles(list) {
+    const t = { buyers: [], suppliers: [], regions: [], trades: [], hosts: [] }, seen = {}, ix = (k, v) => { const j = k + JSON.stringify(v); if (!(j in seen)) { seen[j] = t[k].length; t[k].push(v); } return seen[j]; };
+    const rows = list.map(a => { const u = a.url || '', h = (/^https?:\/\/[^/]+\//.exec(u) || [''])[0];
+      return [a.id, a.title, ix('buyers', [a.buyer, a.buyer_id]), a.regions.map(r => ix('regions', r)), a.trades.map(x => ix('trades', x)), a.value, (a.counted ? 1 : 0) | (a.framework ? 2 : 0), a.date,
+        a.suppliers.map((x, i) => ix('suppliers', [x, a.supplier_ids[i] || ''])), ix('hosts', h), u.slice(h.length), a.currency || '', a._ab || ''];
+    });
+    return { index: JSON.stringify({ v: 1, files: [{ name: 'all', n: rows.length }], text_files: 64 }), all: JSON.stringify(Object.assign({ v: 1, rows }, t)) };
+  }
+  const awardsRaw = readAwards();
+  const AWARD_FILES = /\/data\/awards(\.json|\/)/;   // the old full file or any of the award files
   const latestPub = data.reduce((m, t) => t.published > m ? t.published : m, '');
   const newOpen = data.filter(t => Date.parse(t.deadline) > Date.now() && (Date.parse(latestPub) - Date.parse(t.published)) <= 7 * 864e5).length;
   /* The price graph worked out again here, independently of nudge.js: median published award value per month over the 12
@@ -940,7 +962,7 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('CSP is in force on the app page (meta tag read by Chrome)', await pg.evaluate(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') && document.querySelectorAll('main .scard, main .empty').length > 0));
       // Phone: the splash and Home never fetch awards.json (about 3 MB); their award tiles fetch the small awards-summary.json
       // (batch B), and only when the tiles come on screen.
-      const watch = pg2 => { const h = { full: 0, sum: 0 }; pg2.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) h.full++; if (/\/data\/awards-summary\.json/.test(q.url())) h.sum++; }); return h; };
+      const watch = pg2 => { const h = { full: 0, sum: 0 }; pg2.on('request', q => { if (AWARD_FILES.test(q.url())) h.full++; if (/\/data\/awards-summary\.json/.test(q.url())) h.sum++; }); return h; };
       await ctx.close();
       ({ ctx, pg } = await newPage(390));
       const hits = watch(pg);
@@ -971,7 +993,9 @@ srv.listen(0, '127.0.0.1', async () => {
       plantedAw[0] = Object.assign({}, plantedAw[0], { url: 'javascript:window.__xss=3' }); plantedAw.unshift(future);
       ({ ctx, pg } = await newPage(390));
       await ctx.route(/\/data\/tenders\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(planted) }));
-      await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plantedAw) }));
+      const plantedFiles = awardFiles(plantedAw);   // batch G: served as the award files are
+      await ctx.route(/\/data\/awards\/index\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: plantedFiles.index }));
+      await ctx.route(/\/data\/awards\/all\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: plantedFiles.all }));
       await pg.goto(BASE + '#/find'); await W(pg, 600);
       await go(pg, '#/t/' + encodeURIComponent(UHI), 700);
       ok('planted markup in a tender title is shown as text and never runs', /<img src=x onerror=/.test(await text(pg, 'h1.t-title')) && !(await pg.$('main h1 img')) && (await pg.evaluate(() => window.__xss)) === undefined);
@@ -1065,7 +1089,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const k = v => v >= 1e6 ? '£' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'm' : v >= 1e4 ? '£' + Math.round(v / 1e3) + 'k' : '£' + Math.round(v).toLocaleString('en-GB');
       const RANGE = Object.keys(idx.cards).find(id => idx.cards[id].tier === 'range' && awardsRaw && fs.existsSync(path.join(ROOT, 'data', 'bid-cards', idx.cards[id].f + '.json')) && id.startsWith('cf:tender:ocds-b5fd17-3664974a'));
       const hits = { idx: 0, cards: [], awards: 0 };
-      const watch = p => p.on('request', q => { const u = q.url(); if (/\/data\/bid-cards\.json/.test(u)) hits.idx++; if (/\/data\/bid-cards\//.test(u)) hits.cards.push(u.replace(/^.*\/data\//, '')); if (/\/data\/awards\.json/.test(u)) hits.awards++; });
+      const watch = p => p.on('request', q => { const u = q.url(); if (/\/data\/bid-cards\.json/.test(u)) hits.idx++; if (/\/data\/bid-cards\//.test(u)) hits.cards.push(u.replace(/^.*\/data\//, '')); if (AWARD_FILES.test(u)) hits.awards++; });
       const waitCard = p => p.waitForFunction(() => { const e = document.querySelector('#sbid'); return e && e.getAttribute('data-state'); }, null, { timeout: 8000 }).catch(() => {});
       // 1. the UHI call-off ("jobs up to £15k each, no guaranteed work"): never Worth a bid, no range, the cap and spend stated
       let ctx, pg;
@@ -1208,7 +1232,7 @@ srv.listen(0, '127.0.0.1', async () => {
     // ════════ batch C2 (19 Dec 2026): Shane's signed-in and signed-out phone tests, at 390x844 ════════
     {
       const C2 = 'c2-';   // screenshot names
-      const reqs = p => { const h = { sum: 0, full: 0, auth: 0 }; p.on('request', q => { const u = q.url(); if (/\/data\/awards-summary\.json/.test(u)) h.sum++; if (/\/data\/awards\.json/.test(u)) h.full++; if (/\/auth\/v1\/authorize/.test(u)) h.auth++; }); return h; };
+      const reqs = p => { const h = { sum: 0, full: 0, auth: 0 }; p.on('request', q => { const u = q.url(); if (/\/data\/awards-summary\.json/.test(u)) h.sum++; if (AWARD_FILES.test(u)) h.full++; if (/\/auth\/v1\/authorize/.test(u)) h.auth++; }); return h; };
       // 1. signed out: the award tiles fill in by themselves about 2 s after the page opens, with no scrolling
       ({ ctx, pg } = await newPage(390, 844));
       let h = reqs(pg);
@@ -1425,6 +1449,67 @@ srv.listen(0, '127.0.0.1', async () => {
     await signIn(pg, PREFS);
     await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg); await W(pg, 1000);
     ok('E AI on but this account not allowlisted: nothing sent, C3 Our read', st.ask.length === 0 && /Bidly’s read/.test(await text(pg, '#ourread')));
+    await ctx.close();
+  }
+
+  // ════════ batch G (20 Dec 2026) ════════
+  {
+    let ctx, pg;
+    // G1. Home's Suggested bids (10 s on a phone): its file is asked for before Home is drawn, beside tenders.json (which
+    //     index.html preloads), and the tile fills as Home is drawn; tenders.json is downloaded once (the preload is used)
+    ({ ctx, pg } = await newPage(390, 844));
+    await signIn(pg, PREFS);
+    const reqs = [];
+    pg.on('request', q => { if (/\/data\//.test(q.url())) reqs.push({ u: q.url().replace(/^.*\/data\//, ''), t: Date.now() }); });
+    await pg.reload({ waitUntil: 'commit' });
+    await pg.waitForSelector('#briefing', { timeout: 15000 }).catch(() => {});
+    const tHome = Date.now();
+    await pg.waitForSelector('#sbrows', { timeout: 15000 }).catch(() => {});
+    const tSb = Date.now(), bc = reqs.find(r => r.u === 'bid-cards.json');
+    ok('G1 Home (signed in): bid-cards.json is asked for before Home is drawn, beside the tenders, never after a wait', !!bc && bc.t <= tHome, JSON.stringify(reqs.map(r => r.u + '@' + (r.t - tHome))));
+    ok('G1 Home: Suggested bids is filled within 1 s of Home being drawn (it waited 2 s more, after the scripts came one by one)', !!(await pg.$('#sbrows')) && tSb - tHome < 1000, (tSb - tHome) + ' ms');
+    ok('G1 tenders.json and meta.json are each downloaded once (the preload in index.html is the fetch data.js makes)', reqs.filter(r => r.u === 'tenders.json').length === 1 && reqs.filter(r => r.u === 'meta.json').length === 1, reqs.map(r => r.u).join());
+    ok('G1 every script tag in the page is deferred', await pg.evaluate(() => [...document.scripts].filter(s => s.src).every(s => s.defer)));
+    // G3. Home and Find work give the same number for the same profile (8 and 17 for Roofing, Scotland, £50k to £250k)
+    const brief = await text(pg, '#briefing'), nHome = +((/(\d+) open tenders? fits? your trade and area/.exec(brief) || [])[1]);
+    await go(pg, '#/find', 900);
+    const nFind = +((/^(\d+) open tenders? in your trades and in your area/.exec(await text(pg, '#count')) || [])[1]);
+    ok('G3 Home\u2019s briefing and Find work count the same open tenders in the trade and area (' + nHome + ')', nHome > 0 && nHome === nFind, brief.slice(0, 300) + ' / ' + await text(pg, '#count'));
+    await ctx.close();
+
+    // G4. the Awards screen downloads the list files only (not one 31 MB awards.json); an award's page fetches its own text file
+    ({ ctx, pg } = await newPage(390, 844));
+    const got = [];
+    pg.on('response', async r => { if (AWARD_FILES.test(r.url())) { const b = await r.body().catch(() => Buffer.alloc(0)); got.push({ u: r.url().replace(/^.*\/data\//, 'data/'), n: b.length }); } });
+    await pg.goto(BASE + '#/awards'); await pg.waitForSelector('.acount', { timeout: 30000 }).catch(() => {}); await W(pg, 500);
+    const ixA = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards', 'index.json'), 'utf8')), textDir = path.join(ROOT, 'data', 'awards', 'text'), texts = {};
+    fs.readdirSync(textDir).forEach(f => { const t = JSON.parse(fs.readFileSync(path.join(textDir, f), 'utf8')); Object.keys(t.rows).forEach(id => { const o = texts[id] = {}; t.rows[id].forEach((v, i) => { if (v != null) o[t.keys[i]] = v; }); }); });
+    const fullBytes = Buffer.byteLength(JSON.stringify(awardsRaw.map(a => Object.assign({}, a, { _ab: undefined }, texts[a.id] || {}))), 'utf8'), listBytes = got.reduce((s, x) => s + x.n, 0);
+    const shownN = +(await text(pg, '.acount .grow')).replace(/[^0-9]/g, '');
+    ok('G4 Awards screen: the index and its ' + ixA.files.length + ' list files only, ' + Math.round(listBytes / 1024) + ' KB, under 40% of the rows with their text (' + Math.round(fullBytes / 1024) + ' KB); no awards.json, no text file',
+      got.length === ixA.files.length + 1 && got.every(x => /^data\/awards\/(index|\d{4}|older)\.json$/.test(x.u)) && listBytes < 0.4 * fullBytes && shownN > 0, JSON.stringify(got));
+    const withText = awardsRaw.find(a => !(a.date > TODAY) && texts[a.id] && texts[a.id].description && texts[a.id].method);
+    got.length = 0;
+    await go(pg, '#/award/' + encodeURIComponent(withText.id), 1500);
+    ok('G4 an award\u2019s page fetches its one text file and shows the procedure and description from it', got.length === 1 && /^data\/awards\/text\/\d\d\.json$/.test(got[0].u) && (await text(pg, '#aproc')) === texts[withText.id].method &&
+      (await text(pg, '#adesc')).trim() === texts[withText.id].description.trim(), JSON.stringify(got) + ' ' + await text(pg, '#aproc'));
+    await ctx.close();
+
+    // G5. Find work's My trades and My area turn off (and on again) with real taps on a touch phone (a phone tool said they
+    //     would not turn off; not reproduced: this proves it on every run)
+    ({ ctx, pg } = await newPage(390, 844, { touch: true }));
+    await signIn(pg, Object.assign({}, PREFS, { trades: ['roofing', 'repairs-maintenance'], min: '', max: '' }));
+    await go(pg, '#/find', 900);
+    const chipState = () => pg.evaluate(() => ({ chips: Object.fromEntries([...document.querySelectorAll('main .schips a.schip[aria-pressed]')].map(a => [a.textContent.trim(), a.getAttribute('aria-pressed')])), hash: location.hash, count: (document.querySelector('#count') || {}).textContent || '' }));
+    const tapChip = async name => { await pg.locator('main .schips a.schip', { hasText: name }).tap(); await W(pg, 700); };
+    let cs = await chipState(); const first = cs.count;
+    ok('G5 Find work opens with My trades and My area on', cs.chips['My trades'] === 'true' && cs.chips['My area'] === 'true', JSON.stringify(cs));
+    await tapChip('My trades'); cs = await chipState();
+    ok('G5 a tap turns My trades off (t=0, more tenders, My area still on)', cs.chips['My trades'] === 'false' && /[?&]t=0/.test(cs.hash) && cs.count !== first && cs.chips['My area'] === 'true', JSON.stringify(cs));
+    await tapChip('My area'); cs = await chipState();
+    ok('G5 a tap turns My area off (a=0): every open tender', cs.chips['My area'] === 'false' && /[?&]a=0/.test(cs.hash) && /in all, every trade and area/.test(cs.count), JSON.stringify(cs));
+    await tapChip('My trades'); await tapChip('My area'); cs = await chipState();
+    ok('G5 taps turn both on again, back to the first count', cs.chips['My trades'] === 'true' && cs.chips['My area'] === 'true' && cs.count === first, JSON.stringify(cs));
     await ctx.close();
   }
 

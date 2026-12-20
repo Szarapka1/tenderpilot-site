@@ -12,10 +12,13 @@
     var mineT = q.t != null ? q.t === '1' : (!ask && p.trades.length > 0), mineA = q.a != null ? q.a === '1' : (!ask && p.areas.length > 0), soon = q.s === '1';
     if (!open) { mineT = false; mineA = false; }
     var f = useAsk ? Object.assign({}, parsed.f) : { trades: [], regions: [], q: words.toLowerCase() };
-    if (mineT && p.trades.length) f.trades = p.trades.slice();
-    if (mineA && p.areas.length) f.regions = p.areas.slice();
+    // batch G: My trades and My area are applied by N.mine, the one function Home's briefing counts with (in place of
+    // any trade or place typed, as before)
+    var useT = mineT && p.trades.length > 0, useA = mineA && p.areas.length > 0;
+    if (useT) f.trades = [];
+    if (useA) f.regions = [];
     if (soon) f.days = 14;
-    var found = N.filter(all(), f, p), far = '9999';
+    var found = N.mine(N.filter(all(), f, p), p, { trades: useT, areas: useA }), far = '9999';
     var rows = open ? N.rank(found, p) : found.sort(function (a, b) { return (a.deadline || far).localeCompare(b.deadline || far); }).map(function (t) { return { t: t }; });
     var lim = Math.max(20, +q.n || 20);
     var qs = function (o) { var x = Object.assign({ ask: ask, t: mineT ? '1' : '0', a: mineA ? '1' : '0', s: soon ? '1' : '0' }, o); return '#/find?' + Object.keys(x).filter(function (k) { return x[k] !== ''; }).map(function (k) { return k + '=' + encodeURIComponent(x[k]); }).join('&'); };
