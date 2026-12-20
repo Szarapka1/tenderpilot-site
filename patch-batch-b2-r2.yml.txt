@@ -1,0 +1,135 @@
+name: deploy-batch-b2
+# Bidly batch B2 (19 Dec 2026): batch B (award data) PLUS the name Bidly everywhere people see one, as ONE set.
+# Revision 2 (19 Dec 2026, evening): run #1 of revision 1 stopped at the service tests (one browser test read the page
+# before Chrome had drawn it; nothing was committed). The archive now carries service v9 (that test waits for the page;
+# the service itself is unchanged) and an app unit test that no longer fails before 12:00 UTC (its check of
+# "closing in 2 days" used a deadline at noon UTC). Besides a line that prints the tool versions, the two hashes below are the only change.
+# It supersedes deploy-batch-b: batch B was never deployed, so this starts from the same files batch B was built on.
+# Upload bidly-batch-b2.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-b2.yml,
+# then run it once (Actions > deploy-batch-b2 > Run workflow). Do NOT also upload or run deploy-batch-b.
+#
+# It replaces 11 files in the one codebase and adds 3 (tools/test_tools.py with its ONS sample, tools/test_brand.py):
+#   service.tgz.b64.txt      service v9 = v8 with a deterministic browser test; v8 = v7 (batch B: Find a Tender read without the stages filter, so Procurement Act
+#                            2023 notices; one row per award with bids, criteria, price weight, currency, contract period,
+#                            estimate; monthly backfill that is only "done" when it is; Contracts Finder 403 wait; OCP
+#                            bulk load) + batch B2: the name Bidly on the /confirm/ and /unsubscribe/ pages, in every
+#                            email (subject, sender name, footer, List-Unsubscribe), status, run summary, doctor and relay;
+#                            the inbox is read for "Bidly" and the old name, so an old unsubscribe still counts
+#   tools/export_data.py     future-dated awards in no total; per-award facts; awards-summary.json; OCP attribution
+#   tools/fetch_labour.py    release date from the true release (22 Oct 2026 for ASHE 2026 provisional)
+#   tools/assemble.py        also requires data/awards-summary.json; also publishes the service's relay/ (code.txt,
+#                            loader.txt), so the sign-up relay in Google Apps Script loads its code (now saying Bidly)
+#   app/js/data.js, app/js/ui.js, app/js/screens/overview.js: Home and the splash read awards-summary.json
+#   app/js/screens/splash.js the same, and its sign-up buttons say "Sign up free" (were "Get free tender alerts" and
+#                            "Get free alerts": Bidly sends no alert emails yet)
+#   app/index.html           build version 20261219-4;  app/tests/unit.test.js, app/tests/e2e.js: the checks for all this
+# Safety:
+#   - the rollback tag rollback-before-batch-b2-2026-12-19 is made only if it does not exist yet; a tag is never moved
+#     (no -f anywhere);
+#   - it stops, changing nothing, if any of the files it replaces is not exactly the version batch B was built on
+#     (the files live on 19 Dec 2026; batch B never ran, so they are unchanged), or if a file it adds already exists;
+#   - it runs every test (service 142, tools 7, app unit 237) and a real-data export + site assembly in a scratch copy,
+#     and checks that the assembled site never says BidScaffold or TenderPilot, before it commits; any failure stops it;
+#   - it waits for a running daily service (same concurrency group), so the two never push at the same time.
+# After it pushes, it starts the service workflow as a dry run (publishes the site, sends no email).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check, replace, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1   # the tests must leave no __pycache__ behind to be committed
+          test -f bidly-batch-b2.tgz.b64.txt
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 --version; node --version; google-chrome --version || echo "no Chrome: the service's browser test will be skipped"
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          test ! -e bidly-batch-b.tgz.b64.txt || { echo "::error::bidly-batch-b.tgz.b64.txt is in the repository: batch B2 replaces it. Delete it (and deploy-batch-b.yml) first."; exit 1; }
+          # 1. the files batch B2 replaces must be exactly the versions batch B was built on (live on 19 Dec 2026)
+          sha256sum -c - <<'SUMS'
+          01e471fe655a60389dca30b19c181a523a5ab85b4f6f49deee09773b17a56b35  app/index.html
+          c485dfb780139df6dbd2ba3f2b31c4c47a7b7e9ec67a6459097ea15364e1e69b  app/js/data.js
+          64d97225336ffcd540d0690ca78950fb4776babe526f4d2c77e98b56308f2aa8  app/js/ui.js
+          9143d6d15c8901f940dcb93fd901cf4b4ae96960bb4234e76f1dbf4bc6d1efbf  app/js/screens/overview.js
+          e142af9b543f6ac8128f692f9a01b3915b0e1493c48a11d31f632e6c8cb09123  app/js/screens/splash.js
+          80ede6f4590fb02641726f15f7b4796d38f73c36c6571d8eb43ec0aa5ec72849  app/tests/unit.test.js
+          90ac7dd4b439c075acb2c8f8e9754abadb3ef30743867f56ac97955806451dc2  app/tests/e2e.js
+          a0f6e4d4adc12158838407125c00468325dd94701280840d3905ef63045902a0  tools/assemble.py
+          92d791f5cbbc51c05dbf528bad1759f4001d0ad72b5ae1c210103256ff64c661  tools/export_data.py
+          d4100cdaf493565fecbea6b90f3f3b74436337d20020f60e87c2a53439c62e5b  tools/fetch_labour.py
+          8041294004ef257e8a4288c5ba0e034c8bf7b6a4453a444d9b50c378e824095f  service.tgz.b64.txt
+          SUMS
+          test ! -e tools/test_tools.py
+          test ! -e tools/test_data
+          test ! -e tools/test_brand.py
+          # 2. the rollback point: made only if it does not exist yet, never moved
+          TAG=rollback-before-batch-b2-2026-12-19
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          # 3. unpack into a scratch folder, check the file list and the new files' hashes, then copy over the repo
+          rm -rf /tmp/bb2 && mkdir -p /tmp/bb2
+          base64 -d bidly-batch-b2.tgz.b64.txt | tar xz -C /tmp/bb2
+          (cd /tmp/bb2 && sha256sum -c -) <<'SUMS'
+          0560a504e15fd51ac4df00bc7d80a45ad5f22e3583363bf5615d82e77e694a6a  app/index.html
+          50a0807de5205321dc8f86c03102df435d1b984b96fe0fa6adfc2660d368d2b7  app/js/data.js
+          c68bf1f4c0841a4f0fd4861b3f5c767b3a4a365bc23bd8d63cfb385e261eba9d  app/js/screens/overview.js
+          ea11398e27725e21bf5d2da20c4d98f64665270e3f00dee4e943346d94753c49  app/js/screens/splash.js
+          5af76e5071ecdc18418e3157b0f67a908bd10e1730267339516e1c2604a87994  app/js/ui.js
+          fe07437ec73835919ab85bc5ccce120cf07026720863be71cd8ce67b3123e22a  app/tests/e2e.js
+          adf555b07cbdd43c3b4f93add38186ea2ab201cd50c5a0417b9a4675379cbbbf  app/tests/unit.test.js
+          83df7261f1d6f75c26e9cd7ba23aef8dc6d15a31e43cea2077fff4753d9ca017  service.tgz.b64.txt
+          94c42f4e9a1754604de0af1a234ac3cf78bd09080bcbee5fe3cc8b324e7d62e6  tools/assemble.py
+          2f8ee81c95ddde08af50fd9e5930fce8b2db92a82a58f5d4552944e7d8238080  tools/export_data.py
+          2075f94cc3990bda7143be21428d59141e55ff1c4fc5e980f128fbd07424cb8a  tools/fetch_labour.py
+          2574266a28e628f554fcc29af8f5b0dd804189852de5b25cdc3aef086ca23082  tools/test_brand.py
+          cd05e0adf7791ca15b76924017c0e1b82388b14db5ecbfd8ba0560d95838ef1c  tools/test_data/ons-ashe14-2026-12-19.json
+          dfd8ae74b21e95fef139f6fe4bb97ad42600b8b8450372f9b63da60e01615eaf  tools/test_tools.py
+          SUMS
+          test "$(cd /tmp/bb2 && find . -type f | wc -l)" = 14
+          (cd /tmp/bb2 && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bb2/$f" "$f"; done
+          # 4. tests: the service (from the new archive), the tools, the app's unit test
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          cat "$RUNNER_TEMP/svc/VERSION.txt"
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py"
+          node app/tests/unit.test.js > /tmp/unit.txt || { tail -40 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          # 5. the real data, in a scratch copy (nothing from it is committed): export, then assemble the site
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py && python3 -c "import json; s=json.load(open('app/data/awards-summary.json')); m=json.load(open('app/data/meta.json')); print('summary rows', len(s['rows']), '| awards counted', m['counts']['awards'], '| after today', m['counts']['awards_after_today'])")
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          # the app as published says Bidly only (data/ is the text of public notices, not ours)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          # 6. commit and push (the uploaded archive is removed in the same commit)
+          git rm -q bidly-batch-b2.tgz.b64.txt
+          (cd /tmp/bb2 && find . -type f | sed 's|^\./||') | xargs git add --
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"   # nothing else changed or left over
+          git commit -m "Bidly batch B2: Procurement Act awards, one row per award with bids, criteria, price weight, contract period and estimate; monthly backfill done only when complete; awards-summary.json for Home; future-dated awards in no total; labour release date from the true release; the name Bidly on every page, email and message people see; splash button Sign up free"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
