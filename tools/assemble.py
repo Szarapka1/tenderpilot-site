@@ -3,7 +3,8 @@
     python tools/assemble.py --service-site DIR --out DIR
 
 The service's own generator still makes the pages that sign-up emails point at (/confirm/, /unsubscribe/) and
-their styles. Those are kept. Everything else on the site is the Bidly app, copied as it is, including the app's own
+their styles. Those are kept, and so is relay/ (code.txt, loader.txt): the sign-up relay in Google Apps Script loads its
+code from relay/code.txt, so the relay's own emails and pages change with the service (no secret is in it). Everything else on the site is the Bidly app, copied as it is, including the app's own
 404.html (GitHub Pages' page for a missing address, which keeps ?query and #/screen: this script never writes one).
 Stops with an error, writing nothing usable, if the app or its data is missing, so a broken build is never published.
 The files the app needs are read from app/index.html itself (every local stylesheet and script it loads), so a renamed
@@ -11,8 +12,8 @@ or added file is checked without editing this list.
 """
 import argparse, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json"]  # status.json is what the health check reads
-NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards.json", "data/buyers.json",
+KEEP = ["confirm", "unsubscribe", "assets", "favicon.svg", "status.json", "relay"]  # status.json: the health check; relay/: the relay's code
+NEEDED = ["index.html", "404.html", "config.json", "data/meta.json", "data/tenders.json", "data/awards.json", "data/awards-summary.json", "data/buyers.json",
           "data/suppliers.json", "data/series.json", "data/materials.json", "data/labour.json", "data/regions.json"]
 
 

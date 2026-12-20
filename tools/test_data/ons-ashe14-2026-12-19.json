@@ -1,0 +1,18 @@
+{
+ "note": "ONS JSON for ASHE Table 14, read 19 Dec 2026; only the fields fetch_labour.py reads are kept (the landing page also lists 41 older editions and an alert).",
+ "landing": {
+  "uri": "/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14",
+  "datasets": [
+   {"uri": "/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14/2026provisional"},
+   {"uri": "/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14/2025revised"}
+  ],
+  "type": "dataset_landing_page",
+  "description": {"title": "Earnings and hours worked, occupation by four-digit SOC: ASHE Table 14", "releaseDate": "2026-10-21T23:00:00.000Z", "nextRelease": "To be announced"}
+ },
+ "edition": {
+  "downloads": [{"file": "ashetable142026provisional.zip"}],
+  "type": "dataset",
+  "uri": "/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14/2026provisional",
+  "description": {"releaseDate": "2025-10-22T23:00:00.000Z", "edition": "2026 provisional", "unit": "", "preUnit": "", "source": "", "versionLabel": ""}
+ }
+}

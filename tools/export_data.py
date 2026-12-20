@@ -1,9 +1,20 @@
 """Turns the service's own store (state/notices, state/indices, briefings) into the JSON the app reads.
 
-    python tools/export_data.py            writes app/data/*.json
+    python tools/export_data.py                    writes app/data/*.json (needs SERVICE_DIR, the unpacked service code)
+    python tools/export_data.py --summary DIR      writes DIR/awards-summary.json from DIR/awards.json (test data)
 
 Nothing is invented here: every figure is a field of a published notice, or a sum or count of such
 fields. A value that a notice does not give stays null, and the app says so.
+
+Awards:
+- the same award published on two services is exported once (the service's ingest.dedupe_awards);
+- an award dated after today has not been awarded yet: it stays in awards.json (the app leaves it out by the visitor's
+  own date) but is counted in no buyer, supplier or meta total;
+- per-award facts are exported only when the notice gives them: currency, bids (number of tenders received), criteria
+  and price_weight, estimate (the lot's or tender's estimated value, net) and estimate_gross, value_gross, contract
+  start/end/max_end, method_type, notice_type, above_threshold, also_url (the same award on the other service);
+- awards-summary.json: the few fields Home's and the splash's award tiles use, so those screens never load the full
+  awards file (see awards_summary).
 """
 from __future__ import annotations
 
@@ -18,14 +29,15 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The service code sits beside this folder on a developer's computer; the daily job unpacks it elsewhere and says where.
 SERVICE = os.environ.get("SERVICE_DIR") or os.path.join(ROOT, "service")
-sys.path.insert(0, SERVICE)
-from bidscaffold.trades import TRADES  # noqa: E402
-from bidscaffold.regions import REGION_NAMES  # noqa: E402
-from bidscaffold import awards as awards_mod  # noqa: E402
-
 STATE = os.path.join(ROOT, "state")
 OUT = os.path.join(ROOT, "app", "data")
-TRADE_NAMES = {t.slug: t.name for t in TRADES}
+CORE_JS = os.path.join(ROOT, "app", "js", "core.js")
+LICENCE = "Contains public sector information licensed under the Open Government Licence v3.0."
+# Per-award facts copied when the stored row has them: exported name <- stored name.
+AWARD_FACTS = {"bids": "bids", "price_weight": "price_weight", "estimate": "estimate_net", "estimate_gross": "estimate_gross",
+               "value_gross": "award_value_gross", "contract_start": "contract_start", "contract_end": "contract_end",
+               "contract_max_end": "contract_max_end", "method_type": "method_type", "notice_type": "notice_type",
+               "above_threshold": "above_threshold", "also_url": "also_url"}
 
 
 def load(pattern: str) -> list[dict]:
@@ -90,11 +102,84 @@ def clean_title(raw: str) -> str:
     return s if len(s) <= 160 else s[:159].rstrip() + "\u2026"
 
 
+def abroad_rule(core_js: str = CORE_JS):
+    """The app's own rule for work outside the UK (BS.markAbroad in app/js/core.js), read from that file so the rule
+    lives in one place. The summary leaves those awards out, as the app's award tiles do."""
+    with open(core_js, encoding="utf-8") as fh:
+        m = re.search(r"var ABROAD = /(.+)/i;", fh.read())
+    if not m:
+        raise SystemExit("export_data: the ABROAD rule was not found in app/js/core.js; nothing written")
+    return re.compile(m.group(1), re.I)
+
+
+def awards_summary(awards: list[dict], today: str, abroad, region_names: list[str], updated: str = "") -> dict:
+    """What Home's and the splash's award tiles need (app/js/nudge/market.js: N.recentWins, N.priceScope), small.
+
+    Rows are the exported awards the tiles can use, in the same order as awards.json: in the UK (the app's abroad rule),
+    in pounds, dated on or before today, and either counted (a value that is not a framework ceiling or an outlier) or a
+    possible "recently won" item. A row is [date, value, counted, trade indexes, region indexes, source index] and,
+    for a possible recently won item, also [id, title, buyer, winner, framework, url]. Recently won items are the 3
+    latest awards with a named winner (all those on the third date when several share it) of every single trade,
+    region, trade in region and all UK: the latest 3 of any profile's scope (a union of those) are always among them."""
+    def day(a):
+        d = str(a.get("date") or "")[:10]
+        return d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and d <= today else ""
+
+    use = [a for a in awards if day(a) and not abroad.search(" ".join([a.get("title") or "", a.get("description") or "", a.get("buyer") or ""]))
+           and (not a.get("currency") or a["currency"] == "GBP")]
+    regions = sorted(set(region_names) | {r for a in use for r in a.get("regions") or []})
+    named = [r for r in regions if r != "UK-wide"]   # a UK-wide award is in every region (BS.inRegion)
+
+    def cells(a):
+        rs = named if "UK-wide" in (a.get("regions") or []) else [r for r in a.get("regions") or [] if r != "UK-wide"]
+        out = ["uk"] + ["t:" + t for t in a.get("trades") or []] + ["r:" + r for r in rs]
+        return out + ["tr:" + t + "|" + r for t in a.get("trades") or [] for r in rs]
+
+    latest: dict[str, list] = collections.defaultdict(list)
+    for i in sorted((i for i, a in enumerate(use) if a.get("suppliers")), key=lambda i: day(use[i]), reverse=True):
+        for c in cells(use[i]):
+            got = latest[c]
+            if len(got) < 3 or day(use[got[-1]]) == day(use[i]):
+                got.append(i)
+    wins = {i for got in latest.values() for i in got}
+    trades = sorted({t for a in use for t in a.get("trades") or []})
+    sources, rows = [], []
+    for i, a in enumerate(use):
+        counted = bool(a.get("counted")) and (a.get("value") or 0) > 0
+        if not counted and i not in wins:
+            continue
+        m = re.match(r"https?://[^/]+/", a.get("url") or "")
+        src = m.group(0) if m else ""
+        if src not in sources:
+            sources.append(src)
+        row = [day(a), a.get("value"), 1 if counted else 0, [trades.index(t) for t in a.get("trades") or []],
+               [regions.index(r) for r in a.get("regions") or []], sources.index(src)]
+        if i in wins:
+            row += [a["id"], a.get("title") or "", a.get("buyer") or "", a["suppliers"][0], 1 if a.get("framework") else 0, a.get("url") or ""]
+        rows.append(row)
+    return {"v": 1, "updated": updated, "today": today, "trades": trades, "regions": regions, "sources": sources, "rows": rows}
+
+
+def write_json(name: str, data, out: str = OUT) -> None:
+    with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"{name}.json: {len(data)} entries, {os.path.getsize(os.path.join(out, name + '.json')) // 1024} KB")
+
+
 def main() -> None:
+    sys.path.insert(0, SERVICE)
+    from bidscaffold.trades import TRADES
+    from bidscaffold.regions import REGION_NAMES
+    from bidscaffold import awards as awards_mod, bulk, ingest
+    abroad = abroad_rule()
     os.makedirs(OUT, exist_ok=True)
     tenders = [n for n in load("tenders.json.gz") if n.get("stage") == "tender"]
     planning = load("planning.json.gz")
-    awards = [n for n in load("awards-*.json.gz") if n.get("stage") == "award"]
+    awards = ingest.dedupe_awards([n for n in load("awards-*.json.gz") if n.get("stage") == "award"])
+    with open(os.path.join(STATE, "status.json"), encoding="utf-8") as fh:
+        status = json.load(fh)
+    updated = status.get("run_at") or status.get("at") or ""
+    today = updated[:10]
 
     briefs: dict = {}
     for path in sorted(glob.glob(os.path.join(SERVICE, "briefings", "*.json"))):
@@ -107,7 +192,7 @@ def main() -> None:
     for a in awards:
         suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
         value = a.get("award_value") if a.get("award_value") else None
-        out_awards.append({
+        row = {
             "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": slug(a.get("buyer") or ""),
             "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
             # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
@@ -116,8 +201,19 @@ def main() -> None:
             "date": (a.get("date_signed") or a.get("published") or "")[:10], "suppliers": suppliers,
             "supplier_ids": [slug(s) for s in suppliers], "url": a.get("url") or "", "method": a.get("procurement_method") or "",
             "description": text(a.get("description"), 400), "source": a.get("source") or "",
-        })
+        }
+        if a.get("currency") and value:
+            row["currency"] = a["currency"]
+        for name, field in AWARD_FACTS.items():
+            if a.get(field) not in (None, ""):
+                row[name] = a[field]
+        if a.get("criteria"):
+            row["criteria"] = [[c.get("type"), c.get("weight")] for c in a["criteria"]]
+        out_awards.append(row)
     out_awards.sort(key=lambda a: a["date"], reverse=True)
+    # dated after today: not awarded yet, so in no total (the app leaves them out of every list by the visitor's date)
+    future = [a for a in out_awards if a["date"] > today]
+    current = [a for a in out_awards if a["date"] <= today]
 
     # ── buyers and suppliers, from the awards and the open tenders ──
     buyers: dict[str, dict] = {}
@@ -128,7 +224,7 @@ def main() -> None:
                                               "open_tenders": 0, "trades": collections.Counter(), "trade_value": collections.Counter(),
                                               "regions": collections.Counter(), "by_year": collections.Counter()})
 
-    for a in out_awards:
+    for a in current:
         if not a["buyer"]:
             continue
         b = buyer(a["buyer"])
@@ -208,18 +304,35 @@ def main() -> None:
         series.append({"id": d.get("id"), "title": d.get("title") or d.get("name") or d.get("id"), "base": d.get("base"), "source": d.get("source"),
                        "url": d.get("download_url"), "licence": d.get("licence"), "retrieved": d.get("retrieved"), "points": months[-60:]})
 
-    with open(os.path.join(STATE, "status.json"), encoding="utf-8") as fh:
-        status = json.load(fh)
-    meta = {"updated": status.get("run_at") or status.get("at") or "", "trades": [[t.slug, t.name] for t in TRADES], "regions": REGION_NAMES,
-            "counts": {"tenders": len(out_tenders), "awards": len(out_awards), "buyers": len(out_buyers), "suppliers": len(out_suppliers), "planning": len(planning)},
-            "sources": [["Find a Tender", "https://www.find-tender.service.gov.uk/"], ["Contracts Finder", "https://www.contractsfinder.service.gov.uk/"]],
-            "licence": "Contains public sector information licensed under the Open Government Licence v3.0."}
+    sources = [["Find a Tender", "https://www.find-tender.service.gov.uk/"], ["Contracts Finder", "https://www.contractsfinder.service.gov.uk/"]]
+    if any(a.get("source") == "pcs" for a in awards):
+        sources.append(["Public Contracts Scotland", "https://www.publiccontractsscotland.gov.uk/"])
+    via_ocp = any(a.get("via") == "ocp" for a in awards)
+    if via_ocp:  # the bulk load's own attribution (bidscaffold/bulk.py), and the registry it came from
+        sources.append(["Open Contracting Partnership Data Registry", "https://data.open-contracting.org/"])
+    meta = {"updated": updated, "trades": [[t.slug, t.name] for t in TRADES], "regions": REGION_NAMES,
+            "counts": {"tenders": len(out_tenders), "awards": len(current), "awards_after_today": len(future), "buyers": len(out_buyers),
+                       "suppliers": len(out_suppliers), "planning": len(planning)},
+            "sources": sources, "licence": bulk.ATTRIBUTION if via_ocp else LICENCE}
 
-    for name, data in [("tenders", out_tenders), ("awards", out_awards), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta)]:
-        with open(os.path.join(OUT, f"{name}.json"), "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
-        print(f"{name}.json: {len(data)} entries, {os.path.getsize(os.path.join(OUT, name + '.json')) // 1024} KB")
+    for name, data in [("tenders", out_tenders), ("awards", out_awards), ("buyers", out_buyers), ("suppliers", out_suppliers), ("series", series), ("meta", meta),
+                       ("awards-summary", awards_summary(out_awards, today, abroad, REGION_NAMES, updated))]:
+        write_json(name, data)
+
+
+def summary_only(folder: str) -> None:
+    """awards-summary.json for a folder that already holds awards.json and meta.json (the app's test data)."""
+    with open(os.path.join(folder, "awards.json"), encoding="utf-8") as fh:
+        awards = json.load(fh)
+    with open(os.path.join(folder, "meta.json"), encoding="utf-8") as fh:
+        meta = json.load(fh)
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    write_json("awards-summary", awards_summary(awards, today, abroad_rule(), meta.get("regions") or [], meta.get("updated") or ""), folder)
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--summary"]:
+        summary_only(sys.argv[2])
+    else:
+        main()

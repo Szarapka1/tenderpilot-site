@@ -127,7 +127,7 @@ srv.listen(0, '127.0.0.1', async () => {
     }
     return { pts: last, enough: false };
   }
-  /* The award tiles on Home and the splash fetch awards.json only when they come on screen: scroll there and wait. */
+  /* The award tiles on Home and the splash fetch awards-summary.json only when they come on screen: scroll there and wait. */
   async function seeAwards(pg, sel) {
     await pg.$eval(sel, e => e.scrollIntoView({ block: 'center' })).catch(() => {});
     await pg.waitForFunction(s => { const e = document.querySelector(s); return e && !/Loading published award notices/.test(e.innerText); }, sel, { timeout: 8000 }).catch(() => {});
@@ -170,7 +170,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('signed out: first visit lands on the welcome page', /#\/welcome$/.test(pg.url()), pg.url());
     ok('splash: headline "Win the work, not the paperwork." with the yellow underline under "paperwork."', /Win the work, not the paperwork\./i.test(await text(pg, '.sp-h1')) && !!(await pg.$('.sp-h1 .ul .uline')));
     ok('splash: the supporting line as written', (await text(pg, '.sp-lead')) === 'Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.');
-    ok('splash: primary "Find work" (yellow, opens the overview) and secondary "Get free tender alerts" (sign-up)', /Find work/.test(await text(pg, '#findwork')) && await pg.$eval('#findwork', e => e.classList.contains('y') && e.getAttribute('href') === '#/') && /Get free tender alerts/.test(await text(pg, '#getalerts')) && await pg.$eval('#getalerts', e => /^#\/signup/.test(e.getAttribute('href'))));
+    ok('splash: primary "Find work" (yellow, opens the overview) and secondary "Sign up free" (sign-up; no alert emails promised)', /Find work/.test(await text(pg, '#findwork')) && await pg.$eval('#findwork', e => e.classList.contains('y') && e.getAttribute('href') === '#/') && (await text(pg, '#getalerts')).trim() === 'Sign up free' && !/alert/i.test(await text(pg, '.sp-btns')) && await pg.$eval('#getalerts', e => /^#\/signup/.test(e.getAttribute('href'))));
     ok('splash: blueprint building with the yellow scaffold drawn inline', await pg.$eval('.sp-art svg.hero-art', e => e.querySelectorAll('rect').length > 30 && /var\(--yellow\)/.test(e.innerHTML)));
     const bens = (await pg.$$eval('.sp-ben b', e => e.map(x => x.innerText))).join('|');
     ok('splash: three benefit rows', bens === 'Find the right work|Understand the competition|Price and prepare your bid', bens);
@@ -188,7 +188,7 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('splash: the small price trend has exactly the independently computed bars (all UK), or the honest empty state', sp.enough ? sameBars(spb, sp) : (spb.length === 0 && /Not enough published awards/.test(await text(pg, '#ex-price'))), JSON.stringify(spb) + ' vs ' + JSON.stringify(sp));
       ok('splash: the price example is labelled "calculated from published notices"', /Calculated from published notices/.test(await text(pg, '#ex-price')));
     }
-    ok('splash: closing "Get free alerts", Continue with Google, sign in and an example', /Get free alerts/.test(await text(pg, '#getstarted')) && !!(await pg.$('.sp-close [data-google]')) && !!(await pg.$('#wsignin')) && /See an example first/.test(await text(pg, '.sp-close')));
+    ok('splash: closing "Sign up free", Continue with Google, sign in and an example', (await text(pg, '#getstarted')).trim() === 'Sign up free' && !!(await pg.$('.sp-close [data-google]')) && !!(await pg.$('#wsignin')) && /See an example first/.test(await text(pg, '.sp-close')));
     ok('splash: footer with Privacy and Terms links', !!(await pg.$('.sp-foot a[href="#/privacy"]')) && !!(await pg.$('.sp-foot a[href="#/terms"]')));
     ok('splash: some cards are light (beige or off-white) and some navy', (await pg.$$('.sp-ben.lt, .sp-card.lt')).length >= 2 && (await pg.$$('.sp-ben:not(.lt), .sp-card:not(.lt)')).length >= 1);
     await shot(pg, 'splash-390x844');
@@ -197,7 +197,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('Google sign-in goes to the account service with the site root as the return address', googleHits.length === 1 && /provider=google/.test(googleHits[0]) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|$)/.test(googleHits[0]), googleHits[0]);
     await pg.goto(BASE + '#/welcome'); await W(pg, 700);
     await pg.click('#getalerts'); await W(pg, 500);
-    ok('"Get free tender alerts" opens sign-up and says plainly that alert emails are not sent yet', /#\/signup\?from=alerts/.test(pg.url()) && /does not send alert emails yet/.test(await text(pg, '#alertnote')));
+    ok('"Sign up free" opens sign-up and says plainly that alert emails are not sent yet', /#\/signup\?from=alerts/.test(pg.url()) && /does not send alert emails yet/.test(await text(pg, '#alertnote')));
     await pg.goto(BASE + '#/welcome'); await W(pg, 700);
     await pg.click('#findwork'); await W(pg, 1000);
     let ov = await text(pg, 'main');
@@ -572,8 +572,14 @@ srv.listen(0, '127.0.0.1', async () => {
     // ════════ the price graph's honest empty state (fewer than 4 months with a value) ════════
     {
       const few = awardsRaw.filter(a => a.counted && a.value && a.date).slice(0, 3).map((a, i) => Object.assign({}, a, { date: '2026-0' + (i + 1) + '-10' }));
+      // Home reads awards-summary.json: made from these 3 awards by the real generator (tools/export_data.py --summary)
+      const os = require('os'), cp = require('child_process'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bidly-few-'));
+      fs.writeFileSync(path.join(tmp, 'awards.json'), JSON.stringify(few)); fs.copyFileSync(path.join(ROOT, 'data', 'meta.json'), path.join(tmp, 'meta.json'));
+      cp.spawnSync('python3', ['-I', path.join(__dirname, '..', '..', 'tools', 'export_data.py'), '--summary', tmp]);
+      const fewSummary = fs.readFileSync(path.join(tmp, 'awards-summary.json'), 'utf8'); fs.rmSync(tmp, { recursive: true, force: true });
       ({ ctx, pg } = await newPage(390));
       await ctx.route(/\/data\/awards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(few) }));
+      await ctx.route(/\/data\/awards-summary\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: fewSummary }));
       await pg.goto(BASE + '#/find'); await W(pg, 500); await go(pg, '#/', 900); await seeAwards(pg, '#ov-price');
       ok('price graph with fewer than 4 months: says there are not enough published awards and draws no bar', /Not enough published awards to draw a fair trend/.test(await text(pg, '#ov-price')) && (await barsOn(pg, '#ov-price')).length === 0 && !(await pg.$('#ov-price svg.pchart')), await text(pg, '#ov-price'));
       await ctx.close();
@@ -884,21 +890,29 @@ srv.listen(0, '127.0.0.1', async () => {
       await W(pg, 200); errors.length = before;
       // The app itself runs under it (every screen of this run counts: a refusal is a console error, see "no console errors").
       ok('CSP is in force on the app page (meta tag read by Chrome)', await pg.evaluate(() => !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') && document.querySelectorAll('main .scard, main .empty').length > 0));
-      // Phone: awards.json (about 3 MB) is not fetched when the splash or Home is drawn, only when its award tiles come on screen.
+      // Phone: the splash and Home never fetch awards.json (about 3 MB); their award tiles fetch the small awards-summary.json
+      // (batch B), and only when the tiles come on screen.
+      const watch = pg2 => { const h = { full: 0, sum: 0 }; pg2.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) h.full++; if (/\/data\/awards-summary\.json/.test(q.url())) h.sum++; }); return h; };
       await ctx.close();
       ({ ctx, pg } = await newPage(390));
-      const hits = []; pg.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) hits.push(q.url()); });
+      const hits = watch(pg);
       await pg.goto(BASE + '#/welcome'); await W(pg, 1200);
-      const splashFirst = hits.length;
+      const splashFirst = hits.sum;
       await seeAwards(pg, '#ex-award');
-      ok('phone splash: awards.json is not fetched on first paint, only once the examples come on screen', splashFirst === 0 && hits.length === 1 && /Won by/.test(await text(pg, '#ex-award')), splashFirst + ' then ' + hits.length);
+      ok('phone splash: awards-summary.json is not fetched on first paint, only once the examples come on screen; awards.json never', splashFirst === 0 && hits.sum === 1 && hits.full === 0 && /Won by/.test(await text(pg, '#ex-award')), splashFirst + ' then ' + hits.sum + ', full ' + hits.full);
       await ctx.close();
       ({ ctx, pg } = await newPage(390));
-      const hits2 = []; pg.on('request', q => { if (/\/data\/awards\.json/.test(q.url())) hits2.push(q.url()); });
+      const hits2 = watch(pg);
       await pg.goto(BASE + '#/find'); await W(pg, 600); await go(pg, '#/', 1200);
-      const homeFirst = hits2.length, wonTop = await pg.$eval('#ov-won', e => Math.round(e.getBoundingClientRect().top));
+      const homeFirst = hits2.sum, wonTop = await pg.$eval('#ov-won', e => Math.round(e.getBoundingClientRect().top));
       await seeAwards(pg, '#ov-won');
-      ok('phone Home: awards.json is not fetched while the award tiles are below the screen, and loads when they come into view', (wonTop < 844 || homeFirst === 0) && hits2.length === 1 && !!(await pg.$('#ov-won .won, #ov-won .small')), 'tile at ' + wonTop + 'px, ' + homeFirst + ' then ' + hits2.length);
+      ok('phone Home: awards-summary.json is not fetched while the award tiles are below the screen, and loads when they come into view; awards.json never', (wonTop < 844 || homeFirst === 0) && hits2.sum === 1 && hits2.full === 0 && !!(await pg.$('#ov-won .won, #ov-won .small')), 'tile at ' + wonTop + 'px, ' + homeFirst + ' then ' + hits2.sum + ', full ' + hits2.full);
+      await ctx.close();
+      ({ ctx, pg } = await newPage(1280));
+      const hits3 = watch(pg);
+      await pg.goto(BASE + '#/find'); await W(pg, 600); await go(pg, '#/', 1200);
+      await seeAwards(pg, '#ov-won'); await seeAwards(pg, '#ov-price');
+      ok('desktop Home: the award tiles come from awards-summary.json; the 3 MB awards.json is never fetched', hits3.sum === 1 && hits3.full === 0 && !!(await pg.$('#ov-won .won, #ov-won .small')), 'summary ' + hits3.sum + ', full ' + hits3.full);
       await ctx.close();
 
       // Planted data: markup in a title and a javascript: address never run or open.

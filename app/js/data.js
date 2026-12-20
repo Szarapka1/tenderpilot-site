@@ -1,10 +1,12 @@
 /* Bidly data: the one place data is loaded and kept for the session.
    - Files come from data/<name>.json beside index.html (written daily by the site's data job): meta, tenders, awards,
-     buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that needs it.
+     awards-summary, buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that
+     needs it.
    - Tenders are cleaned once on load: work abroad is marked (BS.markAbroad) and several notices of the same tender
      become one (BS.dedupe); an old notice id still opens the tender it was merged into (BS.aliases).
    - Awards dated after today are left out on load (BS.futureAward). awards.json is about 3 MB, so only the screens
-     that show awards ask for it; Home and the splash ask only when their award tiles come on screen (BS.ui.whenSeen).
+     that list awards ask for it. Home's and the splash's award tiles use awards-summary.json instead (about 150 KB:
+     BS.summaryAwards), fetched only when those tiles come on screen (BS.ui.whenSeen).
    - Example mode (?example=1, left with ?example=0) uses made-up tenders from examples.js and never loads the real
      tender list. Everything else (awards, buyers, costs) is always the published data. */
 (function (root) {
@@ -61,6 +63,18 @@
     return d;
   }
 
+  /* data/awards-summary.json (tools/export_data.py, awards_summary): only what the award tiles read, as rows. Each row
+     becomes an award with the fields N.recentWins and N.priceScope use; awards outside the UK or in another currency are
+     not in the file, and awards dated after today are left out here as everywhere. */
+  BS.summaryAwards = function (s) {
+    var pick = function (list) { return function (i) { return list[i]; }; };
+    return (s.rows || []).map(function (r) {
+      var a = { date: r[0], value: r[1], counted: r[2] === 1, trades: r[3].map(pick(s.trades)), regions: r[4].map(pick(s.regions)), url: s.sources[r[5]] || '', suppliers: [], overseas: '' };
+      if (r.length > 6) { a.id = r[6]; a.title = r[7]; a.buyer = r[8]; a.suppliers = [r[9]]; a.framework = r[10] === 1; a.url = r[11] || a.url; }
+      return a;
+    }).filter(function (a) { return !BS.futureAward(a); });
+  };
+
   // ── loading ──
   var loading = {};
   function fetchJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
@@ -77,6 +91,7 @@
           BS.data.awardsLeftOut = all - d.length;
           d.forEach(BS.markAbroad); d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); });
         }
+        if (name === 'awards-summary') d = BS.summaryAwards(d);
         if (name === 'labour') BS.labourEdition(d);
         BS.data[name] = d;
         return d;

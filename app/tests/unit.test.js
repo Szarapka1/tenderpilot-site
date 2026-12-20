@@ -4,7 +4,11 @@
       with a stand-in gateway.
    2. The one codebase: colours only in css/tokens.css, one build version, every file in app/ used, no old trees or flags.
    3. Batch A: the Content-Security-Policy, safe links from the data, awards dated after today, the labour release date,
-      the Privacy Notice and Terms against the code, and tools/assemble.py (run with python3 in a temporary folder). */
+      the Privacy Notice and Terms against the code, and tools/assemble.py (run with python3 in a temporary folder).
+   4. Batch B: awards-summary.json (written by tools/export_data.py --summary, run with python3) gives Home's and the
+      splash's award tiles exactly what awards.json gives them.
+   5. Batch B2: the product is called Bidly in every file people get (no BidScaffold or TenderPilot), and the splash's
+      sign-up button says "Sign up free" (Bidly sends no alert emails yet). */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -33,6 +37,8 @@ function allFiles(dir) {
   return out;
 }
 function allJs() { return allFiles().filter(f => /\.js$/.test(f)); }
+/* The working names before Bidly (batch B2). Bidly is the only name people may see. */
+const OLD_NAME = /bid[\s_-]?scaffold|tender[\s_-]?pilot/i;
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('PASS ' + name); } else { fail++; console.log('FAIL ' + name + (extra ? ' :: ' + extra : '')); } };
@@ -136,7 +142,9 @@ ok('reminder removed', !JSON.parse(store['bs:reminders']).r1);
 ok('calendar file has an alarm 3 days before', /TRIGGER:-P3D/.test(BS.reader.ics([tr], 3)));
 
 // ── briefing ──
-const list = [T({ id: 'a', title: 'Best', deadline: at(20) }), T({ id: 'b', title: 'Soon', deadline: at(2) }), T({ id: 'c', title: 'Far away', regions: ['London'] }), T({ id: 'd', title: 'Old', published: '2026-01-01', value: null })];
+// 'Soon' closes 47 hours from now, so BS.daysTo (whole days, rounded up from this moment) is 2 at any time of day.
+// at(2) is noon UTC two dates ahead: 2 days away after 12:00 UTC but 3 before it, so this check failed every morning (UTC).
+const list = [T({ id: 'a', title: 'Best', deadline: at(20) }), T({ id: 'b', title: 'Soon', deadline: new Date(Date.now() + 2 * 864e5 - 36e5).toISOString() }), T({ id: 'c', title: 'Far away', regions: ['London'] }), T({ id: 'd', title: 'Old', published: '2026-01-01', value: null })];
 let b = N.briefing(list, P(), {});
 ok('briefing counts new matches and closing soon', /^2 new matches this week, 1 closing in 2 days\. 3 open tenders fit your work in all\.$/.test(b.lines[0]), b.lines[0]);
 ok('briefing pick is the best fit with time to prepare', b.pick && b.pick.t.id === 'a', b.pick && b.pick.t.id);
@@ -507,8 +515,9 @@ const before = () => fetches;
     ok('BS.awardDate: no "not reliable" wording left (future awards are gone, not relabelled)', BS.awardDate({ date: '2025-05-01' }) === '01 May 2025' && BS.awardDate({ date: '' }) === 'Not given' && !/dateGiven|Not reliable/.test(js));
     delete BS.data.awards;
     const needsOf = p => { const m = new RegExp("BS\\.route\\('" + p.replace(/\//g, '\\/') + "', \\{([^}]*)").exec(js); return m ? m[1] : ''; };
-    ok('Home and the splash do not ask for awards.json when drawn: only when their award tiles come on screen', !/needs:[^\]]*awards/.test(needsOf('/')) && !/needs:[^\]]*awards/.test(needsOf('/welcome')) &&
-      /U\.whenSeen\(won, load\); U\.whenSeen\(pr, load\)/.test(read('js/screens/overview.js')) && /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards'\]\)/.test(read('js/screens/splash.js')) &&
+    ok('Home and the splash never ask for awards.json: their award tiles load awards-summary.json, only when the tiles come on screen', !/needs:[^\]]*awards/.test(needsOf('/')) && !/needs:[^\]]*awards/.test(needsOf('/welcome')) &&
+      /U\.whenSeen\(won, load\); U\.whenSeen\(pr, load\)/.test(read('js/screens/overview.js')) && /BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/overview.js')) &&
+      /U\.whenSeen\(aw, function \(\) \{ BS\.need\(\['awards-summary'\]\)/.test(read('js/screens/splash.js')) && !/need\(\['awards'\]\)|data\.awards\b/.test(read('js/screens/overview.js') + read('js/screens/splash.js')) &&
       (read('js/screens/overview.js').match(/BS\.need\(/g) || []).length === 1 && (read('js/screens/splash.js').match(/BS\.need\(/g) || []).length === 1);
     // labour release date
     const L1 = BS.labourEdition({ edition: '2026 provisional', released: '2026-10-22', table: 'x 2026' }), L2 = BS.labourEdition({ edition: '2026 provisional', released: '2025-10-22', table: 'x 2026' });
@@ -537,21 +546,92 @@ const before = () => fetches;
       const copy = (from, to) => { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { if (e.name === 'tests' || e.name === 'data') continue; const a = path.join(from, e.name), b = path.join(to, e.name); e.isDirectory() ? copy(a, b) : fs.copyFileSync(a, b); } };
       copy(APP, path.join(tmp, 'app')); fs.mkdirSync(path.join(tmp, 'tools')); fs.copyFileSync(ASM, path.join(tmp, 'tools', 'assemble.py'));
       fs.mkdirSync(path.join(tmp, 'app', 'data'));
-      for (const n of ['meta', 'tenders', 'awards', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
+      for (const n of ['meta', 'tenders', 'awards', 'awards-summary', 'buyers', 'suppliers', 'series', 'materials', 'labour', 'regions']) fs.writeFileSync(path.join(tmp, 'app', 'data', n + '.json'), n === 'tenders' ? JSON.stringify([{ id: 'a', title: 'A tender for the test' }]) : JSON.stringify({ test: 'a stand-in data file', n }));
       const svc = path.join(tmp, 'svc'); fs.mkdirSync(path.join(svc, 'confirm'), { recursive: true }); fs.mkdirSync(path.join(svc, 'unsubscribe'));
       fs.writeFileSync(path.join(svc, 'confirm', 'index.html'), 'confirm page'); fs.writeFileSync(path.join(svc, 'unsubscribe', 'index.html'), 'unsubscribe page'); fs.writeFileSync(path.join(svc, 'status.json'), '{"ok":true}');
       fs.writeFileSync(path.join(svc, '404.html'), 'the service\u2019s own 404 that must not be published');
+      fs.mkdirSync(path.join(svc, 'relay')); fs.writeFileSync(path.join(svc, 'relay', 'code.txt'), 'the relay code // BIDSCAFFOLD-RELAY-END');
       const run = () => cp.spawnSync('python3', [path.join(tmp, 'tools', 'assemble.py'), '--service-site', svc, '--out', path.join(tmp, 'out')], { encoding: 'utf8' });
       let r = run();
       ok('assemble.py publishes the app with the real file names (css/tokens.css, base.css, tools.css, every file index.html loads)', r.status === 0 && /site assembled: 1 tenders/.test(r.stdout) && ['css/tokens.css', 'css/base.css', 'css/tools.css', 'js/app.js', 'js/screens/pages.js', '.nojekyll'].every(f => fs.existsSync(path.join(tmp, 'out', f))), r.stderr + r.stdout);
       ok('assemble.py keeps the app\u2019s own 404.html (never writes its own)', r.status === 0 && fs.readFileSync(path.join(tmp, 'out', '404.html'), 'utf8') === page404);
       ok('assemble.py keeps the service\u2019s /confirm/, /unsubscribe/ and status.json, and leaves tests/ out', fs.existsSync(path.join(tmp, 'out', 'confirm', 'index.html')) && fs.existsSync(path.join(tmp, 'out', 'unsubscribe', 'index.html')) && fs.existsSync(path.join(tmp, 'out', 'status.json')) && !fs.existsSync(path.join(tmp, 'out', 'tests')));
+      ok('assemble.py keeps the service\u2019s relay/code.txt (the sign-up relay in Google loads its code from it)', fs.existsSync(path.join(tmp, 'out', 'relay', 'code.txt')));
+      { // batch B2: nothing published from the app says an old name (the stand-in service files are checked by tools/test_brand.py)
+        const bad = [];
+        const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (!(d === path.join(tmp, 'out') && ['data', 'relay', 'confirm', 'unsubscribe'].includes(e.name))) walk(p); } else if (OLD_NAME.test(fs.readFileSync(p, 'latin1'))) bad.push(path.relative(tmp, p)); } };
+        walk(path.join(tmp, 'out'));
+        ok('the assembled site (the app as published) never says BidScaffold or TenderPilot', r.status === 0 && !bad.length, bad.join(', '));
+      }
       fs.unlinkSync(path.join(tmp, 'app', 'css', 'tools.css')); r = run();
       ok('assemble.py refuses to publish when a file index.html loads is missing', r.status !== 0 && /missing css\/tools\.css/.test(r.stderr), r.stderr);
       fs.copyFileSync(path.join(APP, 'css', 'tools.css'), path.join(tmp, 'app', 'css', 'tools.css')); fs.unlinkSync(path.join(tmp, 'app', '404.html')); r = run();
       ok('assemble.py refuses to publish without the app\u2019s 404.html', r.status !== 0 && /missing 404\.html/.test(r.stderr), r.stderr);
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  }
+
+  // ── batch B (19 Dec 2026): Home's and the splash's award tiles from awards-summary.json ──
+  {
+    const EXP = path.join(APP, '..', 'tools', 'export_data.py');
+    ok('tools/export_data.py is beside app/', fs.existsSync(EXP));
+    if (fs.existsSync(EXP)) {
+      const os = require('os'), cp = require('child_process');
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bidly-sum-'));
+      const ago = m => { const d = new Date(); d.setUTCDate(10); d.setUTCMonth(d.getUTCMonth() - m); return d.toISOString().slice(0, 10); };
+      const TR = ['roofing', 'electrical', 'building', 'fit-out'], RG = ['Scotland', 'London', 'South East', 'Wales', 'UK-wide', 'North West'];
+      const list = [];
+      for (let i = 0; i < 160; i++) {
+        const m = i % 15, tr = i % 7 === 0 ? [] : [TR[i % 4]].concat(i % 5 === 0 ? [TR[(i + 1) % 4]] : []);
+        const a = { id: 'aw' + i, title: i === 11 ? 'British Embassy refurbishment' : 'Works package ' + i, buyer: 'Buyer ' + (i % 9), buyer_id: 'b' + (i % 9),
+          regions: [RG[i % 6]].concat(i % 13 === 0 ? [RG[(i + 2) % 6]] : []), trades: tr, value: i % 6 === 0 ? null : 20000 + (i * 7919) % 400000,
+          counted: i % 6 !== 0 && i % 10 !== 3, framework: i % 10 === 3, date: i === 5 ? '2099-01-01' : i === 7 ? '' : ago(m), suppliers: i % 4 === 1 ? [] : ['Firm ' + (i % 11)],
+          supplier_ids: [], url: i % 3 ? 'https://www.find-tender.service.gov.uk/Notice/0000' + i + '-2026' : 'https://www.contractsfinder.service.gov.uk/Notice/x' + i,
+          method: '', description: '', source: 'fts' };
+        if (i === 17) a.currency = 'EUR';
+        list.push(a);
+      }
+      list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      fs.writeFileSync(path.join(tmp, 'awards.json'), JSON.stringify(list));
+      fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({ regions: BS.data.meta.regions, updated: BS.today() }));
+      const r = cp.spawnSync('python3', ['-I', EXP, '--summary', tmp], { encoding: 'utf8' });
+      ok('export_data.py --summary writes awards-summary.json', r.status === 0 && fs.existsSync(path.join(tmp, 'awards-summary.json')), r.stderr);
+      if (r.status === 0) {
+        const files = { 'awards.json': fs.readFileSync(path.join(tmp, 'awards.json'), 'utf8'), 'awards-summary.json': fs.readFileSync(path.join(tmp, 'awards-summary.json'), 'utf8') };
+        delete BS.data.awards; delete BS.data['awards-summary'];
+        gateway = (url) => { const f = /data\/(awards(?:-summary)?\.json)$/.exec(url); return f ? Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(files[f[1]])) }) : Promise.reject(new Error('no network')); };
+        const small = await BS.load('awards-summary'); gateway = null;
+        // awards.json as data.js prepares it on load (an earlier test already used BS.load('awards') in this run)
+        const full = JSON.parse(files['awards.json']).filter(a => !BS.futureAward(a));
+        full.forEach(BS.markAbroad); full.forEach(BS.fixAward); full.sort((x, y) => (y.date || '0').localeCompare(x.date || '0'));
+        const sum = JSON.parse(files['awards-summary.json']);
+        ok('awards-summary.json is much smaller than awards.json and leaves out abroad, other-currency and future awards', files['awards-summary.json'].length < files['awards.json'].length / 2 &&
+          !small.some(a => a.id === 'aw11' || a.id === 'aw17' || a.id === 'aw5' || a.date === '2099-01-01'), files['awards-summary.json'].length + ' vs ' + files['awards.json'].length);
+        const wins = w => JSON.stringify({ key: w.scope.key, label: w.scope.label, widened: w.widened, list: w.list.map(a => [a.id, a.title, a.buyer, a.suppliers[0], a.value, a.framework, N.awardDay(a), a.url]) });
+        const price = s => JSON.stringify({ key: s.scope.key, widened: s.widened, enough: s.enough, slots: s.slots, points: s.points, awards: s.awards, sources: s.sources });
+        const profiles = [null, P(), P({ trades: ['roofing', 'electrical'], areas: ['London', 'South East'] }), P({ trades: [], areas: ['Wales'] }), P({ trades: ['building'], areas: [] }),
+          P({ trades: ['roofing'], areas: ['England'] }), P({ trades: ['fit-out'], areas: ['Northern Ireland'] }), P({ trades: ['electrical'], areas: ['Scotland', 'North West', 'Wales', 'London'] })];
+        const same = profiles.map(p => [1, 3].every(n => wins(N.recentWins(full, p, n)) === wins(N.recentWins(small, p, n))) && price(N.priceScope(full, p)) === price(N.priceScope(small, p)));
+        ok('Home\u2019s "Recently won" and price graph, and the splash\u2019s example, are the same from the summary as from awards.json for 8 profiles', same.every(Boolean), same.join());
+        ok('the summary only carries display fields for possible "recently won" items', sum.rows.filter(x => x.length > 6).length < sum.rows.length && sum.rows.every(x => x.length === 6 || x.length === 12));
+        delete BS.data.awards; delete BS.data['awards-summary'];
+      }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  // ── batch B2 (19 Dec 2026): one name, Bidly; the splash's sign-up button promises no alert emails ──
+  {
+    const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const files = allFiles().concat(['labour', 'materials', 'regions'].map(n => path.join(APP, 'data', n + '.json')));
+    const bad = files.filter(f => OLD_NAME.test(fs.readFileSync(f, 'latin1'))).map(f => path.relative(APP, f));
+    ok('no file people get from the app (' + files.length + ' files: pages, scripts, styles, fonts, config, 404, robots, sitemap, the data kept in git) says BidScaffold or TenderPilot', files.length > 50 && !bad.length, bad.join(', '));
+    ok('the old-name check catches every spelling', ['BidScaffold', 'bid scaffold', 'BIDSCAFFOLD', 'Bid-Scaffold', 'TenderPilot', 'tender pilot', 'Tender_Pilot'].every(w => OLD_NAME.test(w)) && !OLD_NAME.test('Bidly scaffolding tender'));
+    const idx = read('index.html');
+    ok('the page title and share preview say Bidly', /<title>Bidly<\/title>/.test(idx) && /property="og:title" content="Bidly[:"]/.test(idx));
+    const sp = read('js/screens/splash.js');
+    ok('splash: both sign-up buttons say "Sign up free"; "Get free tender alerts" and "Get free alerts" are gone from the app', (sp.match(/<span>Sign up free<\/span><\/a>|id="getstarted">Sign up free<\/a>/g) || []).length === 2 &&
+      !allJs().some(f => /Get free (tender )?alerts/i.test(fs.readFileSync(f, 'utf8'))));
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

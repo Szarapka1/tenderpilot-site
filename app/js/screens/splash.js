@@ -24,7 +24,7 @@
     var html = '<section class="sp-hero"><div class="sp-copy"><h1 class="sp-h1">Win the work, not the <span class="ul">paperwork.' + SWOOSH + '</span></h1>' +
       '<p class="sp-lead">Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.</p>' +
       '<div class="sp-btns"><a class="btn y big" href="#/" id="findwork">' + I('search') + '<span>Find work</span></a>' +
-      (inn ? '<a class="btn big" href="#/bids" id="getalerts">' + I('clipboard') + '<span>My bids</span></a>' : '<a class="btn big" href="#/signup?from=alerts" id="getalerts">' + I('bell') + '<span>Get free tender alerts</span></a>') + '</div>' +
+      (inn ? '<a class="btn big" href="#/bids" id="getalerts">' + I('clipboard') + '<span>My bids</span></a>' : '<a class="btn big" href="#/signup?from=alerts" id="getalerts">' + I('user') + '<span>Sign up free</span></a>') + '</div>' +
       '<p class="small muted sp-note">Free to search. No card needed.</p></div>' +
       '<div class="sp-art">' + (window.ART ? ART.hero() : '') + '</div></section>';
     html += '<section class="sp-sec" aria-labelledby="benh"><h2 class="sp-h2" id="benh">What Bidly does for you</h2><div class="sp-bens">' + BENEFITS.map(function (x, i) {
@@ -40,7 +40,7 @@
     html += '<article class="sp-card lt" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
-        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Get free alerts</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
+        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
           '<p class="small muted">Bidly does not send alert emails yet. With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
           (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '')) +
       '<p class="center"><a class="link y" href="?example=1#/">See an example first</a></p></section>';
@@ -52,13 +52,13 @@
     var aw = el.querySelector('#ex-award'), pr = el.querySelector('#ex-price');
     var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; };
     if (BS.ex) { put(aw, '<p class="small">Example mode has no award notices.</p>'); put(pr, '<p class="small">Example mode has no award notices.</p>'); return; }
-    U.whenSeen(aw, function () { BS.need(['awards']).then(function () {   // awards.json (about 3 MB) only once the examples are on screen
+    U.whenSeen(aw, function () { BS.need(['awards-summary']).then(function () {   // the award tiles' small file, once they are on screen
       if (!document.body.contains(aw)) return;
-      var w = N.recentWins(BS.data.awards || [], null, 1), a = w.list[0];
+      var w = N.recentWins(BS.data['awards-summary'] || [], null, 1), a = w.list[0];
       put(aw, a ? '<h3><a href="#/award/' + encodeURIComponent(a.id) + '">' + esc(N.clip(a.title || 'Award', 70)) + '</a></h3><p class="sp-win">Won by <b>' + esc(a.suppliers[0]) + '</b></p>' +
         '<dl class="facts two"><div><dt>Value</dt><dd>' + esc(a.value ? BS.awardMoney(a, true) : 'Not published') + '</dd></div><div><dt>Awarded</dt><dd>' + esc(BS.date(N.awardDay(a), true)) + '</dd></div><div><dt>Buyer</dt><dd>' + esc(a.buyer || 'Not named') + '</dd></div></dl>' +
         '<p class="tiny muted sp-src">Source: ' + esc(srcName(a.url)) + ' award notice.</p>' : '<p class="small">No published award with a named winner is in Bidly\u2019s data just now.</p>');
-      put(pr, BS.priceHtml(N.priceScope(BS.data.awards || [], null), true));
+      put(pr, BS.priceHtml(N.priceScope(BS.data['awards-summary'] || [], null), true));
     }).catch(function () {
       if (!document.body.contains(aw)) return;
       put(aw, '<p class="small">The award notices could not load just now.</p>'); put(pr, '<p class="small">The award notices could not load just now.</p>');

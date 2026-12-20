@@ -10,6 +10,11 @@ occupation (four-digit SOC 2020). Table 14.6a, hourly pay excluding overtime, fu
 What this is, and is not: these are gross hourly earnings of EMPLOYEES. They are not the day rates a firm
 charges or a self-employed tradesperson quotes, which also carry overheads, travel, tools and profit.
 The app says so wherever it shows them. A figure ONS withholds as unreliable is kept as missing.
+
+Release date: the edition's own metadata is wrong for "2026 provisional" (it says 2025-10-22T23:00Z, a year early).
+The dataset's landing page gives the latest edition's real release (2026-10-21T23:00Z, which is 22 Oct 2026 in the
+UK, the day ONS published ASHE 2026 provisional). release_date() takes that, as a UK calendar day, and never a date
+from before the edition's own year.
 """
 from __future__ import annotations
 
@@ -21,6 +26,8 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = "https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation4digitsoc2010ashetable14"
@@ -82,6 +89,25 @@ def sheet(data: bytes, name: str) -> dict:
     raise RuntimeError(f"sheet {name!r} not found")
 
 
+def uk_day(stamp) -> str:
+    """'2026-10-21T23:00:00.000Z' -> '2026-10-22' (the day it was in the UK)."""
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/London")).strftime("%Y-%m-%d")
+    except ValueError:
+        return ""
+
+
+def release_date(landing: dict, info: dict) -> str:
+    """When the downloaded edition was released: the landing page's releaseDate (it describes the latest edition,
+    which is the one downloaded), else the edition's own; never a day before the edition's year."""
+    year = (re.search(r"(20\d\d)", (info.get("description") or {}).get("edition", "")) or [None, ""])[1]
+    for stamp in ((landing.get("description") or {}).get("releaseDate"), (info.get("description") or {}).get("releaseDate")):
+        day = uk_day(stamp) if stamp else ""
+        if day and day[:4] >= year:
+            return day
+    return ""
+
+
 def num(v):
     return round(v, 2) if isinstance(v, float) else None
 
@@ -89,14 +115,14 @@ def num(v):
 def main() -> None:
     meta = {}
     if "--cached" not in sys.argv:
-        editions = json.loads(get(PAGE + "/data"))["datasets"]
-        edition = editions[0]["uri"]
+        landing = json.loads(get(PAGE + "/data"))
+        edition = landing["datasets"][0]["uri"]
         info = json.loads(get("https://www.ons.gov.uk" + edition + "/data"))
         name = info["downloads"][0]["file"]
         os.makedirs(os.path.dirname(RAW), exist_ok=True)
         with open(RAW, "wb") as fh:
             fh.write(get("https://www.ons.gov.uk/file?uri=" + edition + "/" + name))
-        meta = {"edition": info["description"].get("edition", ""), "released": info["description"].get("releaseDate", "")[:10], "page": PAGE}
+        meta = {"edition": info["description"].get("edition", ""), "released": release_date(landing, info), "page": PAGE}
         with open(RAW + ".json", "w", encoding="utf-8") as fh:
             json.dump(meta, fh)
     else:
