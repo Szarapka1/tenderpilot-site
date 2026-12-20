@@ -1,0 +1,368 @@
+name: deploy-batch-e
+# Bidly batch E2 (20 Dec 2026) = batch E + the ingest fix after service dry run #45, as ONE archive; built on batch D2
+# (live: service v12 on C4). Shane approved E's three items (1:40 AM, 20 Dec).
+# Upload out/bidly-batch-e2.tgz.b64.txt to the repository root AS bidly-batch-e.tgz.b64.txt (the same bytes are at
+# out/bidly-batch-e.tgz.b64.txt) and this file as
+# .github/workflows/deploy-batch-e.yml, then run it once (Actions > deploy-batch-e > Run workflow).
+#
+# What it changes:
+#   1. consent: sign-up has an unticked tick-box for the Terms and Privacy Notice and a separate unticked one for news and
+#      alert emails; the agreement (version, time, news yes/no) is kept in the member's account with their settings
+#      (user_state prefs.consent); a signed-in member without one is asked once (#/consent); Settings shows it and lets
+#      them change the news choice. Alert emails stay OFF: nothing about sending changes.
+#   2. info.earlyburd@gmail.com shown in full on Privacy, Terms, Help, Contact, Settings and the email footer; the place
+#      "earlyburd Corp, Vancouver, BC, Canada" is ONE setting, app/config.json "address" (the service reads it too).
+#   3. the AI advisor (out/ai-advisor) wired into the bid brief's Our read, with ai_enabled false (nothing drawn or sent):
+#      app/js/advisor.js, app/tests/advisor/, supabase/functions/ask + _shared (the function itself is already deployed).
+#   4. (E2) the daily ingest never crashes on one bad answer: dry run #45 ended "ingest crashed: JSONDecodeError" on an empty
+#      Find a Tender record package. get_json now raises a FetchError naming the HTTP status, the start of the body and the
+#      url; the estimate look-ups skip that procurement and carry on; PCS and Sell2Wales run before them; each source, the
+#      look-ups and tidy are their own try. Also the e2e check "briefing gives counts" no longer depends on the hour.
+#   Files: 27 repository files (14 new) and 7 service files inside service.tgz.b64.txt
+#   (merged FILE BY FILE; VERSION.txt gets one line on top). Build 20261220-1, service v13.
+# Safety:
+#   - it stops, changing nothing, unless the uploaded archive is batch E's (by its sha256), and unless each of the
+#     34 files it writes is exactly as batch D2 left it (a new file must be absent); if they already are batch E's, it
+#     says E is deployed and stops; any other service file may differ (it is listed, and kept);
+#   - the rollback tag rollback-before-batch-e-2026-12-20 is made only if it does not exist yet; a tag is never moved;
+#   - it runs every test (service incl. batch E's, tools, app unit, the advisor's node tests and its mutation check), the
+#     state check, a real-data export + site assembly in a scratch copy, and checks the published site (AI off, no old
+#     name, earlyburd only in lower case, the contact address, no tests published);
+#   - it waits for a running daily service (same concurrency group), so the two never push at the same time.
+# After it pushes, it starts the service workflow as a dry run (publishes the site, sends no email).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, merge, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-e.tgz.b64.txt || { echo "::error::upload out/bidly-batch-e2.tgz.b64.txt to the repository root as bidly-batch-e.tgz.b64.txt"; exit 1; }
+          echo "951f31003ffc399b4f0d22e748fecef77570a9c4b5409a863a9777b2053f84eb  bidly-batch-e.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-e.tgz.b64.txt is not batch E2's archive (an old batch E upload?): upload out/bidly-batch-e2.tgz.b64.txt as bidly-batch-e.tgz.b64.txt again"; exit 1; }
+          python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
+          python3 --version; node --version
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          # 1. unpack batch E and check every file
+          rm -rf /tmp/be && mkdir -p /tmp/be
+          base64 -d bidly-batch-e.tgz.b64.txt | tar xz -C /tmp/be
+          (cd /tmp/be && sha256sum -c --quiet -) <<'SUMS'
+          99640977ee17ed5fabe7201d2984b406500a0069a7ef4d2c6c926861492bc63e  batch-e/VERSION-line.txt
+          0782469d7a5e9b5a1e4e926bfcd7e0b8175b7bdf59baccfdbf0ec17dc8829c39  repo/app/config.json
+          71b389aaffe8badab5b167f7ee2324fb4c5d8b0bb7a77364140a9e7e73459f99  repo/app/css/screens/auth.css
+          0f768f2010b7704817a897f49bdffe336eff69783212c59df28c220c77685f3f  repo/app/index.html
+          00e567aa6c455d5435623b31b5b986d76d9e5f0397af76e8f0e7033aefe39350  repo/app/js/account.js
+          87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b  repo/app/js/advisor.js
+          f09e93cb438238570695bb83bf703caa4bd95f2516a62583853b8cb75c93e6ae  repo/app/js/ai.js
+          648cb3643b35e01f7c2f62f983d166d3479177a3f8f8a7cf0ea43aa90f51d4f2  repo/app/js/app.js
+          d16bfca63abe4d5b962049512e07a1353e974edea8b5a49be5f72da177566950  repo/app/js/core.js
+          0649f18b8aafbfa0c6acf64c77e4319c409f42358db0be1997057c45774717a2  repo/app/js/screens/auth.js
+          d16bde532d40eb2ffc155be39976e4575339ef4f2f4212d0502da99ebe98f6ab  repo/app/js/screens/brief.js
+          67d66be98b4be220e0e23b518c4738d2c69f4b9807dcf4b4ffd994f90336d17e  repo/app/js/screens/more.js
+          9abd022217e3d77bbe8056a6aab543db2f0c776639a6c5690b965e48f3f4d2b4  repo/app/js/screens/pages.js
+          c2eb72d7f22b00c8ef0a4a964c032063028afd65844a65ce9f0e289999d32043  repo/app/tests/advisor/advisor.test.js
+          4739fc8c351168c08e484bb18b691b9c99107fca3ec0ff8901b04d065da77198  repo/app/tests/advisor/client.test.js
+          7a440bd3a6ede1eb4ff3d575db0f0f0010277fed83e10add1b0ae41c12cbfebe  repo/app/tests/advisor/edge.test.mjs
+          65a429ff4900bcd233713e92cf6102475fbe905ac297264b881ad941e39d616f  repo/app/tests/advisor/fixtures/answers/cases.json
+          7fcaf192414a76715f339a8dc0c98fc7268bdce1b769478ab78abff3d4764bc3  repo/app/tests/advisor/fixtures/cards/closed-no-go.json
+          d44a471ae17d73e0884ecd39a2f85369bc68a40b2516981bee58f3ed80ce5f47  repo/app/tests/advisor/fixtures/cards/median-consultancy.json
+          c9f1d53d191b1f9847f2797d9a8323afc4a05b2d54a13eb220567b7eb343bd63  repo/app/tests/advisor/fixtures/cards/range.json
+          51f8a864d85a2abd562445dcd919c7d8f6f3b8576f735a59bcb261420df8ea13  repo/app/tests/advisor/fixtures/cards/uhi-framework.json
+          b0d38f08b165ff0573a4dfb269f99bc42dbc676e5d8e80b3c0e74b7f0920f3be  repo/app/tests/advisor/fixtures/tenders.json
+          ec73b7d2f17a6b5d5da3c7bef98129dcbf582349c7a7ade886ecdefbf44d7357  repo/app/tests/advisor/mutation.js
+          5e94788f5f5b57d0abc33a6f2617031c1ce16bd7b0a88c49808c972a8e9d26c5  repo/app/tests/e2e.js
+          e3aea137305c940966655daa2a40d65e1d91c2905dba0b3260623742190230cb  repo/app/tests/unit.test.js
+          87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b  repo/supabase/functions/_shared/advisor.js
+          847ea9a0a37b94d729c0f68311817974f7d7837be3b038345f264a37aae56b69  repo/supabase/functions/ask/index.ts
+          aab063b94f96d40392a656d31c0195f6891dd6f4baba209e914564762e7d214f  repo/tools/test_batch_e.py
+          b8878523f5012131fd7a779ed1dff177be795f0d97fbf623f507c9a7a066946d  service/bidscaffold/config.py
+          74aa41704b3f4a18906f619fdf64701454e9e3a9f5ffaceceac67267b2a56c15  service/bidscaffold/ingest.py
+          c78dff5cba0b14428bb64fbf6c20e4d1586dd9693e836d4f6baae59e9c95ac85  service/bidscaffold/service.py
+          9fd2efde7fa2101e0e487b776a62dc7a56715c68ed082020b9beca4491a0c0dc  service/bidscaffold/settings.py
+          edbc4bba66d0f2d286443c7c2f1e2d44044a846fe21a14e628ceead7b6ae60c8  service/bidscaffold/sources.py
+          aaec2aa6072d5c68af8d55902651f3e11153f67823b37e63ca4bec3bd26a5ec4  service/tests/test_batch_e.py
+          855e0b8cd57a6cf6a0610ab41517e9de12e764747139c9cb297a0597d2453bf8  service/tests/test_batch_e2.py
+          SUMS
+          test "$(cd /tmp/be && find . -type f | wc -l)" = 35
+          # 2. the live service, unpacked; what is live must be batch D2's in every file E writes (repository and service)
+          LIVE="$RUNNER_TEMP/live"
+          rm -rf "$LIVE" && mkdir -p "$LIVE"
+          base64 -d service.tgz.b64.txt | tar xz -C "$LIVE"
+          head -c 200 "$LIVE/VERSION.txt"; echo
+          LIVE="$LIVE" python3 - <<'PY'
+          import hashlib, os, sys
+          PRE = {
+                  'app/config.json': '74157739da710962d052aae0aeded6b41de05a4916beab2b73e5e6f85a6f6371',
+                  'app/css/screens/auth.css': '18ff2fbb716be7bb318c0bf800316192b7d42824cee4c2c4dae75830027e342c',
+                  'app/index.html': 'fbd4e1f0b8452115572a65c9c1425f816f84081922277b997736585293e78671',
+                  'app/js/account.js': '87316bec8966a4d8ef40a3b2766ef7829e50b6997d43b9f58ec1008e12306346',
+                  'app/js/advisor.js': None,
+                  'app/js/ai.js': '32af992b34a541f17ead8093f44cce0bb053f1002dbe6d669ae3947341d1884d',
+                  'app/js/app.js': '63ee8325368931824c5326873981048fef8a61e296136cd31912e984d9a51cfa',
+                  'app/js/core.js': 'dde609ab79759bfd97447620b9f00047aef943ea19aeca95c0a9a03b78e92afa',
+                  'app/js/screens/auth.js': 'a3e01f07947e48f12c429418b2fe31eea436c250b9b2a3ceb9ff5800fb9c626c',
+                  'app/js/screens/brief.js': '89359cafdac1a507ccaa2ec561f4bf4811d43a2a3c6ac5c3e1a38bba4e85988a',
+                  'app/js/screens/more.js': '1b445077743f0a0cdeac46391ad437611d3709bcc2d9535bb7a0381f9285af97',
+                  'app/js/screens/pages.js': 'f7ea979bb5a5d7880ab63d2ef3c67493c5fbc0a294122ca31ceb331a493537cd',
+                  'app/tests/advisor/advisor.test.js': None,
+                  'app/tests/advisor/client.test.js': None,
+                  'app/tests/advisor/edge.test.mjs': None,
+                  'app/tests/advisor/fixtures/answers/cases.json': None,
+                  'app/tests/advisor/fixtures/cards/closed-no-go.json': None,
+                  'app/tests/advisor/fixtures/cards/median-consultancy.json': None,
+                  'app/tests/advisor/fixtures/cards/range.json': None,
+                  'app/tests/advisor/fixtures/cards/uhi-framework.json': None,
+                  'app/tests/advisor/fixtures/tenders.json': None,
+                  'app/tests/advisor/mutation.js': None,
+                  'app/tests/e2e.js': 'f3d0f34f4a4e84aaddcc370bdda4d451e0da7b60bc8a5cb799f849c0a8a78de9',
+                  'app/tests/unit.test.js': '19c37b5a51a5de8c7844079d5b295024658a4b9ab29440d28ed59d271a76c6f6',
+                  'service:bidscaffold/config.py': 'a87913b10f368e12ad6df2031792e03fe45163e64b504c44688b99a6bb0d5e90',
+                  'service:bidscaffold/ingest.py': 'e2d8e90a59d598c06cdf6117bf541c6d6eb677f03679a60659d2634b7f217017',
+                  'service:bidscaffold/service.py': 'e904d558c06cdb6f9d22093e67eaf5208b5bee0d577d5d96eb41ababe22537df',
+                  'service:bidscaffold/settings.py': '9941f89e2c7d5f8e5c3594e3c18af9e9af8e6270678076952b2d62c86fcc7dd6',
+                  'service:bidscaffold/sources.py': 'd220030cfd1d38f1874c5cd637c0314edeabbd172bbeb5e3ec2b5a2a25e04008',
+                  'service:tests/test_batch_e.py': None,
+                  'service:tests/test_batch_e2.py': None,
+                  'supabase/functions/_shared/advisor.js': None,
+                  'supabase/functions/ask/index.ts': None,
+                  'tools/test_batch_e.py': None,
+              }
+          E = {
+                  'app/config.json': '0782469d7a5e9b5a1e4e926bfcd7e0b8175b7bdf59baccfdbf0ec17dc8829c39',
+                  'app/css/screens/auth.css': '71b389aaffe8badab5b167f7ee2324fb4c5d8b0bb7a77364140a9e7e73459f99',
+                  'app/index.html': '0f768f2010b7704817a897f49bdffe336eff69783212c59df28c220c77685f3f',
+                  'app/js/account.js': '00e567aa6c455d5435623b31b5b986d76d9e5f0397af76e8f0e7033aefe39350',
+                  'app/js/advisor.js': '87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b',
+                  'app/js/ai.js': 'f09e93cb438238570695bb83bf703caa4bd95f2516a62583853b8cb75c93e6ae',
+                  'app/js/app.js': '648cb3643b35e01f7c2f62f983d166d3479177a3f8f8a7cf0ea43aa90f51d4f2',
+                  'app/js/core.js': 'd16bfca63abe4d5b962049512e07a1353e974edea8b5a49be5f72da177566950',
+                  'app/js/screens/auth.js': '0649f18b8aafbfa0c6acf64c77e4319c409f42358db0be1997057c45774717a2',
+                  'app/js/screens/brief.js': 'd16bde532d40eb2ffc155be39976e4575339ef4f2f4212d0502da99ebe98f6ab',
+                  'app/js/screens/more.js': '67d66be98b4be220e0e23b518c4738d2c69f4b9807dcf4b4ffd994f90336d17e',
+                  'app/js/screens/pages.js': '9abd022217e3d77bbe8056a6aab543db2f0c776639a6c5690b965e48f3f4d2b4',
+                  'app/tests/advisor/advisor.test.js': 'c2eb72d7f22b00c8ef0a4a964c032063028afd65844a65ce9f0e289999d32043',
+                  'app/tests/advisor/client.test.js': '4739fc8c351168c08e484bb18b691b9c99107fca3ec0ff8901b04d065da77198',
+                  'app/tests/advisor/edge.test.mjs': '7a440bd3a6ede1eb4ff3d575db0f0f0010277fed83e10add1b0ae41c12cbfebe',
+                  'app/tests/advisor/fixtures/answers/cases.json': '65a429ff4900bcd233713e92cf6102475fbe905ac297264b881ad941e39d616f',
+                  'app/tests/advisor/fixtures/cards/closed-no-go.json': '7fcaf192414a76715f339a8dc0c98fc7268bdce1b769478ab78abff3d4764bc3',
+                  'app/tests/advisor/fixtures/cards/median-consultancy.json': 'd44a471ae17d73e0884ecd39a2f85369bc68a40b2516981bee58f3ed80ce5f47',
+                  'app/tests/advisor/fixtures/cards/range.json': 'c9f1d53d191b1f9847f2797d9a8323afc4a05b2d54a13eb220567b7eb343bd63',
+                  'app/tests/advisor/fixtures/cards/uhi-framework.json': '51f8a864d85a2abd562445dcd919c7d8f6f3b8576f735a59bcb261420df8ea13',
+                  'app/tests/advisor/fixtures/tenders.json': 'b0d38f08b165ff0573a4dfb269f99bc42dbc676e5d8e80b3c0e74b7f0920f3be',
+                  'app/tests/advisor/mutation.js': 'ec73b7d2f17a6b5d5da3c7bef98129dcbf582349c7a7ade886ecdefbf44d7357',
+                  'app/tests/e2e.js': '5e94788f5f5b57d0abc33a6f2617031c1ce16bd7b0a88c49808c972a8e9d26c5',
+                  'app/tests/unit.test.js': 'e3aea137305c940966655daa2a40d65e1d91c2905dba0b3260623742190230cb',
+                  'service:bidscaffold/config.py': 'b8878523f5012131fd7a779ed1dff177be795f0d97fbf623f507c9a7a066946d',
+                  'service:bidscaffold/ingest.py': '74aa41704b3f4a18906f619fdf64701454e9e3a9f5ffaceceac67267b2a56c15',
+                  'service:bidscaffold/service.py': 'c78dff5cba0b14428bb64fbf6c20e4d1586dd9693e836d4f6baae59e9c95ac85',
+                  'service:bidscaffold/settings.py': '9fd2efde7fa2101e0e487b776a62dc7a56715c68ed082020b9beca4491a0c0dc',
+                  'service:bidscaffold/sources.py': 'edbc4bba66d0f2d286443c7c2f1e2d44044a846fe21a14e628ceead7b6ae60c8',
+                  'service:tests/test_batch_e.py': 'aaec2aa6072d5c68af8d55902651f3e11153f67823b37e63ca4bec3bd26a5ec4',
+                  'service:tests/test_batch_e2.py': '855e0b8cd57a6cf6a0610ab41517e9de12e764747139c9cb297a0597d2453bf8',
+                  'supabase/functions/_shared/advisor.js': '87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b',
+                  'supabase/functions/ask/index.ts': '847ea9a0a37b94d729c0f68311817974f7d7837be3b038345f264a37aae56b69',
+                  'tools/test_batch_e.py': 'aab063b94f96d40392a656d31c0195f6891dd6f4baba209e914564762e7d214f',
+              }
+          D2_SERVICE = {
+                  'PAYMENTS.md': 'c7093e70c22b30d38c7ae47640e726c82a73a4b96c595787580340a22961fdcf',
+                  'README.md': '52e0256ba4111f477a061ab6e8fc604482917afed0ad3dd94c26281a2c8edcbd',
+                  'VERSION.txt': 'f5138e8d5d9cf903536f1f145025d6d51f4e6dfc1b35a0047a36c2496093ed70',
+                  'bidscaffold/__init__.py': '5b25bd32f8966c2515b8509330095cf1d163b950b82941eca867b0aa895d86bd',
+                  'bidscaffold/__main__.py': '13a1a5b340cdcfc1902b62be90e508c7c71886000d5bf087e7854aadf09fb35e',
+                  'bidscaffold/adapters.py': 'e15bc6a3f3f7bd6bb0b11df51f09ce804477b268315d61016361dcef6cb2bcb6',
+                  'bidscaffold/alerts.py': '42f9d077e501af6f3d356c7881b32b5d481ebe175c1bd17b733028168b460e39',
+                  'bidscaffold/ask.py': 'e78eb0e36b18949469b915f707f8f7cffcbbb08181b06ca192278e110bfeb453',
+                  'bidscaffold/assets/extra.css': '8f5a820e1ac1274127cde1539a1328185eef42b004344d0cddcd2244ab05dcf7',
+                  'bidscaffold/assets/jobs.css': '17a935c6847ae9976cbb6cf2c1c6fe8c9020b390c7a5c6483167107ac107fce6',
+                  'bidscaffold/assets/jobs.js': '11d5e233633e80513dbe83bfd32b35d9fd31cb6499c6ae17f9886089433663fc',
+                  'bidscaffold/assets/links.js': '01a6d0f8d6600874fea186f1361f71cb81e7a05b6cbeb1b6e03b022ec6cf5ebc',
+                  'bidscaffold/assets/loader.gs': 'cbb647353da9a6134f0d773d054b3b0c6555beca273d3f4358cf55e6f1f2aa46',
+                  'bidscaffold/assets/relay.js': '8516593965721dab9f78a43d803e17b3fcbcb16c57182fa0161b83e7382c9f03',
+                  'bidscaffold/assets/site.js': '87194d10ef3f4da6ae8821d7ef51e654707e6da2cc9207ecba47687e95ea4ff1',
+                  'bidscaffold/assets/try.css': '16502bbcd41b418f24b0da17a930395e8f37ffb99cf263e6fd3ddd74898dbb6b',
+                  'bidscaffold/assets/try.js': 'afba19d3d41036a77e4b2f2ab017a10037f4607537864b07635b3f33f3fd2525',
+                  'bidscaffold/assets/vendor/leaflet/LICENSE': '53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb',
+                  'bidscaffold/assets/vendor/leaflet/README.txt': '654f65dcf1785e70e19734035707be848e5211220bb6fbfed02edb77bab2d382',
+                  'bidscaffold/assets/vendor/leaflet/leaflet.css': 'a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6',
+                  'bidscaffold/assets/vendor/leaflet/leaflet.js': 'dc71f8a6880bc3ca1bd9fa8dc5f1af48c702dc510b0a78240a07c5feed7ce935',
+                  'bidscaffold/audit.py': '8c2720b1b4f64ca7db9353cfbd742aaf26880ca48777d7e006759ec6e3e94414',
+                  'bidscaffold/awards.py': '4e77e344e1fd90329ec3303b500efbb1b6437678abb18b0838318aaf8c6458de',
+                  'bidscaffold/billing/__init__.py': 'f08f3d93a666b83aab17f8b4c1e6956ea1a90f7e4718ecb40507c9f5f793024e',
+                  'bidscaffold/billing/cli.py': 'd4c93a01442f656ca6c36d4592f47bbbc974198e6e662c1fdc227d6c3a5c43f8',
+                  'bidscaffold/billing/entitlements.py': '9f831b7bc5b098743a2c15de8cbd0d052456227bdf6c8919790ced4631c1088e',
+                  'bidscaffold/billing/fake.py': '86a886df703681bde497c09fce0881101d5b585b09e33c74f562142311ea3cf9',
+                  'bidscaffold/billing/provider.py': '83efe6c0e02accc09dbcd2402ed8d4254ac9e36e6793e5be56e14c4f5aa22670',
+                  'bidscaffold/billing/service.py': '1346f873e9eb9e47664859be8fc8c74a20cb414d107e0768a25ec08888546d90',
+                  'bidscaffold/billing/settings.py': 'b1433fdafafd012332254ddbf000ae05f04e72da991ceeddfaad51b080159f29',
+                  'bidscaffold/billing/store.py': '7e826b88ca1442a1c7ac2db7f45207edfa74a3cb7adfa919a3cab357a98cea9d',
+                  'bidscaffold/billing/stripe_api.py': '47266486b3f2d4be9905870b98539b0c694a14cfaa38229b11ffaca31313a48b',
+                  'bidscaffold/billing/tiers.py': 'e9e9d7404435a6b702ac7aaec7dc1af897f9e8db2555fdecf534b1dd9a988b05',
+                  'bidscaffold/billing/webhooks.py': '68bfce12b927f25ec19894df8fcf39f43d0ff6de7ae28df3b3e65ce0aa6da8f7',
+                  'bidscaffold/billing/wsgi.py': 'f2f484e6fdf36d60ed46a0141fca12fd8dc6972fa89b57339f218d3ca872c3ee',
+                  'bidscaffold/briefs.py': '9fd0d1cc47d5e63b478c078a2eb8fdb710aaa7998382f36fa514b3a00ec64530',
+                  'bidscaffold/bulk.py': '466f7c9271492d4d3c0622f88047a8bee71cf58d1d5e39db00f2701df4b134db',
+                  'bidscaffold/certs/sectigo-intermediates.pem': 'afec166c2a3e30a9e1642af0d983aabc09203dadd30044e59103bfd24602988f',
+                  'bidscaffold/cli.py': 'c4007d054f612f35a26307743a7c36aa8aa7d8b5b1b1328229471051771fcb64',
+                  'bidscaffold/config.py': 'a87913b10f368e12ad6df2031792e03fe45163e64b504c44688b99a6bb0d5e90',
+                  'bidscaffold/digest.py': '4e750143a4d9e950aec1cef453cbef462640b23531c379b19c96313a876fc721',
+                  'bidscaffold/geo.py': '4130ae40381b5358bf716f78a7a0a97a2869b583eb3cf5861ebcf6629c777d99',
+                  'bidscaffold/history.py': '540d27782ab76ee6c7d552fb6082aeaba37d70693df3236d2584cbd04140e478',
+                  'bidscaffold/ingest.py': 'e2d8e90a59d598c06cdf6117bf541c6d6eb677f03679a60659d2634b7f217017',
+                  'bidscaffold/mailbox.py': 'c55533c14de097fd4a2035f215992b8731c39c86a5f18463aaca6b55be11c77e',
+                  'bidscaffold/mailer.py': '6b61b67a1dfb9b327f72366d6883c80ed9c4c96c39ae246ba7912294d4dd4494',
+                  'bidscaffold/matcher.py': '76bbbcbbe221b374d55cc7961869a428541b74cdfe6eaa94c960bae079a79cd6',
+                  'bidscaffold/members.py': '557bf29df5a86f17f9516eef3f1d7f4d05750f1aac111a4085dc9db9716d451e',
+                  'bidscaffold/normalize.py': 'fe91aafa710de3208168353594702eef17571f456c42b775a63e085520ea9971',
+                  'bidscaffold/pcs.py': '812155a31749d282434f7981e066ed09bb1709b9fcf2e5978c2467d1062069e0',
+                  'bidscaffold/portal.py': '44f197c5cdb48425daa9f9957fa1323ddba8bd869f39ff3737552fd5aea8db07',
+                  'bidscaffold/preview.py': 'f502d0d0ee15087987a108d83f3136dc4f72e8e771ee0d38319333bb0c1f56a1',
+                  'bidscaffold/regions.py': '096a4f0e6a1e5b33ae2caa9bc341e58cbd744649717af00e09cc21f8f296928a',
+                  'bidscaffold/relay.py': '5f8c3d058cf78b14b64b8e4f905f6610f6017c73e5b68c3d51e212ffe932cd58',
+                  'bidscaffold/relaycode.py': 'e8f305334a34300d626b083948f13f5668a0c76455a9a0065387c87752dfeda8',
+                  'bidscaffold/render.py': 'f8108469fff4d6baeb67e678550ea46d5f368d55ef145b08b9942664d151e831',
+                  'bidscaffold/restyle.py': '52753cafd35ffb09a7d902f9d3612feb6746534acb6a6d817c9958e3c848fe18',
+                  'bidscaffold/sell2wales.py': '6a700bba8ebce26b07a67478415f11389ae8351630741f05dcc011088f66f9e0',
+                  'bidscaffold/service.py': 'e904d558c06cdb6f9d22093e67eaf5208b5bee0d577d5d96eb41ababe22537df',
+                  'bidscaffold/settings.py': '9941f89e2c7d5f8e5c3594e3c18af9e9af8e6270678076952b2d62c86fcc7dd6',
+                  'bidscaffold/signups.py': '8a06d627cf49c36edf22e144d24d47f5e1f945f6b1a451667b79c7b7f7fbd1e7',
+                  'bidscaffold/site.py': '70f10d48f9342242ab3cc2b26f685cf00beed098621adaa8192979846ba2e3af',
+                  'bidscaffold/sitecheck.py': '5d4964e5182784cbf8833df160f437ad6aed94eb5bd56360ac96cba7e911c580',
+                  'bidscaffold/sources.py': 'd220030cfd1d38f1874c5cd637c0314edeabbd172bbeb5e3ec2b5a2a25e04008',
+                  'bidscaffold/state.py': 'e7386a86613333c48fd0071c2439375cce4a5bf0c897f435e33d903f37052f5d',
+                  'bidscaffold/store.py': '9497e1a6bebf6325dce7dda62f4d3ec514070e21738bc0d8f24a78f7a665e621',
+                  'bidscaffold/theme.py': '98ae220f5771895323094645838a092139a6afa6bcea6d39e11f0f9df957860c',
+                  'bidscaffold/trades.py': 'd571725f521264dde643e39054bad5bb07c02e5e9c7a1618ae46540eb956e951',
+                  'briefings/2026-12-18.json': 'e97efc020c8546c25b13afee2e7897c7b217d44dd601b316c99a168923ee47d4',
+                  'deploy/workflows/health.yml.txt': '475adf22f36ec17ba896f15d62a5bda5dbf44b05feb8967cf885bf79d5403f6a',
+                  'deploy/workflows/service.yml.txt': '3b11eef438fbb52aa008858e5acf861379bb9f463e302defcfbb8834d192c921',
+                  'tests/__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+                  'tests/_relay_tmp.js': 'adf28308e265a65374e30ca4b68ff3bdf7b34347f983d20952a3187dbb3b8c22',
+                  'tests/jobs_filter.test.js': '69b9d80f6b4139a79caf9acd874c62e64e397fb099a50eeea826faebb492709f',
+                  'tests/links_page.test.js': '41ec9fd0d1366b48dab738378664a5d816f420e296ee424307729eea301b9cb0',
+                  'tests/make_relay_tmp.py': '43cf032f1617c759d6af426bb1b482eb1ad1f65ec4a94f4b3e363e71187b976d',
+                  'tests/portal/pcs-type2-2026-11.json': 'bb3f054ce43e1930d63cf8256852323090c95760d1772bb658be7407fa4e23e8',
+                  'tests/portal/pcs-type3-2026-11.json': 'd924b57d50c2f9d3617dcf1af282dd8f451cfa3c6fdcf9ad39d32f0fc5cc3c53',
+                  'tests/portal/s2w-type54-2026-11.json': '9b1800cb89e39b0f1a4f9201adf4fcf6da524bc2bb29599173a7a99017479ace',
+                  'tests/real/cf-award-search-2026-12-17.json': 'b41a13d698f30499a14117096529c2e6cd6e00b44de7ac11a6db6b26301f651d',
+                  'tests/real/fts-104923-2026-uk4.json': '953f5e83994b8b09d8d0459ffe2d281b55e3fc7d0c37919540e923f5d88758df',
+                  'tests/real/fts-108156-2026-uk6.json': '098d589b27ccf09189a7adee294696db4d22ed0ff1608b33a1b4aeaa138520da',
+                  'tests/real/fts-119005-2026-uk7.json': 'd10115ac9d3bea8a1736de0599767b5a584881bbc2ba32bbff2d0bf2d912f68a',
+                  'tests/real/fts-119371-2026-pcr2015.json': 'cb21a4e23ba2379eb157a997266e0bae97a5e09f744915642eb28d663aa02072',
+                  'tests/real/fts-2025-02-12-awards.json': '43054263e41b58fe7a3789d2ed813997b4f294fefdc9c59de266d00a484adda2',
+                  'tests/real/fts-compiled-ocds-h6vhtk-06fa05.json': 'dbc66a21f75dd654633ffaaa088f4c2c3821c9ced6bdbb011b870c6e41b7575c',
+                  'tests/real/store-award-rows-2026-12-19.json': '5635e3d79a0dac78cbbe19dc65458b5173c2a72bb0d62f5afec68af8123d5fc0',
+                  'tests/relay_google.test.js': '59f293a753519617d6d6d2b4bceed5dda1f2eff28d5e1d63a67cb374cc5138cb',
+                  'tests/relay_jobs.test.js': 'd9858f2fe1b9701fc881c52e5b4b6a7bd2407794d6ae4e14ebc66cb9ce5fe33d',
+                  'tests/relay_links.test.js': '063fc45cbd56577bec7751a0ddf7de8af67c1903b29920a6271e366596bb5037',
+                  'tests/relay_pages.test.js': 'bd35a8e0a89aefd71187b6d6dfa30299788e11d603218c17e7ccd07e05af9cdb',
+                  'tests/test_app_links.py': '1eb7be954be2a216ed1cc1818f1bb1c2a5390fa5da63ef365289c97e5d0679c7',
+                  'tests/test_award_data.py': 'c3763683e5bc60d16174ea553dcaf2edc17069ba615430aed08d88acd2f7e088',
+                  'tests/test_brand.py': '9392457056f76162a1424a714508ad93de9485ef399f3036ffc3dcfd49b09977',
+                  'tests/test_briefs.py': 'd5772e0c8a4a1eba80e2947ca43fc0549c46c549b658db59866c6bee4e82c203',
+                  'tests/test_email_scrub.py': '03e1af148353423971dbd9bde5aa93a5b2ec5d122b0289dd5319cbea73754999',
+                  'tests/test_email_width.py': 'e6d1aef0df78e9a77866e352dd348993fb2b2914f619801f7f59ab1c8c53d427',
+                  'tests/test_history.py': '526224c0149cec34ddc74f92f968ddc34577d698de665863fe57e0eb335d4d98',
+                  'tests/test_links.py': '93e6170d9a4ee90bc5141ce4d23ff7432a4f0dd7b3a48befa857b7a0b06e25be',
+                  'tests/test_links_browser.py': '76b9f8aa5e4decbb1e6bb427a9369bdb3ce23bd158d44e87ce00580ac0946cbe',
+                  'tests/test_members.py': '8df6771b730e11748ad515e3f34e60eb886eff58689a40b94648c7daef8c3bb6',
+                  'tests/test_security.py': '562e8e5bd7a708fe1ed5bfcff7c6a97daa968ab8533f79d27752054c39b4f3a0',
+                  'tests/test_site_rules.py': '94263203e3254ffc2ec8e6bb63dcdce56c5a456451725af5f09e2bc5d7f7f86c',
+                  'tests/test_sources_d.py': 'c458a61c60daa8028ee2e61615d3718f4d71e04defee1ca14da4aa3831ca9a8f',
+              }
+          live = os.environ["LIVE"]
+          def path(k):
+              return os.path.join(live, k[8:]) if k.startswith("service:") else k
+          def sha(p):
+              return hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else None
+          now = {k: sha(path(k)) for k in PRE}
+          if now == E:
+              sys.exit("::error::batch E2 is already deployed (every file is as E2 left it): nothing to do")
+          if open(os.path.join(live, "VERSION.txt"), encoding="utf-8").read().startswith("Bidly service v13 (batch E2"):
+              sys.exit("::error::VERSION.txt already names batch E2: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as batch D2 left them (rebuild E on what is live): " + ", ".join(bad))
+          if not open(os.path.join(live, "VERSION.txt"), encoding="utf-8").read().startswith("Bidly service batch D "):
+              sys.exit("::error::the live service is not batch D2's (VERSION.txt): deploy D2 first")
+          other = sorted(k for k, v in D2_SERVICE.items() if sha(os.path.join(live, k)) != v and "service:" + k not in PRE and k != "VERSION.txt")
+          extra = sorted(os.path.relpath(os.path.join(r, f), live) for r, _, fs in os.walk(live) for f in fs
+                         if os.path.relpath(os.path.join(r, f), live) not in D2_SERVICE and "service:" + os.path.relpath(os.path.join(r, f), live) not in PRE)
+          print("live: batch D2 in every file batch E writes; other service files that differ from D2 (kept as they are):", other or "none",
+                "| added since D2 (kept):", extra or "none")
+          PY
+          # 3. the rollback point: made only if it does not exist yet, never moved
+          TAG=rollback-before-batch-e-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          # 4. lay down: the repository files as they are in the archive; the service files merged into the live service
+          (cd /tmp/be/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/be/repo/$f" "$f"; done
+          (cd /tmp/be/service && find . -type f) | while read -r f; do mkdir -p "$LIVE/$(dirname "$f")"; cp "/tmp/be/service/$f" "$LIVE/$f"; done
+          { cat /tmp/be/batch-e/VERSION-line.txt; cat "$LIVE/VERSION.txt"; } > "$LIVE/VERSION.new" && mv "$LIVE/VERSION.new" "$LIVE/VERSION.txt"
+          find "$LIVE" -name __pycache__ -type d -prune -exec rm -rf {} +
+          (cd "$LIVE" && tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-12-20 00:00Z' -czf - .) | base64 -w0 > service.tgz.b64.txt
+          # 5. tests: the merged service (from the new archive), the tools, the app's unit test, the advisor's tests
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          (cd /tmp/be/service && find . -type f) | while read -r f; do cmp "/tmp/be/service/$f" "$RUNNER_TEMP/svc/$f"; done
+          (cd /tmp/be/repo && find . -type f) | while read -r f; do cmp "/tmp/be/repo/$f" "$f"; done
+          head -1 "$RUNNER_TEMP/svc/VERSION.txt" | grep -q "^Bidly service v13 (batch E"
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py"
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          grep -c '^PASS batch E' /tmp/unit.txt
+          node --experimental-strip-types --test app/tests/advisor/advisor.test.js app/tests/advisor/client.test.js app/tests/advisor/edge.test.mjs > /tmp/advisor.txt 2>&1 || { grep -B2 -A12 '^not ok' /tmp/advisor.txt | head -80; exit 1; }
+          grep -E '^# (tests|pass|fail)' /tmp/advisor.txt
+          node app/tests/advisor/mutation.js | tail -2
+          # 6. the repository's own state passes the state check
+          PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -m bidscaffold check-state state
+          # 7. the real data, in a scratch copy: export, then assemble the site; check what would be published
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^earlyburd$'; then echo "::error::earlyburd written with capitals in the published app"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          test -f /tmp/check/site/js/advisor.js
+          (cd /tmp/check/site && python3 - <<'PY'
+          import json
+          c = json.load(open("config.json"))
+          assert c["ai_enabled"] is False and c["ai_gateway_url"] == "" and c["ai_allowlist"] == [], "AI must stay off"
+          assert c["ai_advisor_url"] == "https://yshqpizlwajqiwuozdcd.supabase.co/functions/v1/ask", c.get("ai_advisor_url")
+          assert c["contact"] == "info.earlyburd@gmail.com" and c["address"] == "Vancouver, BC, Canada", (c.get("contact"), c.get("address"))
+          print("published config: AI off, advisor address set, contact", c["contact"], "| address", c["address"])
+          PY
+          )
+          (PYTHONPATH="$RUNNER_TEMP/svc" python3 -c 'from bidscaffold.settings import load; s = load(); print("service reads:", s.email_operator_line(), "|", s.contact_email, "| send_enabled", s.send_enabled); assert s.email_operator_line() == "earlyburd Corp, Vancouver, BC, Canada" and s.contact_email == "info.earlyburd@gmail.com"')
+          # 8. commit and push (the uploaded archive is removed in the same commit)
+          git rm -q bidly-batch-e.tgz.b64.txt
+          git add -- service.tgz.b64.txt app/config.json app/css/screens/auth.css app/index.html app/js/account.js app/js/advisor.js app/js/ai.js app/js/app.js app/js/core.js app/js/screens/auth.js app/js/screens/brief.js app/js/screens/more.js app/js/screens/pages.js app/tests/advisor/advisor.test.js app/tests/advisor/client.test.js app/tests/advisor/edge.test.mjs app/tests/advisor/fixtures/answers/cases.json app/tests/advisor/fixtures/cards/closed-no-go.json app/tests/advisor/fixtures/cards/median-consultancy.json app/tests/advisor/fixtures/cards/range.json app/tests/advisor/fixtures/cards/uhi-framework.json app/tests/advisor/fixtures/tenders.json app/tests/advisor/mutation.js app/tests/e2e.js app/tests/unit.test.js supabase/functions/_shared/advisor.js supabase/functions/ask/index.ts tools/test_batch_e.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch E2: the ingest never crashes on one answer that is not JSON (dry run #45; estimate look-ups skip and log the procurement, PCS and Sell2Wales before them, each source its own try); consent tick-boxes at sign-up and first use (agreement kept with version and time; news and alert emails a separate unticked choice, still off), info.earlyburd@gmail.com on Privacy, Terms, Help, Contact, Settings and the email footer, the place as one setting (app/config.json address), the AI advisor wired into Our read with ai_enabled false" -m "Claude-Session: https://claude.ai/code/session_01LGcaBLC3ntgBixtiDbGymD"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
