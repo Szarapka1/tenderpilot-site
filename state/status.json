@@ -1,30 +1,27 @@
 {
- "alarms": [
-  "the ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
- ],
+ "alarms": [],
  "data": {
-  "awards": 22481,
+  "awards": 27832,
   "newest_notice": "2026-12-18T20:18:24Z",
-  "open_tenders": 564,
-  "planning": 974,
-  "pruned": 1,
-  "stored": 24881
+  "open_tenders": 572,
+  "planning": 1477,
+  "pruned": 2,
+  "stored": 31108
  },
- "exit_code": 2,
+ "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 17311,
-  "open_tenders": 564,
-  "run_at": "2026-12-20T06:28:36Z",
-  "stored": 19329
+  "awards": 27832,
+  "open_tenders": 572,
+  "run_at": "2026-12-20T10:31:49Z",
+  "stored": 31108
  },
  "mode": "dry-run",
  "problems": [
-  "ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-  "ALARM: the ingest crashed: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
+  "estimate look-ups: 1 failed of 100; 1 look-up(s) skipped; last: ocds-h6vhtk-07d139: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-07d139"
  ],
- "run_at": "2026-12-20T09:18:14Z",
- "seconds": 2346.2,
+ "run_at": "2026-12-20T10:31:49Z",
+ "seconds": 3084.4,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -39,19 +36,137 @@
    "skipped": "refreshed 2026-12-18"
   },
   "ingest": {
-   "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
-   "ok": false
+   "ok": true,
+   "streams": {
+    "_budget": {
+     "limit": 400,
+     "pages_left": 0,
+     "pages_used": 400
+    },
+    "_estimates": {
+     "error": "1 look-up(s) skipped; last: ocds-h6vhtk-07d139: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-07d139",
+     "failed": 1,
+     "failures": [
+      "ocds-h6vhtk-07d139: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-07d139"
+     ],
+     "procurements_asked": 100,
+     "rows_filled": 69,
+     "rows_waiting": 12088
+    },
+    "_tidy": {
+     "chain_rows_merged": 44,
+     "estimates_filled": 65,
+     "estimates_known": 2061,
+     "private_text_scrubbed": 148
+    },
+    "cf:award": {
+     "backfill": "21 of 61 months done, reading 2025-03",
+     "errors": [],
+     "high": "2026-12-20T10:31:49Z",
+     "kept": 3167,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 150,
+     "releases": 14420,
+     "skipped": 11253,
+     "written": 3186
+    },
+    "cf:tender": {
+     "backfill": "done",
+     "errors": [],
+     "high": "2026-12-20T10:31:49Z",
+     "kept": 0,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
+    },
+    "fts:all": {
+     "backfill": "6 of 61 months done, reading 2026-06",
+     "cancelled": 0,
+     "errors": [],
+     "high": "2026-12-20T10:31:49Z",
+     "kept": 2340,
+     "malformed": 0,
+     "ok": true,
+     "other_stage": 0,
+     "other_type": 465,
+     "pages": 149,
+     "releases": 14687,
+     "skipped": 11882,
+     "written": 2697
+    },
+    "pcs:notices": {
+     "available": true,
+     "backfill": "0 of 24 months done",
+     "degraded": true,
+     "errors": [
+      "2026-12 type 4: no releases list",
+      "2026-12 type 5: no releases list",
+      "2026-12 type 22: no releases list",
+      "2026-12 type 24: no releases list",
+      "2026-12 type 25: no releases list",
+      "2026-11 type 5: no releases list",
+      "2026-11 type 22: no releases list",
+      "2026-11 type 25: no releases list",
+      "2026-10 type 4: no releases list",
+      "2026-10 type 22: no releases list",
+      "2026-10 type 24: no releases list",
+      "2026-10 type 25: no releases list",
+      "2026-09 type 22: no releases list",
+      "2026-09 type 24: no releases list"
+     ],
+     "high": null,
+     "kept": 787,
+     "last_refreshed": null,
+     "malformed": 0,
+     "months_read": [],
+     "ok": true,
+     "other_stage": 0,
+     "pages": 60,
+     "releases": 2936,
+     "skipped": 2149,
+     "source": "Public Contracts Scotland",
+     "written": 902
+    },
+    "s2w:notices": {
+     "available": false,
+     "backfill": "0 of 24 months done",
+     "degraded": true,
+     "errors": [
+      "2026-12 type 1: HTTP 500 for https://api.sell2wales.gov.wales/v1/Notices?dateFrom=12-2026&noticeType=1&outputType=0",
+      "2026-12 type 2: HTTP 500 for https://api.sell2wales.gov.wales/v1/Notices?dateFrom=12-2026&noticeType=2&outputType=0",
+      "2026-12 type 3: HTTP 500 for https://api.sell2wales.gov.wales/v1/Notices?dateFrom=12-2026&noticeType=3&outputType=0"
+     ],
+     "high": null,
+     "kept": 0,
+     "last_refreshed": null,
+     "malformed": 0,
+     "months_read": [],
+     "ok": true,
+     "other_stage": 0,
+     "pages": 0,
+     "releases": 0,
+     "skipped": 0,
+     "source": "Sell2Wales",
+     "written": 0
+    }
+   }
   },
   "members": {
    "awards": 300,
    "briefs": 7,
-   "jobs": 564,
+   "jobs": 572,
    "no_pin": 65,
    "ok": true,
-   "pins_area": 494,
+   "pins_area": 502,
    "pins_postcode": 5,
    "published": false,
-   "total": 564,
+   "total": 572,
    "why": "dry run"
   },
   "send": {
