@@ -59,6 +59,7 @@
         '<div class="grid-2 afil">' + fsel('Date', 'data-f="date"', o([['90', 'Last 3 months'], ['365', 'Last 12 months'], ['730', 'Last 2 years']], f.date, 'Any time'), f.date, 1) +
         fsel('Contract value', 'data-f="value"', o([['1-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m']], f.value, 'Any value'), f.value, 1) + '</div>' +
         '<div class="row asort"><select class="field slim caret sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Latest first'], ['oldest', 'Sort: Oldest first'], ['value', 'Sort: Highest value']], f.sort) + '</select><button class="link right" type="button" id="clear">Clear filters</button></div>' +
+        '<p class="tiny muted" id="histnote">' + esc(BS.historyNote(BS.data.awards)) + '</p>' +
         (f.auto ? '<p class="tiny muted" id="autof">Showing your trade and area from your profile. Clear filters to see every award.</p>' : '');
       return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
         (rows.length ? pg.rows.map(function (a) {

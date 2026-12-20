@@ -52,10 +52,18 @@
 
   // ── drawing a page ──
   function busy(on) { var b = document.getElementById('busy'); if (!b && on) { b = document.createElement('div'); b.id = 'busy'; b.setAttribute('role', 'status'); b.innerHTML = '<span>Loading\u2026</span>'; document.body.appendChild(b); } if (b) b.hidden = !on; }
+  /* The screen for an address Bidly does not have (a mistyped link, an old bookmark). */
+  var NOT_FOUND = { cls: 'page', tab: 'home', title: 'Page not found', view: function (ctx) {
+    var shown = ctx.path === '/not-found' ? (ctx.query.p || '') : ctx.path;
+    return '<div class="empty" id="notfound" role="alert"><h1 class="s-h1">We could not find that page</h1>' +
+      '<p>' + (shown ? 'There is no page at <b>' + esc(shown.slice(0, 80)) + '</b>. ' : '') + 'The link may be old or mistyped.</p>' +
+      '<div class="row2"><a class="btn y big" href="#/">Go to Home</a><a class="btn big" href="#/find">Find work</a></div></div>';
+  } };
+  BS.route('/not-found', NOT_FOUND);
   function render() {
     BS.readExample();
     var loc = parse(), hit = findRoute(loc.path);
-    if (!hit) { BS.go('/'); return; }
+    if (!hit) hit = { def: NOT_FOUND, params: {} };   // batch F: an address that is not a screen says so, instead of silently opening Home
     /* Batch E: a signed-in member who has not agreed to the current Terms and Privacy Notice (made the account with
        Google from Sign in, or before the tick-box existed) is asked once, before using the app. The legal pages, Help,
        Contact, More and Settings (sign out, delete the account) stay open without it. */

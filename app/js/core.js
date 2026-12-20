@@ -96,6 +96,16 @@
      - the export carries no currency. Values are shown in £, labelled "currency not kept in Bidly's data"; work outside
        the UK is marked "currency not confirmed". When the export adds a.currency, any non-GBP value is shown in its
        own currency and left out of every £ total, median and guide price. */
+  /* Batch F: how far back the published award data is dense. Notices go back to 1996 but before 2025 there are only a few
+     a month (the services' open data starts to be complete in 2025), so the suggester compares with 2025 onward only
+     (tools/bid_cards.py DENSE_FROM) and the awards page says so in words. The counts are worked out from the awards on screen. */
+  BS.DENSE_FROM = '2025-01-01';
+  BS.historyNote = function (awards) {
+    var early = 0, dense = 0, first = '';
+    (awards || []).forEach(function (a) { var d = String(a.date || '').slice(0, 10); if (!d) return; if (d < BS.DENSE_FROM) { early++; if (!first || d < first) first = d; } else dense++; });
+    var n = function (x) { return x.toLocaleString('en-GB'); };
+    return 'Real history: the notices reach back to ' + (first ? first.slice(0, 4) : '2025') + ', but only ' + n(early) + ' of them are dated before January 2025 (a few a month at most). The full record starts in 2025: ' + n(dense) + ' awards since then, typically 700 to 2,000 a month from March 2025 (January and February 2025 were thinner). Treat older rows as single examples, not a complete record. The suggested bid compares with awards from 2025 on only.';
+  };
   BS.futureAward = function (a) { return !!(a && a.date && String(a.date).slice(0, 10) > BS.today()); };
   BS.fixAward = function (a) {
     if (a.currency && a.currency !== 'GBP') { a.foreign = a.currency; a.counted = false; }

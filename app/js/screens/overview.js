@@ -93,7 +93,7 @@
             '<span class="small muted">' + esc(sh.sub) + (t.value ? ' \u00b7 estimate ' + esc(BS.moneyShort(t.value)) : '') + '</span></a></li>';
         }).join('') + '</ul><p class="tiny muted">Where similar work was usually won (8 in 10 similar awards), from published notices: a guide to aim at, not a promise. Open a tender for the reasons and the awards behind it.</p>');
       }).catch(function () { if (document.body.contains(box)) put('<p class="small">The award figures could not load. Check your connection.</p>'); });
-    });
+    }, U.IDLE_LOAD_MS);   // on screen, or ~2 s after Home opens (batch F: it waited for a scroll that a phone visitor never made)
   }
   /* Three tenders to look at first: Nudge's pick and the next best matches; without a profile, open work with time to prepare. */
   function lookFirst(b, prof) {

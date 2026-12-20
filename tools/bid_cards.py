@@ -52,6 +52,7 @@ THIN_N = 20              # 8 to 19: "thin data", confidence at most medium
 MAX_SPREAD = 3.0         # the range's own p75 / p25 above this: low confidence, no range (C2's rule, kept)
 FEW_MIN = 3              # fewer than this even at the widest rung: no price at all
 WINDOW_DAYS = 1095       # awards signed in the 36 months up to today
+DENSE_FROM = "2025-01-01"  # batch F: the published data is dense only from 2025 (a few notices a month before), so nothing older is compared
 SIZE_FACTOR = 3.0        # "similar size": within 3 times either way of the tender's estimate
 SHRINK_K = 32            # shrinkage weight n / (n + k); chosen by backtest (export_data.py --backtest; BATCH-C3-REPORT.md)
 CAL = 1.3                # spread multiplier; chosen by the same backtest so an 80% range holds about 80% of held-out awards
@@ -224,7 +225,7 @@ def years_between(a: str, b: str) -> int | None:
 def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
     """Award rows as the suggester reads them, each with its class, shape and features; plus counts of what was left out.
     Rows: exported awards.json rows (main() adds _cpvs and _lots from the stored notice; a test row may lack them)."""
-    window_from = (dt.date.fromisoformat(today) - dt.timedelta(days=WINDOW_DAYS)).isoformat()
+    window_from = max((dt.date.fromisoformat(today) - dt.timedelta(days=WINDOW_DAYS)).isoformat(), DENSE_FROM)
     left = collections.Counter()
     rows = []
     for a in awards:
@@ -734,7 +735,7 @@ def build(tenders: list, awards: list, today: str, abroad, tax: dict, coverage: 
     cards = {}
     pcs_loaded = any(a.get("source") == "pcs" for a in awards)   # Public Contracts Scotland's own awards (service pcs.py)
     index = {"v": 1, "today": today, "updated": updated, "coverage": coverage or {}, "stale_days": STALE_DAYS,
-             "rules": {"min_n": MIN_N, "thin_n": THIN_N, "max_spread": MAX_SPREAD, "few_min": FEW_MIN, "window_days": WINDOW_DAYS,
+             "rules": {"min_n": MIN_N, "thin_n": THIN_N, "max_spread": MAX_SPREAD, "few_min": FEW_MIN, "window_days": WINDOW_DAYS, "dense_from": DENSE_FROM,
                        "size_factor": SIZE_FACTOR, "shrink_k": SHRINK_K, "cal": CAL, "range": "80% (centre +- 1.2816 x spread, log scale)",
                        "rungs": RUNGS, "taxonomy": bool(tax)},
              "pool": {"awards": len(pool), "left_out": left, "by_class": {k: len(p.rows) for k, p in pools.items()}},

@@ -156,6 +156,20 @@
       return BS.load(N.cardFile(c)).then(function (d) { return { state: 'ok', index: index, short: c, card: d }; }, function () { return { state: 'no-data' }; });
     }, function () { return { state: 'no-data' }; });
   };
+  /* Who won the similar awards behind the card (Shane asked for the competitors): the winners among the comparables, most wins
+     first. Only winners are published, never the other bidders, so this is who wins this kind of work, not who will bid. */
+  U.competitors = function (d) {
+    var ev = d.evidence || {}, f = {}, count = {};
+    (d.fields || []).forEach(function (k, i) { f[k] = i; });
+    var rows = (ev.used && ev.used.length ? ev.used : []);
+    rows.forEach(function (a) { var w = a[f.winner]; if (!w) return; var c = count[w] || (count[w] = { n: 0, v: 0 }); c.n++; if (a[f.value]) c.v += a[f.value]; });
+    var top = Object.keys(count).sort(function (x, y) { return count[y].n - count[x].n || count[y].v - count[x].v || x.localeCompare(y); }).slice(0, 5);
+    if (!top.length) return '';
+    var named = rows.length;
+    return '<div class="sbcomp" id="sbcomp"><h3 class="sbh">Who wins this kind of work</h3><ul class="dots sbl">' + top.map(function (w) {
+      return '<li><b>' + esc(w) + '</b>: ' + (count[w].n === 1 ? '1 win' : count[w].n + ' wins') + ' of the ' + named + ' similar awards' + (count[w].v ? ', ' + esc(BS.moneyShort(count[w].v)) + ' in all' : '') + '</li>';
+    }).join('') + '</ul><p class="tiny muted">These are the winners of the similar awards behind this card. Only winners are published, never the other bidders, so they show who wins this kind of work, not who will bid.</p></div>';
+  };
   function lines(list, ledger) { return (list || []).map(function (x) { return N.fillStat(x, ledger); }).filter(Boolean); }
   function ul(list, id) { return list.length ? '<ul class="dots sbl"' + (id ? ' id="' + id + '"' : '') + '>' + list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; }
   var TAG = { 'range': 'Price range', 'median': 'No range', 'few': 'Too few similar awards', 'none': 'No price', 'framework': 'Framework', 'abroad': 'Outside the UK' };
@@ -180,10 +194,12 @@
     else if (share.kind === 'main') html += '<p class="small muted" id="sbshare">The price is for ' + esc(N.list(share.trades.map(N.lowTrade))) + ' work: the tender\u2019s main code is your trade\u2019s.</p>';
     var stale = N.staleDays(r.index);
     if (stale) html += '<p class="sbwarn" id="sbstale">' + I('info', 'ico-s') + '<span>Data last refreshed ' + esc(BS.date(String(r.index.updated || r.index.today).slice(0, 10))) + ' (' + stale + ' days ago): new notices since then are not in it.</span></p>';
-    var cov = N.coverageNote(r.index);
+    var cov = (N.coverageNote(r.index) + ' Compared with awards from January 2025 on only: older notices are too few to rely on.').trim();
     if (cov) html += '<p class="tiny muted" id="sbcov">' + esc(cov) + '</p>';
     var n = d.evidence.used_n;
     if (n) html += '<button type="button" class="btn line-y block sbbtn" data-sbawards aria-expanded="false" aria-controls="sbawards">' + I('doclines') + '<span>See the ' + (n === 1 ? 'award' : n + ' awards') + ' behind it</span></button><div id="sbawards" hidden></div>';
+    var comp = U.competitors(d);
+    if (comp) html += comp;
     var more = [['What the data shows', lines(say.proves, L)], ['What it suggests', lines(say.suggests, L)], ['What it cannot see', lines(say.cannot, L)], ['Check in the documents', lines(say.check, L)], ['What would change this', lines(say.change, L)]];
     html += '<button type="button" class="link center-link" data-sbhow aria-expanded="false" aria-controls="sbhow">How Bidly worked this out</button><div id="sbhow" hidden>' +
       more.filter(function (m) { return m[1].length; }).map(function (m) { return '<h3 class="sbh">' + esc(m[0]) + '</h3>' + ul(m[1]); }).join('') +

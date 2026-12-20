@@ -5,12 +5,12 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bidly: page not found</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MtVmpFRcM3uWM2M3XP8QDf9xB6ExCp9IE0y2gujwvGQ='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kY/OhRAuyQtgA3FhK0/Dk4NFhwVNfO2X1cIvHH35X1o='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script>
 /* GitHub Pages serves this file for any address that does not exist. Bidly is one app at the root, so an old address
    goes to the root, keeping ?query and the screen after # (so /simple/#/t/<id> opens that tender). The old site's pages
-   open the app screen that replaced them (batch C3); any other address opens Home. This is the only redirect in the site.
+   open the app screen that replaced them (batch C3); any other address opens a plain "page not found" screen (batch F). This is the only redirect in the site.
    An address that already carries an app screen (#/...) keeps it; a plain #fragment cannot be kept on a mapped page.
    The Content-Security-Policy above allows this one script by its sha256 hash: change a character and update the hash
    (tests/unit.test.js works it out and fails if they differ). */
@@ -18,6 +18,9 @@ var OLD = { privacy: '#/privacy', terms: '#/terms', cookies: '#/privacy', status
   feeds: '#/find', 'latest-alert': '#/', 'this-week': '#/find', tenders: '#/find', awards: '#/awards', buyers: '#/buyers', pipeline: '#/find', jobs: '#/find' };
 var first = (location.pathname.split('/')[1] || '').toLowerCase().replace(/\.html?$/, '');
 var screen = /^#\//.test(location.hash) ? location.hash : Object.prototype.hasOwnProperty.call(OLD, first) ? OLD[first] : location.hash;
+var path = location.pathname.replace(/\/+$/, '');
+var LEGACY = { simple: 1, next: 1, index: 1 };   // the old site's own folders: they open Home
+if (!screen && path && path !== '/' && path !== '/index.html' && !Object.prototype.hasOwnProperty.call(LEGACY, first)) screen = '#/not-found?p=' + encodeURIComponent(path.slice(0, 80));   // batch F: an address Bidly does not have says so
 location.replace('/' + location.search + screen);
 </script>
 </head>

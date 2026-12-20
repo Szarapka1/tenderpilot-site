@@ -36,7 +36,8 @@
     else if (!p.trades.length && !p.areas.length && !ask) html += '<p class="small muted">Tip: <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a> to see what fits first.</p>';
     // the filters that are on, in words (batch C2: "Closing in 2 weeks" says it is on here as well as on its chip)
     var on = [mineT ? 'in your trades' : '', mineA ? 'in your area' : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
-    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) : '') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
+    var totalOpen = U.openList().length;   // batch F: say which count this is
+    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
     html += rows.length ? rows.slice(0, lim).map(function (x) { return U.card(x.t); }).join('') : '<div class="empty"><b>Nothing open matches.</b><br>Try fewer words, or turn off a filter.</div>';
     if (rows.length > lim) html += '<a class="btn line-y big block more" href="' + qs({ n: lim + 20 }) + '">Show more</a>';
     return html + BS.usedBonus();

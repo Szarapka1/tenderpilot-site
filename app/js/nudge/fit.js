@@ -136,7 +136,7 @@
     var head = [];
     head.push(out.fresh.length ? plural(out.fresh.length, 'new match', 'new matches') + ' this week' : 'No new matches this week');
     if (out.soon.length) { var d0 = N.days(out.soon[0].t); head.push(out.soon.length === 1 ? '1 closing ' + N.daysText(d0) : out.soon.length + ' closing within 3 days'); }
-    out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' fit' + (ranked.length === 1 ? 's' : '') + ' your work in all.' : 'Nothing open fits your work right now.'));
+    out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' fit' + (ranked.length === 1 ? 's' : '') + ' your trade and area, out of ' + open.length + ' open in all.' : 'Nothing open fits your work right now.'));
     if (out.savedSoon.length) out.lines.push(plural(out.savedSoon.length, 'of your saved bids closes', 'of your saved bids close') + ' within 3 days.');
     if (out.due.length) out.lines.push('Reminder: ' + out.due[0].title + ' closes ' + N.daysText(N.days(out.due[0])) + '.');
     var best = ranked.filter(function (x) { var d = N.days(x.t); return d == null || d >= 3; })[0] || ranked[0];

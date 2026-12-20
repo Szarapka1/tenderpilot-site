@@ -109,7 +109,7 @@
       sec('If something goes wrong', '<p>Bidly is provided as it is. We try to keep it working and accurate but cannot promise it always will be, and we may change, pause or stop features. As far as the law allows, we are not responsible for losses from relying on Bidly, such as a lost bid, profit or business. Nothing in these terms limits a liability the law does not allow us to limit, or your rights under consumer law.</p>') +
       sec('Changes', '<p>When these terms change we update them here and change the date at the top. For an important change we will also tell you in the app.</p>');
   });
-  page('/sources', 'Source notice', function () {
+  page('/sources', 'Where the data comes from', function () {
     var m = BS.data.meta;
     return '<section class="card"><p style="margin-top:0">Tenders and awards are taken from the official UK public notice services. Each one links back to its own notice.</p><div class="list flat">' +
       m.sources.map(function (s) { return '<a href="' + BS.href(s[1]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b></span>' + I('ext', 'chev') + '</a>'; }).join('') +

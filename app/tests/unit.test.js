@@ -158,7 +158,7 @@ ok('calendar file has an alarm 3 days before', /TRIGGER:-P3D/.test(BS.reader.ics
 // at(2) is noon UTC two dates ahead: 2 days away after 12:00 UTC but 3 before it, so this check failed every morning (UTC).
 const list = [T({ id: 'a', title: 'Best', deadline: at(20) }), T({ id: 'b', title: 'Soon', deadline: new Date(Date.now() + 2 * 864e5 - 36e5).toISOString() }), T({ id: 'c', title: 'Far away', regions: ['London'] }), T({ id: 'd', title: 'Old', published: '2026-01-01', value: null })];
 let b = N.briefing(list, P(), {});
-ok('briefing counts new matches and closing soon', /^2 new matches this week, 1 closing in 2 days\. 3 open tenders fit your work in all\.$/.test(b.lines[0]), b.lines[0]);
+ok('briefing counts new matches and closing soon', /^2 new matches this week, 1 closing in 2 days\. 3 open tenders fit your trade and area, out of \d+ open in all\.$/.test(b.lines[0]), b.lines[0]);
 ok('briefing pick is the best fit with time to prepare', b.pick && b.pick.t.id === 'a', b.pick && b.pick.t.id);
 ok('briefing why comes from fields', b.pick.why.because.some(w => /roofing is your trade/.test(w)) && b.pick.why.because.some(w => /Scotland is in your area/.test(w)) && b.pick.why.because.some(w => /£100k is in your range/.test(w)), JSON.stringify(b.pick.why));
 ok('briefing leaves out a non-fit', !b.matches.some(m => m.t.id === 'c'));
@@ -486,7 +486,7 @@ const before = () => fetches;
     ok('404.html sends /simple/#/t/<id> to /#/t/<id>, /next/?example=1#/find to /?example=1#/find, and /simple/ to /', run('/simple/', '', '#/t/abc') === '/#/t/abc' && run('/next/', '?example=1', '#/find') === '/?example=1#/find' && run('/simple/', '', '') === '/');
     // batch C3 (C2 fix list item 12): the old site's pages open the app screens that replaced them, keeping ?query and an app #/ screen
     const OLD404 = { '/privacy/': '/#/privacy', '/terms/': '/#/terms', '/cookies/': '/#/privacy', '/status/': '/#/sources', '/pricing/': '/#/pricing', '/join/': '/#/signup?from=alerts', '/feeds/': '/#/find', '/latest-alert/': '/#/',
-      '/this-week/': '/#/find', '/tenders/': '/#/find', '/awards/': '/#/awards', '/buyers/': '/#/buyers', '/pipeline/': '/#/find', '/jobs/': '/#/find', '/nowhere/': '/', '/privacy': '/#/privacy', '/terms/index.html': '/#/terms', '/Tenders/some-old-id': '/#/find' };
+      '/this-week/': '/#/find', '/tenders/': '/#/find', '/awards/': '/#/awards', '/buyers/': '/#/buyers', '/pipeline/': '/#/find', '/jobs/': '/#/find', '/nowhere/': '/#/not-found?p=%2Fnowhere', '/privacy': '/#/privacy', '/terms/index.html': '/#/terms', '/Tenders/some-old-id': '/#/find' };
     const bad404 = Object.keys(OLD404).filter(p => run(p, '', '') !== OLD404[p]);
     ok('404.html maps every old address to its app screen (14 + unknown, no slash, index.html, a deeper path)', !bad404.length, bad404.map(p => p + ' -> ' + run(p, '', '')).join(', '));
     ok('404.html keeps ?query on a mapped address, and an app screen already in the address wins', run('/join/', '?utm=x', '') === '/?utm=x#/signup?from=alerts' && run('/tenders/', '?example=1', '#/t/abc') === '/?example=1#/t/abc' && run('/privacy/', '', '#cookies') === '/#/privacy' && run('/nowhere/', '?a=1', '#/find') === '/?a=1#/find');
@@ -825,7 +825,7 @@ const before = () => fetches;
     BS.data.tenders = [T({ id: 'soon1', title: 'Roof repairs soon', deadline: at(5), url: 'https://www.find-tender.service.gov.uk/Notice/s1' }), T({ id: 'later1', title: 'Roof repairs later', deadline: at(40), url: 'https://www.find-tender.service.gov.uk/Notice/l1' })];
     signed = false;
     const f0 = R['/find'].view({ params: {}, query: {} }), f1 = R['/find'].view({ params: {}, query: { s: '1', t: '0', a: '0' } });
-    ok('Closing in 2 weeks off: chip not pressed, both tenders', /aria-pressed="false" href="[^"]*s=1[^"]*">Closing in 2 weeks/.test(f0) && /2 open tenders,/.test(f0), f0.slice(f0.indexOf('schips'), f0.indexOf('schips') + 400));
+    ok('Closing in 2 weeks off: chip not pressed, both tenders', /aria-pressed="false" href="[^"]*s=1[^"]*">Closing in 2 weeks/.test(f0) && /2 open tenders in all, every trade and area,/.test(f0), f0.slice(f0.indexOf('schips'), f0.indexOf('schips') + 400));
     ok('Closing in 2 weeks on: chip pressed with a tick, and the count says "closing in the next 2 weeks"', /aria-pressed="true" href="[^"]*s=0[^"]*">Closing in 2 weeks/.test(f1) && /1 open tender closing in the next 2 weeks/.test(f1));
     ok('a tapped chip shows its new state at once (before the list is drawn again)', /a\.setAttribute\('aria-pressed', String\(a\.getAttribute\('aria-pressed'\) !== 'true'\)\)/.test(read('js/screens/find.js')) && /\.schip\[aria-pressed="true"\] \{ background: var\(--accent\)/.test(read('css/base.css')));
 
@@ -1013,6 +1013,22 @@ const before = () => fetches;
       ok(E + 'brief.js keeps the C3 Our read when nothing comes back, and only replaces it with a checked AI answer', /if \(got\) box\.innerHTML = .*got\.html; else \{ var w = box\.querySelector\('#aiwait'\); if \(w\) w\.remove\(\); \}/.test(read('js/screens/brief.js')) && /res\.source !== 'ai'/.test(read('js/screens/brief.js')));
     }
     global.setTimeout = realST; global.clearTimeout = realCT; delete BS.data.awards; BS.data.tenders = [];
+  }
+
+  // ── batch F (20 Dec 2026): what Shane's phone check found ──
+  {
+    const F = 'batch F: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const ov = read('js/screens/overview.js'), fs_ = ov.slice(ov.indexOf('function fillSuggest'), ov.indexOf('/* Three tenders'));
+    ok(F + 'Home\u2019s Suggested bids loads about 2 s after Home opens, not only when scrolled to (it said Loading for ever)', /U\.whenSeen\(box, function \(\) \{[\s\S]*\}, U\.IDLE_LOAD_MS\);/.test(fs_));
+    ok(F + 'a data file that has not come in is given up on, so a tile says it could not load', /AbortController/.test(read('js/data.js')) && /45000/.test(read('js/data.js')));
+    ok(F + 'the Where the data comes from page is titled so', /page\('\/sources', 'Where the data comes from'/.test(read('js/screens/pages.js')));
+    ok(F + 'an address that is not a screen opens a not-found screen, not Home', /NOT_FOUND/.test(read('js/app.js')) && !/if \(!hit\) \{ BS\.go\('\/'\)/.test(read('js/app.js')) && /not-found/.test(read('404.html')));
+    const h = BS.historyNote([{ date: '1996-06-01' }, { date: '2018-02-01' }, { date: '2025-03-01' }, { date: '2026-01-01' }, { date: '2026-02-01' }]);
+    ok(F + 'the awards page says the real history: back to 1996, 2 before 2025, 3 since, dense from 2025', /back to 1996/.test(h) && /only 2 of them are dated before January 2025/.test(h) && /3 awards since then/.test(h) && BS.DENSE_FROM === '2025-01-01');
+    const card = { fields: ['id', 'title', 'buyer', 'winner', 'value', 'estimate', 'date', 'url', 'tag'], evidence: { used: [['1', 'a', 'b', 'Acme Ltd', 100000, null, '2026-01-01', 'u', ''], ['2', 'a', 'b', 'Acme Ltd', 50000, null, '2026-01-02', 'u', ''], ['3', 'a', 'b', 'Beta Ltd', 70000, null, '2026-01-03', 'u', ''], ['4', 'a', 'b', '', 9, null, '2026-01-03', 'u', '']], used_n: 4 } };
+    const ch = BS.ui.competitors(card);
+    ok(F + 'the suggester names the competitors: top winners among the similar awards, most wins first, and says losing bidders are never published', /Acme Ltd<\/b>: 2 wins of the 4 similar awards/.test(ch) && ch.indexOf('Acme Ltd') < ch.indexOf('Beta Ltd') && /never the other bidders/.test(ch) && BS.ui.competitors({ fields: card.fields, evidence: { used: [], used_n: 0 } }) === '');
+    ok(F + 'the bid cards compare only with awards from 2025 on (tools/bid_cards.py DENSE_FROM)', /DENSE_FROM = "2025-01-01"/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'bid_cards.py'), 'utf8')));
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

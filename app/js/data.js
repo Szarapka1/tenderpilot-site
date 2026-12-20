@@ -78,7 +78,11 @@
 
   // ── loading ──
   var loading = {};
-  function fetchJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  /* A file that has not come in 45 s is given up on, so a tile says it could not load instead of saying Loading for ever (batch F). */
+  function fetchJson(url) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 45000) : null;
+    return fetch(url, ctl ? { signal: ctl.signal } : undefined).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
+  }
   BS.load = function (name) {
     if (BS.data[name]) return Promise.resolve(BS.data[name]);
     if (!loading[name]) {
