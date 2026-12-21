@@ -1326,6 +1326,12 @@
    1,
    "2026-11-03"
   ],
+  "ocds-h6vhtk-069513": [
+   3000000000.0,
+   "GBP",
+   1,
+   "2026-12-21"
+  ],
   "ocds-h6vhtk-069594": [
    25000000.0,
    "GBP",
@@ -1393,10 +1399,10 @@
    "2026-11-20"
   ],
   "ocds-h6vhtk-069a98": [
-   130000000.0,
+   125000000.0,
    "GBP",
    1,
-   "2026-09-02"
+   "2026-12-21"
   ],
   "ocds-h6vhtk-069ac4": [
    500000.0,
@@ -8512,7 +8518,7 @@
    6500000.0,
    "GBP",
    1,
-   "2026-12-10"
+   "2026-12-21"
   ],
   "ocds-h6vhtk-07c2bb": [
    2350000.0,
@@ -8812,7 +8818,7 @@
    299000.0,
    "GBP",
    1,
-   "2026-12-03"
+   "2026-12-21"
   ],
   "ocds-h6vhtk-07c4d6": [
    50000.0,
@@ -9556,7 +9562,7 @@
    450000.0,
    "GBP",
    3,
-   "2026-12-03"
+   "2026-12-21"
   ],
   "ocds-h6vhtk-07ca00": [
    30000.0,
@@ -10522,7 +10528,7 @@
    300000.0,
    "GBP",
    1,
-   "2026-12-14"
+   "2026-12-21"
   ],
   "ocds-h6vhtk-07d1b9": [
    1875000.0,
@@ -11422,6 +11428,30 @@
    10000000.0,
    "GBP",
    1,
+   "2026-12-21"
+  ],
+  "ocds-h6vhtk-07d7c8": [
+   80000.0,
+   "GBP",
+   1,
+   "2026-12-21"
+  ],
+  "ocds-h6vhtk-07d7e2": [
+   300000.0,
+   "GBP",
+   1,
+   "2026-12-21"
+  ],
+  "ocds-h6vhtk-07d81c": [
+   500000000.0,
+   "GBP",
+   1,
+   "2026-12-21"
+  ],
+  "ocds-h6vhtk-07d824": [
+   26000000.0,
+   "GBP",
+   3,
    "2026-12-21"
   ],
   "ocds-r6ebe6-0000781125": [
@@ -12348,6 +12378,12 @@
    1,
    "2026-12-15"
   ],
+  "ocds-r6ebe6-0000851084": [
+   1000000.0,
+   "GBP",
+   1,
+   "2026-12-21"
+  ],
   "ocds-r6ebe6-0000851136": [
    250000.0,
    "GBP",
@@ -12449,26 +12485,32 @@
    "GBP",
    1,
    "2026-12-21"
+  ],
+  "ocds-r6ebe6-0000851740": [
+   50000.0,
+   "GBP",
+   1,
+   "2026-12-21"
   ]
  },
  "_trade_last_seen": {
   "asbestos": "2026-12-18T15:50:20Z",
   "bricklaying": "2026-12-18T16:00:56Z",
-  "building": "2026-12-21T12:14:59Z",
+  "building": "2026-12-21T15:58:20Z",
   "civils": "2026-12-21T12:36:15Z",
   "demolition": "2026-12-18T12:20:15Z",
-  "design-surveying": "2026-12-21T10:11:28Z",
-  "drainage": "2026-12-18T16:00:56Z",
-  "electrical": "2026-12-21T11:56:46Z",
-  "fencing": "2026-12-21T10:56:32Z",
+  "design-surveying": "2026-12-21T13:59:30Z",
+  "drainage": "2026-12-21T15:58:20Z",
+  "electrical": "2026-12-21T15:58:20Z",
+  "fencing": "2026-12-21T15:58:20Z",
   "fire-safety": "2026-12-21T10:56:32Z",
-  "fit-out": "2026-12-21T10:22:25Z",
+  "fit-out": "2026-12-21T15:58:20Z",
   "flooring": "2026-12-18T16:00:56Z",
-  "glazing": "2026-12-21T10:22:25Z",
-  "groundworks": "2026-12-21T10:33:16Z",
+  "glazing": "2026-12-21T13:55:00Z",
+  "groundworks": "2026-12-21T15:58:20Z",
   "insulation": "2026-12-21T12:14:59Z",
-  "joinery": "2026-12-21T10:22:25Z",
-  "landscaping": "2026-12-21T12:31:49Z",
+  "joinery": "2026-12-21T13:55:00Z",
+  "landscaping": "2026-12-21T15:58:20Z",
   "lifts": "2026-12-17T16:15:42Z",
   "m-and-e": "2026-12-21T11:20:30Z",
   "mechanical": "2026-12-21T12:36:15Z",
@@ -12481,12 +12523,14 @@
  "cf:award": {
   "back": {
    "cur": {
-    "month": "2023-05",
-    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2023-05-01T00:00:00Z&publishedTo=2023-06-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDIzLTA1LTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDIzLTA2LTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NTQwMzYx",
-    "to": "2023-05-24T11:02:53Z"
+    "month": "2023-03",
+    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2023-03-01T00:00:00Z&publishedTo=2023-04-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDIzLTAzLTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDIzLTA0LTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NTE5MjUw",
+    "to": "2023-03-14T10:39:27Z"
    },
    "done": false,
    "months": {
+    "2023-04": "done",
+    "2023-05": "done",
     "2023-06": "done",
     "2023-07": "done",
     "2023-08": "done",
@@ -12531,11 +12575,11 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-22T12:38:36Z",
+   "target": "2021-12-22T16:15:10Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-21T12:38:36Z"
+  "high": "2026-12-21T16:15:10Z"
  },
  "cf:tender": {
   "back": {
@@ -12546,21 +12590,23 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2026-10-22T12:38:36Z",
+   "target": "2026-10-22T16:15:10Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-21T12:38:36Z"
+  "high": "2026-12-21T16:15:10Z"
  },
  "fts:all": {
   "back": {
    "cur": {
-    "month": "2025-05",
-    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2025-05-01T01:00:00&updatedTo=2025-06-01T01:00:00&cursor=dXBkYXRlZEZyb209MjAyNS0wNS0wMVQwMTowMDowMHx1cGRhdGVkVG89MjAyNS0wNi0wMVQwMTowMDowMHxuZXh0Q3Vyc29yPTQ0NTkxOA==",
-    "to": "2025-05-23T12:25:44Z"
+    "month": "2025-03",
+    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2025-03-01T00:00:00&updatedTo=2025-04-01T01:00:00&cursor=dXBkYXRlZEZyb209MjAyNS0wMy0wMVQwMDowMDowMHx1cGRhdGVkVG89MjAyNS0wNC0wMVQwMTowMDowMHxuZXh0Q3Vyc29yPTQzMTI5MQ==",
+    "to": "2025-03-28T10:28:32Z"
    },
    "done": false,
    "months": {
+    "2025-04": "done",
+    "2025-05": "done",
     "2025-06": "done",
     "2025-07": "done",
     "2025-08": "done",
@@ -12581,22 +12627,22 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-22T12:38:36Z",
+   "target": "2021-12-22T16:15:10Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-21T12:38:36Z"
+  "high": "2026-12-21T16:15:10Z"
  },
  "pcs:notices": {
   "back": {
    "done": false,
    "months": {},
    "target": "2025-01-01T00:00:00Z",
-   "to": "2026-12-21T12:38:36Z",
+   "to": "2026-12-21T16:15:10Z",
    "v": 2
   },
   "last_error": {
-   "at": "2026-12-21T12:38:36Z",
+   "at": "2026-12-21T16:15:10Z",
    "error": "2026-09 type 24: no releases list"
   }
  },
@@ -12605,11 +12651,11 @@
    "done": false,
    "months": {},
    "target": "2025-01-01T00:00:00Z",
-   "to": "2026-12-21T12:38:36Z",
+   "to": "2026-12-21T16:15:10Z",
    "v": 2
   },
   "last_error": {
-   "at": "2026-12-21T12:38:36Z",
+   "at": "2026-12-21T16:15:10Z",
    "error": "2026-12 type 3: HTTP 500 for https://api.sell2wales.gov.wales/v1/Notices?dateFrom=12-2026&noticeType=3&outputType=0"
   }
  }
