@@ -1,27 +1,27 @@
 {
  "alarms": [],
  "data": {
-  "awards": 62857,
-  "newest_notice": "2026-12-21T11:59:42Z",
-  "open_tenders": 574,
-  "planning": 1480,
-  "pruned": 2,
-  "stored": 66211
+  "awards": 67694,
+  "newest_notice": "2026-12-21T12:37:58Z",
+  "open_tenders": 568,
+  "planning": 1484,
+  "pruned": 4,
+  "stored": 71067
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 62857,
-  "open_tenders": 574,
-  "run_at": "2026-12-21T11:25:33Z",
-  "stored": 66211
+  "awards": 67694,
+  "open_tenders": 568,
+  "run_at": "2026-12-21T12:38:36Z",
+  "stored": 71067
  },
  "mode": "dry-run",
  "problems": [
   "estimate look-ups: 6 failed of 100; 6 look-up(s) skipped; last: ocds-h6vhtk-04c888: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-04c888"
  ],
- "run_at": "2026-12-21T11:25:33Z",
- "seconds": 3150.8,
+ "run_at": "2026-12-21T12:38:36Z",
+ "seconds": 3005.1,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -54,55 +54,55 @@
       "ocds-h6vhtk-05fea6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-05fea6"
      ],
      "procurements_asked": 100,
-     "rows_filled": 40,
-     "rows_waiting": 22808
+     "rows_filled": 66,
+     "rows_waiting": 24235
     },
     "_tidy": {
-     "chain_rows_merged": 20,
+     "chain_rows_merged": 10,
      "estimates_filled": 0,
-     "estimates_known": 2070,
+     "estimates_known": 2075,
      "private_text_scrubbed": 0
     },
     "cf:award": {
-     "backfill": "40 of 61 months done, reading 2023-08",
+     "backfill": "43 of 61 months done, reading 2023-05",
      "errors": [],
-     "high": "2026-12-21T11:25:33Z",
-     "kept": 3089,
+     "high": "2026-12-21T12:38:36Z",
+     "kept": 3393,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 149,
-     "releases": 14289,
-     "skipped": 11200,
-     "written": 2973
+     "releases": 14397,
+     "skipped": 11004,
+     "written": 3276
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-21T11:25:33Z",
-     "kept": 0,
+     "high": "2026-12-21T12:38:36Z",
+     "kept": 1,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
      "releases": 6,
-     "skipped": 6,
-     "written": 0
+     "skipped": 5,
+     "written": 1
     },
     "fts:all": {
-     "backfill": "17 of 61 months done, reading 2025-07",
+     "backfill": "19 of 61 months done, reading 2025-05",
      "cancelled": 0,
      "errors": [],
-     "high": "2026-12-21T11:25:33Z",
-     "kept": 1695,
+     "high": "2026-12-21T12:38:36Z",
+     "kept": 1223,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 220,
+     "other_type": 166,
      "pages": 150,
-     "releases": 14593,
-     "skipped": 12678,
-     "written": 2358
+     "releases": 14698,
+     "skipped": 13309,
+     "written": 2006
     },
     "pcs:notices": {
      "available": true,
@@ -125,17 +125,17 @@
       "2026-09 type 24: no releases list"
      ],
      "high": null,
-     "kept": 791,
+     "kept": 793,
      "last_refreshed": null,
      "malformed": 0,
      "months_read": [],
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 2949,
-     "skipped": 2158,
+     "releases": 2955,
+     "skipped": 2162,
      "source": "Public Contracts Scotland",
-     "written": 268
+     "written": 171
     },
     "s2w:notices": {
      "available": false,
@@ -164,13 +164,13 @@
   "members": {
    "awards": 300,
    "briefs": 7,
-   "jobs": 574,
+   "jobs": 568,
    "no_pin": 64,
    "ok": true,
-   "pins_area": 505,
+   "pins_area": 499,
    "pins_postcode": 5,
    "published": false,
-   "total": 574,
+   "total": 568,
    "why": "dry run"
   },
   "send": {
