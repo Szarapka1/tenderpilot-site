@@ -20,7 +20,9 @@
    9. Batch H: one accent (the yellow-amber) from css/tokens.css on every page: no colour value anywhere else (CSS, JS, HTML),
       no old token, every screen's stylesheet uses the accent, the shared frame and the charts paint it, AA contrast.
    10. Batch J: Free and Pro (js/billing.js, js/screens/plan.js): the settings in config.json, the member's own plan row, the
-      Plan page's states, Upgrade only while payments is on, Free's limits, the Pro gates, Stripe in Privacy and Terms. */
+      Plan page's states, Upgrade only while payments is on, Free's limits, the Pro gates, Stripe in Privacy and Terms.
+   11. Batch K: Find work's trade chips: the data's categories only, multi-select, All, counts that agree with the list, one
+      trade filter at a time (chips, My trades, a typed trade), Home's count, one row that scrolls, accent tokens only. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -1420,10 +1422,120 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261220-5', /js\/account\.js\?v=20261220-5"><\/script>\n<script defer src="js\/billing\.js\?v=20261220-5"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261220-5/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261220-6 (batch K)', /js\/account\.js\?v=20261220-6"><\/script>\n<script defer src="js\/billing\.js\?v=20261220-6"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261220-6/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
+  }
+
+  // ── batch K (20 Dec 2026, Shane 10:40 PM: "on the find work there should be quick selects to filter by trade"): one row
+  //    of trade chips on Find work, from the trade categories in the data; multi-select (a tender in any picked trade); All
+  //    clears them; each chip's number is what the list shows with that trade alone picked; tr= in the address, like the
+  //    other filters; one trade filter at a time (chips, else My trades, else a trade typed) ──
+  {
+    const K = 'batch K: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const R = {}; BS.route = (p, d) => { R[p] = d; };
+    const fresh = f => { const m = path.join(APP, 'js', 'screens', f + '.js'); delete require.cache[require.resolve(m)]; require(m); };
+    const realAuth = BS.auth, metaBefore = BS.data.meta, prefsBefore = store['bs:prefs'];
+    let signed = false;
+    BS.auth = Object.assign({}, realAuth || {}, { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test', needsConsent: () => false });
+    // the trade categories as the data has them (meta.json trades), here without scaffolding: no data category, no chip
+    BS.data.meta = Object.assign({}, metaBefore, { trades: [['building', 'General building & new build'], ['groundworks', 'Groundworks & concrete'], ['civils', 'Civils & highways'], ['roofing', 'Roofing'], ['electrical', 'Electrical'],
+      ['mechanical', 'Mechanical, plumbing & HVAC'], ['lifts', 'Lifts & escalators'], ['joinery', 'Joinery & carpentry'], ['painting', 'Painting & decorating'], ['fencing', 'Fencing & gates']] });
+    ['find', 'overview'].forEach(fresh);
+    store['bs:prefs'] = JSON.stringify(P());
+    const tl = [T({ id: 'k1', title: 'Roof one' }), T({ id: 'k1b', title: 'Roof one', published: '2026-01-01' }), T({ id: 'k2', title: 'Roof and lights', trades: ['roofing', 'electrical'], value: 30000, deadline: at(5) }),
+      T({ id: 'k3', title: 'Lights London', trades: ['electrical'], regions: ['London'], value: 40000, deadline: at(30) }), T({ id: 'k4', title: 'Road', trades: ['civils'], value: 2000000, deadline: at(10) }),
+      T({ id: 'k5', title: 'Boilers', trades: ['mechanical'], value: null, deadline: at(40) }), T({ id: 'k6', title: 'Not stated', trades: [], value: 20000 }), T({ id: 'k7', title: 'Paint Wales', trades: ['painting'], regions: ['Wales'], value: 10000, deadline: at(3) }),
+      T({ id: 'k8', title: 'Closed roof', deadline: at(-2) }), T({ id: 'k9', title: 'Roof abroad', overseas: 'France' }), T({ id: 'k10', title: 'Groundworks', trades: ['groundworks', 'civils'], regions: ['UK-wide'], value: 45000, deadline: at(12) }),
+      T({ id: 'k11', title: 'Joinery London', trades: ['joinery'], regions: ['London'], value: 500000, deadline: at(8) })];
+    BS.data.tenders = BS.dedupe(tl); BS.data.latestPublished = BS.today();
+    const view = q => R['/find'].view({ params: {}, query: q, path: '/find' });
+    const cnt = v => +(/id="count" role="status">(\d+) open tender/.exec(v) || [])[1];
+    const cards = v => (v.match(/<article class="scard/g) || []).length;
+    const qOf = href => { const o = {}; (href.split('?')[1] || '').split('&').forEach(kv => { if (kv) { const p2 = kv.split('='); o[decodeURIComponent(p2[0])] = decodeURIComponent(p2[1] || ''); } }); return o; };
+    const chipsOf = v => [...v.matchAll(/<a class="schip tchip([^"]*)" role="button" aria-pressed="(true|false)" href="([^"]+)"(?: title="([^"]*)" data-trade="([^"]+)")?>([^<]*)<span class="n">(\d+)<\/span><\/a>/g)]
+      .map(m => ({ cls: m[1].trim(), on: m[2] === 'true', href: m[3].replace(/&amp;/g, '&'), title: m[4] || '', slug: m[5] || 'all', label: m[6], n: +m[7] }));
+    const myChip = (v, name) => { const m = (new RegExp('<a class="schip[^"]*" role="button" aria-pressed="(true|false)" href="([^"]+)">' + name)).exec(v) || []; return { on: m[1] === 'true', q: qOf(m[2] || '') }; };
+    try {
+      // 1. the chips: All, then one per trade category in the data, Shane's names first in his order, nothing invented
+      const v0 = view({}), c0 = chipsOf(v0);
+      ok(K + 'one row of trade chips under the search box, before My trades / My area / Closing, in a group named Trades', /<div class="schips tchips" id="tchips" role="group" aria-label="Trades">/.test(v0) && v0.indexOf('id="tchips"') > v0.indexOf('</form>') && v0.indexOf('id="tchips"') < v0.indexOf('aria-label="Filters"'));
+      ok(K + 'All first, then the data\u2019s categories: Shane\u2019s named ones in his order (roofing, groundworks, electrical, mechanical, joinery, painting, civils, building), then the rest in the data\u2019s order (lifts, fencing)',
+        c0.map(c => c.slug).join() === 'all,roofing,groundworks,electrical,mechanical,joinery,painting,civils,building,lifts,fencing', c0.map(c => c.slug).join());
+      ok(K + 'no chip for a name with no data category (scaffolding is not in this data; steelwork in none)', !/data-trade="(scaffolding|steelwork)"/.test(v0) && !/Scaffolding|Steelwork/.test(v0.slice(v0.indexOf('id="tchips"'), v0.indexOf('aria-label="Filters"'))));
+      ok(K + 'each chip is labelled with the app\u2019s short trade name, the full category name as its title', c0.filter(c => c.slug !== 'all').every(c => c.label === BS.shortTrade(c.slug) && c.title === BS.esc(BS.tradeName(c.slug))) && c0.find(c => c.slug === 'mechanical').title === 'Mechanical, plumbing &amp; HVAC');
+      ok(K + 'signed out, nothing picked: All pressed with every open UK tender (9: a duplicate, a closed and an abroad notice left out); no trade pressed',
+        c0[0].on && c0[0].n === 9 && cnt(v0) === 9 && c0.slice(1).every(c => !c.on), JSON.stringify(c0.map(c => [c.slug, c.on, c.n])));
+      ok(K + 'the counts: roofing 2, groundworks 1, electrical 2, mechanical 1, joinery 1, painting 1, civils 2, building 0, lifts 0, fencing 0 (worked out by hand from the 12 notices)',
+        c0.map(c => c.n).join() === '9,2,1,2,1,1,1,2,0,0,0', c0.map(c => c.slug + ' ' + c.n).join());
+      // 2. counts agree with the list: every chip's number = the count and the cards Find shows with that trade alone picked
+      const states = [[false, {}], [false, { s: '1' }], [false, { ask: 'small jobs' }], [false, { ask: 'small jobs', s: '1' }], [false, { ask: 'Scotland' }],
+        [true, {}], [true, { t: '0' }], [true, { a: '0' }], [true, { t: '0', a: '0' }], [true, { s: '1' }], [true, { ask: 'small jobs' }], [true, { tr: 'electrical' }], [true, { tr: 'all', a: '1', s: '1' }]];
+      states.forEach(([si, q]) => {
+        signed = si; const v = view(q), cs = chipsOf(v), bad = [];
+        cs.forEach(c => { const v2 = view(qOf(c.href.replace(/tr=[^&]*/, 'tr=' + c.slug))); if (cnt(v2) !== c.n || cards(v2) !== Math.min(c.n, 20)) bad.push(c.slug + ' chip ' + c.n + ' list ' + cnt(v2) + ' cards ' + cards(v2)); });
+        ok(K + 'counts agree with the list (' + (si ? 'signed in' : 'signed out') + ', ' + JSON.stringify(q) + '): each of ' + cs.length + ' chips = the list with it alone picked (count line and cards)', cs.length === 11 && !bad.length, bad.join('; '));
+      });
+      signed = false;
+      ok(K + 'under a typed size ("small jobs", up to £50k) the chips count only those: All 5, roofing 1, electrical 2, civils 1', (c => c.all === 5 && c.roofing === 1 && c.electrical === 2 && c.civils === 1)(Object.fromEntries(chipsOf(view({ ask: 'small jobs' })).map(c => [c.slug, c.n]))));
+      signed = true;
+      const inArea = Object.fromEntries(chipsOf(view({ t: '0' })).map(c => [c.slug, c.n]));
+      ok(K + 'under My area (Scotland; UK-wide counts) the chips count only those: All 6, roofing 2, electrical 1, civils 2, joinery 0', inArea.all === 6 && inArea.roofing === 2 && inArea.electrical === 1 && inArea.civils === 2 && inArea.joinery === 0, JSON.stringify(inArea));
+      // 3. multi-select: a tender in any picked trade; the count line names them with "or"
+      signed = false;
+      const vm = view({ tr: 'roofing,electrical' }), cm = chipsOf(vm);
+      ok(K + 'two picked (roofing, electrical): both pressed, All not, 3 tenders (any of the two; their chips say 2 and 2), "in roofing or electrical"', cm.filter(c => c.on).map(c => c.slug).join() === 'roofing,electrical' && cnt(vm) === 3 && /3 open tenders in roofing or electrical \(of 9 open in all\)/.test(vm), (/id="count"[^<]*/.exec(vm) || [''])[0]);
+      ok(K + 'the address order does not matter and an unknown trade is ignored', cnt(view({ tr: 'electrical,steelwork,roofing' })) === 3 && chipsOf(view({ tr: 'steelwork' }))[0].on === true && cnt(view({ tr: 'steelwork' })) === 9);
+      // 4. the taps: each chip's link adds or removes only itself; the last one off is All; All clears them
+      const link = (cs, s) => qOf(cs.find(c => c.slug === s).href);
+      ok(K + 'a chip not picked adds itself (in chip order) and turns My trades off (t=0)', link(cm, 'groundworks').tr === 'roofing,groundworks,electrical' && link(cm, 'groundworks').t === '0');
+      ok(K + 'a picked chip removes only itself; the last one off leaves All (tr=all)', link(cm, 'roofing').tr === 'electrical' && link(chipsOf(view({ tr: 'roofing' })), 'roofing').tr === 'all');
+      ok(K + 'All\u2019s link clears the chips (tr=all, t=0) and is not toggled on tap (only it keeps its state until the list is drawn)', link(cm, 'all').tr === 'all' && link(cm, 'all').t === '0' && /\.schips a\.schip\[aria-pressed\]:not\(\.all\)/.test(read('js/screens/find.js')));
+      ok(K + 'the trade row: nothing picked, it starts at All; a trade picked, it keeps its sideways scroll across taps, or shows the picked trade (never All) when it is past the edge', /rowX = row\.scrollLeft = !first \? 0 : rowX \|\| \(x \+ first\.offsetWidth > row\.clientWidth \?/.test(read('js/screens/find.js')) && /row\.querySelector\('\.tchip:not\(\.all\)\[aria-pressed="true"\]'\)/.test(read('js/screens/find.js')) && /rowX = row\.scrollLeft;/.test(read('js/screens/find.js')));
+      // 5. the rule with My trades: one trade filter at a time
+      signed = true;
+      const vd = view({}), cd = chipsOf(vd), b = N.briefing(tl, P(), {}), homeN = +(/(\d+) open tenders? fits? your trade and area/.exec(b.lines[0]) || [])[1];
+      ok(K + 'a member opens Find work as before: My trades and My area on, no trade chip pressed, All not pressed', myChip(vd, 'My trades').on && myChip(vd, 'My area').on && cd.every(c => !c.on));
+      ok(K + 'Home\u2019s count is still Find work\u2019s (' + homeN + '), and the roofing chip under My area says the same number', homeN > 0 && cnt(vd) === homeN && cd.find(c => c.slug === 'roofing').n === homeN, b.lines[0] + ' / ' + cnt(vd));
+      const vr = view({ tr: 'electrical' });
+      ok(K + 'a trade picked: My trades off (its link turns it on and clears the chips: t=1, no tr), My area still on', !myChip(vr, 'My trades').on && myChip(vr, 'My trades').q.t === '1' && !('tr' in myChip(vr, 'My trades').q) && myChip(vr, 'My area').on && /in electrical and in your area/.test(vr));
+      ok(K + 'My trades on: its link off keeps the chips clear (t=0, no tr)', myChip(vd, 'My trades').q.t === '0' && !('tr' in myChip(vd, 'My trades').q));
+      const va = view({ tr: 'all' });
+      ok(K + 'All: every trade, My trades off, My area on (the area count, as My trades off gives)', chipsOf(va)[0].on && !myChip(va, 'My trades').on && cnt(va) === cnt(view({ t: '0' })) && cnt(va) === 6);
+      ok(K + 'a trade typed in the search gives way to the chips (civils in Scotland: 2, not electrical: 1), and says so', (v => cnt(v) === 2 && /The trades picked above are used in place of the trade typed\./.test(v))(view({ ask: 'electrical in Scotland', tr: 'civils', a: '0' })) && cnt(view({ ask: 'electrical in Scotland', a: '0' })) === 1 && /Electrical|electrical/.test(view({ ask: 'electrical in Scotland', a: '0' })));
+      ok(K + 'with a trade typed and nothing picked, All is not pressed (the list is limited) and its link widens to every trade', (v => !chipsOf(v)[0].on && cnt(view(qOf(chipsOf(v)[0].href))) === 6)(view({ ask: 'electrical in Scotland', a: '0' })));
+      // 6. the address keeps the chips (the same place as t, a and s): the other filters' links carry tr; Clear drops it
+      signed = false;
+      const vs = view({ tr: 'roofing,civils' });
+      ok(K + 'the picked trades are kept in the address: the Closing chip\u2019s link carries tr=roofing,civils', qOf((/aria-pressed="false" href="([^"]+)">Closing in 2 weeks/.exec(vs) || [])[1].replace(/&amp;/g, '&')).tr === 'roofing,civils');
+      ok(K + 'Clear is shown when a trade is picked and drops it (#/find?t=0&a=0)', /<a class="schip clear" href="#\/find\?t=0&a=0">Clear<\/a>/.test(vs) && !/<a class="schip clear"/.test(view({})));
+      // 7. nothing matches: the empty state offers every trade; a chip at 0 looks off but can still be picked
+      const vz = view({ tr: 'lifts' });
+      ok(K + 'zero results: "Nothing open matches." with a Show every trade link (tr=all); the count says 0', /id="noresults"><b>Nothing open matches\.<\/b>/.test(vz) && /href="([^"]*tr=all[^"]*)">Show every trade<\/a>/.test(vz) && cnt(vz) === 0 && cards(vz) === 0);
+      ok(K + 'a chip with 0 is dimmed (off) unless picked', chipsOf(v0).filter(c => c.n === 0).every(c => /\boff\b/.test(c.cls)) && chipsOf(vz).find(c => c.slug === 'lifts').cls === '');
+      // 8. Home signed out says the same number as All
+      const hv = R['/'].view({ params: {}, query: {}, path: '/' });
+      ok(K + 'Home (signed out) counts the same open tenders as Find work\u2019s All (9)', /id="opencount">There are 9 open tenders in Bidly today\./.test(hv) && chipsOf(view({}))[0].n === 9);
+      // 9. one source of truth: the trade test is N.inTrades (fit.js); Find work has no trade test of its own
+      const fjs = read('js/screens/find.js'), fit = read('js/nudge/fit.js'), askJs = read('js/nudge/ask.js');
+      ok(K + 'one trade test, N.inTrades: N.isMine, N.filter and N.tradeCounts use it; find.js filters with N.filter / N.mine and counts with N.tradeCounts',
+        /if \(use\.trades && p\.trades\.length && !N\.inTrades\(t, p\.trades\)\) return false;/.test(fit) && /if \(f\.trades && f\.trades\.length && !N\.inTrades\(t, f\.trades\)\) return false;/.test(askJs) && /return N\.inTrades\(t, \[s\]\);/.test(askJs) &&
+        /N\.tradeCounts\(base, slugs\)/.test(fjs) && !/t\.trades|\.trades\.some|\.trades \|\| \[\]\)\.some/.test(fjs) && (fit + askJs).match(/\.some\(function \(x\) \{ return (trades|p\.trades|f\.trades)\.indexOf\(x\) >= 0; \}\)/g).length === 1);
+      ok(K + 'the chips come from the data (meta.json trades) only; the order list in find.js names no category the service lacks', (() => {
+        const first = JSON.parse(('[' + /var FIRST = \[([^\]]+)\]/.exec(fjs)[1] + ']').replace(/'/g, '"'));
+        const py = process.env.SERVICE_DIR && path.join(process.env.SERVICE_DIR, 'bidscaffold', 'trades.py');
+        const svc = py && fs.existsSync(py) ? [...fs.readFileSync(py, 'utf8').matchAll(/Trade\("([a-z-]+)"/g)].map(m => m[1]) : null;
+        return first.length === 12 && /BS\.data\.meta \|\| \{\}\)\.trades/.test(fjs) && (!svc || (svc.length >= 25 && first.every(s => svc.indexOf(s) >= 0) && svc.indexOf('steelwork') < 0));
+      })());
+      // 10. phone first: one row that scrolls sideways, chips at least 40 px tall, accent tokens only
+      const fcss = read('css/screens/find.css'), base = read('css/base.css');
+      ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
+      ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
+      ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
+      ok(K + 'build 20261220-6 on every file address', /data-version="20261220-6"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261220-6/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261220-6/.test(read('index.html')));
+    } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
+    BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

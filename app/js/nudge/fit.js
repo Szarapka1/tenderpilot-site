@@ -122,10 +122,12 @@
      "My trades" / "My area" both count with (they said 8 and 17 for the same profile: Home also applied the job size and
      called it "trade and area"). Open, in the UK, one card per tender; use.trades / use.areas say which of the two apply
      (both when left out). A profile with no trades (or no area) is not limited by them. */
+  /* Batch K: THE trade test (a tender is in one of these trades), used by N.isMine, N.filter and Find work's trade chips. */
+  N.inTrades = function (t, trades) { return (t.trades || []).some(function (x) { return trades.indexOf(x) >= 0; }); };
   N.isMine = function (t, p, use) {
     p = p || BS.prefs(); use = use || { trades: true, areas: true };
     if (!BS.isOpen(t) || t.overseas) return false;
-    if (use.trades && p.trades.length && !(t.trades || []).some(function (x) { return p.trades.indexOf(x) >= 0; })) return false;
+    if (use.trades && p.trades.length && !N.inTrades(t, p.trades)) return false;
     if (use.areas && p.areas.length && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return false;
     return true;
   };

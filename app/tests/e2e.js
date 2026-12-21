@@ -17,6 +17,7 @@
    Batch J: the stand-in answers the member's plan (rpc/bidly_my_billing): Pro unless a check asks for Free (opt.plan), so the
    checks written before the plans see every feature; the batch J checks run Free and Pro on purpose. create-checkout and
    create-portal are stand-ins too (opt.fn); config.json is served with payments "test" only in the Upgrade checks.
+   Batch K: Find work's trade chips on the real data (taps on a touch phone, counts against the list, the address kept).
    Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
    money worked out here, not by the app. */
@@ -1615,6 +1616,80 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'J4-plan-pro-after-checkout-payments-test-390x844');
     await ctx.close();
     ok(J + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ════════ batch K (20 Dec 2026): Find work's trade chips on real data. One row that scrolls sideways on a phone; each chip's
+  //          number is what the list shows with that trade alone picked; two picked = a tender in either; tr= in the address
+  //          (kept through a reload and Back); one trade filter at a time with My trades ════════
+  {
+    let ctx, pg;
+    const errBefore = errors.length, K = 'K ';
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'meta.json'), 'utf8')), slugs = meta.trades.map(x => x[0]);
+    const rowState = () => pg.evaluate(() => {
+      const row = document.querySelector('#tchips'); if (!row) return null;
+      const cs = [...row.querySelectorAll('a.tchip')].map(a => { const b = a.getBoundingClientRect(); return { slug: a.getAttribute('data-trade') || 'all', label: a.firstChild && a.lastChild ? a.textContent.replace(/\d+$/, '').trim() : '', n: +a.querySelector('.n').textContent, on: a.getAttribute('aria-pressed') === 'true', top: Math.round(b.top), w: b.width, h: b.height }; });
+      return { cs, sl: row.scrollLeft, sw: row.scrollWidth, cw: row.clientWidth, ox: getComputedStyle(row).overflowX, page: document.documentElement.scrollWidth - document.documentElement.clientWidth, hash: location.hash, count: (document.querySelector('#count') || {}).textContent || '', cards: document.querySelectorAll('main article.scard').length, empty: !!document.querySelector('#noresults') };
+    });
+    const num = s => +((/^(\d+) open tender/.exec(s) || [])[1]);
+    // K1. signed out, nothing picked: the row at 390 px
+    ({ ctx, pg } = await newPage(390, 844, { touch: true }));
+    await pg.goto(BASE + '#/find?t=0&a=0'); await pg.waitForSelector('#tchips', { timeout: 15000 }).catch(() => {}); await W(pg, 600);
+    let rs = await rowState();
+    const want = ['all'].concat(['roofing', 'groundworks', 'electrical', 'mechanical', 'scaffolding', 'joinery', 'plastering', 'painting', 'demolition', 'civils', 'landscaping', 'building'].filter(s => slugs.includes(s)), slugs.filter(s => !['roofing', 'groundworks', 'electrical', 'mechanical', 'scaffolding', 'joinery', 'plastering', 'painting', 'demolition', 'civils', 'landscaping', 'building'].includes(s)));
+    ok(K + 'Find work has the trade row: All and one chip per trade category in data/meta.json (' + slugs.length + '), Shane\u2019s named ones first', !!rs && rs.cs.map(c => c.slug).join() === want.join(), rs && rs.cs.map(c => c.slug).join());
+    ok(K + 'at 390 px the row is one line that scrolls sideways (overflow-x auto, wider than the screen) and the page itself does not', !!rs && new Set(rs.cs.map(c => c.top)).size === 1 && rs.ox === 'auto' && rs.sw > rs.cw && rs.page <= 1, rs && JSON.stringify({ tops: [...new Set(rs.cs.map(c => c.top))], sw: rs.sw, cw: rs.cw, page: rs.page }));
+    ok(K + 'every chip is a tap target at least 40 px tall and wide', !!rs && rs.cs.every(c => c.h >= 40 && c.w >= 40), rs && JSON.stringify(rs.cs.filter(c => c.h < 40 || c.w < 40)));
+    ok(K + 'nothing picked: All pressed with the whole count (' + (rs && rs.cs[0].n) + ' = the list), no trade pressed', !!rs && rs.cs[0].on && rs.cs[0].n === num(rs.count) && rs.cs.slice(1).every(c => !c.on), rs && rs.count);
+    ok(K + 'the row opens at its start: All lines up with the search box', !!rs && rs.sl === 0 && await pg.evaluate(() => Math.abs(document.querySelector('#tchips a.tchip.all').getBoundingClientRect().left - document.querySelector('#sfind').getBoundingClientRect().left) <= 1), rs && rs.sl);
+    await shot(pg, 'K1-find-trades-none-selected-390x844');
+    // K2. counts agree with the list: every chip, picked alone, gives a list of exactly its number
+    const first = rs ? rs.cs : [], bad = [];
+    for (const c of first) { await go(pg, '#/find?t=0&a=0&tr=' + c.slug, 500); const r2 = await rowState(); if (!r2 || num(r2.count) !== c.n || r2.cards !== Math.min(c.n, 20)) bad.push(c.slug + ' chip ' + c.n + ' list ' + (r2 && r2.count) + ' cards ' + (r2 && r2.cards)); }
+    ok(K + 'counts agree with the list, signed out, real data: each of the ' + first.length + ' chips = the count and cards with it alone picked', first.length === slugs.length + 1 && !bad.length, bad.join('; '));
+    // K3. two picked with real taps: either trade; the address keeps them through a reload and Back from a tender
+    await go(pg, '#/find?t=0&a=0', 600);
+    const two = first.filter(c => c.slug !== 'all' && c.n > 0).slice(0, 2);
+    for (const c of two) { await pg.locator('#tchips a.tchip[data-trade="' + c.slug + '"]').tap(); await W(pg, 700); }
+    rs = await rowState();
+    ok(K + 'two taps pick ' + two.map(c => c.slug).join(' and ') + ': both pressed, All not (and still in view), the address says tr=' + two.map(c => c.slug).join(','), !!rs && rs.cs.filter(c => c.on).map(c => c.slug).join() === two.map(c => c.slug).join() && !rs.cs[0].on && await pg.evaluate(() => document.querySelector('#tchips a.tchip.all').getBoundingClientRect().left >= 0) && rs.hash.includes('tr=' + encodeURIComponent(two.map(c => c.slug).join(','))), rs && rs.hash);
+    const n2 = num(rs.count);
+    ok(K + 'two picked lists a tender in either: ' + n2 + ' (at least the larger chip, at most their sum ' + (two[0].n + two[1].n) + '); the count names both with "or"', n2 >= Math.max(two[0].n, two[1].n) && n2 <= two[0].n + two[1].n && new RegExp(' or ').test(rs.count), rs.count);
+    await shot(pg, 'K2-find-trades-two-selected-390x844');
+    await pg.reload(); await pg.waitForSelector('#tchips', { timeout: 15000 }).catch(() => {}); await W(pg, 800);
+    const afterReload = await rowState();
+    await pg.locator('main article.scard h3 a').first().tap(); await W(pg, 900);
+    await pg.goBack(); await pg.waitForSelector('#tchips', { timeout: 15000 }).catch(() => {}); await W(pg, 800);
+    const afterBack = await rowState();
+    ok(K + 'the two stay picked after a reload and after opening a tender and going Back', [afterReload, afterBack].every(r => r && r.cs.filter(c => c.on).map(c => c.slug).join() === two.map(c => c.slug).join() && num(r.count) === n2), JSON.stringify([afterReload && afterReload.hash, afterBack && afterBack.hash]));
+    await pg.locator('#tchips a.tchip.all').tap(); await W(pg, 700); rs = await rowState();
+    ok(K + 'All clears them: every trade again (' + first[0].n + ')', !!rs && rs.cs[0].on && rs.cs.slice(1).every(c => !c.on) && num(rs.count) === first[0].n, rs && rs.count);
+    // K4. nothing matches: a picked trade with none under Closing in 2 weeks (or in Northern Ireland)
+    let zero = null;
+    for (const h of ['#/find?t=0&a=0&s=1', '#/find?t=0&a=0&ask=Northern%20Ireland&s=1', '#/find?t=0&a=0&ask=Northern%20Ireland']) { await go(pg, h, 700); const r3 = await rowState(); const z = r3 && r3.cs.find(c => c.slug !== 'all' && c.n === 0); if (z) { zero = { h, slug: z.slug }; break; } }
+    if (zero) { await pg.locator('#tchips a.tchip[data-trade="' + zero.slug + '"]').tap(); await W(pg, 700); }
+    rs = await rowState();
+    ok(K + 'zero results (' + (zero ? zero.slug + ' at ' + zero.h : 'none found') + '): "Nothing open matches." with Show every trade, count 0, the chip pressed and in view', !!zero && rs.empty && await pg.evaluate(s => { const a = document.querySelector('#tchips a.tchip[data-trade="' + s + '"]').getBoundingClientRect(); return a.left >= 0 && a.right <= window.innerWidth; }, zero.slug) && num(rs.count) === 0 && rs.cards === 0 && rs.cs.find(c => c.slug === zero.slug).on && !!(await pg.$('#noresults a[href*="tr=all"]')), rs && rs.count);
+    await shot(pg, 'K3-find-trades-zero-results-390x844');
+    for (const w of [360, 430]) { await pg.setViewportSize({ width: w, height: 844 }); await go(pg, '#/find?t=0&a=0&tr=roofing', 600); rs = await rowState(); ok(K + 'at ' + w + ' px: the row is one line and the page does not scroll sideways', !!rs && new Set(rs.cs.map(c => c.top)).size === 1 && rs.page <= 1, rs && rs.page); }
+    await ctx.close();
+    // K5. a member: My trades on by default; a chip turns it off (one trade filter at a time); My trades back on clears the chips
+    ({ ctx, pg } = await newPage(390, 844, { touch: true }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/find', 900);
+    const myOn = () => pg.evaluate(() => { const a = [...document.querySelectorAll('main .schips a.schip')].find(x => x.textContent.trim() === 'My trades'); return a && a.getAttribute('aria-pressed'); });
+    rs = await rowState();
+    const startCount = num(rs.count), roof = rs.cs.find(c => c.slug === 'roofing');
+    ok(K + 'a member opens Find work with My trades on and no chip pressed; the Roofing chip (their trade, under My area) says the list\u2019s number', (await myOn()) === 'true' && rs.cs.every(c => !c.on) && roof.n === startCount, rs.count + ' / roofing ' + roof.n);
+    const other = rs.cs.find(c => c.slug !== 'all' && c.slug !== 'roofing' && c.n > 0);
+    await pg.locator('#tchips a.tchip[data-trade="' + other.slug + '"]').tap(); await W(pg, 800); rs = await rowState();
+    ok(K + 'a tap on ' + other.slug + ': My trades off (t=0), that chip on, ' + other.n + ' tenders, My area still applied', (await myOn()) === 'false' && /[?&]t=0/.test(rs.hash) && rs.cs.find(c => c.slug === other.slug).on && num(rs.count) === other.n && /in your area/.test(rs.count), rs.hash + ' ' + rs.count);
+    await pg.locator('main .schips a.schip', { hasText: 'My trades' }).tap(); await W(pg, 800); rs = await rowState();
+    ok(K + 'My trades tapped on again: the chips are cleared and the first count is back', (await myOn()) === 'true' && rs.cs.every(c => !c.on) && !/tr=/.test(rs.hash) && num(rs.count) === startCount, rs.hash + ' ' + rs.count);
+    await go(pg, '#/', 900);
+    const nHomeK = +((/(\d+) open tenders? fits? your trade and area/.exec(await text(pg, '#briefing')) || [])[1]);
+    ok(K + 'Home\u2019s briefing still says Find work\u2019s number (' + startCount + ')', nHomeK === startCount, await text(pg, '#briefing'));
+    await ctx.close();
+    ok(K + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }
 
   const sum = pass + ' passed, ' + fail + ' failed';

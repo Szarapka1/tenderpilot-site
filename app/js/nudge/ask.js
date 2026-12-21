@@ -60,7 +60,7 @@
     return BS.dedupe(tenders).filter(function (t) {
       if (!BS.isOpen(t) || t.overseas) return false;
       if (q && (t.title + ' ' + t.buyer + ' ' + (t.description || '')).toLowerCase().indexOf(q) < 0) return false;
-      if (f.trades && f.trades.length && !t.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;
+      if (f.trades && f.trades.length && !N.inTrades(t, f.trades)) return false;
       if (f.regions && f.regions.length && !f.regions.some(function (r) { return BS.inRegion(t, r); })) return false;
       if (f.min && (t.value == null || t.value < +f.min)) return false;
       if (f.max && (t.value == null || t.value > +f.max)) return false;
@@ -72,6 +72,12 @@
       if (f.mine && !N.isMine(t, p)) return false;   // batch G: "your trades and area", the same test as Home and the chips
       return true;
     });
+  };
+  /* Batch K: how many of these tenders are in each trade, with N.filter's own trade test (Find work's trade chips). */
+  N.tradeCounts = function (tenders, slugs) {
+    var c = {};
+    slugs.forEach(function (s) { c[s] = tenders.filter(function (t) { return N.inTrades(t, [s]); }).length; });
+    return c;
   };
 
   // ── who answers what (pure: no data, no network) ──

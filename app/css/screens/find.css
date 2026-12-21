@@ -2,3 +2,10 @@
 .sfind { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .readas { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }
 .readas p { margin: 0 0 4px; }
+/* Batch K: the trade chips, one row that scrolls sideways on a phone, out to the screen's edges so a cut chip shows there is
+   more (the same .schip chips: 48 px tall, the accent when on). */
+.tchips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px var(--pad); margin: 12px calc(-1 * var(--pad)) 0; }
+.tchips::-webkit-scrollbar { display: none; }
+.tchips .schip { flex: none; white-space: nowrap; }
+.schip .n { font-weight: 600; font-size: var(--fs-s); color: var(--accent-text); }
+.schip[aria-pressed="true"] .n { color: var(--accent-ink); }
