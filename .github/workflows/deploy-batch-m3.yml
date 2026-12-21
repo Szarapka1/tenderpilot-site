@@ -1,0 +1,251 @@
+name: deploy-batch-m3
+# Bidly batch M3 (21 Dec 2026): data trust (tester 5 of 5; Shane approved 12:04 AM). Built on live main 7a168cd
+# (batches K, L and M live).
+# Awards (tools/export_data.py export_awards, tidy_awards): one row per award (republished copies and one lot's winners in
+# separate rows are merged), lot titles named with their buyer, '0024' dates, no award dated after the run day published,
+# pointer winner names dropped; companies: one company per name spelling, totals equal to the rows they count
+# (suppliers_from, share_kind = the app's BS.shareKind). Service v16: an award row is tagged by its own lot title first,
+# then its codes, then its description, plus a trade most of its winners' names name; it keeps design and consultancy
+# codes beside the title's trade and a solar job's roofing; LED, PV, solar panels, door entry are electrical words;
+# tenders keep their rule; a row the service's ingest tagged with the same rule keeps its trades. Award text files:
+# as many as their size needs (at least 64), none over 320 KB (re-pack after the review of 21 Dec 2026).
+# App: one value wording ("Framework ceiling £X", "Value not published"), Awards order/search/related, company pages,
+# map scope and note, labour labels, used equipment's overseas line, the Free plan sentence. Build 20261221-3.
+# Upload bidly-batch-m3.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-m3.yml, then
+# run it once. It stops, changing nothing, unless the archive is batch M3's (sha256) and every file it writes is exactly as
+# it is on main 7a168cd (a file batch M3 adds must not exist yet). The daily service run can move main while this
+# runs: the final push pulls with rebase and tries again (3 times), and checks batch M3's files are intact after each rebase.
+# It never writes app/config.json (payments and analysis_enabled stay as they are live) and checks so before it commits.
+# Rollback: only batch M3's own 17 files, never a whole folder; then commit, push and run service.yml:
+#   git checkout rollback-before-batch-m3-2026-12-21 -- \
+#     app/index.html \
+#     app/js/core.js \
+#     app/js/reader.js \
+#     app/js/screens/awards.js \
+#     app/js/screens/buyers.js \
+#     app/js/screens/companies.js \
+#     app/js/screens/costs.js \
+#     app/js/screens/intel.js \
+#     app/js/screens/map.js \
+#     app/js/screens/used.js \
+#     app/tests/e2e.js \
+#     app/tests/unit.test.js \
+#     service.tgz.b64.txt \
+#     tools/export_data.py \
+#     tools/test_tools.py
+#   git rm tools/test_batch_m3.py tools/test_data/awards-m3-real-slice.json
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-m3.tgz.b64.txt || { echo "::error::upload bidly-batch-m3.tgz.b64.txt to the repository root"; exit 1; }
+          echo "3d4db6ab6938b88375f9b9fe4681d90e4d9336347cf101cb6204bcb2e4d035f1  bidly-batch-m3.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-m3.tgz.b64.txt is not batch M3's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bm3 && mkdir -p /tmp/bm3
+          base64 -d bidly-batch-m3.tgz.b64.txt | tar xz -C /tmp/bm3
+          (cd /tmp/bm3 && sha256sum -c --quiet -) <<'SUMS'
+          8c6f9af94cbb872ebb8c7e5a3d22a9ff67fa64f21e865ab155bbab0889fba26a  repo/app/index.html
+          ba784c91e27e0dcfa71eb22712486a4fd813c209b7e040fc7c779caa8e17e0b3  repo/app/js/core.js
+          b57038b661a68924720b829947821a87ee38e882933b1815a54360c2c48cf2d4  repo/app/js/reader.js
+          35c96f387b67185dde5a708195565db27ee539c29e3f63d53d13e131d1254ed1  repo/app/js/screens/awards.js
+          e9a69526a07c2aed86fb47f40de742ff3db74ae8ffc815027d2351c66fde5f68  repo/app/js/screens/buyers.js
+          7ae1dd8b9250bc53a45d6f41a754f9aeb6040497dd129959794293c9a27bb703  repo/app/js/screens/companies.js
+          ad73e4c9bad8c5c9fe67e8832342364bde8388287c6d7b72d3c20bbe82afb307  repo/app/js/screens/costs.js
+          d2a76e7a543a6adadfa8a5f84606dac31770d604fe0048b7b7adc76751f313d0  repo/app/js/screens/intel.js
+          95b478be15bf15b71913ab10e20dc8d5661d194e88d5aabe1ab6307b9234161b  repo/app/js/screens/map.js
+          7e33508437fbb8ee6e6479eeb83565ac73f4af46775cbd1322f537fe894c02d8  repo/app/js/screens/used.js
+          3e3e2d1dc5fd8df309baef0db7f9e4b2d5340307257d45597da335bb8f7506c4  repo/app/tests/e2e.js
+          09d15deaa8d0dec46dcdf9a0683b30b6d14f2f2f99e2b5f2307db932b531d394  repo/app/tests/unit.test.js
+          e540bf508ecc7eea67b024c4cfdbd5f4cf38ac059eed13d03f182dd80b9d81b9  repo/service.tgz.b64.txt
+          7443eb53e9bff9c09f993fd001d072c789dcde22e558c519e9df6108765c6448  repo/tools/export_data.py
+          a3600568821480cfac4a65737be19e35cba9ebe89acdfc2a3e5eca987e0cb8b4  repo/tools/test_batch_m3.py
+          6df09851254ad2ab10bd63fda920764ff004c93f31210a36a5244d4037ef6bba  repo/tools/test_data/awards-m3-real-slice.json
+          fc15fa6c31d871dbd395bd2956126764fa4cd1654487b738ac7dce88babb735c  repo/tools/test_tools.py
+          SUMS
+          test "$(cd /tmp/bm3/repo && find . -type f | wc -l)" = "17" || { echo "::error::the archive does not hold exactly 17 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/index.html 6dda8822c1b86d89f4f6551e09f0a002c63b29562c96ab2504a90ac9273ebeb2
+          app/js/core.js b8ba2816bc49331ec75e2e2a94a33a8bbbee1dcb28590d6c1f357c0cb8fbd0de
+          app/js/reader.js 7e7dd62dc8cd4eb8d8602c21f65b9ab7fb7534b24486cbe8f9f89a2cb34010e2
+          app/js/screens/awards.js 6aca1e3ed6c66552c9e675f8319fa87a78b44a37133f555685efd24fd96933bc
+          app/js/screens/buyers.js cb25ed2a4b0248abf15c6ccfe3b6c1831ad0c51f993b5db2ab991018e608d44d
+          app/js/screens/companies.js 2b6658cedee3d5a9f2efa88e487b5a5f4c16011fbe8d24b36343c95ec2adb3d7
+          app/js/screens/costs.js 548b1b0218b747299cf04a47c555ea8f35a89b6da7fb9793b0244fd8a148f06d
+          app/js/screens/intel.js 0000122cc42f89ec7dc0604b4bbce213ba973f3f787194fbbb3379ffbb35c252
+          app/js/screens/map.js c4266acfb1bc6c4e188415f6b227a6cef8398c4368819a28cc56f27eeaff0cbd
+          app/js/screens/used.js 28d5a6ac9fa2f972bc8533e605227ab6be4ff40120b3ee104fe73caaf2d8ee6c
+          app/tests/e2e.js 43556dd2119ccc4b5c66a4ff80a676b7241cef681699da54c52c3b6bb780f921
+          app/tests/unit.test.js 611127be4e064f07c63aa2fbb75512773ec3e14d126bc5de48c1ca06ad3309df
+          service.tgz.b64.txt 6ab85392972dbc1d89973e7aafb77444f68d9a8f6b83dfb3bfe3249f3feb5684
+          tools/export_data.py 64705dee36633d18c441343c868df5299f3a29527906136193094124131c8f56
+          tools/test_batch_m3.py -
+          tools/test_data/awards-m3-real-slice.json -
+          tools/test_tools.py 95c040cbd636afde7bbb67be51454d5966b44762c3408fcf829cdc05499da989
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/index.html 8c6f9af94cbb872ebb8c7e5a3d22a9ff67fa64f21e865ab155bbab0889fba26a
+          app/js/core.js ba784c91e27e0dcfa71eb22712486a4fd813c209b7e040fc7c779caa8e17e0b3
+          app/js/reader.js b57038b661a68924720b829947821a87ee38e882933b1815a54360c2c48cf2d4
+          app/js/screens/awards.js 35c96f387b67185dde5a708195565db27ee539c29e3f63d53d13e131d1254ed1
+          app/js/screens/buyers.js e9a69526a07c2aed86fb47f40de742ff3db74ae8ffc815027d2351c66fde5f68
+          app/js/screens/companies.js 7ae1dd8b9250bc53a45d6f41a754f9aeb6040497dd129959794293c9a27bb703
+          app/js/screens/costs.js ad73e4c9bad8c5c9fe67e8832342364bde8388287c6d7b72d3c20bbe82afb307
+          app/js/screens/intel.js d2a76e7a543a6adadfa8a5f84606dac31770d604fe0048b7b7adc76751f313d0
+          app/js/screens/map.js 95b478be15bf15b71913ab10e20dc8d5661d194e88d5aabe1ab6307b9234161b
+          app/js/screens/used.js 7e33508437fbb8ee6e6479eeb83565ac73f4af46775cbd1322f537fe894c02d8
+          app/tests/e2e.js 3e3e2d1dc5fd8df309baef0db7f9e4b2d5340307257d45597da335bb8f7506c4
+          app/tests/unit.test.js 09d15deaa8d0dec46dcdf9a0683b30b6d14f2f2f99e2b5f2307db932b531d394
+          service.tgz.b64.txt e540bf508ecc7eea67b024c4cfdbd5f4cf38ac059eed13d03f182dd80b9d81b9
+          tools/export_data.py 7443eb53e9bff9c09f993fd001d072c789dcde22e558c519e9df6108765c6448
+          tools/test_batch_m3.py a3600568821480cfac4a65737be19e35cba9ebe89acdfc2a3e5eca987e0cb8b4
+          tools/test_data/awards-m3-real-slice.json 6df09851254ad2ab10bd63fda920764ff004c93f31210a36a5244d4037ef6bba
+          tools/test_tools.py fc15fa6c31d871dbd395bd2956126764fa4cd1654487b738ac7dce88babb735c
+          NEW
+          cat > /tmp/same.py <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch M3's files must still be batch M3's
+              bad = [k for k in NEW if now[k] != NEW[k]]
+              if bad:
+                  sys.exit("::error::main changed batch M3's files while it ran: " + ", ".join(bad))
+              print("batch M3's files are intact after the rebase")
+              sys.exit(0)
+          if now == NEW:
+              sys.exit("::error::batch M3 is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch M3 was built on 7a168cd (rebuild M3 on what is live: gen_m3.py): " + ", ".join(bad))
+          print("live files are as batch M3 expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          python3 /tmp/same.py before
+          CFG0="$(sha256sum app/config.json)"
+          TAG=rollback-before-batch-m3-2026-12-21
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bm3/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bm3/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          grep -q '^Bidly service v16 (batch M3' "$RUNNER_TEMP/svc/VERSION.txt" || { echo "::error::service.tgz.b64.txt is not v16"; exit 1; }
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          test "$(grep -c '^PASS batch M3:' /tmp/unit.txt)" = "29" || { echo "::error::the 29 batch M3 unit checks did not all pass"; exit 1; }
+          test "$(grep -c '^PASS batch M: ' /tmp/unit.txt)" = "46" || { echo "::error::batch M's 46 unit checks did not all pass with batch M3"; exit 1; }
+          test "$(grep -c '^PASS batch K:' /tmp/unit.txt)" -ge 40 || { echo "::error::batch K's unit checks are missing"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" -v > /tmp/tools.txt 2>&1 || { grep -E '^(FAIL|ERROR)' /tmp/tools.txt; tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          # batch M's bid card tests (its verdicts read the award trades M3 tags again) still run and pass
+          # the whole suite passed (above); here: batch M's bid card tests ran, and its real-state test was not skipped
+          test "$(grep -c '(test_bid_cards\.BatchM\.' /tmp/tools.txt)" = "6" || { echo "::error::batch M's 6 bid card tests did not all run"; grep BatchM /tmp/tools.txt; exit 1; }
+          grep -q '(test_bid_cards\.RealState\.test_m_no_similar_award_names_other_work_and_frameworks_compare_jobs)' /tmp/tools.txt || { echo "::error::the real-state batch M bid card test did not run"; exit 1; }
+          if grep -A2 'RealState\.test_m_no_similar' /tmp/tools.txt | grep -q skipped; then echo "::error::the real-state batch M bid card test was skipped"; exit 1; fi
+          (cd tools && SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v test_batch_m3 > /tmp/m3.txt 2>&1) || { tail -30 /tmp/m3.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/m3.txt)" = "24" || { cat /tmp/m3.txt; echo "::error::the 24 batch M3 tools tests did not all run and pass (skipped?)"; exit 1; }
+          # the real-state test that every award text file is under 400 KB ran and was not skipped (the review of 21 Dec 2026)
+          grep -q '(test_bid_cards\.RealState\.test_g_the_published_awards_are_small)' /tmp/tools.txt || { echo "::error::the real-state award file size test did not run"; exit 1; }
+          if grep -A2 'RealState\.test_g_the_published_awards_are_small' /tmp/tools.txt | grep -q skipped; then echo "::error::the real-state award file size test was skipped"; exit 1; fi
+          # the service, run in the repository root as service.yml runs it, still reads config.json as before, and sends nothing
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; s = load(); l = s.email_operator_line(); print("emails would say: Sent by", l); assert l == sys.argv[1], l; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          test "$(grep -rlE '12\.99' --exclude-dir=data /tmp/check/site)" = "/tmp/check/site/config.json" || { echo "::error::the Pro price must be written in config.json only"; exit 1; }
+          if grep -rlE 'price_1|prod_[A-Za-z0-9]{6}|[rs]k_(live|test)_|whsec_' --exclude-dir=data /tmp/check/site; then echo "::error::a Stripe id or key is in the published app"; exit 1; fi
+          if grep -lE "'£—'|£—<" /tmp/check/site/js/screens/awards.js /tmp/check/site/js/screens/companies.js /tmp/check/site/js/screens/buyers.js; then echo "::error::an award screen still writes £— for a missing value"; exit 1; fi
+          grep -q 'N.verdict = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::the published fit.js has no N.verdict (batch M)"; exit 1; }
+          grep -q 'join the purchasing system first' /tmp/check/site/js/nudge/fit.js || { echo "::error::batch M's purchasing-system verdict is missing"; exit 1; }
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import collections, json, os, re, sys
+          sys.path.insert(0, "/tmp/check/tools")
+          import export_data as X
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["address"] == "Vancouver, BC V6B 1C5, Canada", c["address"]
+          assert c["payments"] == "off", c["payments"]
+          live = json.load(open("app/config.json"))   # batch M3 leaves analysis_enabled (batch L) as it is live, whatever it is
+          assert "analysis_enabled" in live and c.get("analysis_enabled") == live["analysis_enabled"], (c.get("analysis_enabled"), live.get("analysis_enabled"))
+          html0 = open("/tmp/check/site/index.html").read()
+          assert 'href="data/bid-cards.json" as="fetch"' in html0, "bid-cards.json preloaded (batch M)"
+          bc = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          assert bc["cards"] and all(k.get("why") for k in bc["cards"].values()), "every bid card has a reason code (batch M)"
+          d = "/tmp/check/site/data"
+          ix = json.load(open(d + "/awards/index.json"))
+          # as many text files as their size needs (at least 64), none over TEXT_FILE_MOST (320 KB; the tests allow 400 KB)
+          assert len(os.listdir(d + "/awards/text")) == ix["text_files"] >= X.TEXT_FILES, (len(os.listdir(d + "/awards/text")), ix["text_files"])
+          assert sorted(os.listdir(d + "/awards/text")) == sorted("%02d.json" % i for i in range(ix["text_files"]))
+          big = max(os.path.getsize(d + "/awards/text/" + f) for f in os.listdir(d + "/awards/text"))
+          assert big <= X.TEXT_FILE_MOST < 400 * 1024, big
+          rows = X.read_awards(d, text=True)
+          day = ix["today"]
+          assert not [a for a in rows if a["date"] and (a["date"] > day or a["date"] < X.EARLIEST_AWARD)], "an award dated after the run day or before 1990 is published"
+          assert not [a for a in rows if re.match(r"^lot[\s_-]*\d", a["title"], re.I)], "a bare lot title"
+          rep = collections.Counter((a["url"], a["title"].lower(), a["value"], a.get("value_published")) for a in rows if a["url"])
+          assert not [k for k, n in rep.items() if n > 1], "one notice's lot published in two rows"
+          sups = json.load(open(d + "/suppliers.json"))
+          own = collections.Counter()
+          for a in rows:
+              if X.share_kind(a) == "own":
+                  own[a["supplier_ids"][0]] += a["value"]
+          off = [s["name"] for s in sups if abs(own[s["id"]] - s["total"]) > 1]
+          assert not off, ("a company total is not its own rows", off[:5])
+          keys = collections.Counter(X.company_key(s["name"]) for s in sups)
+          assert not [k for k, n in keys.items() if n > 1], "one company listed under two spellings"
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261221-3"' in html and "js/screens/awards.js?v=20261221-3" in html and "js/screens/companies.js?v=20261221-3" in html, "build 20261221-3"
+          m = json.load(open(d + "/meta.json"))
+          print("published: awards", len(rows), "in", ix["text_files"], "text files, the largest", big, "bytes (after the run day left out:", m["counts"]["awards_after_today"], "); suppliers", len(sups), "totals equal their rows;", len(bc["cards"]), "bid cards with a reason; payments off; AI off; analysis_enabled as live:", c["analysis_enabled"], "; build 20261221-3")
+          PY
+          git rm -q bidly-batch-m3.tgz.b64.txt
+          git add -- app/index.html app/js/core.js app/js/reader.js app/js/screens/awards.js app/js/screens/buyers.js app/js/screens/companies.js app/js/screens/costs.js app/js/screens/intel.js app/js/screens/map.js app/js/screens/used.js app/tests/e2e.js app/tests/unit.test.js service.tgz.b64.txt tools/export_data.py tools/test_batch_m3.py tools/test_data/awards-m3-real-slice.json tools/test_tools.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          test "$(sha256sum app/config.json)" = "$CFG0" || { echo "::error::app/config.json changed: batch M3 must leave it as it is live"; exit 1; }
+          if git diff --cached --name-only | grep -qx 'app/config.json'; then echo "::error::batch M3 must not commit app/config.json"; exit 1; fi
+          git commit -m "Bidly batch M3: data trust. Awards: the same award republished is one row, one lot with many winners is one row with every winner, bare lot titles carry the buyer, a signed date before 1990 uses the published date, awards dated after the run day are not published, pointer 'winner' names are dropped; companies: spellings of one name are one company and a company's total equals the rows it won alone, rows not in the total say why, competitors come from the company's own trade and region; service v16 tags each award by its own lot title first, keeping design codes and a solar job's roofing, with LED, PV, solar panel and door entry as electrical words (tenders keep their rule); award text files as many as their size needs, none over 320 KB; placeholder winner names no longer swallow companies such as Multiple Solutions Ltd; a framework ceiling is always called that and is never a value in sorting, filters or totals, and no value reads 'Value not published'; Awards: Latest first always, a Search button and live search, related awards share trade, size and area, the Free plan sentence has its subject; Map opens on the member's region and trades with a note on its totals; Labour says employee pay vs charge-out rate and that no charge-out source exists; Used equipment says listings may be overseas and in Canadian or US dollars; build 20261221-3; alert emails, AI and payments stay off"
+          # the daily service run can move main while this ran (batch I's first push failed so): pull with rebase and try again
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch M3 does not rebase cleanly onto it"; exit 1; }
+            python3 /tmp/same.py after
+          done
+          if git show --name-only --format= HEAD | grep -qx 'app/config.json'; then echo "::error::the batch M3 commit holds app/config.json"; exit 1; fi
+          echo "rollback, if ever needed (batch M3's own files only): git checkout rollback-before-batch-m3-2026-12-21 -- app/index.html app/js/core.js app/js/reader.js app/js/screens/awards.js app/js/screens/buyers.js app/js/screens/companies.js app/js/screens/costs.js app/js/screens/intel.js app/js/screens/map.js app/js/screens/used.js app/tests/e2e.js app/tests/unit.test.js service.tgz.b64.txt tools/export_data.py tools/test_tools.py && git rm -q tools/test_batch_m3.py tools/test_data/awards-m3-real-slice.json"
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
