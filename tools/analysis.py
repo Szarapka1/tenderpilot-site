@@ -29,6 +29,16 @@ Rules kept in code:
   - it runs only when app/config.json analysis_enabled is true (default false) AND the secrets NUDGE_AI_KEY,
     NUDGE_AI_ACCOUNT and NUDGE_AI_URL exist. No key is ever in a file.
 
+Batch L2 (21 Dec 2026), from the independent review of L:
+  - a notice that cannot be fetched, or that the lane refuses as too large / not found / malformed, is set aside (tried
+    again 6 h after its first failure, 24 h after its second, then every 7 days; at once when its stored row changes),
+    with its count, last try and reason in _queue.json; it is not "pending", so it never makes the hourly run work again;
+    one source failing 5 times in a row is left for the next run while the other sources go on;
+  - the store is saved every SAVE_EVERY answers, whole files only, and index.json is written only when an entry changed;
+  - the number check knows codes, ids, links and dates from money, refuses number words, fractions and other digits
+    unless the same quantity was given (tools/numbers_check.js); more win-odds words, bare web addresses and people's
+    names that were not in the input are refused.
+
 usage (repository root; SERVICE_DIR = the unpacked service code):
   python3 tools/analysis.py gate                            prints on/off and why (exit 0 either way; "on=true|false")
   python3 tools/analysis.py run --data DIR [--state state] [--minutes 50] [--dry-run]
@@ -74,10 +84,18 @@ JOB_SECONDS = 480           # one AI job (with its polls) may take this long
 POLL_WAIT = 25              # the lane holds a poll open up to 25 s
 BUSY_TRIES = 4              # 429 / 503 busy answers in a row before the run stops (backing off 15, 30, 60, 120 s)
 FETCH_FAILS_IN_A_ROW = 5    # notice fetches that fail one after another before the run stops fetching
-GIVE_UP_AFTER = 3           # runs in which the same text failed (its checks, or the job itself): then it waits for a new text
-# failures that are about the notice (its answer failed the checks, the model failed on it): counted towards giving up.
+GIVE_UP_AFTER = 3           # counted failures of the same text (or of fetching it): then it is set aside for BACKOFF_HOURS[-1]
+# batch L2: a notice that failed is set aside, so it can never block the queue: tried again 6 hours after its first
+# failure, 24 hours after its second, then 7 days after each one from the third on; sooner only when its stored row
+# changes (then it is fetched, and read again only if its text hash changed). Each failure is kept in state/analysis/
+# _queue.json: fails (count), last_try, next (not before), last (the reason), fail_h (the text hash, or "fetch").
+BACKOFF_HOURS = (6, 24, 168)
+SAVE_EVERY = 10             # the store is saved after every 10 answers (and at the end): a run cut short keeps its reads
+# failures that are about the notice (its answer failed the checks, the model failed on it, the request is too large for
+# the lane or was refused as malformed, the job was lost): counted, and the notice is set aside (BACKOFF_HOURS).
 # Anything else (the lane off or busy, the network, a Cloudflare page, a timeout) is the lane not being there: not counted.
-COUNTED = ("checks", "error", "failed", "bad_answer", "no_json", "needs_not_used", "rounds")
+COUNTED = ("checks", "error", "failed", "bad_answer", "no_json", "needs_not_used", "rounds",
+           "too_large", "bad_request", "not_found", "http_400", "http_404", "http_413", "http_422")
 DESC_MAX = 15000            # characters of one description sent to the AI (the hash covers the whole text)
 MAX_LOTS = 30
 MAX_COMPARABLE = 10
@@ -87,9 +105,35 @@ STOP_CODES = {"lane_off", "paused", "home_offline", "plan_limit", "bad_key", "no
 NOT_DOCS = {"tenderNotice", "contractNotice", "awardNotice", "conflictOfInterest", "notice", "contractGuarantees"}
 PORTAL_WORDS = re.compile(r"e-?tender|e-?sourcing|\bportal\b|tender documents?|procurement documents?|\bITT\b|invitation to tender|"
                           r"in-tend|proactis|delta|atamis|jaggaer|bravo|mytenders|pcs-tender|multiquote|register\b", re.I)
-WIN_ODDS = re.compile(r"probabilit|\bchances?\b|\bodds\b|likel(?:y|ihood) (?:to|of) win|\bwill win\b|\bwin rate", re.I)
-# a link, an email address or a UK phone number (the service's own phone pattern, bidscaffold.ingest._PHONE)
-LINK_OR_CONTACT = re.compile(r"https?://|\bwww\.|[\w.%+'-]+@[\w.-]+\.[A-Za-z]{2,}|(?<![\w/.-])(?:\+44\s?(?:\(0\)\s?)?|\(?0)\d{2,4}\)?(?:[\s-]?\d){6,8}(?![\w/-])", re.I)
+WIN_ODDS = re.compile(
+    r"probabilit|\bchances?\b|\bodds\b|odds-on|likel(?:y|ihood)\b[^.;:!?]{0,25}\bwin\b|\blikely (?:winner|to succeed)|"
+    r"\b(?:will|would|should|could|can|may|might|must|shall|bound to|sure to|set to|going to|expect(?:ed)? to)\s+(?:\w+\s+){0,2}win\b|"
+    r"\b(?:probably|likely|certainly|surely|definitely|easily|clearly|comfortably)\s+(?:\w+\s+)?win\b|\bwin(?:ning)?\s+(?:rate|odds|percentage)|"
+    r"\bwinnable\b|\bshoo-?in\b|\bsure (?:thing|bet)\b|\bsafe bet\b|\bfavou?rites?\b|\bin with a (?:good |real |strong )?shot\b|"
+    r"\b(?:good|fair|real|decent|strong|excellent|great|reasonable|bright|high|low|slim|poor)\s+(?:prospects?|shot)\b|"
+    r"\bprospects? of (?:winning|success)|\bwell[- ]placed to win\b|\bstrong position to win\b|\bpercent(?:age)? chance\b", re.I)
+# a link (with or without https://; a bare domain such as council.gov.uk/tenders), an email address or a UK phone number
+# (the service's own phone pattern, bidscaffold.ingest._PHONE)
+LINK_OR_CONTACT = re.compile(r"https?://|\b(?:ftp|mailto|tel):|\bwww\.|[\w.%+'-]+@[\w.-]+\.[A-Za-z]{2,}|"
+                             r"\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:gov\.uk|gov\.scot|gov\.wales|llyw\.cymru|co\.uk|org\.uk|ac\.uk|nhs\.uk|"
+                             r"police\.uk|sch\.uk|ltd\.uk|plc\.uk|me\.uk|net\.uk|com|org|net|uk|scot|wales|cymru|eu|io|info|biz|co|online|site)\b(?:/[^\s]*)?|"
+                             r"(?<![\w/.-])(?:\+44\s?(?:\(0\)\s?)?|\(?0)\d{2,4}\)?(?:[\s-]?\d){6,8}(?![\w/-])", re.I)
+# batch L2: a person's name the AI wrote that is not in what it was given: a title and a name (Mr Smith, Dr A Jones), or
+# a common first name and a capitalised word (John Smith). Code cannot know every name: this is a net, not a proof.
+TITLED_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame|Cllr|Councillor|Rev)\.?\s+(?:[A-Z]\.?\s+)?[A-Z][a-z'-]+")
+FIRST_NAMES = frozenset("""Aaron Adam Adrian Aidan Alan Albert Alex Alexander Alfie Alice Alison Amanda Amelia Amy Andrew Angela Ann Anna Anne
+Anthony Archie Arthur Ashley Barbara Barry Ben Benjamin Beth Brian Bruce Callum Carl Carol Caroline Catherine Charles Charlie Charlotte
+Chloe Chris Christine Christopher Claire Colin Connor Craig Daniel Darren David Dean Deborah Denise Derek Diane Donna Dorothy Douglas
+Duncan Dylan Eileen Elaine Eleanor Elizabeth Ella Ellie Emily Emma Eric Ethan Evelyn Fiona Frances Francis Frank Fraser Freddie Gareth
+Gary Gavin Gemma George Gordon Graham Hannah Harry Harvey Heather Helen Henry Hugh Ian Isabella Isla Jack Jacob Jacqueline
+James Jamie Jane Janet Jason Jayne Jeffrey Jennifer Jessica Jill Joan Joanne John Jonathan Joseph Joshua Judith Julia Julie Karen
+Kate Katherine Kathleen Kathryn Keith Kelly Kenneth Kevin Kieran Kim Kirsty Laura Lauren Leah Lee Leo Leon Lesley Lewis Liam Linda
+Lisa Logan Louise Lucy Luke Lynn Margaret Maria Marie Martin Mary Matthew Megan Melanie Michael Michelle Mohammed Muhammad Nathan
+Neil Nicholas Nicola Nigel Noah Oliver Olivia Oscar Owen Pamela Patricia Patrick Paul Paula Pauline Peter Philip Rachel Rebecca
+Richard Robert Robin Rory Ross Ruth Ryan Sally Samantha Samuel Sandra Sarah Scott Sean Sharon Sheila Simon Sophie Stephen
+Stephanie Steven Stewart Stuart Susan Teresa Theo Thomas Timothy Tom Tony Tracey Tracy Trevor Valerie Vanessa Vincent Wayne
+William Yvonne Zoe""".split())
+NAME_PAIR = re.compile(r"\b([A-Z][a-z]+)(?=\s+(?:[A-Z]\.?\s+)?([A-Z][a-z'-]+))")
 MARKUP = re.compile(r"<\s*/?\s*[a-z!?]|[{}]", re.I)
 RANK = {"bid": 0, "maybe": 1, "skip": 2}
 CARD_CAP = {"go": "bid", "maybe": "maybe", "no-go": "skip"}
@@ -191,23 +235,48 @@ class Store:
             self.dirty.add(shard(tid))
         self.queue.pop(tid, None)
 
-    def save(self, updated: str) -> None:
+    def _write(self, name: str, text: str) -> bool:
+        """Write a file only when its words change (a run that changes nothing leaves the files, and git, alone), and
+        whole: a temporary file is renamed over it, so a run cut short never leaves half a file."""
+        p = os.path.join(self.folder, name)
+        try:
+            with open(p, encoding="utf-8") as fh:
+                if fh.read() == text:
+                    return False
+        except OSError:
+            pass
+        tmp = os.path.join(self.folder, "." + name + ".part")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, p)
+        return True
+
+    def save(self, updated: str) -> bool:
+        """Save what changed. index.json is written again only when a notice's entry in it changed, never for its
+        'updated' time alone (batch L2: no hourly commit that changes nothing). True when a file changed."""
         os.makedirs(self.folder, exist_ok=True)
+        changed = False
         by = collections.defaultdict(dict)
         for tid, e in self.items.items():
             by[shard(tid)][tid] = e
         for sh in sorted(self.dirty):
             p = os.path.join(self.folder, sh + ".json")
             if by.get(sh):
-                with open(p, "w", encoding="utf-8") as fh:
-                    fh.write(dumps({"v": VERSION, "items": by[sh]}) + "\n")
+                changed |= self._write(sh + ".json", dumps({"v": VERSION, "items": by[sh]}) + "\n")
             elif os.path.exists(p):
                 os.remove(p)
+                changed = True
         self.dirty.clear()
-        with open(os.path.join(self.folder, "index.json"), "w", encoding="utf-8") as fh:
-            fh.write(dumps(index_of(self.items, updated)) + "\n")
-        with open(os.path.join(self.folder, "_queue.json"), "w", encoding="utf-8") as fh:
-            fh.write(dumps({"v": VERSION, "items": self.queue}) + "\n")
+        ix = index_of(self.items, updated)
+        try:
+            with open(os.path.join(self.folder, "index.json"), encoding="utf-8") as fh:
+                was = json.load(fh)
+        except (OSError, ValueError):
+            was = None
+        if not (isinstance(was, dict) and dict(was, updated="") == dict(ix, updated="")):
+            changed |= self._write("index.json", dumps(ix) + "\n")
+        changed |= self._write("_queue.json", dumps({"v": VERSION, "items": self.queue}) + "\n")
+        return changed
 
 
 def index_of(items: dict, updated: str) -> dict:
@@ -657,24 +726,49 @@ def strings_in(x) -> list:
     return []
 
 
+GBP_KEYS = {"amount", "amount_gross", "value", "estimate"}
+PCT_KEYS = {"weight"}
+
+
 def numbers_check(texts: list, given: dict, names: list) -> list:
-    """The advisor's literal-number rule through node (tools/numbers_check.js). Fails closed: no node, no answer."""
-    values = []
-    for v in (given.get("facts") or {}, given.get("comparable") or [], given.get("incumbents") or []):
-        for k, x in walk(v):
-            if k in ("amount", "amount_gross", "value", "estimate") and _num(x) is not None:
-                values.append({"v": x, "unit": "gbp"})
-            elif k == "weight" and _num(x) is not None:
-                values.append({"v": x, "unit": "pct"})
-            elif _num(x) is not None:
-                values.append({"v": x, "unit": "count"})
-    req = {"texts": texts, "sources": strings_in(given), "values": values, "names": names}
+    """The advisor's literal-number rule through node (tools/numbers_check.js). Fails closed: no node, a checker that
+    does not finish, or any answer from it but {"ok": true, "errors": []} means no answer is stored.
+    batch L2: every string the AI was given goes with its field name (["cpv", "45261000"]), so the checker knows a code,
+    an id, a link or a date from a sum of money: only money is money (no "£45.3m" made of a CPV code, no "£2,026" made of
+    a year, no "£118,229" made of a notice number). Structured numbers go with their unit, from their field name."""
+    values, sources = [], []
+    for k, x in walk(given):
+        if isinstance(x, str):
+            if x.strip():
+                sources.append([k or "", x])
+        elif _num(x) is not None:
+            values.append({"v": x, "unit": "gbp" if k in GBP_KEYS else "pct" if k in PCT_KEYS else "count"})
+    req = {"texts": texts, "sources": sources, "values": values, "names": names}
     try:
         p = subprocess.run(["node", CHECKER], input=json.dumps(req), capture_output=True, text=True, timeout=60)
         out = json.loads(p.stdout)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return [{"code": "checker_unavailable", "where": "answer", "detail": type(exc).__name__}]
-    return out.get("errors") or ([] if out.get("ok") else [{"code": "checker_unavailable", "where": "answer", "detail": "no verdict"}])
+    errs = out.get("errors") if isinstance(out, dict) else None
+    if isinstance(errs, list) and errs and all(isinstance(e, dict) and e.get("code") for e in errs):
+        return errs
+    if p.returncode == 0 and isinstance(out, dict) and out.get("ok") is True and errs == []:
+        return []
+    return [{"code": "checker_unavailable", "where": "answer", "detail": "no verdict"}]
+
+
+def people_check(texts: list, given_text: str) -> list:
+    """A person's name written by the AI that is not in what it was given (TITLED_NAME, or FIRST_NAMES + a capitalised
+    word). Names in the input (a winner "John Smith Builders Ltd") are allowed as written there."""
+    errs = []
+    for t in texts:
+        hits = [m.group(0) for m in TITLED_NAME.finditer(t["text"])]
+        hits += [t["text"][m.start():m.end(2)] for m in NAME_PAIR.finditer(t["text"]) if m.group(1) in FIRST_NAMES]
+        for h in hits:
+            if h not in given_text:
+                errs.append({"code": "person_name", "where": t["where"], "detail": '"%s" looks like a person\'s name: write no names' % h[:40]})
+                break
+    return errs
 
 
 def walk(x, key=None):
@@ -746,6 +840,7 @@ def validate(answer, given: dict, ev: dict, names: list) -> list:
             errs.append({"code": "contact_or_link", "where": t["where"], "detail": "no email, phone number or link"})
         if MARKUP.search(t["text"]):
             errs.append({"code": "markup", "where": t["where"], "detail": "no HTML or curly braces"})
+    errs += people_check(texts, json.dumps(given, ensure_ascii=False))
     return errs + numbers_check(texts, given, names)
 
 
@@ -833,6 +928,8 @@ class Lane:
     def code_of(status: int, b) -> str:
         if isinstance(b, dict) and isinstance(b.get("code"), str):
             return b["code"]
+        if b is None and status in (400, 404, 413, 422):
+            return "http_%d" % status         # batch L2: refused for its size or shape even without JSON: about the notice
         return "not_json" if b is None and status else ("network" if not status else "http_%d" % status)
 
     def refuse(self, status: int, b) -> None:
@@ -972,16 +1069,40 @@ class Fetcher:
 
 
 # ── one run ──
+FAIL_KEYS = ("fails", "fail_h", "fsig", "last_try", "next", "last")
+
+
+def due(q: dict, old: dict | None, sig: str, now: str) -> tuple[bool, str]:
+    """Whether a run fetches this notice now: (True, "") or (False, "backoff" | "read").
+    backoff: it failed, its next try is later, and its stored row has not changed since (a changed row is fetched: if
+    its text hash changed it is read again at once). read: read already, and its stored row has not changed."""
+    if q.get("fails") and q.get("next") and q.get("fsig") == sig and now < q["next"]:
+        return False, "backoff"
+    if not q.get("fails") and q.get("sig") == sig and old and old.get("v") == VERSION:
+        return False, "read"
+    return True, ""
+
+
+def record_failure(q: dict, fail_h: str, sig: str, why: str, now: str) -> None:
+    """A failure that is about the notice: counted per text (or "fetch"), with its time, its reason and its next try."""
+    n = q.get("fails", 0) + 1 if q.get("fail_h") == fail_h else 1
+    hours = BACKOFF_HOURS[min(n, len(BACKOFF_HOURS)) - 1]
+    q.update(fails=n, fail_h=fail_h, fsig=sig, last_try=now, next=iso(parse(now) + dt.timedelta(hours=hours)), last=why[:80])
+
+
+def clear_failure(q: dict) -> None:
+    for k in FAIL_KEYS:
+        q.pop(k, None)
+
+
 def pending(state_dir: str, now: str | None = None) -> int:
-    """Open notices the next run would fetch (no analysis, an older format, or the stored row changed): 0 = nothing to do."""
+    """Open notices the next run would fetch (no analysis, an older format, the stored row changed, or a failed one whose
+    next try has come): 0 = nothing to do, and the workflow stops before the export. A notice that is set aside after a
+    failure is not pending, so it cannot make every hourly run do the work again."""
     now = now or iso(dt.datetime.now(dt.timezone.utc))
     store = Store(os.path.join(state_dir, "analysis"))
-    n = 0
-    for r in candidates(load_rows(state_dir), now):
-        q, old = store.queue.get(r["key"]) or {}, store.items.get(r["key"])
-        if not (q.get("sig") == row_sig(r) and (old and old.get("v") == VERSION or q.get("fails", 0) >= GIVE_UP_AFTER)):
-            n += 1
-    return n
+    return sum(1 for r in candidates(load_rows(state_dir), now)
+               if due(store.queue.get(r["key"]) or {}, store.items.get(r["key"]), row_sig(r), now)[0])
 
 
 def load_rows(state_dir: str) -> list:
@@ -996,7 +1117,7 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     today = now[:10]
     on, why = gate(cfg, env)
     report = {"at": now, "gate": why, "read": 0, "stored": 0, "unchanged": 0, "failed": 0, "fetch_failed": 0, "skipped_gave_up": 0,
-              "pruned": 0, "stop": "", "queue": 0, "dry_run": dry_run, "failures": []}
+              "backing_off": 0, "source_skipped": 0, "saves": 0, "pruned": 0, "stop": "", "queue": 0, "dry_run": dry_run, "failures": []}
     if not on and not dry_run:
         log("[analysis] " + why + ": nothing read, nothing changed")
         return report
@@ -1019,6 +1140,7 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     order = [r for r in order if not (store.queue.get(r["key"]) or {}).get("fails")] + \
             [r for r in order if (store.queue.get(r["key"]) or {}).get("fails")]    # a notice that failed before goes last
     report["queue"] = len(order)
+    report["backing_off"] = sum(1 for r in order if due(store.queue.get(r["key"]) or {}, store.items.get(r["key"]), row_sig(r), now)[1] == "backoff")
     scrub = scrub or Scrub()
     fetcher = fetcher or Fetcher()
     awards = awards or Awards(state_dir, today)
@@ -1027,8 +1149,10 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     end = clock() + max_minutes * 60
     lock = threading.Lock()
     stop = threading.Event()
-    fetch_fails = 0
+    fetch_fails = collections.Counter()   # notice fetches failed one after another, per source
+    down = set()                          # sources that failed FETCH_FAILS_IN_A_ROW times in a row: left for the next run
     lat = []
+    answers = [0]
 
     run_id = now[:13].replace("-", "").replace("T", "")
 
@@ -1071,16 +1195,18 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 store.put(entry)
                 report["stored"] += 1
                 q["sig"] = sig                    # read: the stored row's signature is only recorded once it is resolved
-                q.pop("fails", None); q.pop("fail_h", None); q.pop("last", None)
+                clear_failure(q)
             else:
                 report["failed"] += 1
                 report["failures"].append("%s: %s" % (tid, why))
-                if why.startswith(COUNTED):
-                    q["fails"] = (q.get("fails", 0) + 1) if q.get("fail_h") == h else 1
-                    q["fail_h"] = h
-                    if q["fails"] >= GIVE_UP_AFTER:
-                        q["sig"] = sig            # given up on this text: it waits for the notice to change
-                q["last"] = why[:80]
+                if why.startswith(COUNTED):       # about the notice: counted, and set aside (BACKOFF_HOURS)
+                    record_failure(q, h, sig, why, now)
+                else:                             # the lane away or busy: tried again next run, never counted
+                    q["last"] = why[:80]
+            answers[0] += 1
+            if not dry_run and answers[0] % SAVE_EVERY == 0:
+                store.save(now)                   # batch L2: saved as it goes, so a run cut short keeps its reads
+                report["saves"] += 1
 
     def finish(fut):
         try:
@@ -1101,34 +1227,46 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 report["stop"] = report["stop"] or "stopped for time: the rest wait for the next run"
                 break
             tid = row["key"]
-            q = store.queue.get(tid) or {}
+            with lock:
+                q = dict(store.queue.get(tid) or {})
             old = store.items.get(tid)
             sig = row_sig(row)
-            if q.get("sig") == sig and (old and old.get("v") == VERSION or q.get("fails", 0) >= GIVE_UP_AFTER):
-                continue                                  # nothing changed in the stored row: not fetched again
+            if not due(q, old, sig, now)[0]:
+                continue                                  # read and unchanged, or set aside after a failure
+            src = str(row.get("source") or "")
+            if src in down:
+                report["source_skipped"] += 1             # its source failed 5 times in a row this run: next run
+                continue
             try:
                 rel = fetcher.release(row)
-                fetch_fails = 0
-            except Exception as exc:                      # the source is down or the notice is gone: next run
-                fetch_fails += 1
+                fetch_fails[src] = 0
+            except Exception as exc:                      # the source is down or the notice is gone: set aside
+                fetch_fails[src] += 1
                 report["fetch_failed"] += 1
-                report["failures"].append("%s: fetch %s" % (tid, (type(exc).__name__ + " " + str(exc))[:120]))
-                if fetch_fails >= FETCH_FAILS_IN_A_ROW:
-                    report["stop"] = "%d notice fetches failed in a row: the rest wait for the next run" % fetch_fails
-                    break
+                reason = "fetch " + (type(exc).__name__ + " " + str(exc))[:120]
+                report["failures"].append("%s: %s" % (tid, reason))
+                with lock:
+                    record_failure(store.queue.setdefault(tid, {}), "fetch", sig, reason, now)
+                if fetch_fails[src] >= FETCH_FAILS_IN_A_ROW:
+                    down.add(src)
+                    report["stop"] = report["stop"] or "%s: %d notice fetches failed in a row: its other notices wait for the next run" % (src, fetch_fails[src])
                 continue
             notice = notice_text(rel, row, scrub)
             h = text_hash(notice)
             with lock:
-                store.queue.setdefault(tid, {})["checked"] = today
+                qq = store.queue.setdefault(tid, {})
+                qq["checked"] = today
+                if qq.get("fail_h") == "fetch":
+                    clear_failure(qq)                     # fetched now: a fetch failure no longer counts
             if old and old.get("v") == VERSION and old.get("h") == h:
                 with lock:
-                    store.queue[tid]["sig"] = sig     # the row changed but not the text: nothing to read
+                    qq["sig"] = sig                       # the row changed but not the text: nothing to read
+                    clear_failure(qq)
                 report["unchanged"] += 1
                 continue
-            if q.get("fail_h") == h and q.get("fails", 0) >= GIVE_UP_AFTER:
+            if qq.get("fails") and qq.get("fail_h") == h and qq.get("next") and now < qq["next"]:
                 with lock:
-                    store.queue[tid]["sig"] = sig
+                    qq["fsig"] = sig                      # the row changed, the text that failed did not: still set aside
                 report["skipped_gave_up"] += 1
                 continue
             card = load_card(data_dir, tid)
@@ -1144,7 +1282,7 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     finally:
         pool.shutdown(wait=True)
     if not dry_run:                                       # a dry run changes nothing, not even the queue
-        store.save(now)
+        report["changed"] = store.save(now)
     if lane is not None:
         report.update(lane_requests=lane.requests, busy_waits=lane.busy_waits, peak_per_minute=lane.limiter.peak)
     if lat:
