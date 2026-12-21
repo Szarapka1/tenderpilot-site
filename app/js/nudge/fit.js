@@ -13,7 +13,6 @@
   var BS = root.BS, N = BS.nudge = {};
 
   // ── words ──
-  N.STATE = { ok: 'Matches', check: 'Needs checking', no: 'Doesn\u2019t look like a fit' };
   N.SMARTER = 'Smarter answers coming';
   var THE = { 'North East': 1, 'North West': 1, 'East Midlands': 1, 'West Midlands': 1, 'East of England': 1, 'South East': 1, 'South West': 1 };
   N.place = function (r) { return (THE[r] ? 'the ' : '') + r; };
@@ -31,7 +30,10 @@
   N.method = function (t) {
     var m = String(t.method || '').toLowerCase();
     if (!m) return { s: 'check', short: 'Procedure not published', why: 'How the buyer is choosing is not published in Bidly\u2019s data. Check the notice.' };
-    if (/framework|call-off|call off|dynamic purchasing|\bdps\b/.test(m)) return { s: 'no', short: 'Framework call-off', why: 'The buyer is choosing from firms already on a framework or purchasing system (' + t.method + '). If you are not already on it, you cannot bid.' };
+    /* A dynamic purchasing system (or a dynamic market, its Procurement Act 2023 successor) stays open to new firms for its
+       whole term: any firm can join and then bid, so it is "check", never "no". Only a framework call-off is closed. */
+    if (/dynamic purchasing|\bdps\b|dynamic market/.test(m)) return { s: 'check', join: true, short: 'Join the purchasing system first', why: 'The buyer is choosing from firms on its ' + (/market/.test(m) ? 'dynamic market' : 'dynamic purchasing system') + ' (' + t.method + '). Any firm can apply to join it while it runs: join the purchasing system first (the notice says where), then you can bid.' };
+    if (/framework|call-off|call off/.test(m)) return { s: 'no', short: 'Framework call-off', why: 'The buyer is choosing from firms already on a framework or purchasing system (' + t.method + '). If you are not already on it, you cannot bid.' };
     if (/single tender|direct award|without (?:prior )?publication|negotiated without/.test(m)) return { s: 'check', short: 'Single supplier', why: 'The procedure is "' + t.method + '": the buyer may already be talking to one firm. Read the notice before spending time on it.' };
     if (/restricted|negotiat|dialogue|innovation partnership|competitive flexible/.test(m)) return { s: 'check', short: 'Shortlist first', why: 'The procedure is "' + t.method + '": the buyer shortlists from a questionnaire first, and only shortlisted firms price the job.' };
     if (/open/.test(m)) return { s: 'ok', short: 'Anyone can bid', why: 'Open procedure: any firm can send a bid.' };
@@ -40,7 +42,8 @@
 
   // ── Can I bid? ──
   /* Built on BS.eligibility (the full app's check), with two more published facts: the procedure and the time left.
-     Returns { state, label, rows: [{k, s, why}], compared, unknown: [] }. */
+     Returns { state, rows: [{k, s, why}], compared, unknown: [] }. The rows are the checklist under "Can I bid?"; the one
+     label a tender shows is N.verdict's (batch M), never a second one from here. */
   N.canBid = function (t, p) {
     p = p || BS.prefs();
     var e = BS.eligibility(t, p), rows = [];
@@ -58,7 +61,7 @@
     if (!t.value) unknown.unshift('the contract value (not published)');
     unknown.push('the exact site (notices give a region, not an address)');
     return {
-      state: state, label: N.STATE[state], rows: rows,
+      state: state, rows: rows,
       compared: 'I compared ' + list(mine) + ' with the notice\u2019s trade tags, region, value, closing date and procedure.',
       unknown: unknown,
       unknownText: 'Not checked: ' + list(unknown) + '. These are in the tender pack, not in the notice data Bidly has.'
@@ -89,6 +92,62 @@
   };
 
 
+  // ── THE verdict (batch M): Bid, Maybe or Skip, and one line of why ──
+  /* One function decides the verdict every screen shows (the Find work card, the top of the notice page, the bid brief,
+     Home and My bids), so they can never disagree. It reads the notice, the similar-award signals the daily export worked
+     out for it (its short card in data/bid-cards.json: tools/bid_cards.py holds every award rule: the comparable awards,
+     frameworks, outliers, the verdict on the notice and the awards alone and its reason code) and, for a member, their own
+     trades, area and job size. It only lowers that verdict, never raises it. Free for everyone: Pro adds the price band
+     and the awards behind it, never the verdict. Its basis is "similar-award signals", never a chance of winning.
+     THE SEAM for the shared AI analysis (batch L, data/analysis/): when its read is published, it may replace `why` and
+     may only lower `v`, here and nowhere else. */
+  N.VERDICT = { go: 'Bid', maybe: 'Maybe', 'no-go': 'Skip' };
+  N.BASIS = 'similar-award signals';
+  N.VBASIS = 'Nudge\u2019s verdict, from similar-award signals and the notice. Not a chance of winning.';
+  var VRANK = N.VRANK = { go: 0, maybe: 1, 'no-go': 2 };
+  var CLASS = { consultancy: 'consultancy, design or surveys', land: 'a land or property purchase', supplies: 'supplies (goods, not work)', services: 'a service, not building work' };
+  /* A framework in a few words: "Framework, jobs up to £15k each" (the per-job cap the notice states), else "Framework". */
+  N.frameworkTag = function (s) { return s && s.cap ? 'Framework, jobs up to ' + BS.moneyShort(s.cap) + ' each' : 'Framework'; };
+  /* The card's reason code (tools/bid_cards.py REASONS) in words. Figures only from the short card; never the price band. */
+  N.cardWhy = function (s) {
+    var n = s.n || 0;
+    switch (s.why) {
+      case 'framework': return s.cap ? 'A framework: jobs up to ' + BS.moneyShort(s.cap) + ' each' + (s.ng ? ', with no work guaranteed' : '') + '. Work comes later as orders, not one job to price.'
+        : 'A framework or call-off' + (s.ng ? ' with no work guaranteed' : '') + ': work comes later as orders, not one job to price.';
+      case 'not-works': return 'It reads as ' + (CLASS[s['class']] || 'something other than building work') + ', not building work.';
+      case 'spread': return 'Similar awards vary too much to say what this job pays.';
+      case 'no-ratio': return s.est ? 'Too few similar awards give an estimate to check this one\u2019s price against.' : 'The buyer gives no estimate, so the price cannot be checked against similar awards.';
+      case 'tight-budget': return 'The buyer\u2019s estimate looks low next to what similar work was won for: check the scope.';
+      case 'few-awards': return n >= 3 ? 'Only ' + plural(n, 'similar award') + ': too few to check the price.' : 'Almost no similar awards to check the price against.';
+      case 'clear-price': return 'One job to price, with ' + plural(n, 'similar award') + ' to compare it with.';
+      case 'go': return 'One job to price, open to bids.';
+      case 'abroad': return 'The work appears to be outside the UK.';
+      case 'closed': return 'It has closed.';
+    }
+    return 'Some of it needs checking in the notice first.';
+  };
+  function V(v, why, s) { return { v: v, label: N.VERDICT[v], why: why, framework: !!(s && s.shape === 'framework'), tag: s && s.shape === 'framework' ? N.frameworkTag(s) : '' }; }
+  /* t: the tender; s: its short card (N.cardOf) or null; p: the member's profile, or null signed out. */
+  N.verdict = function (t, s, p) {
+    if (!BS.isOpen(t)) return V('no-go', 'It has closed.', s);
+    if (t.overseas || (s && s.tier === 'abroad')) return V('no-go', 'The work appears to be outside the UK.', s);
+    if (N.method(t).s === 'no') return V('no-go', 'A call-off from an existing framework: only firms already on it can bid.', s);
+    if (p) {
+      var named = (t.regions || []).filter(function (x) { return x !== 'UK-wide'; });
+      if (p.areas.length && named.length && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(named) + (named.length > 1 ? ' are' : ' is') + ' outside your area.', s);
+      if (t.value && (p.min || p.max) && ((p.min && t.value < +p.min) || (p.max && t.value > +p.max))) return V('no-go', BS.moneyShort(t.value) + ' is outside your job size (' + (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size') + ').', s);
+      if (p.trades.length && (t.trades || []).length && !N.inTrades(t, p.trades)) return V('no-go', 'It reads as ' + list(t.trades.slice(0, 2).map(lowTrade)) + ' work, not one of your trades.', s);
+    }
+    // a dynamic purchasing system: Maybe at best (join it first), never Skip for that alone; a card's own Skip stays Skip
+    if (N.method(t).join && !(s && s.verdict === 'no-go')) return V('maybe', 'Only firms on the buyer\u2019s purchasing system can bid, and any firm can apply to join it: join the purchasing system first.', s);
+    if (!s) return V('maybe', 'No similar-award signals for this tender yet: judge it on the notice.', s);
+    var d = N.days(t);
+    if (s.verdict === 'go' && d != null && d <= 2) return V('maybe', 'It closes ' + N.daysText(d) + ': very little time to prepare a bid.', s);
+    return V(VRANK.hasOwnProperty(s.verdict) ? s.verdict : 'maybe', N.cardWhy(s), s);
+  };
+  /* The verdict with the tender's own short card (data/bid-cards.json, loaded by every screen that shows a verdict). */
+  N.verdictOf = function (t, p) { return N.verdict(t, N.cardOf(t, BS.data['bid-cards']), p || null); };
+
   // ── ranking and the daily briefing ──
   N.score = function (t, p, c) {
     c = c || N.canBid(t, p);
@@ -99,10 +158,12 @@
     if (d != null) s += d < 3 ? -30 : d < 7 ? 0 : d <= 30 ? 15 : 5;
     return s;
   };
+  /* Best first: Bid, then Maybe, then Skip (N.verdict); within each, real jobs before frameworks (batch M: a framework
+     was Home's First pick above real jobs), then the fit score, then the soonest deadline. */
   N.rank = function (tenders, p) {
     p = p || BS.prefs();
-    return tenders.map(function (t) { var c = N.canBid(t, p); return { t: t, c: c, score: N.score(t, p, c) }; })
-      .sort(function (a, b) { return b.score - a.score || (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999'); });
+    return tenders.map(function (t) { var c = N.canBid(t, p); return { t: t, c: c, v: N.verdictOf(t, p), score: N.score(t, p, c) }; })
+      .sort(function (a, b) { return VRANK[a.v.v] - VRANK[b.v.v] || (a.v.framework ? 1 : 0) - (b.v.framework ? 1 : 0) || b.score - a.score || (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999'); });
   };
   N.pickWhy = function (t, c) {
     var out = [], w = N.why(t, c), d = N.days(t), m = N.method(t);
@@ -149,9 +210,9 @@
       out.lines.push('Tell me your trade and where you work, and I will pick the ones worth your time.');
       return out;
     }
-    /* matches: N.mine (as Find work counts them), best fit first; fits: those of them that do not fail the job size or
-       the procedure (a framework call-off), from which the pick and Look at first come */
-    var ranked = N.rank(N.mine(open, p), p), fits = ranked.filter(function (x) { return x.c.state !== 'no'; });
+    /* matches: N.mine (as Find work counts them), best first; fits: those of them whose verdict is not Skip (they do not
+       fail the job size or the procedure, a framework call-off), from which the pick and Look at first come */
+    var ranked = N.rank(N.mine(open, p), p), fits = ranked.filter(function (x) { return x.v.v !== 'no-go'; });
     out.matches = ranked; out.fits = fits;
     out.fresh = ranked.filter(function (x) { return BS.isNew(x.t); });
     out.soon = ranked.filter(function (x) { var d = N.days(x.t); return d != null && d <= 3; });
@@ -167,8 +228,10 @@
     out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' ' + words + ', out of ' + open.length + ' open in all.' + also : 'Nothing open fits your work right now.'));
     if (out.savedSoon.length) out.lines.push(plural(out.savedSoon.length, 'of your saved bids closes', 'of your saved bids close') + ' within 3 days.');
     if (out.due.length) out.lines.push('Reminder: ' + out.due[0].title + ' closes ' + N.daysText(N.days(out.due[0])) + '.');
-    var best = fits.filter(function (x) { var d = N.days(x.t); return d == null || d >= 3; })[0] || fits[0];
-    if (best) out.pick = { t: best.t, c: best.c, why: N.pickWhy(best.t, best.c) };
+    /* the First pick: a real job with time to prepare; a framework only when no real job fits */
+    var jobs = fits.filter(function (x) { return !x.v.framework; }), roomy = function (x) { var d = N.days(x.t); return d == null || d >= 3; };
+    var best = jobs.filter(roomy)[0] || jobs[0] || fits.filter(roomy)[0] || fits[0];
+    if (best) out.pick = { t: best.t, c: best.c, v: best.v, why: N.pickWhy(best.t, best.c) };
     if (!ranked.length) out.lines.push('Widen your area or job size, or try Find work.');
     return out;
   };

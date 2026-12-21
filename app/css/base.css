@@ -4,7 +4,7 @@
      Button      .btn [.y main action, the accent] [.line-y accent outline] [.thin] [.s small] [.big] [.block] [.danger]
      Card        .card, .scard (a tender), .ovc (an overview tile); .lt makes any card light (two-tone)
      Rows        .mrow in .mlist (More, account, tender links), .inforow, .list
-     Badge       .tag, .sstate (Can I bid: ok / check / no), .elig-state, .prov (pub / you / calc / inf)
+     Badge       .tag, .vchip (Nudge's verdict: go / maybe / no-go, batch M), .prov (pub / you / calc / inf)
      Input       .field [.big] [.slim], .search, .fsel, .schip (filter and suggestion chips)
      Nudge       .nmark, .brief / .ncard, .ainote / .aibusy (Nudge's note), .lock (sign-up reason)
      Sheets      .nsheet (Ask Nudge, sign-up), .askdock (the docked strip), .toast, .exbar (example banner)
@@ -288,21 +288,35 @@ button.mrow { cursor: pointer; }
 .pwhy { margin: 8px 0 0; font-size: 16px; }
 .pcheck { margin: 6px 0 0; font-size: 15px; color: var(--check); }
 
-/* Can-I-bid states */
-.sstate { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; padding: 5px 10px; border-radius: 999px; border: 1px solid; line-height: 1.2; }
-.sstate svg { width: 15px; height: 15px; flex: none; }
-.sstate.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
-.sstate.check { color: var(--check); background: var(--check-bg); border-color: var(--check-line); }
-.sstate.no { color: var(--no); background: var(--no-bg); border-color: var(--no-line); }
-.sstate.big { font-size: 17px; padding: 8px 14px; }
+/* Nudge's verdict (batch M): Bid (go), Maybe, Skip (no-go), in the state colours; its line of why and its basis */
+.vchip { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; padding: 5px 12px; border-radius: 999px; border: 1.5px solid; line-height: 1.2; }
+.vchip svg { width: 15px; height: 15px; flex: none; }
+.vchip.go { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
+.vchip.maybe { color: var(--check); background: var(--check-bg); border-color: var(--check-line); }
+.vchip.no-go { color: var(--no); background: var(--no-bg); border-color: var(--no-line); }
+.vchip.big { font-size: 19px; padding: 8px 16px; }
+.vbasis { color: var(--muted); }
+.vwhy { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: var(--body); }
+.fwflag { margin: 0 0 6px; }
+.fwtag { font-size: 12.5px; font-weight: 700; }
+.verdict { margin: 14px 0 4px; padding: 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); }
+.verdict .vtop { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.verdict .vwhy { font-size: 17px; color: var(--text); }
+.verdict .vbasis { margin: 6px 0 0; }
+/* Skeletons: grey bars where data is coming, never "Loading..." words */
+.skel { margin: 6px 0 4px; }
+.skel .skl { display: block; height: 14px; margin: 10px 0; border-radius: 6px; background: var(--line); opacity: .55; animation: skel 1.2s ease-in-out infinite alternate; }
+.skel .skl:nth-child(3n+2) { width: 82%; } .skel .skl:nth-child(3n) { width: 64%; }
+@keyframes skel { from { opacity: .35; } to { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .skel .skl { animation: none; } }
 
 /* Tender cards */
 .scard { display: block; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line-2); border-radius: 12px; padding: 14px; margin-top: 12px; }
-.scard.ok { border-left-color: var(--ok-line); } .scard.check { border-left-color: var(--check-line); } .scard.no { border-left-color: var(--no-line); }
+.scard.v-go { border-left-color: var(--ok-line); } .scard.v-maybe { border-left-color: var(--check-line); } .scard.v-no-go { border-left-color: var(--no-line); }
 .scard.plain { border-left-width: 1px; }
 .sc-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sc-top:empty { display: none; }
-.scard h3 { font-size: 18px; line-height: 1.25; margin: 10px 0 6px; overflow-wrap: break-word; word-break: normal; hyphens: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.scard h3 { font-size: 18px; line-height: 1.25; margin: 8px 0 6px; overflow-wrap: break-word; word-break: normal; hyphens: none; }
 .nsum { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 8px; font-size: 15px; color: var(--body); }
 .nsum .nmark { width: 24px; height: 24px; border-radius: 7px; } .nsum .nmark svg { width: 14px; height: 14px; }
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
@@ -311,7 +325,6 @@ button.mrow { cursor: pointer; }
 .facts dd { margin: 2px 0 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
 .facts dd.urgent, .deadline.urgent { color: var(--no); }
 .facts.big dd { font-size: 16px; }
-.why { margin: 6px 0 0; font-size: 15px; }
 .sc-act { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 12px; }
 .ssave svg { width: 18px; height: 18px; }
 .deadline { font-weight: 700; margin: 4px 0; }

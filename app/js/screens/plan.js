@@ -13,11 +13,12 @@
   function rows() {
     var L = B.limits();
     return [   // what Pro changes first, then what both have, then what is not built yet
-      ['Suggested bid', 'With the awards behind it and who wins this kind of work', L.suggestions ? L.suggestions + ' tenders a month' : Y, 'Every tender'],
+      ['Price band and similar awards', 'What similar work was won for, the awards behind it, who wins it and the likely incumbent', N, Y],
       ['Past awards search', '', L.months ? 'Last ' + L.months + ' months' : Y, 'Whole record'],
       ['Estimator', '', 'Kept on this device', 'Saved to your account'],
       ['Save bid briefs', 'Kept with the tender in My bids', N, Y],
       ['Follow buyers', 'They show first in Buyers and on Intelligence', N, Y],
+      ['Nudge\u2019s verdict on every tender', 'Bid, Maybe or Skip, and why, from similar-award signals', Y, Y],
       ['Search open tenders', 'Find work, every notice page and Can I bid?', Y, Y],
       ['My bids, reminders and Nudge', '', Y, Y],
       ['Intelligence, companies and buyers', '', Y, Y],
@@ -36,7 +37,7 @@
     return '<td class="t">' + esc(v) + '</td>';
   }
   function compare() {
-    var pt = B.priceText();
+    var pt = B.priceLabel();
     return '<div class="card pcmpw"><table class="pcmp" id="compare"><caption class="sr">Free and Pro compared</caption><thead><tr><th scope="col">What you get</th><th scope="col">Free<span>No charge</span></th>' +
       '<th scope="col" class="pro">Pro<span>' + (pt ? esc(pt) : 'Price not set') + '</span></th></tr></thead><tbody>' +
       rows().map(function (r) { return '<tr' + (r[3] === SOON ? ' class="soon"' : '') + '><th scope="row">' + esc(r[0]) + (r[1] ? '<span>' + esc(r[1]) + '</span>' : '') + '</th>' + cell(r[2]) + cell(r[3]) + '</tr>'; }).join('') +
@@ -78,8 +79,8 @@
         '<p class="lede body">Two plans. Free has no time limit: it is how to try Bidly, so Pro has no free trial.</p>' +
         '<section class="card planstate" id="planstate" aria-live="polite">' + stateHtml(ctx.query) + '</section>' +
         compare() +
-        '<section class="card plan pro" id="pro-plan"><div class="row"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) : 'Price not set') + '</p></div>' +
-        '<p class="small muted pplus">Everything in Free, plus a suggested bid on every tender, the whole award record, saved bid briefs and estimates, and following buyers.</p><div id="upbox">' + upHtml() + '</div></section>' +
+        '<section class="card plan pro" id="pro-plan"><div class="row"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
+        '<p class="small muted pplus">Everything in Free, plus the price band and similar awards on every tender, the whole award record, saved bid briefs and estimates, and following buyers.</p><div id="upbox">' + upHtml() + '</div></section>' +
         '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>' + (on ? 'Payments are taken by Stripe, on Stripe\u2019s own pages. Bidly never sees your card number. ' : 'No payment details are taken anywhere in Bidly. ') +
         'We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +
         BS.infoRow('#/sources', 'Where the data comes from', '', { icon: 'doc' });

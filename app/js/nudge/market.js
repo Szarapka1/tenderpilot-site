@@ -25,7 +25,7 @@
     return (awards || []).filter(function (a) {
       if (!N.awardUK(a)) return false;
       if (scope.trades.length && !(a.trades || []).some(function (x) { return scope.trades.indexOf(x) >= 0; })) return false;
-      if (scope.regions.length && !scope.regions.some(function (r) { return BS.inRegion(a, r); })) return false;
+      if (scope.regions.length && !scope.regions.some(function (r) { return BS.awardInRegion(a, r); })) return false;
       return true;
     });
   };
@@ -71,13 +71,11 @@
   };
 
   // ── Suggested bid: the bid suggester's card (data/bid-cards.json + bid-cards/<f>.json, written by tools/bid_cards.py) ──
-  /* Every figure, the verdict, the confidence, the ladder rung and the wording are worked out by the export, in one place
-     (tools/bid_cards.py). This file never computes a price: it fills the card's placeholders ({stat:id}) from the card's
-     own ledger, and may only LOWER the verdict for the visitor's own profile (Can I bid?), never raise it. */
+  /* Every figure, the card's verdict and reason, the confidence, the ladder rung and the wording are worked out by the
+     export, in one place (tools/bid_cards.py). This file never computes a price: it fills the card's placeholders
+     ({stat:id}) from the card's own ledger. The verdict a tender shows is N.verdict's (nudge/fit.js). */
   N.MAX_REGIONS = 2;   // a tender or award naming more regions is national (tools/bid_cards.py MAX_REGIONS; Intelligence uses it too)
-  N.VERDICT = { go: 'Worth a bid', maybe: 'Maybe', 'no-go': 'Probably skip' };
   N.CONF = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
-  var ORDER = { go: 0, maybe: 1, 'no-go': 2 };
   /* The short card for a tender from bid-cards.json, or null (not in the file: example tenders, a file that did not load). */
   N.cardOf = function (t, index) { return t && index && index.cards ? index.cards[t.id] || null : null; };
   N.cardFile = function (c) { return 'bid-cards/' + c.f; };
@@ -103,14 +101,6 @@
   /* The check an AI-written card must pass before it is shown (design E): every number comes from a placeholder (no
      literal digit) and every placeholder is in the ledger. The rules version's own wording passes it too. */
   N.wordingOk = function (text, ledger) { return N.fillStat(text, ledger) != null && !/\d/.test(String(text || '').replace(/\{stat:[a-z0-9_]+\}/g, '')); };
-  /* The verdict shown: the card's (from the notice and the awards), lowered when the visitor's own profile says the
-     tender does not fit (Can I bid? 'no': Probably skip; 'check': at most Maybe). Never raised. */
-  N.verdictFor = function (card, c) {
-    var v = card ? card.verdict : 'maybe', why = [];
-    if (c && c.state === 'no' && ORDER[v] < 2) { v = 'no-go'; why.push('It does not fit your profile (see Can I bid?).'); }
-    else if (c && c.state === 'check' && ORDER[v] < 1) { v = 'maybe'; why.push('Some of Can I bid? needs checking first.'); }
-    return { v: v, label: N.VERDICT[v], lowered: why };
-  };
   /* How many days old the data is, when that is more than the export's own limit (stale_days): the card then says when
      it was last refreshed. */
   N.staleDays = function (index) {
@@ -141,16 +131,7 @@
     });
     return parts.length ? 'Bidly is still reading older award notices: ' + N.list(parts) + '.' : '';
   };
-  /* A short line for a list (Home's Suggested bids), from the short card; label: the verdict shown (N.verdictFor). */
-  N.suggestShort = function (c, index, label) {
-    if (!c) return { main: 'Not available', sub: 'no bid card for this tender yet' };
-    var verdict = label || N.VERDICT[c.verdict];
-    if (c.tier === 'range') return { main: BS.moneyShort(c.range[0]) + ' to ' + BS.moneyShort(c.range[1]), sub: verdict + ' \u00b7 ' + N.CONF[c.confidence].toLowerCase() + ' \u00b7 ' + N.plural(c.n, 'similar award') };
-    if (c.tier === 'framework') return { main: 'Framework: no single price', sub: verdict + ' \u00b7 jobs come later as orders' };
-    if (c.tier === 'median') return { main: 'Low confidence', sub: verdict + ' \u00b7 no range \u00b7 middle ' + BS.moneyShort(c.mid) };
-    if (c.tier === 'few') return { main: 'Too few similar awards', sub: verdict + ' \u00b7 ' + N.plural(c.n, 'similar award') + ', a range needs ' + ((index && index.rules && index.rules.min_n) || 8) };
-    if (c.tier === 'abroad') return { main: 'No UK comparison', sub: 'the work appears to be outside the UK' };
-    return { main: 'No price', sub: verdict + ' \u00b7 almost no similar award' };
-  };
+  /* The price band in a few words for a list (Pro; Home's verdict tile), from the short card: "" when it has no range. */
+  N.bandShort = function (c) { return c && c.tier === 'range' && c.range ? 'Similar work won for ' + BS.moneyShort(c.range[0]) + ' to ' + BS.moneyShort(c.range[1]) : ''; };
 
 })(typeof window !== 'undefined' ? window : globalThis);

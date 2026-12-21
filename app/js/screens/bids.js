@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   var BS = window.BS, N = BS.nudge, U = BS.ui, esc = BS.esc;
-  var tlink = U.tlink, badge = U.badge, unlocked = U.unlocked, lockHtml = U.lockHtml, closes = U.closes, urgent = U.urgent;
+  var tlink = U.tlink, unlocked = U.unlocked, lockHtml = U.lockHtml, closes = U.closes, urgent = U.urgent;
 
-  BS.route('/bids', { cls: 'mybids', tab: 'bids', title: 'My bids', view: function () {
+  BS.route('/bids', { cls: 'mybids', tab: 'bids', title: 'My bids', needs: ['bid-cards'], view: function () {
     if (!unlocked()) return '<h1 class="s-h1">My bids</h1>' + lockHtml('bids', '#/bids');
     var s = BS.saved(), ids = Object.keys(s).filter(function (id) { return !s[id].archived; }), rem = N.reminders();
     var rows = ids.map(function (id) { return { id: id, t: BS.byId('tenders', id), m: s[id] }; }).sort(function (a, b) { return ((a.t && a.t.deadline) || '9999').localeCompare((b.t && b.t.deadline) || '9999'); });
@@ -13,9 +13,9 @@
     html += '<p class="count">' + N.plural(rows.length, 'saved tender') + ', soonest deadline first</p>';
     rows.forEach(function (x) {
       if (!x.t) { html += '<article class="scard plain"><h3>A tender no longer in Bidly\u2019s data</h3><p class="small muted">It has probably closed.</p><button class="btn" type="button" data-save-id="' + esc(x.id) + '">Remove</button></article>'; return; }
-      var t = x.t, c = N.canBid(t), r = rem[t.id];
-      html += '<article class="scard bid ' + c.state + '"><div class="sc-top">' + badge(c.state) + '</div><h3><a href="' + tlink(t) + '">' + esc(t.title) + '</a></h3>' +
-        '<p class="deadline' + (urgent(t) ? ' urgent' : '') + '">' + I('clock', 'ico-s') + ' ' + esc(t.deadline ? (BS.isOpen(t) ? 'Closes ' : '') + closes(t) : 'Closing date not published') + '</p>' +
+      var t = x.t, c = N.canBid(t), r = rem[t.id], v = U.verdict(t);
+      html += '<article class="scard bid v-' + v.v + '" data-verdict="' + v.v + '"><div class="sc-top">' + U.vchip(v) + '<span class="vbasis tiny">' + esc(N.BASIS) + '</span></div><p class="vwhy">' + esc(v.why) + '</p><h3><a href="' + tlink(t) + '">' + esc(t.title) + '</a></h3>' +
+        '<p class="deadline' + (urgent(t) ? ' urgent' : '') + '">' + I('clock', 'ico-s') + ' ' + esc(t.deadline ? (BS.isOpen(t) ? 'Closes ' : '') + closes(t) : BS.NO_CLOSING) + '</p>' +
         '<p class="next"><b>Next step:</b> ' + esc(N.nextStep(t, c, x.m)) + '</p>' +
         (r ? '<p class="small muted">' + I('bell', 'ico-s') + ' Reminder on ' + esc(BS.date(N.remindAt(t, r.days), true)) + '</p>' : '') +
         '<label class="fsel"><span>Where I am with it</span><select data-status="' + esc(t.id) + '">' + BS.options(BS.BID_STATUS, x.m.status || '') + '</select></label>' +

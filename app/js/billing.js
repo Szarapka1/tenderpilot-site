@@ -1,6 +1,10 @@
 /* Bidly's two plans, Free and Pro (batch J): BS.billing. The only file that talks to the billing functions.
    - Settings, all in config.json: "payments" (off | test | live; anything else is off), "pro_price" (the ONE place the Pro
-     price lives: { amount, currency, interval }) and "free_limits" (award_history_months, bid_suggestions_per_month).
+     price lives: { amount, currency, interval }) and "free_limits" (award_history_months). Batch M: Nudge's verdict (Bid,
+     Maybe or Skip, and why) is free on every tender for everyone; Pro adds the deeper layer (the price band, the awards
+     behind it, who wins this kind of work, the likely incumbent, saved briefs, following buyers). There is no monthly
+     allowance any more: free_limits.bid_suggestions_per_month is read by nothing (it goes from config.json with the next
+     change to that file).
    - The plan comes from the member's own subscriptions row, read with the bidly_my_billing() call (own row only). Pro is
      shown only when that says entitled: never because a button was tapped or the address says checkout=done.
    - Gating here is soft: it is done in the browser, so it only decides what is shown. Every figure behind a Pro feature
@@ -25,11 +29,14 @@
     if (!p || typeof p.amount !== 'number' || !(p.amount > 0) || !/^[A-Z]{3}$/.test(String(p.currency || '')) || !/^(month|year)$/.test(String(p.interval || ''))) return null;
     return { amount: p.amount, currency: p.currency, interval: p.interval };
   };
-  /* "<currency> <amount> a <interval>", from config.json pro_price */
+  /* "<currency> <amount> a <interval>", from config.json pro_price (the Terms quote it as it is) */
   B.priceText = function () { var p = B.price(); return p ? p.currency + ' ' + p.amount.toFixed(2) + ' a ' + p.interval : ''; };
+  /* The price where Pro is offered (the Plan page, every Pro gate): while payments are off it says so in the same breath
+     (the price, then ", not on sale yet"), so a price in Canadian dollars is never read as something on offer (batch M). */
+  B.priceLabel = function () { var t = B.priceText(); return t && !B.on() ? t + ', not on sale yet' : t; };
   function whole(n) { return typeof n === 'number' && n > 0 && Math.floor(n) === n ? n : null; }
   /* config.json free_limits. A missing limit is no limit (the gate is soft either way). */
-  B.limits = function () { var l = cfg().free_limits || {}; return { months: whole(l.award_history_months), suggestions: whole(l.bid_suggestions_per_month) }; };
+  B.limits = function () { var l = cfg().free_limits || {}; return { months: whole(l.award_history_months) }; };
 
   // ── the member's plan ──
   function uid() { var s = BS.auth && BS.auth.signedIn() ? BS.auth.session() : null; return s && s.user ? s.user.id : ''; }
@@ -89,22 +96,10 @@
     var d = new Date(BS.today() + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - m);
     return d.toISOString().slice(0, 10);
   };
-  function thisMonth() { return BS.today().slice(0, 7); }
-  function uses() { var u = BS.get('suggest_uses', null); return u && u.m === thisMonth() && Array.isArray(u.ids) ? u : { m: thisMonth(), ids: [] }; }
-  /* "01 Jan": when Free's suggested bids start again */
-  B.nextMonth = function () { var d = new Date(thisMonth() + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); return BS.date(d.toISOString().slice(0, 10), true); };
-  /* A suggested bid for tender id: Pro always; Free for the first N different tenders this month (the same tender again is free). */
-  B.suggestUse = function (id) {
-    var lim = B.limits().suggestions;
-    if (B.isPro() || !lim) return { ok: true, pro: B.isPro() };
-    var u = uses();
-    if (u.ids.indexOf(id) < 0) { if (u.ids.length >= lim) return { ok: false, used: u.ids.length, limit: lim }; u.ids.push(id); BS.set('suggest_uses', u); }
-    return { ok: true, used: u.ids.length, limit: lim };
-  };
 
   // ── the Pro gate on a locked feature ──
   var GATES = {
-    suggest: ['A suggested bid on every tender', function () { var l = B.limits().suggestions; return 'Free shows a suggested bid for ' + l + ' different tender' + (l === 1 ? '' : 's') + ' a month, and you have seen them this month. More on ' + B.nextMonth() + '. Pro shows one on every tender, with the awards behind it and who wins this kind of work.'; }],
+    suggest: ['The price band and the awards behind it', function () { return 'Nudge\u2019s verdict above is free on every tender. Pro adds what similar work was won for, the awards behind it, who wins this kind of work and the likely incumbent.'; }],
     brief: ['Save bid briefs', function () { return 'Pro keeps the bid briefs you save with the tender in My bids, on every device you sign in on.'; }],
     follow: ['Follow buyers', function () { return 'Pro puts the buyers you follow first in Buyers and lists them on Intelligence.'; }],
     awards: ['The whole award record', function () { return 'Free searches awards from the last ' + B.limits().months + ' months. Pro searches every award notice Bidly holds.'; }]
@@ -112,10 +107,10 @@
   B.isGate = function (why) { return GATES.hasOwnProperty(why); };
   /* The gate: what Pro adds here, its price (from config.json), and Upgrade, which opens the Plan page. */
   B.gateHtml = function (why, inSheet) {
-    var g = GATES[why] || GATES.suggest, pt = B.priceText();
+    var g = GATES[why] || GATES.suggest, pt = B.priceLabel();
     return '<div class="lock progate" data-lockbox="' + esc(why) + '" data-progate="' + esc(why) + '"><span class="tag yellow">Part of Pro</span>' +
       '<h2 class="s-h3"' + (inSheet ? ' id="lockh"' : '') + '>' + esc(g[0]) + '</h2><p class="small">' + esc(g[1]()) + '</p>' +
-      (pt ? '<p class="small muted gateprice">Pro: ' + esc(pt) + (B.on() ? '' : '. Not on sale yet.') + '</p>' : '') +
+      (pt ? '<p class="small muted gateprice">Pro: ' + esc(pt) + '.</p>' : '') +
       '<a class="btn y big block" href="#/plan" data-lock-go>Upgrade</a></div>';
   };
 })();

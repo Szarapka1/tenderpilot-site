@@ -38,6 +38,18 @@ H. backtest(): each held-out award with an independent estimate is priced from t
    share whose real value fell inside its 80% range is the hit rate.
 I. Every claim cites the ledger or an award; 'proves' (what the data shows), 'suggests' (what it may mean) and 'cannot'
    (what public data does not hold) are kept apart.
+Batch M (21 Dec 2026, Shane's live test):
+   - every card says WHY its verdict is what it is, as a reason code (REASONS; the short card's "why"), with the framework's
+     per-job cap ("cap") and "no work guaranteed" ("ng"): the app's one verdict function (N.verdict, app/js/nudge/fit.js)
+     turns them into one line, the same on every screen;
+   - other named work is not similar work: an award whose title names a distinct kind of work (OTHER_WORK: solar PV,
+     demolition, facilities management, EV charging, lifts, asbestos, tree work, cleaning) that the tender's own title and
+     text do not name is never a comparable (a shared CPV code put solar PV under roofing and demolition under drainage);
+   - size outliers: with no estimate to size by, an award more than OUTLIER_X times above or below the middle of its rung
+     is left out (a GBP 325m facilities contract is not a similar job);
+   - a framework's comparables are SINGLE JOBS of the same work in its area (who really wins this work and what jobs pay);
+     framework ceilings and term contracts are listed apart and never counted as similar;
+   - the likely incumbent: the firm that last won the same work from the same buyer, when the awards show one.
 """
 from __future__ import annotations
 
@@ -69,6 +81,35 @@ APART_MAX = 30           # the most set-apart awards listed
 ENGLAND = ["North East", "North West", "Yorkshire and the Humber", "East Midlands", "West Midlands", "East of England",
            "London", "South East", "South West"]
 MAX_REGIONS = 2          # a tender naming more regions is compared across the UK (N.MAX_REGIONS in the app)
+OUTLIER_X = 20.0         # batch M: with no estimate, an award over 20 times above or below its rung's middle is a size outlier
+FRAMEWORK_JOBS_MIN = 3   # batch M: a framework's comparable jobs: the narrowest place (region, country, UK) with at least this many
+AGE_OLD_MONTHS = 18      # "half the similar awards are more than 18 months old": the median award is dated before the day
+AGE_OLD_DAYS = 548       # 18 calendar months before today, in days (548 on 20 or 21 Dec 2026; 546 to 550 by the date): see age_old_days
+
+
+def age_old_days(today: str, months: int = AGE_OLD_MONTHS) -> int:
+    """Days from the same day `months` calendar months before `today` (the last day of the month when that month is shorter)."""
+    t = dt.date.fromisoformat(today)
+    y, m = divmod(t.year * 12 + (t.month - 1) - months, 12)
+    m += 1
+    last = (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).day
+    return (t - dt.date(y, m, min(t.day, last))).days
+
+
+# Batch M: why a card's verdict is what it is (the short card's "why"); the app words each one (N.cardWhy).
+REASONS = ("clear-price", "go", "framework", "not-works", "tight-budget", "spread", "no-ratio", "few-awards", "closed", "abroad")
+# Batch M: kinds of work an award's title can name that are not the same work as a tender that does not name them.
+OTHER_WORK = [("solar PV", r"\bsolar\b|photo-?voltaic|\bPV\b"), ("demolition", r"\bdemoli"),
+              ("facilities management", r"\b(?:hard|soft|total|integrated)\s+FM\b|facilit(?:y|ies)\s+management"),
+              ("EV charging", r"\bEV\b|electric vehicle"), ("lifts", r"\blifts?\b|\belevators?\b|\bescalators?\b"),
+              ("asbestos", r"asbestos"), ("tree work", r"\btree\s+(?:works?|surgery|felling|maintenance|management)|arboricult"),
+              ("cleaning", r"\bcleaning\b")]
+OTHER_RX = [(k, re.compile(rx, re.I)) for k, rx in OTHER_WORK]
+
+
+def other_work(text: str) -> frozenset:
+    """The kinds of OTHER_WORK a text names."""
+    return frozenset(k for k, rx in OTHER_RX if rx.search(text or ""))
 
 RUNGS = {"1": "the same work, region, size and buyer", "2": "the same work, region and size",
          "3a": "the same work and size in the same country", "3b": "the same work and size, all of the UK",
@@ -253,7 +294,7 @@ def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
              "cls": work_class(title, a.get("description") or "", codes), "shape": "lots" if multi_lot and shape == "job" else shape,
              "strong": strong_trades(a.get("trades"), codes, title, tax), "bids": a.get("bids") if isinstance(a.get("bids"), int) else None,
              "price_weight": a.get("price_weight") if isinstance(a.get("price_weight"), (int, float)) else None,
-             "ocid": (re.search(r"(ocds-[a-z0-9]+-[a-z0-9-]+?)(?::|$)", str(a.get("id") or "")) or [None, ""])[1]}
+             "ocid": (re.search(r"(ocds-[a-z0-9]+-[a-z0-9-]+?)(?::|$)", str(a.get("id") or "")) or [None, ""])[1], "kinds": other_work(title)}
         r["country"] = country(r["regions"])
         r["est"] = None
         if est and v:
@@ -301,7 +342,12 @@ def tender_features(t: dict, tax: dict) -> dict:
     shape = "framework" if facts["framework"] or facts.get("job_cap") else "term" if facts["term"] else "job"
     return {"codes": codes, "c5": sig(main)[:5] if len(sig(main)) >= 5 else "", "div": main[:2], "core": core, "regions": named,
             "country": country(named), "est": v, "bnorm": norm(t.get("buyer")), "cls": work_class(t.get("title") or "", t.get("description") or "", codes),
-            "shape": shape, "facts": facts, "lots": t.get("lots") or 0}
+            "shape": shape, "facts": facts, "lots": t.get("lots") or 0, "kinds": other_work((t.get("title") or "") + " . " + (t.get("description") or ""))}
+
+
+def same_kind(f: dict, r: dict) -> bool:
+    """Batch M: the award names no other kind of work (OTHER_WORK) that the tender does not name."""
+    return not (r.get("kinds") or frozenset()) - f.get("kinds", frozenset())
 
 
 def same_work(f: dict, r: dict) -> bool:
@@ -314,23 +360,34 @@ class Pool:
     def __init__(self, rows: list):
         self.rows = rows
         self.pos = {id(r): i for i, r in enumerate(rows)}
-        self.c5, self.trade, self.div = (collections.defaultdict(list) for _ in range(3))
+        self.c5, self.trade, self.div, self.div_named = (collections.defaultdict(list) for _ in range(4))
         for r in rows:
             for c in r["c5"]:
                 self.c5[c].append(r)
             for t in r["strong"]:
                 self.trade[t].append(r)
-            self.div[r["div"]].append(r)
+            (self.div_named if r["kinds"] else self.div)[r["div"]].append(r)   # batch M: rows naming other work kept apart
 
     def work(self, f: dict) -> list:
-        """Every row doing the same work as the tender (same_work), newest first."""
+        """Every row doing the same work as the tender (same_work) and naming no other work (same_kind), newest first."""
         got = {id(r): r for r in self.c5.get(f["c5"], [])} if f["c5"] else {}
         for t in f["core"]:
             got.update((id(r), r) for r in self.trade.get(t, []))
-        return sorted(got.values(), key=lambda r: self.pos[id(r)])
+        return sorted((r for r in got.values() if same_kind(f, r)), key=lambda r: self.pos[id(r)])
+
+    def other_named(self, f: dict) -> int:
+        """How many same-work rows were left out for naming other work (said on the card)."""
+        got = {id(r): r for r in self.c5.get(f["c5"], [])} if f["c5"] else {}
+        for t in f["core"]:
+            got.update((id(r), r) for r in self.trade.get(t, []))
+        return sum(1 for r in got.values() if not same_kind(f, r))
 
     def division(self, f: dict) -> list:
-        return self.div.get(f["div"], []) if f["div"] else []
+        """The CPV division's rows, newest first, without those naming other work the tender does not (same_kind)."""
+        if not f["div"]:
+            return []
+        plain, named = self.div.get(f["div"], []), [r for r in self.div_named.get(f["div"], []) if same_kind(f, r)]
+        return sorted(plain + named, key=lambda r: self.pos[id(r)]) if named else plain
 
 
 def in_place(f: dict, r: dict, rung: str) -> bool:
@@ -367,6 +424,17 @@ def ladder(f: dict, work: list, division: list) -> list:
     return out
 
 
+def no_outliers(rows: list) -> list:
+    """Batch M: the rows whose value is within OUTLIER_X times of the middle value of the set (rows with no value stay).
+    Used where the buyer's estimate does not size the set (the value method, too few similar awards, a framework's jobs),
+    so a GBP 190m package never sits among GBP 100k jobs."""
+    vals = sorted(r["value"] for r in rows if r["value"])
+    if len(vals) < 3:
+        return rows
+    mid = quantile(vals, 0.5)
+    return [r for r in rows if not r["value"] or mid / OUTLIER_X <= r["value"] <= mid * OUTLIER_X]
+
+
 def log_stats(xs: list) -> tuple[float, float]:
     """Median and 1.4826 x MAD of the logs (a robust centre and spread)."""
     lg = sorted(math.log(x) for x in xs)
@@ -400,10 +468,10 @@ def estimate_range(narrow: list, wide: list, k: float = SHRINK_K, cal: float = C
 def choose(f: dict, rungs: list) -> dict:
     """Which rung and which measure. With the buyer's estimate: the first truly comparable rung (1-3b) holding MIN_N
     ratios award / own estimate. Otherwise (or too few ratios): the first truly comparable rung holding MIN_N values
-    (method 'value': a median only, never a range; see RANGE_FROM). The wider set for shrinkage is the next rung that
-    holds more."""
+    (method 'value': a median only, never a range; see RANGE_FROM), size outliers left out (batch M, no_outliers). The
+    wider set for shrinkage is the next rung that holds more."""
     def xs_of(members, ratio):
-        return [r["value"] / r["est"] for r in members if r["est"]] if ratio else [r["value"] for r in members]
+        return [r["value"] / r["est"] for r in members if r["est"]] if ratio else [r["value"] for r in no_outliers(members)]
 
     for ratio in ([True, False] if f["est"] else [False]):
         for i, (k, m) in enumerate(rungs):
@@ -412,7 +480,7 @@ def choose(f: dict, rungs: list) -> dict:
             xs = xs_of(m, ratio)
             if len(xs) >= MIN_N:
                 wider = next((w for w in (xs_of(m2, ratio) for _k2, m2 in rungs[i + 1:]) if len(w) > len(xs)), xs)
-                return {"rung": k, "members": [r for r in m if r["est"]] if ratio else m, "ratio": ratio, "xs": xs, "wider": wider}
+                return {"rung": k, "members": [r for r in m if r["est"]] if ratio else no_outliers(m), "ratio": ratio, "xs": xs, "wider": wider}
     return {}
 
 
@@ -461,6 +529,7 @@ class Card:
         self.out = {"id": t.get("id"), "v": 1, "today": today, "tier": "none", "rung": None, "method": None, "range": None, "mid": None,
                     "n": 0, "confidence": "low", "confidence_why": [], "class": f["cls"], "shape": f["shape"], "core": f["core"], "est": f["est"]}
         self.used, self.apart = [], []
+        self.why = None
 
     def stat(self, key: str, v, unit: str, label: str) -> str:
         if key not in self.ids:
@@ -472,10 +541,13 @@ class Card:
         assert key in self.ids, key
         return "{stat:" + key + "}"
 
-    def lower(self, to: str, reason: str) -> None:
-        """The verdict only ever goes down (go > maybe > no-go); every step down gives its reason."""
+    def lower(self, to: str, reason: str, code: str) -> None:
+        """The verdict only ever goes down (go > maybe > no-go); every step down gives its reason, and the step that set the
+        final level gives the card's reason code (REASONS)."""
+        assert code in REASONS, code
         if self.ORDER[to] > self.ORDER[self.verdict]:
             self.verdict = to
+            self.why = code
         self.say["reasons"].append(reason)
 
 
@@ -490,10 +562,10 @@ def notice_part(c: Card, abroad) -> None:
     t, f, say, facts = c.t, c.f, c.say, c.f["facts"]
     if abroad.search(" ".join([t.get("title") or "", t.get("description") or "", t.get("buyer") or ""])):
         c.out["tier"] = "abroad"
-        c.lower("no-go", "The work appears to be outside the UK, so UK award prices are no guide.")
+        c.lower("no-go", "The work appears to be outside the UK, so UK award prices are no guide.", "abroad")
     deadline = day(t.get("deadline"))
     if deadline and deadline < c.today:
-        c.lower("no-go", "It has closed.")
+        c.lower("no-go", "It has closed.", "closed")
     if f["est"]:
         say["proves"].append("The buyer\u2019s estimate is " + c.stat("estimate", f["est"], "gbp", "the buyer's estimate (tender notice)") + ".")
     else:
@@ -509,13 +581,13 @@ def notice_part(c: Card, abroad) -> None:
                         (" to " + c.stat("annual_high", facts["annual_high"], "gbp", "annual spend stated in the notice (high)") if facts.get("annual_high") else "") + " a year")
         c.lower("maybe", "A framework or call-off arrangement" + (": " + ", ".join(bits) if bits else "") +
                 ". Work comes later as orders or mini-competitions, so it is not one job to price." +
-                (" The estimate is for the whole arrangement over its life, not what one job pays." if f["est"] else ""))
+                (" The estimate is for the whole arrangement over its life, not what one job pays." if f["est"] else ""), "framework")
         say["check"].append("How jobs are given out (rates, rotation or mini-competition) and how long the arrangement runs.")
         say["change"].append("A guaranteed amount of work, or one priced job instead of a call-off arrangement.")
     elif f["shape"] == "term":
         say["suggests"].append("It reads as a term contract over several years, so it is compared with other term contracts, not single jobs.")
     if f["cls"] != "works":
-        c.lower("maybe", "It reads as " + CLASS_WORDS[f["cls"]] + ", so it is compared with " + CLASS_WORDS[f["cls"]] + " awards only, never with building work.")
+        c.lower("maybe", "It reads as " + CLASS_WORDS[f["cls"]] + ", so it is compared with " + CLASS_WORDS[f["cls"]] + " awards only, never with building work.", "not-works")
         say["change"].append("If you do offer " + CLASS_WORDS[f["cls"]] + ", it is an ordinary tender for you.")
     if f["lots"] > 1:
         say["check"].append("The notice has " + c.stat("lots", f["lots"], "count", "lots in the tender notice") + " lots" +
@@ -569,7 +641,7 @@ def price_part(c: Card, work: list, division: list, note: dict | None) -> None:
                                  c.stat("bt_hit", note["hit"] * 100, "pct", "backtest: held-out awards inside their 80% range") + " of the time (" +
                                  c.stat("bt_n", note["n"], "count", "backtest: held-out awards tested") + " tested).")
         if f["est"] < lo:
-            c.lower("maybe", "The buyer\u2019s estimate is below what similar work was won for: the budget may be tight. Check the scope before you price.")
+            c.lower("maybe", "The buyer\u2019s estimate is below what similar work was won for: the budget may be tight. Check the scope before you price.", "tight-budget")
             say["change"].append("A scope smaller than similar jobs, which would make the estimate realistic.")
         elif f["est"] > hi:
             say["suggests"].append("The estimate is above what similar work was won for: there may be more scope or a longer contract. Read the specification.")
@@ -584,13 +656,13 @@ def price_part(c: Card, work: list, division: list, note: dict | None) -> None:
         say["price"] = ("Low confidence: similar awards had a middle of " + c.ref("mid") + ", but too few of them publish their own estimate to set a range." +
                         (" The buyer gives no estimate to compare with." if not f["est"] else ""))
         c.out["confidence_why"] = ["no comparison with buyers\u2019 estimates"]
-    c.lower("maybe", "Bidly cannot say what this job pays with confidence.")
+    c.lower("maybe", "Bidly cannot say what this job pays with confidence.", "spread" if pick["ratio"] else "no-ratio")
 
 
 def few_part(c: Card, rungs: list) -> None:
     """Fewer than MIN_N truly comparable awards: the CPV division's awards as rough context (low confidence), or no price."""
-    close = next((m for k, m in rungs if k == "3b"), [])
-    wide_k, wide = next(((k, m) for k, m in rungs if k in ("4a", "4b") and len(m) >= MIN_N), (None, []))
+    close = no_outliers(next((m for k, m in rungs if k == "3b"), []))
+    wide_k, wide = next(((k, no_outliers(m)) for k, m in rungs if k in ("4a", "4b") and len(m) >= MIN_N), (None, []))
     c.used = close
     c.out["n"] = len(close)
     if len(close) >= FEW_MIN or wide:
@@ -607,16 +679,23 @@ def few_part(c: Card, rungs: list) -> None:
         c.out["tier"] = "none"
         c.say["price"] = "No price: Bidly holds almost no published award for this kind of work. Judge it on fit, the award criteria and the documents."
         c.out["confidence_why"] = ["almost no similar award"]
-    c.lower("maybe", "Too few similar awards to check the price.")
+    c.lower("maybe", "Too few similar awards to check the price.", "few-awards")
 
 
-def framework_part(c: Card, apart_work: list) -> None:
-    """A framework or call-off: no price; who won similar arrangements (framework ceilings and term contracts) instead."""
+def framework_part(c: Card, work_all: list) -> None:
+    """A framework or call-off: no price. Batch M: its comparables are SINGLE JOBS of the same work (who really wins this
+    work, and what one job pays), from the narrowest place holding FRAMEWORK_JOBS_MIN of them (its region, its country,
+    the UK), size outliers left out; framework ceilings and term contracts for the same work are listed apart and never
+    counted as similar (a ceiling is not what was paid: one GBP 40m ceiling row was the whole "who wins" list)."""
     f = c.f
     c.out["tier"] = "framework"
     c.say["price"] = "No price range: a framework\u2019s value is a ceiling for all its work, and its jobs are priced later." + (
         " Each job is up to " + c.ref("job_cap") + "." if f["facts"].get("job_cap") else "")
-    c.used = [r for r in apart_work if not f["regions"] or in_place(f, r, "2") or in_place(f, r, "3a")]
+    jobs = [r for r in work_all if r["shape"] == "job" and r["counted"]]
+    places = [r for r in ("2", "3a") if (r == "2" and f["regions"]) or (r == "3a" and f["country"])]
+    pick = next((m for m in ([r for r in jobs if in_place(f, r, k)] for k in places) if len(m) >= FRAMEWORK_JOBS_MIN), jobs)
+    c.used = no_outliers(pick)
+    c.apart = [r for r in work_all if r["shape"] != "job" and (not f["regions"] or in_place(f, r, "2") or in_place(f, r, "3a"))]
     c.out["confidence_why"] = ["a framework or call-off: no single price"]
 
 
@@ -626,6 +705,11 @@ def context_part(c: Card, pools: dict, work_all: list) -> None:
     others = {cls: len(p.work(f)) for cls, p in pools.items() if cls != f["cls"]}
     others = {k: v for k, v in others.items() if v}
     c.out["left_out"] = {COUNT_WORDS[k]: v for k, v in sorted(others.items())}
+    named = pools[f["cls"]].other_named(f) if f["cls"] in pools else 0
+    if named:
+        c.out["left_out"]["awards naming other work"] = named
+        say["proves"].append(c.stat("x_other", named, "count", "same-code awards left out for naming other work (solar PV, demolition, facilities management and the like)") +
+                             " awards with the same code were left out because their titles name other work, such as solar PV, demolition or facilities management.")
     if others:
         say["proves"].append("Left out as not " + CLASS_WORDS[f["cls"]] + ": " + ", ".join(
             c.stat("x_" + k, v, "count", "same-work awards left out: " + COUNT_WORDS[k]) + " " + COUNT_WORDS[k] for k, v in sorted(others.items())) + ".")
@@ -633,9 +717,14 @@ def context_part(c: Card, pools: dict, work_all: list) -> None:
         want = f["shape"]
         rung = c.out["rung"] if c.out["rung"] in TRUE_RUNGS else "3b"
         c.apart = [r for r in work_all if r["shape"] != want and in_place(f, r, rung)]
-        if c.apart:
-            say["proves"].append(c.stat("set_apart", len(c.apart), "count", "same-work awards set apart (framework ceilings, term contracts, several lots)") +
-                                 " framework ceilings, term contracts or several-lot awards for the same work are listed apart and not used for the price.")
+    if c.apart:
+        say["proves"].append(c.stat("set_apart", len(c.apart), "count", "same-work awards set apart (framework ceilings, term contracts, several lots)") +
+                             " framework ceilings, term contracts or several-lot awards for the same work are listed apart and never counted as similar.")
+    inc = incumbent(f, work_all)
+    if inc:
+        c.out["incumbent"] = inc
+        say["proves"].append("The last award for the same work from this buyer went to " + c.stat("incumbent", inc["winner"], "text", "the likely incumbent (the last winner of the same work from this buyer)") +
+                             ", signed " + c.stat("incumbent_date", inc["date"], "date", "when the likely incumbent's award was signed") + ".")
     used = c.used
     if not used:
         return
@@ -656,6 +745,15 @@ def context_part(c: Card, pools: dict, work_all: list) -> None:
         c.stat("no_winner", noname, "count", "similar awards that name no winner")
 
 
+def incumbent(f: dict, work_all: list) -> dict | None:
+    """Batch M: the likely incumbent: the winner of the newest award for the same work (any shape) from the tender's own
+    buyer, or None. "Likely": an award notice never says the work is being re-let."""
+    if not f["bnorm"]:
+        return None
+    r = next((r for r in work_all if r["bnorm"] == f["bnorm"] and r["winner"]), None)
+    return {"winner": r["winner"], "title": r["title"][:TITLE_MAX], "date": r["date"], "url": r["url"], "id": r["id"]} if r else None
+
+
 def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | None = None, pcs_loaded: bool = False) -> dict:
     """One tender's whole card (see the module notes)."""
     f = tender_features(t, tax)
@@ -666,7 +764,7 @@ def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | N
     if c.out["tier"] == "abroad":
         pass
     elif f["shape"] == "framework":
-        framework_part(c, [r for r in work_all if r["shape"] != "job"])
+        framework_part(c, work_all)
     else:
         price_part(c, [r for r in work_all if r["shape"] == f["shape"] and r["counted"]],
                    [r for r in pool.division(f) if r["shape"] == f["shape"] and r["counted"]], note)
@@ -681,9 +779,12 @@ def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | N
         say["cannot"].append("Award values can cover several years and options, and are not adjusted for inflation.")
     if c.verdict == "go":
         say["reasons"].insert(0, "Open, building work, one job to price" + (", and similar work has a clear price." if c.out["tier"] == "range" else "."))
+        c.why = "clear-price" if c.out["tier"] == "range" else "go"
     tags = {"framework": "framework ceiling", "term": "term contract", "lots": "several lots", "job": "single job"}
-    c.out.update(verdict=c.verdict, say=say, ledger=c.ledger,
-                 evidence={"used": [evidence_row(r, tags.get(r["shape"]) if c.out["tier"] == "framework" else "same work" if same_work(f, r) else "same CPV division")
+    facts = f["facts"]
+    c.out.update(verdict=c.verdict, why=c.why, cap=facts.get("job_cap") if f["shape"] == "framework" else None, ng=bool(facts.get("no_guarantee")) and f["shape"] == "framework",
+                 say=say, ledger=c.ledger,
+                 evidence={"used": [evidence_row(r, "single job" if c.out["tier"] == "framework" else "same work" if same_work(f, r) else "same CPV division")
                                     for r in c.used[:EVIDENCE_MAX]], "used_n": len(c.used),
                            "apart": [evidence_row(r, tags.get(r["shape"], r["shape"])) for r in c.apart[:APART_MAX]], "apart_n": len(c.apart)},
                  fields=["id", "title", "buyer", "winner", "value", "estimate", "date", "url", "tag"])
@@ -700,8 +801,8 @@ def confidence(c: Card, pick: dict, rg: dict) -> tuple[str, list]:
     if rg["q3"] / rg["q1"] > 2:
         why.append("a fairly wide spread")
     ages = sorted((dt.date.fromisoformat(c.today) - dt.date.fromisoformat(r["date"])).days for r in c.used)
-    if ages and quantile(ages, 0.5) > 540:
-        why.append("most similar awards are over a year and a half old")
+    if ages and quantile(ages, 0.5) > age_old_days(c.today):   # the median age, over 18 calendar months (not a fixed 540 days)
+        why.append("half the similar awards are more than 18 months old")
     if c.f["lots"] > 1:
         why.append("the tender has several lots")
     return ("high" if not why else "medium" if len(why) <= 2 else "low"), why
@@ -713,7 +814,7 @@ def file_name(tid: str) -> str:
 
 def summary(card: dict) -> dict:
     """The short form in bid-cards.json (Home and lists)."""
-    return {k: card[k] for k in ("verdict", "confidence", "tier", "rung", "method", "range", "mid", "n", "est", "shape", "class")} | {"f": file_name(card["id"])}
+    return {k: card[k] for k in ("verdict", "why", "cap", "ng", "confidence", "tier", "rung", "method", "range", "mid", "n", "est", "shape", "class")} | {"f": file_name(card["id"])}
 
 
 def taxonomy(trades) -> dict:

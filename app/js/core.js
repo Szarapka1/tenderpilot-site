@@ -42,21 +42,50 @@
   };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  /* Batch M: every date and time Bidly shows or counts with is UK time (Europe/London), wherever the phone is: today, days
+     left, "closes tomorrow", the time a tender closes, the data's date and Home's greeting. Notices are UK notices and their
+     closing times are UK times. (Before, today was the UTC date and days left were rounded-up hours, so a phone in Canada on
+     the evening of 20 Dec saw "data of 21 Dec" and a tender closing at noon the next UK day as "tomorrow".) */
+  BS.TZ = 'Europe/London';
+  var LDN = null;
+  try { LDN = new Intl.DateTimeFormat('en-GB', { timeZone: BS.TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch (e) { LDN = null; }
+  /* { date: 'YYYY-MM-DD', time: 'HH:MM', hour } in UK time, for a moment (a Date, ms or an ISO time; now when left out). */
+  BS.london = function (when) {
+    var d = when instanceof Date ? when : new Date(when == null ? Date.now() : when);
+    if (isNaN(d.getTime())) return null;
+    if (!LDN) { var s = d.toISOString(); return { date: s.slice(0, 10), time: s.slice(11, 16), hour: d.getUTCHours() }; }
+    var p = {}; LDN.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    return { date: p.year + '-' + p.month + '-' + p.day, time: p.hour + ':' + p.minute, hour: +p.hour % 24 };
+  };
+  /* The UK day of a value: a plain date stays as it is; a moment with a time (closing times, the data's update stamp) is
+     read in UK time. */
+  BS.dayOf = function (iso) {
+    iso = String(iso || '');
+    if (!/^\d{4}-\d{2}-\d{2}T\d/.test(iso)) return iso.slice(0, 10);
+    var l = BS.london(iso);
+    return l ? l.date : iso.slice(0, 10);
+  };
   BS.date = function (iso, short) {
     if (!iso) return '—';
-    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(iso);
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(BS.dayOf(iso) || iso);
     if (!m) return '—';
     if (!m[3]) return MON[+m[2] - 1] + ' ' + m[1];
     return ('0' + (+m[3])).slice(-2) + ' ' + MON[+m[2] - 1] + (short ? '' : ' ' + m[1]);
   };
-  /* "Fri 28 Mar 2025, 17:00" */
+  /* "Fri 28 Mar 2025, 17:00" (UK time) */
   BS.dateTime = function (iso) {
     if (!iso) return '—';
-    var d = new Date(iso.slice(0, 10) + 'T12:00:00Z');
-    return DAY[d.getUTCDay()] + ' ' + (+iso.slice(8, 10)) + ' ' + MON[+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4) + (iso.length > 15 ? ', ' + iso.slice(11, 16) : '');
+    var day = BS.dayOf(iso), l = iso.length > 15 ? BS.london(iso) : null, d = new Date(day + 'T12:00:00Z');
+    return DAY[d.getUTCDay()] + ' ' + (+day.slice(8, 10)) + ' ' + MON[+day.slice(5, 7) - 1] + ' ' + day.slice(0, 4) + (l ? ', ' + l.time : '');
   };
-  BS.today = function () { return new Date().toISOString().slice(0, 10); };
-  BS.daysTo = function (iso) { return iso ? Math.ceil((Date.parse(iso) - Date.now()) / 864e5) : null; };
+  BS.today = function () { return BS.london().date; };
+  BS.NO_CLOSING = 'No closing date published';   // the one wording wherever a notice gives no closing date
+  /* Whole UK calendar days from today to the day of iso: 0 today, 1 tomorrow (not hours rounded up). */
+  BS.daysTo = function (iso) {
+    if (!iso) return null;
+    var a = Date.parse(BS.today() + 'T00:00:00Z'), b = Date.parse(BS.dayOf(iso) + 'T00:00:00Z');
+    return isNaN(b) ? null : Math.round((b - a) / 864e5);
+  };
   BS.tradeName = function (slug) { var t = (BS.data.meta.trades || []).filter(function (x) { return x[0] === slug; })[0]; return t ? t[1] : slug; };
   BS.shortTrade = function (slug) { return BS.tradeName(slug).split(/ &|,| \(/)[0]; };
   BS.options = function (pairs, chosen, first) {
@@ -134,13 +163,21 @@
       (/provisional/i.test(ed) ? 'Provisional figures: ONS revises them a year later. ' : '') + 'Bidly\u2019s copy is not refreshed automatically; check the ONS page for a newer edition.';
     return L;
   };
+  /* Batch M: a region filter takes only notices that NAME the region. A notice that names none (the data says "UK-wide",
+     shown as "No region named": often a council whose address the source did not map, such as South Gloucestershire) is
+     no longer counted in every region (it put South West work in a Scotland-only list). Screens that filter by area say
+     how many were left out for naming no region (BS.noRegion). */
+  BS.noRegion = function (item) { return !item.overseas && !(item.regions || []).some(function (r) { return r && r !== 'UK-wide'; }); };
   BS.inRegion = function (item, region) {
     if (!region) return true;
     if (item.overseas) return false;
-    if (item.regions.indexOf('UK-wide') >= 0) return true;
     if (region === 'England') return item.regions.some(function (r) { return BS.ENGLAND.indexOf(r) >= 0; });
     return item.regions.indexOf(region) >= 0;
   };
+  /* Award notices keep the old rule for now: one that names no region counts in every region. Home's award tiles are
+     built from awards-summary.json, which tools/export_data.py picks with that rule; both change together in the batch
+     that next changes the export (M2), so the tiles and the award lists never disagree meanwhile. */
+  BS.awardInRegion = function (a, region) { return BS.inRegion(a, region) || (!a.overseas && !!region && (a.regions || []).indexOf('UK-wide') >= 0); };
   /* "North West (England)", "Scotland", "UK-wide" */
   BS.regionLabel = function (r) { return BS.ENGLAND.indexOf(r) >= 0 ? r + ' (England)' : r; };
   BS.regionsLabel = function (list, item) {
@@ -225,8 +262,7 @@
   BS.statusName = function (k) { var s = BS.BID_STATUS.filter(function (x) { return x[0] === (k || ''); })[0]; return s ? s[1] : 'No status yet'; };
 
   /* Eligibility against the information available: only fields the notice publishes and the visitor's saved profile.
-     Anything either side does not give is "Needs checking". Bidly never checks insurance, accreditations or experience. */
-  BS.ELIG = { ok: 'Confirmed against the information available', check: 'Needs checking', no: 'Does not appear to meet' };
+     Anything either side does not give is a row to check. Bidly never checks insurance, accreditations or experience. */
   BS.eligibility = function (t, p) {
     p = p || BS.prefs();
     var rows = [], d = t.deadline;
@@ -252,15 +288,14 @@
       rows.push(both.length ? { k: 'Your trade', s: 'ok', why: 'Bidly reads the notice as ' + both.map(BS.shortTrade).join(', ') + ', one of your trades.', src: 'inf' }
         : { k: 'Your trade', s: 'check', why: 'Bidly reads the notice as ' + t.trades.map(BS.shortTrade).join(', ') + ', not one of your trades. Trade labels are read from the notice text, so check the scope.', src: 'inf' });
     }
-    var overall = rows.some(function (r) { return r.s === 'no'; }) ? 'no' : rows.every(function (r) { return r.s === 'ok'; }) ? 'ok' : 'check';
-    return { overall: overall, label: BS.ELIG[overall], rows: rows };
+    return { rows: rows };
   };
 
   // ── matching a tender to what the visitor does ──
   /* Open until the closing time itself (a date with no time stays open to the end of that day). */
   BS.isOpen = function (t) {
     if (!t.deadline) return true;
-    var end = Date.parse(t.deadline.length > 10 ? t.deadline : t.deadline + 'T23:59:59Z');
+    var end = t.deadline.length > 10 ? Date.parse(t.deadline) : NaN;
     return isNaN(end) ? t.deadline.slice(0, 10) >= BS.today() : end > Date.now();
   };
   /* Open UK tenders: the ones Find work, Home, the map and every "open" count use. */
@@ -324,7 +359,7 @@
   };
   /* How long is left to bid, in the words a person would use. */
   BS.left = function (t) {
-    if (!t.deadline) return { text: 'No closing date given', cls: 'none' };
+    if (!t.deadline) return { text: BS.NO_CLOSING, cls: 'none' };
     var d = BS.daysTo(t.deadline);
     if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
     return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };

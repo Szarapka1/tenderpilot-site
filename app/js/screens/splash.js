@@ -38,8 +38,8 @@
       : '<p class="small">' + (BS.ex ? 'Example mode shows no real tenders.' : 'No open tender with a published value is in Bidly\u2019s data just now.') + '</p>') + '</article>';
     // "wait": the two award cards keep about their filled-in height while they load, so nothing below them (the sign-up
     // and Google buttons) jumps down when they fill in (batch C2: a tap aimed at Google landed on what moved in)
-    html += '<article class="sp-card wait" id="ex-award"><p class="sp-k">A recent award</p><p class="small muted ovwait">Loading published award notices\u2026</p></article>';
-    html += '<article class="sp-card lt wait" id="ex-price"><p class="sp-k">What the work is worth</p><p class="small muted ovwait">Loading published award notices\u2026</p></article></div></section>';
+    html += '<article class="sp-card wait" id="ex-award"><p class="sp-k">A recent award</p>' + U.skeleton(5) + '</article>';
+    html += '<article class="sp-card lt wait" id="ex-price"><p class="sp-k">What the work is worth</p>' + U.skeleton(5) + '</article></div></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
         : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +

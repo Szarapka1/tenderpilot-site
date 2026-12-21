@@ -1,23 +1,24 @@
-/* One tender (#/t/<id>): the published facts, Nudge says, Can I bid?, the Suggested bid (the bid suggester's card from
-   data/bid-cards.json and bid-cards/<f>.json: BS.ui.fillSuggest), the four helpers (explain requirements, bid
-   checklist, reminder, who won similar jobs: the card's own comparable awards), Save and the official notice. The bid
-   brief is its own route (brief.js). */
+/* One tender (#/t/<id>): the published facts, Nudge's verdict at the top (batch M: Bid, Maybe or Skip and why, free for
+   everyone, from N.verdict like every other screen), Nudge says, Can I bid? (the checklist behind the verdict), the price
+   band and similar awards (Pro's layer of the bid suggester's card from data/bid-cards.json and bid-cards/<f>.json:
+   BS.ui.fillSuggest), the four helpers (explain requirements, bid checklist, reminder, who won similar jobs: the card's
+   own comparable awards, Pro), Save and the official notice. The bid brief is its own route (brief.js). */
 (function () {
   'use strict';
   var BS = window.BS, N = BS.nudge, R = BS.reader, U = BS.ui, esc = BS.esc;
-  var badge = U.badge, nmark = U.nmark, isSaved = U.isSaved, saveBtn = U.saveBtn, unlocked = U.unlocked, lockHtml = U.lockHtml, whereText = U.whereText, urgent = U.urgent, cap = U.cap;
+  var nmark = U.nmark, isSaved = U.isSaved, saveBtn = U.saveBtn, unlocked = U.unlocked, lockHtml = U.lockHtml, whereText = U.whereText, urgent = U.urgent, cap = U.cap;
 
-  BS.route('/t/:id', { cls: 'tender', tab: 'find', title: 'Tender', view: function (ctx) {
+  BS.route('/t/:id', { cls: 'tender', tab: 'find', title: 'Tender', needs: ['bid-cards'], view: function (ctx) {
     var t = BS.byId('tenders', ctx.params.id);
     if (!t) return '<a class="back" href="#/find">' + I('chevl') + '<span>Find work</span></a><div class="empty"><b>This tender is not in Bidly\u2019s data any more.</b><br>It may have closed or been withdrawn.</div>';
     var open = unlocked(), c = N.canBid(t), rec = open ? BS.saved()[t.id] : null, rem = open ? N.reminders()[t.id] : null;
     var html = '<a class="back" href="#/find" data-back>' + I('chevl') + '<span>Back</span></a>' +
       '<div class="sc-top">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') + '</div>' +
       '<h1 class="t-title">' + esc(t.title) + '</h1><p class="muted">' + esc(t.buyer || 'Buyer not published') + '</p>' +
-      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : 'Not published') + '</dd></div></dl>';
+      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : BS.NO_CLOSING) + '</dd></div></dl>' + U.verdictBlock(t);
     // Nudge card
     html += '<section class="ncard" aria-labelledby="nsay"><div class="bhead">' + nmark() + '<h2 id="nsay">Nudge says</h2></div><p class="nline" id="nsummary">' + esc(N.summary(t)) + '</p>' +
-      '<h3 class="s-h3">Can I bid?</h3>' + (open ? '<div id="canbid">' + badge(c.state, true) + '<ul class="crows">' + c.rows.map(function (r) {
+      '<h3 class="s-h3">Can I bid?</h3>' + (open ? '<div id="canbid"><ul class="crows">' + c.rows.map(function (r) {
         return '<li class="' + r.s + '"><span class="ci">' + I(r.s === 'ok' ? 'check' : r.s === 'no' ? 'x' : 'info') + '</span><span><b>' + esc(r.k) + ':</b> ' + esc(r.why) + '</span></li>'; }).join('') + '</ul>' +
       '<p class="small muted">' + esc(c.compared) + '</p><p class="small muted" id="unknown">' + esc(c.unknownText) + '</p></div>' +
       '<p class="next" id="nextstep"><b>Next step:</b> ' + esc(N.nextStep(t, c, rec)) + '</p>' : lockHtml('canbid')) + '</section>';
@@ -32,9 +33,9 @@
       '<section class="panel" id="p-explain" hidden>' + explainPanel(t) + '</section>' +
       '<section class="panel" id="p-check" hidden>' + checkPanel(t) + '</section>' +
       '<section class="panel" id="p-remind" hidden>' + remindPanel(t) + '</section>' +
-      '<section class="panel" id="p-won" hidden><p class="small muted">Loading published awards\u2026</p></section>';
+      '<section class="panel" id="p-won" hidden>' + U.skeleton(4) + '</section>';
     html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' +
-      '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>Suggested bid, similar wins and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
+      '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>The verdict, price band, similar wins and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
       '<a class="mrow" href="#/costs/estimate?t=' + encodeURIComponent(t.id) + '" id="toestimate"><span class="pi">' + I('calc') + '</span><span class="pt"><b>Price it up</b><span>Start an estimate for this job</span></span>' + I('chev', 'chev') + '</a></div>';
     return html;
   }, mount: function (el, ctx) {
@@ -94,24 +95,24 @@
       '<button type="button" class="btn line-y big block" data-ics>' + I('cal') + 'Add to my calendar</button>' + (r ? '<button type="button" class="link center-link" data-unremind>Remove the reminder</button>' : '');
     return html;
   }
-  /* Who won similar jobs: the SAME awards the Suggested bid used (the card's evidence), so the two never disagree. Only
+  /* Who won similar jobs: the SAME awards the price band used (the card's evidence), so the two never disagree. Only
      awards naming a winner and a value are listed; how many were left out for having neither is said. */
   function wonPanel(t, pn) {
     if (BS.ex) { pn.innerHTML = '<p class="small">Example mode has no award notices. Use real data to see who won similar jobs.</p>'; return; }
     U.cardFor(t).then(function (r) {
       if (r.state === 'no-data') { pn.innerHTML = '<p>The award notices could not load. Check your connection.</p>'; return; }
-      if (r.card && !BS.billing.suggestUse(t.id).ok) { pn.innerHTML = lockHtml('suggest'); return; }   // batch J: the same awards as the suggested bid, so the same Free limit
+      if (r.card && !BS.billing.isPro()) { pn.innerHTML = lockHtml('suggest'); return; }   // the same awards as the price band: Pro's layer
       var d = r.card, rows = d ? d.evidence.used : [], f = {};
       (d ? d.fields : []).forEach(function (k, i) { f[k] = i; });
       var named = rows.filter(function (a) { return a[f.winner] && a[f.value]; }), dropped = rows.length - named.length, fw = d && d.tier === 'framework';
-      var basis = !d ? 'Bidly has no similar awards for this tender yet.' : fw ? 'Similar framework and term arrangements for the same work in the same area (framework values are ceilings and term contracts run for years: neither is what one job pays).'
-        : 'The same ' + N.plural(d.evidence.used_n, 'award') + ' the Suggested bid used: the same work' + (d.tier === 'range' || d.tier === 'median' ? ', place and size, as far as there were enough' : '') + '. Newest first.';
+      var basis = !d ? 'Bidly has no similar awards for this tender yet.' : fw ? 'Single jobs of the same work in the same area. A framework\u2019s own value is a ceiling, so frameworks and term contracts are listed apart and never counted as similar.'
+        : 'The same ' + N.plural(d.evidence.used_n, 'award') + ' the price band used: the same work' + (d.tier === 'range' || d.tier === 'median' ? ', place and size, as far as there were enough' : '') + '. Newest first.';
       pn.innerHTML = '<h3 class="s-h3">Who won similar jobs</h3><p class="small muted" id="wonbasis">' + esc(basis) + '</p>' +
         (named.length ? '<ul class="won" id="wonlist">' + named.slice(0, 8).map(function (a) {
           return '<li><a href="' + BS.href(a[f.url]) + '"' + (BS.isExt(a[f.url]) ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(a[f.winner]) + '</b><span>' + esc(a[f.title]) + '</span><span class="small muted">' +
-            esc(({ 'framework ceiling': 'Ceiling ', 'term contract': 'Term contract ', 'several lots': 'Several lots ' }[a[f.tag]] || '') + BS.money(a[f.value]) + ' \u00b7 ' + a[f.buyer] + ' \u00b7 ' + BS.date(a[f.date])) + '</span></a></li>'; }).join('') + '</ul>'
+            esc(BS.money(a[f.value]) + ' \u00b7 ' + a[f.buyer] + ' \u00b7 ' + BS.date(a[f.date])) + '</span></a></li>'; }).join('') + '</ul>'
           : '<p id="wonnone">No similar award in Bidly\u2019s data names both a winner and a value.</p>') +
-        (named.length > 8 ? '<p class="small muted">The 8 newest of ' + named.length + '. The Suggested bid card lists them all.</p>' : '') +
+        (named.length > 8 ? '<p class="small muted">The 8 newest of ' + named.length + '. The price band card lists them all.</p>' : '') +
         (dropped ? '<p class="small muted" id="wondropped">' + esc(N.plural(dropped, 'similar award') + (dropped === 1 ? ' is' : ' are') + ' not listed because the notice names no winner or gives no value.') + '</p>' : '') +
         '<p class="tiny muted">Counted from published award notices. Many contracts are never published.</p>';
     });

@@ -44,12 +44,8 @@
 .sblist a b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
 .sblist .small { overflow-wrap: anywhere; }
 .sbcav { margin: 8px 0 0; }
-/* Batch C3: the bid suggester's card: verdict and confidence, the reasons, the visitor's share, how it was worked out. */
+/* Batch C3: the bid suggester's card (Pro's layer since batch M): confidence, the range, the visitor's share, how it was worked out. */
 .sbtop { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 10px; }
-.sbv { display: inline-block; padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 15px; border: 1.5px solid; }
-.sbv.go { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok); }
-.sbv.maybe { background: var(--check-bg); border-color: var(--check-line); color: var(--check); }
-.sbv.no-go { background: var(--no-bg); border-color: var(--no-line); color: var(--no); }
 .sbconf { font-size: 14px; font-weight: 600; color: var(--muted); }
 .sbh { font-size: 15px; margin: 12px 0 4px; color: var(--text); }
 .sbl { margin: 0 0 6px; padding-left: 18px; }

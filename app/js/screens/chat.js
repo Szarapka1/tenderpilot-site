@@ -3,14 +3,14 @@
 (function () {
   'use strict';
   var BS = window.BS, N = BS.nudge, R = BS.reader, U = BS.ui, esc = BS.esc;
-  var all = U.all, tlink = U.tlink, nmark = U.nmark, unlocked = U.unlocked, lockHtml = U.lockHtml, closes = U.closes, valueText = U.valueText, EXAMPLES = U.EXAMPLES;
+  var all = U.all, tlink = U.tlink, nmark = U.nmark, unlocked = U.unlocked, lockHtml = U.lockHtml, closesLine = U.closesLine, valueText = U.valueText, EXAMPLES = U.EXAMPLES;
 
   var CHAT = 'bs:chat';
   function chat() { try { return JSON.parse(sessionStorage.getItem(CHAT) || '[]'); } catch (e) { return []; } }
   function keepChat(c) { try { sessionStorage.setItem(CHAT, JSON.stringify(c.slice(-30))); } catch (e) { /* nothing kept */ } }
   var lastIcs = null;   // the reminders of the last answer, for its "Add these to my calendar" button
   var PUB_EXAMPLES = ['Roofing under 150k in Scotland', 'Closing this week', 'Small jobs', 'How many open tenders?', 'Painting in Wales', 'Jobs in London'];
-  BS.route('/nudge', { cls: 'nudge', tab: 'nudge', title: 'Nudge', ask: false, view: function (ctx) {
+  BS.route('/nudge', { cls: 'nudge', tab: 'nudge', title: 'Nudge', ask: false, needs: ['bid-cards'], view: function (ctx) {
     if (!unlocked()) {
       var pb = N.publicBriefing(all());
       var firstOut = '<div class="msg nudge" id="pubbrief">' + nmark() + '<div class="bubble">' + pb.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '<p class="tiny muted">Counted from today\u2019s notices in plain code. Tap a question to try it.</p></div></div>';
@@ -50,7 +50,7 @@
       var rows = N.rank(N.filter(all(), p.f), BS.prefs());
       return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>' +
         p.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') + (p.unknown.length ? '<p class="tiny muted">Not used: ' + esc(p.unknown.join('; ')) + '.</p>' : '') +
-        (rows.length ? '<ul class="alist">' + rows.slice(0, 3).map(function (x) { return '<li><a href="' + tlink(x.t) + '">' + esc(x.t.title) + '</a><span class="tiny muted">' + esc(valueText(x.t)) + ' \u00b7 closes ' + esc(closes(x.t)) + '</span></li>'; }).join('') + '</ul>' : '') +
+        (rows.length ? '<ul class="alist">' + rows.slice(0, 3).map(function (x) { return '<li><a href="' + tlink(x.t) + '">' + esc(x.t.title) + '</a><span class="tiny muted">' + esc(valueText(x.t)) + ' \u00b7 ' + esc(closesLine(x.t)) + '</span></li>'; }).join('') + '</ul>' : '') +
         '<a class="btn y block" href="#/find?ask=' + encodeURIComponent(text) + '">Show ' + (rows.length > 3 ? 'all ' + rows.length : 'them') + ' in Find work</a>');
     }
     return R.answer(text.replace(/\bsmall jobs?\b/gi, 'jobs under £50k')).then(function (A) {

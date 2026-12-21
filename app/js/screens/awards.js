@@ -26,7 +26,7 @@
       if (free && !(a.date >= free)) return false;
       if (q && (a.title + ' ' + a.buyer + ' ' + a.suppliers.join(' ')).toLowerCase().indexOf(q) < 0) return false;
       if (f.trade && a.trades.indexOf(f.trade) < 0) return false;
-      if (f.area && !BS.inRegion(a, f.area)) return false;
+      if (f.area && !BS.awardInRegion(a, f.area)) return false;
       if (f.kind && BS.buyerKind(a.buyer_id) !== f.kind) return false;
       if (since && a.date < since) return false;
       if (f.value && (!a.value || a.value < +band[0] || (band[1] && a.value > +band[1]))) return false;

@@ -63,7 +63,7 @@
       here = rows.filter(function (t) { return t.regions.indexOf(region) >= 0; });
       var wide = rows.filter(function (t) { return t.regions.indexOf('UK-wide') >= 0; });
       var abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; });
-      var item = function (t, where) { return '<a class="sitem" href="#/t/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' \u2022 ' + esc(where) + ' \u2022 ' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline, true) : 'No date') + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; };
+      var item = function (t, where) { return '<a class="sitem" href="#/t/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' \u2022 ' + esc(where) + ' \u2022 ' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline, true) : BS.NO_CLOSING) + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; };
       var off = '<section class="card offmap" id="offmap"><h3>Not on the map</h3>' +
         '<p class="small" style="margin:6px 0 0"><b>' + wide.length + '</b> open tender' + (wide.length === 1 ? ' names' : 's name') + ' no single region (listed as UK-wide, or the notice does not say). <a class="link" href="#/find">See them in the list</a>.</p>' +
         '<h4 class="small" style="margin:12px 0 0">Outside the UK (' + abroad.length + ') ' + BS.prov('inf') + '</h4>' +

@@ -254,6 +254,110 @@ class Tiers(unittest.TestCase):
         self.assertFalse(any("Public Contracts Scotland" in x for x in card(tender(regions=["Wales"]), ratios_pool(12))["say"]["cannot"]))
 
 
+class BatchM(unittest.TestCase):
+    """Batch M (Shane's live test, 21 Dec 2026): the reason code behind every verdict, other named work and size outliers
+    are not similar, a framework's comparables are real jobs, the likely incumbent, the age claim as measured."""
+
+    def test_reason_codes_in_the_card_and_the_short_card(self):
+        fw = card(tender(value=240000, title="Provision of Roofing Services", description="Jobs up to a maximum individual value of GBP15,000. There is no specific guarantee of work."), ratios_pool(30))
+        cases = [(card(tender(), ratios_pool(12)), "go", "clear-price"), (fw, "maybe", "framework"),
+                 (card(tender(deadline="2026-12-01T12:00:00Z"), ratios_pool(12)), "no-go", "closed"),
+                 (card(tender(title="Roof repairs in Cyprus"), ratios_pool(12)), "no-go", "abroad"),
+                 (card(tender(), ratios_pool(7)), "maybe", "few-awards"),
+                 (card(tender(value=None), [aw(i, 100000 + 1000 * i) for i in range(20)]), "maybe", "no-ratio"),
+                 (card(tender(), [aw(i, 100000 * (0.2 if i % 2 else 4), est=100000) for i in range(20)]), "maybe", "spread"),
+                 (card(tender(value=40000), [aw(i, 100000, est=60000) for i in range(12)]), "maybe", "tight-budget")]
+        for c, v, why in cases:
+            self.assertEqual((c["verdict"], c["why"]), (v, why), c["say"]["reasons"])
+            self.assertIn(c["why"], B.REASONS)
+            short = B.summary(c)
+            self.assertEqual((short["verdict"], short["why"]), (v, why))
+        self.assertEqual((fw["cap"], fw["ng"], B.summary(fw)["cap"], B.summary(fw)["ng"]), (15000.0, True, 15000.0, True))
+        self.assertEqual((cases[0][0]["cap"], cases[0][0]["ng"]), (None, False))
+        sba = card(tender(title="Single Building Assessments", cpv="71315300", trades=["roofing", "design-surveying"], value=30000),
+                   ratios_pool(20) + [aw(400 + i, 30000 + i * 100, est=32000, title=f"Building condition survey {i}", cpv="71315300", trades=["design-surveying"]) for i in range(12)])
+        self.assertEqual((sba["verdict"], sba["why"]), ("maybe", "not-works"))
+        # the first step down names the reason: a consultancy tender with too few awards is "not-works", not "few-awards"
+        thin = card(tender(title="Roof condition survey", cpv="71315300", trades=["design-surveying"], value=30000), [aw(400 + i, 30000, est=32000, title=f"Condition survey {i}", cpv="71315300", trades=["design-surveying"]) for i in range(3)])
+        self.assertEqual((thin["verdict"], thin["why"], thin["tier"]), ("maybe", "not-works", "few"))
+
+    def test_other_named_work_is_never_similar(self):
+        """Solar PV and demolition share roofing's and drainage's CPV codes (45261215, 45111): their awards were 'similar'."""
+        other = [aw(600 + i, 100000, est=80000, title=t, cpv="45261215", date=ago(10 + i)) for i, t in enumerate(
+            ["Solar PV installation at the depot", "Photovoltaic panels on the school roof", "Demolition of the old roof store", "Hard FM services contract", "Facilities Management Provision", "EV charging points and roof works"])]
+        c = card(tender(), ratios_pool(12) + other)
+        titles = [r[1] for r in c["evidence"]["used"] + c["evidence"]["apart"]]
+        self.assertFalse([t for t in titles if re.search(r"solar|photovoltaic|demoli|FM|facilities|EV", t, re.I)], titles)
+        self.assertEqual(c["left_out"].get("awards naming other work"), 6)
+        self.assertTrue(any("{stat:x_other}" in x for x in c["say"]["proves"]))
+        solar = card(tender(title="Solar PV installation on the library roof", description="Supply and install solar PV."), ratios_pool(12) + other)
+        self.assertTrue(any(re.search(r"solar|photovoltaic", r[1], re.I) for r in solar["evidence"]["used"]))
+        self.assertEqual(B.other_work("Roof replacement and Solar PV"), frozenset({"solar PV"}))
+        self.assertEqual(B.other_work("Re-roofing of the library"), frozenset())
+
+    def test_size_outliers_are_not_similar(self):
+        rows = [aw(i, 90000 + 1000 * i) for i in range(12)] + [aw(700, 325_000_000, title="Roofing works programme"), aw(701, 190_000_000, title="Roof works package")]
+        c = card(tender(value=None), rows)
+        self.assertEqual(c["tier"], "median")
+        self.assertFalse([r for r in c["evidence"]["used"] if r[4] and r[4] > 20_000_000])
+        self.assertLess(c["mid"], 200000)
+        self.assertEqual(B.no_outliers([{"value": v} for v in (100, 110, 120, 5000)]), [{"value": 100}, {"value": 110}, {"value": 120}])
+        self.assertEqual(len(B.no_outliers([{"value": 100}, {"value": 9e9}])), 2)   # too few to judge: kept
+
+    def test_a_frameworks_comparables_are_real_jobs_and_ceilings_are_apart(self):
+        rows = [aw(i, 50000 + 1000 * i, title=f"Re-roofing job {i}") for i in range(10)] + [
+            aw(800, 40_000_000, framework=True, counted=False, title="Roofing framework (ceiling)", suppliers=["Big Frame Ltd"], date=ago(40)),
+            aw(801, 9_000_000, title="Roofing term contract", contract_start="2025-01-01", contract_end="2029-01-01", suppliers=["Term Co"], date=ago(41))]
+        c = card(tender(title="Roofing framework 2027", value=2_000_000, description="Framework agreement. Call-offs up to £50k each."), rows)
+        self.assertEqual(c["tier"], "framework")
+        used = c["evidence"]["used"]
+        self.assertEqual(len(used), 10)
+        self.assertTrue(all(r[8] == "single job" and r[4] < 1_000_000 for r in used), used)
+        self.assertEqual(sorted(r[8] for r in c["evidence"]["apart"]), ["framework ceiling", "term contract"])
+        self.assertFalse(any(r[3] in ("Big Frame Ltd", "Term Co") for r in used))
+
+    def test_the_likely_incumbent(self):
+        rows = ratios_pool(12) + [aw(1, 120000, est=100000, buyer="Buyer 1", suppliers=["Incumbent Roofing Ltd"], date=ago(5), id="fts:ocds-x-inc:1", url="https://www.find-tender.service.gov.uk/Notice/999999-2026")]
+        c = card(tender(buyer="Buyer 1"), rows)
+        self.assertEqual(c["incumbent"]["winner"], "Incumbent Roofing Ltd")
+        self.assertEqual(c["incumbent"]["date"], ago(5))
+        self.assertTrue(any("{stat:incumbent}" in x for x in c["say"]["proves"]))
+        self.assertNotIn("incumbent", card(tender(buyer="Nobody Before"), ratios_pool(12)))
+
+    def test_the_age_claim_is_what_it_measures(self):
+        """'Half the similar awards are more than 18 months old' is said only when the median award is more than 18 calendar
+        months old (548 days on 20 Dec 2026, not the 540 batch M first used: 6 real cards said it at a median of 542 to 546 days)."""
+        CLAIM = "half the similar awards are more than 18 months old"
+        self.assertEqual(B.age_old_days("2026-12-20"), 548)
+        self.assertEqual(B.age_old_days("2026-12-21"), 548)
+        self.assertEqual(B.AGE_OLD_DAYS, 548)
+        self.assertEqual(B.age_old_days("2027-07-01"), 546)    # 1 Jan 2026
+        self.assertEqual(B.age_old_days("2028-09-01"), 550)    # 1 Mar 2027, over a leap February
+        self.assertEqual(B.age_old_days("2027-08-31"), 549)    # 28 Feb 2026 (no 31 Feb)
+
+        def months18(today):
+            t = dt.date.fromisoformat(today)
+            y, m = divmod(t.year * 12 + t.month - 1 - 18, 12)
+            for d in range(t.day, 0, -1):
+                try:
+                    return dt.date(y, m + 1, d)
+                except ValueError:
+                    pass
+
+        for today in (TODAY, "2026-12-21", "2027-07-01", "2027-08-31", "2028-09-01"):   # awards before 2025 are never compared
+            for mid in (500, 540, 542, 546, 547, 548, 549, 550, 551, 560, 600):
+                rows = [aw(i, round(100000 * (0.95 + 0.01 * i)), est=100000, date=ago(mid - 5 + i, today)) for i in range(11)]
+                c = card(tender(), rows, today)
+                ages = sorted((dt.date.fromisoformat(today) - dt.date.fromisoformat(r[6])).days for r in c["evidence"]["used"])
+                med = statistics.median(ages)
+                older = dt.date.fromisoformat(today) - dt.timedelta(days=med) < months18(today)
+                self.assertGreaterEqual(len(ages), 8, (today, mid))
+                self.assertEqual(CLAIM in c["confidence_why"], older, (today, mid, med, c["confidence_why"]))
+        fresh = card(tender(), ratios_pool(12))
+        self.assertNotIn(CLAIM, fresh["confidence_why"])
+        self.assertFalse(any("year and a half" in x for x in fresh["confidence_why"]))
+
+
 class Wording(unittest.TestCase):
     def test_no_literal_number_and_every_placeholder_in_the_ledger(self):
         rows = ratios_pool(25) + [aw(500, 4e6, framework=True, counted=False, bids=5, price_weight=40)]
@@ -365,6 +469,24 @@ class RealState(unittest.TestCase):
         for c in cards.values():
             self.assertFalse(c["range"] and c["n"] < 8)
             self.assertFalse(c["tier"] == "framework" and c["verdict"] == "go")
+            self.assertIn(c["why"], B.REASONS)   # batch M: every card says why
+
+    def test_m_no_similar_award_names_other_work_and_frameworks_compare_jobs(self):
+        """Batch M on the real state: no award behind any card names other work (solar PV, demolition, FM...) its tender
+        does not, and a framework card's awards are single jobs (no ceiling in "who wins")."""
+        out = os.path.join(self.tmp, "app", "data")
+        with open(os.path.join(out, "tenders.json"), encoding="utf-8") as fh:
+            tenders = {t["id"]: t for t in json.load(fh)}
+        bad = []
+        for tid, short in self.idx["cards"].items():
+            with open(os.path.join(out, "bid-cards", short["f"] + ".json"), encoding="utf-8") as fh:
+                c = json.load(fh)
+            t = tenders.get(tid, {})
+            mine = B.other_work((t.get("title") or "") + " . " + (t.get("description") or ""))
+            bad += [(tid, r[1]) for r in c["evidence"]["used"] if B.other_work(r[1]) - mine]
+            if c["tier"] == "framework":
+                bad += [(tid, r[1], r[8]) for r in c["evidence"]["used"] if r[8] != "single job"]
+        self.assertFalse(bad, bad[:5])
 
     def test_g_no_award_value_under_1000_on_the_real_state(self):
         """Batch G item 2: on Provision of Roofing Services (UHI) the winners' totals read "\u00a3133" and "\u00a387" beside

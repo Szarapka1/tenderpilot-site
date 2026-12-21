@@ -1,7 +1,7 @@
-/* The bid brief for one tender (#/t/<id>/brief, from the tender page): the Suggested bid (the same card as the tender
-   page: BS.ui.fillSuggest, from data/bid-cards.json, so the two never disagree), similar wins from Bidly's own brief,
-   the pricing assumptions, what to prepare, and Bidly's own read where a brief exists (labelled Inferred, with its date).
-   Our read's verdict is never better than the card's: a researched "bid" on a framework call-off shows the card's Maybe.
+/* The bid brief for one tender (#/t/<id>/brief, from the tender page): Nudge's verdict at the top (batch M: N.verdict, the
+   same label and reason as the card, the notice page and Home), the price band (the same card as the tender page:
+   BS.ui.fillSuggest, Pro), similar wins from Bidly's own brief, the pricing assumptions, what to prepare, and Bidly's own
+   read where a brief exists (labelled Inferred, with its date). Our read carries the one verdict's label, never its own.
    Batch E: the AI advisor (js/advisor.js, out/ai-advisor/INTEGRATION.md) may write Our read, ONLY when config.json has
    ai_enabled true and ai_advisor_url set, the member is signed in and on ai_allowlist. Otherwise nothing new is drawn and
    nothing is sent: Our read stays exactly as before. Anything but a checked AI answer leaves the rules text as it is. */
@@ -36,25 +36,8 @@
     return [textOf(prep)].filter(Boolean);
   };
   function regionWords(r) { return BS.ENGLAND.indexOf(r) >= 0 ? 'England (' + r + ')' : r; }
-  /* Our read's tag: the brief's own call, lowered to the card's verdict (for this visitor) when that is lower. */
-  var READ = { bid: 'go', maybe: 'maybe', skip: 'no-go' }, RANK = { go: 0, maybe: 1, 'no-go': 2 };
-  function ourRead(el, t, card) {
-    var tag = el.querySelector('#ourtag'); if (!tag) return;
-    var mine = READ[tag.getAttribute('data-read')] || 'maybe', N = BS.nudge;
-    var c = card ? N.verdictFor(card, BS.ui.signedIn() || BS.ex ? N.canBid(t) : null).v : mine, v = RANK[c] > RANK[mine] ? c : mine;
-    tag.textContent = v === 'maybe' && mine === 'maybe' && !card ? 'Your call' : N.VERDICT[v];
-    tag.className = 'tag ' + (v === 'go' ? 'green' : 'outline');
-    if (v !== mine) tag.title = 'Lowered to the Suggested bid\u2019s verdict';
-    tag.hidden = false;
-  }
   /* ── the AI advisor's Our read (batch E) ── */
   BS.AI_READ_LABEL = 'Written by AI from Bidly\u2019s figures and checked by code. It can be wrong; the figures come from the card above.';
-  /* The verdict shown: the worse of the AI's and the card's (for this visitor). The AI may only lower it. */
-  BS.aiReadVerdict = function (aiVerdict, t, card) {
-    var N = BS.nudge, c = card ? N.verdictFor(card, BS.ui.signedIn() || BS.ex ? N.canBid(t) : null).v : 'maybe';
-    var a = RANK.hasOwnProperty(aiVerdict) ? aiVerdict : 'maybe';
-    return RANK[a] > RANK[c] ? a : c;
-  };
   function safeLink(u) { return /^https:\/\//.test(String(u || '')) ? String(u) : ''; }
   /* The AI answer as HTML: every string escaped, cites linked only to https addresses. */
   BS.aiReadHtml = function (ans, v) {
@@ -83,14 +66,14 @@
         return BS.advisor.ask(window.fetch.bind(window), AI.advisorUrl(), tok, card, pub, { deadlineMs: 45000 });
       }).then(function (res) {
         if (!res || res.source !== 'ai' || !res.answer) return null;
-        var v = BS.aiReadVerdict(res.answer.verdict, t, card);
+        var v = BS.ui.verdict(t).v;   // batch M: Our read shows the one verdict; the AI's words may explain it, never change it
         return { html: BS.aiReadHtml(res.answer, v), verdict: v };
       });
     }).catch(function () { return null; });
   };
 
   BS.route('/t/:id/brief', {
-    title: 'Bid brief', tab: 'find', cls: 'brief',
+    title: 'Bid brief', tab: 'find', cls: 'brief', needs: ['bid-cards'],
     view: function (ctx) {
       var t = BS.byId('tenders', ctx.params.id), m;
       if (!t) return missing();
@@ -99,7 +82,8 @@
       var wins = b && b.similar_wins && b.similar_wins.length ? b.similar_wins.map(function (w) { return { title: w.title, sub: w.firm, value: w.value, href: w.link, ext: true }; }) : [];
       var extra = '';
       var basis = '<p class="tiny muted ourread-basis" style="margin:4px 0 6px">' + BS.prov('inf') + ' Bidly\u2019s read' + (b && b.researched ? ', written ' + BS.date(b.researched) : '') + ', from the notice and past public awards. It is an opinion, not from the notice: check the tender pack.</p>';
-      if (b) extra += '<hr class="rule"><div id="ourread"><div class="row"><h3 class="grow sec">Our read</h3><span class="tag outline" id="ourtag" data-read="' + esc(b.bid_or_skip || '') + '" hidden></span></div>' + basis +
+      var one = BS.ui.verdict(t);
+      if (b) extra += '<hr class="rule"><div id="ourread"><div class="row"><h3 class="grow sec">Our read</h3><span class="tag ' + (one.v === 'go' ? 'green' : 'outline') + '" id="ourtag">' + esc(one.label) + '</span></div>' + basis +
         '<p style="margin:6px 0"><b>' + esc(b.summary || '') + '</b></p><p class="muted small" style="margin:0">' + esc(b.reason || '') + '</p>' + (b.angle ? '<p class="small" style="margin:8px 0 0"><b>Angle:</b> ' + esc(b.angle) + '</p>' : '') + '</div>';
       else extra += '<div id="ourread"></div>';   // empty: the AI advisor (when switched on) may fill it
       if (b && b.likely_bidders && b.likely_bidders.length) extra += '<hr class="rule"><h3 class="sec">Who you may be up against ' + BS.prov('inf') + '</h3>' + '<ul class="dots">' + b.likely_bidders.map(function (x) { return '<li><b>' + esc(x.firm) + '</b>: ' + esc(x.why || '') + '</li>'; }).join('') + '</ul><p class="tiny muted">Inferred by Bidly from past public awards for similar work. Not a prediction of who will bid.</p>';
@@ -111,7 +95,7 @@
         src: t.url, extra: extra };
       return BS.back('/t/' + BS.id(ctx.params.id), 'Tender') + '<h1 class="ptitle">Bid brief</h1><article class="card bbrief">' +
         '<div class="row top-align"><h2 class="grow">' + esc(m.title) + '</h2><span class="tag yellow">Guide, not a quote</span></div>' +
-        '<div class="bmeta">' + I('building') + '<span>' + esc(m.type) + '</span><i class="vsep"></i>' + I('pin') + '<span>' + esc(m.region) + '</span></div>' +
+        '<div class="bmeta">' + I('building') + '<span>' + esc(m.type) + '</span><i class="vsep"></i>' + I('pin') + '<span>' + esc(m.region) + '</span></div>' + BS.ui.verdictBlock(t) +
         '<section class="sbid" id="sbid" aria-labelledby="sbidh">' + BS.ui.suggestWait() + '</section>' +
         (m.comps ? '<h3 class="sec">Similar wins Bidly found ' + BS.prov('inf') + '</h3><p class="cap">From Bidly\u2019s brief' + (b.researched ? ', researched ' + BS.date(b.researched) : '') + ': published awards it read as similar work.</p><div class="list comps">' + m.comps + '</div>' : '') +
         '<h3 class="sec" style="margin-top:16px">Pricing assumptions</h3>' + bullets(m.assumptions) +
@@ -124,7 +108,6 @@
     mount: function (el, ctx) {
       var t = BS.byId('tenders', ctx.params.id);
       if (t) BS.ui.fillSuggest(el.querySelector('#sbid'), t).then(function (r) {
-        ourRead(el, t, r && r.card);
         var box = el.querySelector('#ourread'), before = box ? box.innerHTML : '';
         if (box && r && r.card) BS.aiRead(t, r.card, function () {
           var w = document.createElement('p'); w.className = 'tiny muted'; w.id = 'aiwait'; w.setAttribute('role', 'status'); w.textContent = 'Checking\u2026'; box.appendChild(w);

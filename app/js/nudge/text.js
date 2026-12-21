@@ -14,6 +14,9 @@
   };
 
   // ── card names: the full short name, never a sentence, never a cut-off word ──
+  /* Batch M: a card shows the notice's name up to N.NAME_MAX characters and lets it wrap over as many lines as it needs
+     (it was cut at 70 characters and 3 lines, so long titles lost their end). */
+  N.NAME_MAX = 140;
   var VERBS = 'plant|install|replace|refurbish|upgrade|repair|construct|build|demolish|resurface|renew|remove|improve|extend|renovate|clean|paint|decorate|maintain|erect|convert|redevelop|re-roof|reroof|strip out|clear|survey|insulate|refit|rewire|fence|landscape|service|test|inspect|supply and install|supply|fit';
   var NOUNS = 'installation|replacement|refurbishment|upgrade|upgrades|repair|repairs|renewal|removal|construction|demolition|resurfacing|maintenance|renovation|extension|redevelopment|decoration|cleaning|painting|testing|servicing|inspection|improvement|improvements|rebuild|conversion|retrofit|re-roofing|refit|rewire|surveying|clearance|fencing';
   var OBJ_STOP = /^(contractor|contractors|company|companies|supplier|suppliers|provider|providers|framework|contract|contracts|service|services|works|work|tender|bidder|bidders|organisation|firm|firms|consultant|consultants|team|one|two|three|number|range|list|panel|dps|agreement)$/;
@@ -75,10 +78,10 @@
         var whole = lw.length > 0 && new RegExp('(^|[^A-Za-z0-9])' + lw + '([^A-Za-z0-9]|$)', 'i').test(desc);
         if (parts.length > 1 && !whole) nm = parts.slice(0, -1).join(' ');
       }
-      var c = N.clip(nm, 70);
+      var c = N.clip(nm, N.NAME_MAX);
       return { name: full && c === nm ? c : c.replace(/\u2026$/, '') + '\u2026', buyer: buyer, derived: !!full, notStated: false };
     }
-    return { name: N.clip(title, 70), buyer: buyer, derived: false, notStated: false };
+    return { name: N.clip(title, N.NAME_MAX), buyer: buyer, derived: false, notStated: false };
   };
   N.where = function (t) {
     if (t.overseas) return 'outside the UK (' + t.overseas + ')';
@@ -99,10 +102,13 @@
     if (!BS.isOpen(t)) return 'It has closed. Nothing to do.';
     if (st === 'submitted') return 'Bid sent. Wait for the buyer\u2019s decision and note the result here.';
     if (st === 'won' || st === 'lost' || st === 'passed') return 'Done. Nothing more to do on this one.';
-    if (c.state === 'no') return 'Skip it unless you know something the notice does not say: ' + (N.why(t, c).bad[0] || 'it does not fit') + '.';
+    /* batch M: the next step follows the one verdict the screen shows (BS.ui.verdict: the profile only when signed in), so
+       signed out it never says Skip under a top verdict of Bid. Without ui.js (Node tools) it reads the saved profile. */
+    var v = BS.ui && BS.ui.verdict ? BS.ui.verdict(t) : N.verdictOf(t, BS.prefs());
+    if (v.v === 'no-go') return 'Skip it unless you know something the notice does not say. ' + v.why;
     if (d != null && d <= 2) return 'Very little time. Only go for it if your papers are ready today.';
     if (st === 'preparing') return 'Work through the bid checklist, then submit on the buyer\u2019s portal before ' + BS.date(t.deadline, true) + '.';
-    if (!rec) return c.state === 'ok' ? 'Save it to My bids, then read the full notice.' : 'Read the full notice to check ' + (N.why(t, c).unsure[0] || 'the details') + ', then decide.';
+    if (!rec) return v.v === 'go' ? 'Save it to My bids, then read the full notice.' : 'Read the full notice to check ' + (N.why(t, c).unsure[0] || 'the details') + ', then decide.';
     return 'Read the notice and the tender pack, then decide whether to bid.';
   };
 
@@ -148,7 +154,7 @@
   /* The day to aim to submit by: two days before the deadline, moved back to a working day (Monday to Friday) when that
      falls on a weekend, so the advice never says "aim for Saturday" (batch C3). */
   N.aimDate = function (deadline) {
-    var d = new Date(Date.parse(String(deadline).slice(0, 10) + 'T12:00:00Z') - 2 * DAY);
+    var d = new Date(Date.parse(BS.dayOf(deadline) + 'T12:00:00Z') - 2 * DAY);
     while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() - DAY);
     return d.toISOString().slice(0, 10);
   };
@@ -158,7 +164,8 @@
     out.push({ id: 'portal', text: 'Register on the buyer\u2019s e-tendering portal named in the notice and download the tender pack.' });
     out.push({ id: 'questions', text: 'Find the deadline for questions in the tender pack (it is not in Bidly\u2019s data).' });
     if (m.s === 'check' && /shortlist/i.test(m.short)) out.push({ id: 'sq', text: 'Fill in the selection questionnaire first: the buyer shortlists before asking for prices.' });
-    if (m.s === 'no') out.push({ id: 'fw', text: 'Check you are on the framework or purchasing system. If not, you cannot bid on this one.' });
+    if (m.s === 'no') out.push({ id: 'fw', text: 'Check you are on the framework. If not, you cannot bid on this one.' });
+    if (m.join) out.push({ id: 'dps', text: 'Check you are on the buyer\u2019s purchasing system (' + t.method + '). If not, apply to join it first (the notice says where): joining can take some days.' });
     if (t.lots > 1) out.push({ id: 'lots', text: 'Choose which of the ' + t.lots + ' lots you will bid for.' });
     flags.forEach(function (f, i) { if (f.what !== 'no guaranteed amount of work') out.push({ id: 'flag' + i, text: 'Have proof of ' + f.what + ' ready. The notice says: \u201c' + f.quote + '\u201d', quote: true }); });
     out.push({ id: 'docs', text: 'Gather your insurance certificates and any accreditations the pack asks for.' });
@@ -176,7 +183,7 @@
     var r = N.reminders(); r[t.id] = { days: daysBefore, at: BS.today(), deadline: t.deadline || '' }; BS.set('reminders', r); return r[t.id];
   };
   N.clearReminder = function (id) { var r = N.reminders(); delete r[id]; BS.set('reminders', r); };
-  N.remindAt = function (t, daysBefore) { return t.deadline ? new Date(Date.parse(t.deadline) - daysBefore * DAY).toISOString().slice(0, 10) : ''; };
+  N.remindAt = function (t, daysBefore) { return t.deadline ? new Date(Date.parse(BS.dayOf(t.deadline) + 'T12:00:00Z') - daysBefore * DAY).toISOString().slice(0, 10) : ''; };   // UK days
   /* Reminders whose day has come, for tenders still open. */
   N.dueReminders = function (tenders) {
     var r = N.reminders(), today = BS.today();

@@ -36,6 +36,9 @@
   var KIND_WORDS = [['councils?|local authorit(?:y|ies)|borough', 'Councils'], ['nhs|hospitals?|health', 'NHS'], ['schools?|universit(?:y|ies)|colleges?|academ(?:y|ies)|education', 'Education'], ['housing associations?|housing', 'Housing']];
   /* Asking for a judgement, an explanation, a summary or a piece of writing: that needs the AI, never plain rules. */
   var REASON = /\b(summari[sz]e|summary|summarise|sum up|tl;?dr|explain|explanation|why|should (?:i|we)|would you|worth (?:it|bidding|a bid|going for)|is it worth|advice|advise|recommend|suggest|opinion|what do you think|interpret|what does .+ mean|meaning of|draft|write|compose|rewrite|reword|translate|proofread|help me (?:win|bid|write|price|prepare)|tips?|strategy|how (?:do|can|should) (?:i|we) (?:win|bid|price|approach|prepare|answer|write)|chances?|likely to win|risks?|pros and cons|analy[sz]e|analysis|assess|evaluate|review|key points|plain english|simplify|better|best|good fit for|tell me about|describe|what is this (?:tender|contract|job) about)\b/;
+  /* Words that never narrow a search by themselves (batch M f.words): question and filler words, and the words the other
+     rules read without removing them (sizes, dates, sorting, small firms, my area). */
+  var FILLER = /^(the|and|for|with|all|any|some|show|find|list|give|get|see|what|which|where|who|whom|how|many|much|are|is|was|were|there|that|this|these|those|please|can|could|would|you|your|me|my|mine|our|i'm|im|need|want|looking|look|jobs?|work|works|tenders?|contracts?|opportunit(?:y|ies)|projects?|notices?|bids?|bidding|open|live|current|available|new|newly|published|just|added|fresh|this|next|last|past|week|weeks|month|months|year|years|today|tomorrow|days?|soon|soonest|closing|closes|close|deadline|deadlines|due|ending|ends|left|before|within|over|under|above|below|less|more|than|between|from|into|near|around|about|roughly|approximately|circa|least|most|max|maximum|min|minimum|value|worth|valued|budget|size|sized|small|big|large|larger|bigger|biggest|largest|highest|smallest|lowest|newest|latest|recent|recently|earliest|first|top|by|firms?|business(?:es)?|sme|smes|suitable|area|region|regions|local|uk|wide|national|nationally|across|country|brief|briefed|has|have|had|order|sorted|sort|also|only|just|via|not|any|each|every|other|off|out|per|grand|thousand|million|area's|match|matches|matching|fit|fits|suit|suits|profile|trade|trades|kind|type|types|sector|public|sector)$/;
   var STAT = [['median|middle|typical', 'median'], ['average|mean|avg', 'mean'], ['total|sum|combined|altogether', 'total'], ['largest|biggest|highest|maximum|max|most expensive', 'max'], ['smallest|lowest|minimum|min|cheapest', 'min']];
 
   function norm(text) { return String(text == null ? '' : text).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim(); }
@@ -90,7 +93,7 @@
 
   /* Read a typed request. meta = { trades: [[slug, name]], regions: [names] }. Pure: no data, no network. */
   R.parse = function (text, meta) {
-    var s = norm(text), f = { trades: [], regions: [], min: '', max: '', days: null, today: false, isNew: false, kind: '', sme: false, hasBrief: false, q: '', mine: false, sort: '', year: '', months: null };
+    var s = norm(text), f = { trades: [], regions: [], min: '', max: '', days: null, today: false, isNew: false, kind: '', sme: false, hasBrief: false, q: '', words: [], mine: false, sort: '', year: '', months: null };
     var out = { raw: String(text == null ? '' : text), text: s, route: 'code', intent: '', subject: '', stat: '', f: f, unknown: [], notes: [] };
     if (!s || !/[a-z0-9]/.test(s)) { out.route = 'empty'; out.intent = 'empty'; return out; }
     if (s.length > 300) { out.route = 'ai'; out.intent = 'long'; out.why = 'This is longer than a search or a sum, so it needs reading, which is the AI assistant\u2019s job.'; return out; }
@@ -116,7 +119,7 @@
     // a trade written out as Bidly names it ("Roofing", "Asbestos")
     (meta && meta.trades || []).forEach(function (t) { var w = t[1].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (any(w, rest) && f.trades.indexOf(t[0]) < 0) { f.trades.push(t[0]); rest = strip(w, rest); } });
     REGION_WORDS.forEach(function (r) { if (any(r[0], rest)) { r[1].forEach(function (x) { if (f.regions.indexOf(x) < 0) f.regions.push(x); }); rest = strip(r[0], rest); } });
-    if (/\buk[- ]wide|across the uk|national(?:ly)?\b/.test(rest)) out.notes.push('UK-wide tenders are always included in every region.');
+    if (/\buk[- ]wide|across the uk|national(?:ly)?\b/.test(rest)) out.notes.push('Notices that name no region are not in any region\u2019s list: search without a region to see them.');
     KIND_WORDS.forEach(function (k) { if (!f.kind && any(k[0], rest)) { f.kind = k[1]; rest = strip(k[0], rest); } });
     if (/\b(sme|smes|small business(?:es)?|small firms?|suitable for small)\b/.test(rest)) f.sme = true;
     if (/\b(with (?:a )?brief|has (?:a )?brief|briefed)\b/.test(rest)) f.hasBrief = true;
@@ -125,6 +128,10 @@
     var quoted = /"([^"]{2,60})"/.exec(out.raw.replace(/[\u201c\u201d]/g, '"'));
     var mention = /\b(?:mentioning|containing|with the words?|that mention|that say)\s+([a-z0-9][a-z0-9 &-]{1,40}?)(?=$|[,.?!]| in | over | under | closing| from )/.exec(s);
     if (quoted) f.q = quoted[1].trim(); else if (mention) f.q = mention[1].trim();
+    /* Batch M: the other words that are not a trade, a place, a buyer kind, a size, a date or a filler word (the "kitchen"
+       of "kitchen refurbishment") narrow the search: each must be in the notice's title, buyer or text (they were dropped). */
+    if (!quoted && !mention) f.words = rest.replace(MONEY_G, ' ').split(/[^a-z0-9&'-]+/).filter(function (w) { return w.length >= 3 && !/\d/.test(w) && !FILLER.test(w); })
+      .filter(function (w, i, a) { return a.indexOf(w) === i; }).slice(0, 6);
 
     // value
     var mm = [], mx; MONEY_G.lastIndex = 0;
@@ -167,6 +174,7 @@
     while ((plm = PL.exec(s))) { var w = plm[1]; if (!SKIP.test(w) && !TRADE_WORDS.some(function (t) { return any(t[0], w); }) && !REGION_WORDS.some(function (r) { return any(r[0], w); }) && !KIND_WORDS.some(function (k) { return any(k[0], w); }) && !/\d/.test(w)) out.unknown.push('"' + w + '" is not a region Bidly knows (notices give regions such as South West, not towns)'); }
 
     var anyFilter = f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.hasBrief || f.q || f.mine || f.sort;
+    if (!anyFilter) f.words = [];   // words alone are a plain text search (Find work), not a filter on top of nothing
 
     // 4. Reminders, alert emails, the visitor's own bids, help
     if (/\b(remind|reminders?|calendar|diary|ics)\b/.test(s)) { out.intent = 'remind'; var bm = /(\d{1,2})\s*days? before/.exec(s); out.daysBefore = bm ? +bm[1] : /\bday before\b/.test(s) ? 1 : 2; out.subject = myWord || !anyFilter ? 'bids' : 'tenders'; return out; }
@@ -200,7 +208,7 @@
     var f = p.f, bits = [];
     if (f.mine) bits.push('your saved profile');
     if (f.trades.length) bits.push(f.trades.map(function (t) { return BS.tradeName(t); }).join(' or '));
-    if (f.regions.length) bits.push(f.regions.join(' or ') + ' (UK-wide included)');
+    if (f.regions.length) bits.push(f.regions.join(' or ') + ' (notices that name it)');
     if (f.kind) bits.push(BS.buyerType(f.kind) + ' buyers');
     if (f.min && f.max) bits.push('value ' + BS.moneyShort(+f.min) + ' to ' + BS.moneyShort(+f.max));
     else if (f.min) bits.push('value at least ' + BS.moneyShort(+f.min));
@@ -210,6 +218,7 @@
     if (f.sme) bits.push('marked suitable for SMEs');
     if (f.hasBrief) bits.push('with a Bidly brief');
     if (f.q) bits.push('mentioning "' + f.q + '"');
+    if (p.subject === 'tenders' && (f.words || []).length) bits.push('mentioning "' + f.words.join('", "') + '"');
     if (f.year) bits.push('in ' + f.year);
     if (f.months) bits.push('in the last ' + f.months + ' months');
     if (f.sort) bits.push({ value: 'highest value first', closing: 'closing soonest first', newest: 'newest first' }[f.sort]);
@@ -217,11 +226,11 @@
   }
   function tenderRows(p) {
     var f = p.f, prefs = BS.prefs();
-    var ff = { q: f.q, trades: f.trades, regions: f.regions, min: f.min, max: f.max, deadline: f.today ? '1' : f.days != null ? String(f.days) : '', kind: f.kind, isNew: f.isNew, hasBrief: f.hasBrief, abroad: false, sort: f.sort || 'closing' };
+    var ff = { q: f.q, words: f.words, trades: f.trades, regions: f.regions, min: f.min, max: f.max, deadline: f.today ? '1' : f.days != null ? String(f.days) : '', kind: f.kind, isNew: f.isNew, hasBrief: f.hasBrief, abroad: false, sort: f.sort || 'closing' };
     var rows = BS.applyTenderFilters(ff).filter(function (t) {
       if (f.sme && t.sme !== true) return false;
       if (f.mine && !BS.matches(t, prefs)) return false;
-      if (f.today && (!t.deadline || t.deadline.slice(0, 10) !== BS.today())) return false;
+      if (f.today && (!t.deadline || BS.dayOf(t.deadline) !== BS.today())) return false;
       return true;
     });
     return { rows: rows, find: f.sme || f.mine || f.today ? null : ff };
@@ -231,8 +240,8 @@
     return BS.data.awards.filter(function (a) {
       if (a.overseas) return false;
       if (f.trades.length && !a.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;
-      if (f.regions.length && !f.regions.some(function (r) { return BS.inRegion(a, r); })) return false;
-      if (f.mine && !((!prefs.trades.length || a.trades.some(function (x) { return prefs.trades.indexOf(x) >= 0; })) && (!prefs.areas.length || prefs.areas.some(function (r) { return BS.inRegion(a, r); })))) return false;
+      if (f.regions.length && !f.regions.some(function (r) { return BS.awardInRegion(a, r); })) return false;
+      if (f.mine && !((!prefs.trades.length || a.trades.some(function (x) { return prefs.trades.indexOf(x) >= 0; })) && (!prefs.areas.length || prefs.areas.some(function (r) { return BS.awardInRegion(a, r); })))) return false;
       if (f.min && !(a.value >= +f.min)) return false;
       if (f.max && !(a.value && a.value <= +f.max)) return false;
       if (f.year && (a.date || '').slice(0, 4) !== f.year) return false;

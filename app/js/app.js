@@ -3,7 +3,7 @@
      elsewhere), mount(el, ctx) after drawing, title, tab (which bottom tab is lit), needs (data files, see data.js),
      cls (body class r-<cls>), bare (no tabs: splash, sign-in, set-up), wide (wider content on a desktop),
      tabs(ctx) (a section bar drawn above the page), split (desktop list + detail panes, see paneFor), ask: false (no
-     Ask Nudge strip: the Nudge tab has its own box), early(ctx) (batch G: data files asked for at once, not waited for).
+     Ask Nudge strip: the Nudge tab has its own box).
    - The frame: header (logo to the splash, More), the example banner, the page, the docked Ask Nudge strip and the five
      tabs (a rail on a tablet or desktop). Colours come from css/tokens.css only. */
 (function () {
@@ -11,7 +11,7 @@
   var BS = window.BS, esc = BS.esc, U = BS.ui;
   /* The one build version (index.html data-version); also on every file address there, so a new build is fetched fresh. */
   BS.VERSION = document.documentElement.getAttribute('data-version') || '';
-  var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null;
+  var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null, booted = false, depth = 0;
   BS.routes = [];
   var CONSENT_FREE = /^\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;
 
@@ -75,8 +75,6 @@
     var split = def.split && BS.isWide() ? def.split : null;
     var slow = setTimeout(function () { busy(true); }, 180), back = wentBack, keep = keepOnce; wentBack = false; keepOnce = false;
     if (!keep && U.closeSheets) U.closeSheets();   // a new screen closes the Ask and sign-up sheets
-    // batch G: early(ctx) names files the screen will want once drawn; they are asked for now, beside its needs, not waited for
-    if (def.early) def.early(ctx).forEach(function (n) { BS.load(n).catch(function () { /* the screen says so when it asks */ }); });
     BS.billing.refresh();   // batch J: the member's plan, read at most once a minute (js/billing.js); a change draws the screen again
     BS.need(['meta', 'tenders'].concat(def.needs || [], split && split.needs || [])).then(function () {
       clearTimeout(slow); busy(false);
@@ -95,6 +93,7 @@
          heading, so they hear that the page changed. The first screen after a load keeps the browser's own focus. */
       if (!keep && lastPath !== null && lastPath !== loc.path) { var h = main.querySelector('h1') || main; h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
       lastPath = loc.path;
+      stamp();
       if (def.mount) def.mount(pane ? main.querySelector('.pane-list') : main, ctx);
       if (pane) {
         var pd = main.querySelector('.pane-detail');
@@ -112,6 +111,16 @@
       app.querySelector('#retry').addEventListener('click', function () { location.reload(); });
     });
   }
+  /* Batch M: how many Bidly screens deep this history entry is in this tab (kept in history.state). The in-app Back link
+     goes back only to a Bidly screen; on the first screen of the tab (straight from Google, a sign-in link or another site)
+     it follows its own link instead, so it never leaves Bidly for a page drawn before the member signed in. */
+  function stamp() {
+    var st = history.state && history.state.bidly;
+    if (st) { depth = st; return; }
+    depth += 1;
+    try { history.replaceState({ bidly: depth }, '', location.href); } catch (e) { /* history not writable: Back follows the link */ }
+  }
+  BS.canGoBack = function () { var st = history.state && history.state.bidly; return !!st && st > 1; };
   /* Draw the same screen again, keeping the scroll position (after a save, a filter or a status change). */
   BS.redraw = function () { var y = window.scrollY; keepOnce = true; render(); setTimeout(function () { window.scrollTo(0, y); }, 0); };
   BS.isWide = function () { return window.matchMedia ? window.matchMedia('(min-width: 1024px)').matches : window.innerWidth >= 1024; };
@@ -170,7 +179,7 @@
     if (e.target.closest('#askfab')) { U.openAsk(); return; }
     if (e.target.closest('#skip')) { var m = document.querySelector('main h1') || document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } return; }
     var lk = e.target.closest('button[data-lock]'); if (lk) { U.lock(lk.getAttribute('data-lock')); return; }
-    if (e.target.closest('[data-back]') && history.length > 1) { e.preventDefault(); history.back(); return; }
+    if (e.target.closest('[data-back]') && BS.canGoBack()) { e.preventDefault(); history.back(); return; }
     var g = e.target.closest('[data-go]');
     if (g && !e.target.closest('a,button,input,select,label')) BS.go(g.getAttribute('data-go'));
   }
@@ -194,7 +203,12 @@
     window.addEventListener('popstate', function () { wentBack = true; });
     window.addEventListener('offline', offline); window.addEventListener('online', offline); offline();
     window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
-    window.addEventListener('hashchange', function () { if (/^#\/?(access_token|error)/.test(location.hash)) return; render(); });
+    /* Batch M: nothing is drawn before the account is read (config.json, then the session): a tap in that first moment
+       drew the screen signed out ("Sign up free" to a member). The first render below draws wherever the address is by then. */
+    window.addEventListener('hashchange', function () { if (!booted || /^#\/?(access_token|error)/.test(location.hash)) return; render(); });
+    /* A page the browser restores from its back-forward cache shows what it showed when it was left (perhaps the sign-up
+       page from before the member signed in with Google): it is drawn again for whoever is signed in now. */
+    window.addEventListener('pageshow', function (e) { if (e.persisted && booted) render(); });
     var back = /access_token=/.test(location.hash || '');   // coming back from Google or an emailed link
     fetch('config.json?v=' + BS.VERSION).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(function () { return {}; }).then(function (c) {
       BS.config = c || {};
@@ -206,6 +220,7 @@
         if (!BS.hasProfile()) location.replace('#/start?s=1');            // new account: the 3 set-up steps first
         else location.replace(BS.auth.takePlace() || '#/');               // back to the same place
       } else if ((!h || h === '#/' || h === '#') && !BS.ex && !U.signedIn() && !inApp()) location.replace('#/welcome');   // signed out: the splash first
+      booted = true;
       render();
       if (BS.note) { BS.toast(BS.note); BS.note = ''; }
     });

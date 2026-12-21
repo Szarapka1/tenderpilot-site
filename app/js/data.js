@@ -1,6 +1,6 @@
 /* Bidly data: the one place data is loaded and kept for the session.
    - Files come from data/<name>.json beside index.html (written daily by the site's data job): meta, tenders, awards,
-     awards-summary, bid-cards (every tender's Suggested bid in short) and bid-cards/<f> (one tender's whole card, fetched
+     awards-summary, bid-cards (every tender's similar-award signals in short: the verdicts) and bid-cards/<f> (one tender's whole card, fetched
      on a tap), buyers, suppliers, series, materials, labour, regions. Each is fetched once, on the first screen that
      needs it.
    - Tenders are cleaned once on load: work abroad is marked (BS.markAbroad) and several notices of the same tender
@@ -10,8 +10,8 @@
      files it names (one a year from 2025, older ones in one), fetched together and only by the screens that list awards
      ('awards'). Each award's description, procedure and facts are in data/awards/text/NN.json (BS.textFile: NN from the
      award id), fetched only for an award's own page or an Ask question that searches award text (BS.awardText).
-     Home's and the splash's award tiles use awards-summary.json instead (BS.summaryAwards), and Home's Suggested bids
-     uses bid-cards.json: neither ever loads the award files.
+     Home's and the splash's award tiles use awards-summary.json instead (BS.summaryAwards), and the verdicts
+     use bid-cards.json: neither ever loads the award files.
    - Example mode (?example=1, left with ?example=0) uses made-up tenders from examples.js and never loads the real
      tender list. Everything else (awards, buyers, costs) is always the published data. */
 (function (root) {
@@ -161,7 +161,7 @@
 
   // ── open UK tenders, filtered (the Ask reader in reader.js lists tenders through this) ──
   BS.applyTenderFilters = function (f) {
-    var rows = BS.nudge.filter(BS.data.tenders || [], { q: f.q, trades: f.trades, regions: f.regions, min: f.min, max: f.max, days: f.deadline === '' ? null : f.deadline, kind: f.kind, isNew: f.isNew });
+    var rows = BS.nudge.filter(BS.data.tenders || [], { q: f.q, words: f.words, trades: f.trades, regions: f.regions, min: f.min, max: f.max, days: f.deadline === '' ? null : f.deadline, kind: f.kind, isNew: f.isNew });
     var far = '9999';
     return rows.sort(f.sort === 'value' ? function (a, b) { return (b.value || 0) - (a.value || 0); } : f.sort === 'newest' ? function (a, b) { return (b.published || '').localeCompare(a.published || ''); } : function (a, b) { return (a.deadline || far).localeCompare(b.deadline || far); });
   };

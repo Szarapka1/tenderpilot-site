@@ -47,25 +47,31 @@
     if (f.isNew) bits.push('new this week');
     if (f.sme) bits.push('for small firms');
     if (f.q) bits.push('mentioning \u201c' + f.q + '\u201d');
+    if ((f.words || []).length) bits.push('mentioning ' + N.list(f.words.map(function (w) { return '\u201c' + w + '\u201d'; })));
     return bits;
   };
   N.isSearch = function (p) {
     if (p.route !== 'code' || p.subject !== 'tenders' || p.intent !== 'list') return false;
     var f = p.f; return !!(f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.q || f.mine || f.sort);
   };
-  /* Open tenders for a parsed request (same rules as Find work in the full app). */
+  /* Open tenders for a parsed request (same rules as Find work in the full app). Typed words (f.q, and batch M's f.words,
+     the words the reader did not turn into a filter) must each be in the notice: every word, in any order. */
+  N.textHas = function (t, words) {
+    var hay = (t.title + ' ' + t.buyer + ' ' + (t.description || '')).toLowerCase();
+    return words.every(function (w) { return new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(hay); });
+  };
   N.filter = function (tenders, f, p) {
     p = p || BS.prefs();
-    var q = (f.q || '').toLowerCase();
+    var words = String(f.q || '').toLowerCase().split(/\s+/).filter(Boolean).concat(f.words || []);
     return BS.dedupe(tenders).filter(function (t) {
       if (!BS.isOpen(t) || t.overseas) return false;
-      if (q && (t.title + ' ' + t.buyer + ' ' + (t.description || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (words.length && !N.textHas(t, words)) return false;
       if (f.trades && f.trades.length && !N.inTrades(t, f.trades)) return false;
       if (f.regions && f.regions.length && !f.regions.some(function (r) { return BS.inRegion(t, r); })) return false;
       if (f.min && (t.value == null || t.value < +f.min)) return false;
       if (f.max && (t.value == null || t.value > +f.max)) return false;
       if (f.days != null && f.days !== '') { var d = N.days(t); if (d == null || d > +f.days) return false; }
-      if (f.today && (!t.deadline || t.deadline.slice(0, 10) !== BS.today())) return false;
+      if (f.today && (!t.deadline || BS.dayOf(t.deadline) !== BS.today())) return false;
       if (f.kind && t.buyer_kind !== f.kind) return false;
       if (f.isNew && !BS.isNew(t)) return false;
       if (f.sme && t.sme !== true) return false;
