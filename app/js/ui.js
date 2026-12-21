@@ -18,7 +18,7 @@
   function isSaved(id) { var s = BS.saved()[id]; return !!s && !s.archived; }
   function saveBtn(t, big) {
     var on = unlocked() && isSaved(t.id);
-    return '<button type="button" class="btn ' + (on ? 'a ' : 'line-y ') + 'ssave' + (big ? ' big' : '') + '" data-save-id="' + esc(t.id) + '" aria-pressed="' + on + '">' + I(on ? 'check' : 'bookmark') + '<span>' + (on ? 'Saved' : 'Save') + '</span></button>';
+    return '<button type="button" class="btn ' + (on ? 'y ' : 'line-y ') + 'ssave' + (big ? ' big' : '') + '" data-save-id="' + esc(t.id) + '" aria-pressed="' + on + '">' + I(on ? 'check' : 'bookmark') + '<span>' + (on ? 'Saved' : 'Save') + '</span></button>';
   }
 
   // ── accounts: what needs one ──
@@ -114,7 +114,7 @@
     understand: 'Written by AI from your words and Bidly\u2019s notices. It can be wrong: check anything important in the notice.' };
   U.aiHtml = function (r, kind, retryAttr) {
     if (r.state === 'ok') return '<div class="ainote" role="note"><p class="ailabel">' + nmark() + '<b>' + esc(BS.ai.LABEL) + '</b>' + (r.cached ? '<span class="tiny muted"> \u00b7 saved answer</span>' : '') + '</p><p class="aitext">' + esc(r.text) + '</p><p class="tiny muted">' + esc(AI_SRC[kind] || AI_SRC.understand) + '</p></div>';
-    if (r.state === 'busy') return '<div class="aibusy" role="status"><p><b>' + esc(BS.ai.BUSY) + '.</b> The answer above comes from Bidly\u2019s data and stays as it is.</p><button type="button" class="btn line-a" ' + retryAttr + '>' + I('refresh') + '<span>Retry</span></button></div>';
+    if (r.state === 'busy') return '<div class="aibusy" role="status"><p><b>' + esc(BS.ai.BUSY) + '.</b> The answer above comes from Bidly\u2019s data and stays as it is.</p><button type="button" class="btn line-y" ' + retryAttr + '>' + I('refresh') + '<span>Retry</span></button></div>';
     if (r.state === 'not-allowed') return smarter('Nudge\u2019s written notes are being tested with a few accounts first.');
     return '';
   };
@@ -261,7 +261,7 @@
     var d = document.createElement('div');
     d.id = 'asksheet'; d.className = 'nsheet'; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'askh');
     d.innerHTML = '<div class="nsheet-bg" data-close></div><div class="nsheet-in"><div class="bhead">' + nmark() + '<h2 id="askh">Ask Nudge</h2><button type="button" class="icon-btn sclose" data-close aria-label="Close">' + I('x') + '</button></div>' +
-      '<form id="askform"><label class="sr" for="askq">Search tenders or ask a question</label><input class="field big" id="askq" type="text" maxlength="200" autocomplete="off" placeholder="Search tenders or ask a question"><button class="btn a big block" type="submit">Ask</button></form>' +
+      '<form id="askform"><label class="sr" for="askq">Search tenders or ask a question</label><input class="field big" id="askq" type="text" maxlength="200" autocomplete="off" placeholder="Search tenders or ask a question"><button class="btn y big block" type="submit">Ask</button></form>' +
       '<div id="askout" aria-live="polite"></div><p class="tiny muted">Searches, counts, reminders and sums are worked out in plain code from Bidly\u2019s data.</p><div class="sugg">' + EXAMPLES.slice(0, 4).map(function (x) { return '<button type="button" class="schip" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) U.closeAsk(); var b = e.target.closest('[data-q]'); if (b) U.ask(b.getAttribute('data-q')); });

@@ -7,7 +7,7 @@
 
   /* Real examples only: an open tender, a recent award and a small price trend, each from the data files and labelled with
      its source. When a file is missing or has nothing suitable, the card says so. */
-  var SWOOSH = '<svg class="uline" viewBox="0 0 160 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9.5C40 7.2 90 5.4 158 2.6" stroke="var(--yellow)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 10.6C60 8.6 104 7 150 5.4" stroke="var(--yellow)" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
+  var SWOOSH = '<svg class="uline" viewBox="0 0 160 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9.5C40 7.2 90 5.4 158 2.6" stroke="var(--accent)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 10.6C60 8.6 104 7 150 5.4" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
   var BENEFITS = [['search', 'Find the right work', 'Public construction jobs matched to your trade, area and job size, with the reasons they fit.'],
     ['trophy', 'Understand the competition', 'See who won similar jobs, which buyers they won with and what they were paid.'],
     ['clipboard', 'Price and prepare your bid', 'What the work is worth from past awards, a bid checklist, reminders and an estimator.']];

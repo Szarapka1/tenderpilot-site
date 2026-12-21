@@ -3,8 +3,8 @@
 .msg { display: flex; gap: 8px; align-items: flex-start; }
 .msg.me { justify-content: flex-end; }
 .bubble { max-width: 86%; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
-.msg.nudge .bubble { border-color: var(--accent-deep); border-top-left-radius: 4px; }
-.msg.me .bubble { background: var(--yellow); color: var(--ink); border-color: var(--yellow); border-top-right-radius: 4px; font-weight: 600; }
+.msg.nudge .bubble { border-color: var(--accent-line); border-top-left-radius: 4px; }
+.msg.me .bubble { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-top-right-radius: 4px; font-weight: 600; }
 .bubble p { margin: 0 0 6px; } .bubble p:last-child { margin-bottom: 0; }
 .bubble .btn { margin-top: 8px; }
 .alist { list-style: none; margin: 6px 0; padding: 0; } .alist li { padding: 6px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; }

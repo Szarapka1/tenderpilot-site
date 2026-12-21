@@ -206,7 +206,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('splash: headline "Win the work, not the paperwork." with the yellow underline under "paperwork."', /Win the work, not the paperwork\./i.test(await text(pg, '.sp-h1')) && !!(await pg.$('.sp-h1 .ul .uline')));
     ok('splash: the supporting line as written', (await text(pg, '.sp-lead')) === 'Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.');
     ok('splash: primary "Find work" (yellow, opens the overview) and secondary "Sign up free" (sign-up; no alert emails promised)', /Find work/.test(await text(pg, '#findwork')) && await pg.$eval('#findwork', e => e.classList.contains('y') && e.getAttribute('href') === '#/') && (await text(pg, '#getalerts')).trim() === 'Sign up free' && !/alert/i.test(await text(pg, '.sp-btns')) && await pg.$eval('#getalerts', e => /^#\/signup/.test(e.getAttribute('href'))));
-    ok('splash: blueprint building with the yellow scaffold drawn inline', await pg.$eval('.sp-art svg.hero-art', e => e.querySelectorAll('rect').length > 30 && /var\(--yellow\)/.test(e.innerHTML)));
+    ok('splash: blueprint building with the yellow scaffold drawn inline', await pg.$eval('.sp-art svg.hero-art', e => e.querySelectorAll('rect').length > 30 && /var\(--accent\)/.test(e.innerHTML)));
     const bens = (await pg.$$eval('.sp-ben b', e => e.map(x => x.innerText))).join('|');
     ok('splash: three benefit rows', bens === 'Find the right work|Understand the competition|Price and prepare your bid', bens);
     const steps = (await pg.$$eval('.sp-steps li b', e => e.map(x => x.innerText))).join('|');
@@ -225,7 +225,7 @@ srv.listen(0, '127.0.0.1', async () => {
     }
     ok('splash: closing "Sign up free", Continue with Google, sign in and an example', (await text(pg, '#getstarted')).trim() === 'Sign up free' && !!(await pg.$('.sp-close [data-google]')) && !!(await pg.$('#wsignin')) && /See an example first/.test(await text(pg, '.sp-close')));
     ok('splash: footer with Privacy and Terms links', !!(await pg.$('.sp-foot a[href="#/privacy"]')) && !!(await pg.$('.sp-foot a[href="#/terms"]')));
-    ok('splash: some cards are light (beige or off-white) and some navy', (await pg.$$('.sp-ben.lt, .sp-card.lt')).length >= 2 && (await pg.$$('.sp-ben:not(.lt), .sp-card:not(.lt)')).length >= 1);
+    ok('splash: some cards are light (off-white or pale amber) and some navy', (await pg.$$('.sp-ben.lt, .sp-card.lt')).length >= 2 && (await pg.$$('.sp-ben:not(.lt), .sp-card:not(.lt)')).length >= 1);
     await shot(pg, 'splash-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.sp-ben.lt .pt > span', kind: 'text' }, { sel: '.sp-ben.lt b', kind: 'text' }, { sel: '#ex-tender .sp-src', kind: 'text' }, { sel: '#ex-tender dt', kind: 'text' }, { sel: '#ex-price .small', kind: 'text' }, { sel: '#ex-tender h3 a', kind: 'text' }]));
     await pg.click('.sp-close [data-google]'); await W(pg, 600);
@@ -484,7 +484,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('[data-panel=won]'); await W(pg, 700);
     ok('who won similar jobs reads published awards only', /Who won similar jobs/.test(await text(pg, '#p-won')) && /Counted from published award notices/.test(await text(pg, '#p-won')));
     await pg.evaluate(() => window.scrollTo(0, 0));
-    ok('a saved tender shows Saved in the accent', await pg.$eval('.tacts .ssave', e => e.classList.contains('a') && /Saved/.test(e.innerText)));
+    ok('a saved tender shows Saved in the accent', await pg.$eval('.tacts .ssave', e => e.classList.contains('y') && /Saved/.test(e.innerText)));
     await go(pg, '#/t/' + encodeURIComponent('fixture:no-value'), 600);
     tdx = await text(pg, 'main');
     ok('state Needs checking when the value is not published', /Can I bid\?\s*Needs checking/.test(tdx) && /The notice publishes no value/.test(tdx) && /the contract value \(not published\)/.test(tdx));
@@ -519,7 +519,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('.sugg [data-ask="Roofing under 150k in Scotland"]'); await W(pg, 600);
     ok('suggestion in the chat finds the same work', new RegExp(want.length + ' open tenders? found').test(await text(pg, '#chat')));
     await shot(pg, 'nudge-tab-390x844');
-    contrastAll.push(...await contrast(pg, [{ sel: '.msg.nudge .bubble', kind: 'border' }, { sel: '#askbar .btn.a', kind: 'fill' }, { sel: '.bubble .btn.a', kind: 'text' }]));
+    contrastAll.push(...await contrast(pg, [{ sel: '.msg.nudge .bubble', kind: 'border' }, { sel: '#askbar .btn.y', kind: 'fill' }, { sel: '.bubble .btn.y', kind: 'text' }]));
 
     // More, Settings (batch C2: was Account)
     await go(pg, '#/more', 500);

@@ -6,12 +6,12 @@
 .crows li:first-child { border-top: 0; }
 .crows .ci { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; }
 .crows .ci svg { width: 15px; height: 15px; }
-.crows li.ok .ci { background: var(--accent-soft); color: var(--accent); } .crows li.check .ci { background: var(--check-bg); color: var(--check); } .crows li.no .ci { background: var(--no-bg); color: var(--no); }
+.crows li.ok .ci { background: var(--ok-bg); color: var(--ok); } .crows li.check .ci { background: var(--check-bg); color: var(--check); } .crows li.no .ci { background: var(--no-bg); color: var(--no); }
 .helpers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 16px 0 0; }
 .hbtn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; min-height: 76px; padding: 12px; border: 1.5px solid var(--line-3); border-radius: 12px; background: var(--card); color: var(--white); font: inherit; font-weight: 700; font-size: 15.5px; text-align: left; cursor: pointer; }
-.hbtn svg { width: 24px; height: 24px; color: var(--accent); }
-.hbtn[aria-expanded="true"] { border-color: var(--accent-deep); background: var(--accent-soft); }
-.panel { margin-top: 12px; padding: 14px; border: 1px solid var(--accent-deep); border-radius: 12px; background: var(--card); }
+.hbtn svg { width: 24px; height: 24px; color: var(--accent-text); }
+.hbtn[aria-expanded="true"] { border-color: var(--accent-line); background: var(--accent-soft); }
+.panel { margin-top: 12px; padding: 14px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--card); }
 .panel .s-h3:first-child { margin-top: 0; }
 .exp { margin: 0; } .exp > div { padding: 8px 0; border-top: 1px solid var(--line); } .exp > div:first-child { border-top: 0; }
 .exp dt { font-weight: 700; font-size: 14px; color: var(--muted); } .exp dd { margin: 2px 0 0; }
@@ -26,12 +26,12 @@
 .tacts { margin-top: 18px; }
 .tmore { margin-top: 14px; }
 /* Suggested bid (also in the bid brief): navy card, beige accent edge, the range in the display face. */
-.sbid { margin: 14px 0 0; padding: 14px; border: 1.5px solid var(--accent-deep); border-radius: 14px; background: var(--card); min-width: 0; }
+.sbid { margin: 14px 0 0; padding: 14px; border: 1.5px solid var(--accent-line); border-radius: 14px; background: var(--card); min-width: 0; }
 .sbhead { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .sbhead h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .7px; font-weight: 800; margin: 0; flex: 1; min-width: 0; }
 .sbhead .tag.yellow { flex: none; }
 .sbrange { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 8px; }
-.sbrange > b { font-family: var(--cond); font-size: 36px; line-height: 1.05; color: var(--accent); overflow-wrap: anywhere; }
+.sbrange > b { font-family: var(--cond); font-size: 36px; line-height: 1.05; color: var(--accent-text); overflow-wrap: anywhere; }
 .sbmid { font-size: 15px; color: var(--body); }
 .sbmid b { color: var(--text); }
 .sbadv { font-size: 16px; line-height: 1.4; margin: 0 0 8px; color: var(--text); }

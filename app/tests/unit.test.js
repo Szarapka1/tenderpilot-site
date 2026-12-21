@@ -2,7 +2,7 @@
    Run: node app/tests/unit.test.js
    1. Nudge (js/nudge/*.js), the data layer's dedupe (js/data.js), the Ask reader (js/reader.js) and the AI client (js/ai.js)
       with a stand-in gateway.
-   2. The one codebase: colours only in css/tokens.css, one build version, every file in app/ used, no old trees or flags.
+   2. The one codebase: one build version, every file in app/ used, no old trees or flags.
    3. Batch A: the Content-Security-Policy, safe links from the data, awards dated after today, the labour release date,
       the Privacy Notice and Terms against the code, and tools/assemble.py (run with python3 in a temporary folder).
    4. Batch B: awards-summary.json (written by tools/export_data.py --summary, run with python3) gives Home's and the
@@ -16,7 +16,9 @@
       profile's area, pricing signed in, the closing filter, Settings, no used-equipment row on Home (ui.js and the
       screens run against a small stand-in page).
    8. Batch E: the sign-up tick-boxes and the agreement kept in the account (js/account.js), the first-use screen, the
-      contact address and the one address setting on every page that names them, and the AI advisor wired in but off. */
+      contact address and the one address setting on every page that names them, and the AI advisor wired in but off.
+   9. Batch H: one accent (the yellow-amber) from css/tokens.css on every page: no colour value anywhere else (CSS, JS, HTML),
+      no old token, every screen's stylesheet uses the accent, the shared frame and the charts paint it, AA contrast. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -362,21 +364,87 @@ const before = () => fetches;
     ok('recent wins skip an award with no winner named', N.recentWins([A({ suppliers: [] }), A({ suppliers: [''] })], P(), 3).list.length === 0);
   }
 
-  // ── the beige accent: no mint-teal left, one place for the colour, AA contrast ──
+  // ── batch H: ONE accent (the yellow-amber on navy) on every page, from the tokens in css/tokens.css only ──
   {
-    const css = fs.readFileSync(path.join(APP, 'css', 'tokens.css'), 'utf8'), allCss = allFiles().filter(f => /\.css$/.test(f)).map(f => fs.readFileSync(f, 'utf8')).join('\n');
-    const js = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
-    ok('no mint-teal left anywhere in the app\u2019s CSS or JS (#5ED6B5, #19856D, #1FA588, rgba(94,214,181))', !/5ed6b5|19856d|1fa588|94,\s*214,\s*181/i.test(allCss + js + fs.readFileSync(path.join(APP, 'index.html'), 'utf8')));
-    const root = /:root\s*\{([^}]*)\}/.exec(css)[1];
-    ok('the accent is set once, in :root: sand #F1E6D0, deeper #D9C7A3, navy ink, sand-brown on light', /--accent:\s*#F1E6D0/.test(root) && /--accent-deep:\s*#D9C7A3/.test(root) && /--accent-ink:\s*#0b1b2e/.test(root) && /--accent-dark:\s*#6B5532/.test(root) && /--paper:\s*#FBF8F2/.test(root) && /--sand:\s*#F1E6D0/.test(root));
-    ok('no hard-coded beige outside tokens.css', !/#F1E6D0|#D9C7A3|#6B5532/i.test(allCss.replace(css, '') + js));
+    const rel = f => path.relative(APP, f).split(path.sep).join('/'), read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const files = allFiles().map(rel), tokens = read('css/tokens.css');
+    const block = sel => { const m = new RegExp(sel.replace(/[.:]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(tokens); return m ? m[1] : ''; };
+    const vars = b => { const o = {}; b.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(--[\w-]+)\s*:\s*([^;]+);/g, (_, k, v) => { o[k] = v.trim(); }); return o; };
+    const ROOT = vars(block(':root')), LT = Object.assign({}, ROOT, vars(block('.lt')));
+    const val = (set, k, n) => { const v = set[k]; if (!v) return null; const r = /^var\((--[\w-]+)\)$/.exec(v); return r && (n || 0) < 5 ? val(set, r[1], (n || 0) + 1) : v; };
+    // 1. the accent family is set once, in :root, and is the yellow-amber with dark navy text on it
+    const FAMILY = ['--accent', '--accent-ink', '--accent-text', '--accent-soft', '--accent-faint', '--accent-line', '--accent-paper', '--focus-ring'];
+    ok('batch H: the accent tokens are all set in :root (' + FAMILY.join(' ') + ')', FAMILY.every(k => k in ROOT), FAMILY.filter(k => !(k in ROOT)).join());
+    ok('batch H: the accent is the yellow-amber #ffc907, the text on it dark navy, the focus ring the accent', /^#ffc907$/i.test(val(ROOT, '--accent')) && /^#0b1b2e$/i.test(val(ROOT, '--accent-ink')) && val(ROOT, '--focus-ring') === val(ROOT, '--accent') && val(ROOT, '--accent-text') === val(ROOT, '--accent') && val(ROOT, '--chart-1') === val(ROOT, '--accent'));
+    ok('batch H: a light card never re-points the accent fill or the text on it (amber buttons stay amber with navy text)', !/--accent\s*:|--accent-ink\s*:/.test(block('.lt')));
+    // 2. no colour value outside tokens.css: hex, rgb()/hsl() and the other colour functions, colour names; in CSS, JS and HTML
+    const NAMED = 'red|blue|green|yellow|orange|purple|pink|brown|black|white|gr[ae]y|navy|teal|cyan|aqua|magenta|fuchsia|lime|olive|maroon|silver|gold|beige|ivory|khaki|coral|salmon|crimson|indigo|violet|turquoise|tan|wheat|linen|snow|tomato|orchid|plum|azure|lavender|chocolate|peru|sienna|darkblue|lightblue|skyblue|steelblue|royalblue|dodgerblue|darkgreen|lightgreen|darkred|lightgr[ae]y|darkgr[ae]y|whitesmoke|ghostwhite|aliceblue|honeydew|mintcream|seashell|cornsilk|lemonchiffon|goldenrod|darkorange|orangered|hotpink|deeppink|rebeccapurple';
+    const PROP = '(?:color|background(?:-color)?|fill|stroke|stop-color|flood-color|lighting-color|border(?:-[a-z]+)*|outline(?:-color)?|box-shadow|text-shadow|text-decoration(?:-color)?|caret-color|column-rule(?:-color)?|accent-color)';
+    const FN = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+    const NAME_CSS = new RegExp('(?:^|[;{\\s])' + PROP + '\\s*:[^;{}]*(?<![\\w-])(' + NAMED + ')\\b(?!-)', 'i');
+    const NAME_JS = new RegExp(PROP + '\\s*[:=]\\s*\\\\?["\']?\\s*(' + NAMED + ')\\b(?!-)', 'i');
+    const HEX_JS_SHORT = new RegExp(PROP + '\\s*[:=]\\s*\\\\?["\']?\\s*#[0-9a-f]{3,4}\\b', 'i');
+    const found = [];
+    files.filter(f => /\.(css|js|html)$/.test(f)).forEach(f => {
+      let s = read(f);
+      if (f === 'css/tokens.css') return;
+      if (f === 'js/icons.js') s = s.slice(0, s.indexOf('window.GOOGLE_G'));   // Google's G keeps Google's own colours (their brand rules)
+      if (/\.html$/.test(f)) { const bg = val(ROOT, '--bg'); s = s.replace(new RegExp('<meta name="theme-color" content="' + bg + '">', 'i'), ''); }   // the phone's theme colour must be --bg
+      const data = []; s = s.replace(/url\(\s*["']?data:[^)]*\)/g, u => { data.push(u); return 'url()'; });
+      data.forEach(u => (u.match(/%23[0-9a-f]{3,8}\b/gi) || []).forEach(c => { if (!/^%23(fff|ffffff)$/i.test(c)) found.push(f + ' data-image ' + c); }));   // a drawn image may only be white (the select arrows)
+      s = s.replace(/\/\*[\s\S]*?\*\//g, '');
+      const hex = /\.css$/.test(f) ? s.match(/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b(?![\w-])/gi) : (s.match(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b/gi) || []).concat((HEX_JS_SHORT.exec(s) || []).slice(0, 1));
+      (hex || []).forEach(h => found.push(f + ' ' + h));
+      const fn = FN.exec(s); if (fn) found.push(f + ' ' + fn[0]);
+      const nm = (/\.css$/.test(f) ? NAME_CSS : NAME_JS).exec(s); if (nm) found.push(f + ' ' + nm[0].trim().slice(0, 40));
+    });
+    ok('batch H: no colour value in any CSS, JS or HTML file outside css/tokens.css (hex, rgb/hsl/lab..., colour names, coloured data images)', !found.length, found.join(' | '));
+    // 3. no old tokens, no old values: the beige accent, the yellow family, the blue/teal badges, charts, map and drawing
+    const OLD_TOKENS = /--(?:yellow[\w-]*|sand|ink|accent-(?:deep|dark|faint-2)|pub[\w-]*|calc[\w-]*|draw[\w-]*|live-[\w-]+|bar-(?:mine|1|2)|chart-[56]|map-(?:\d|land|edge[\w-]*)|slate|grid-3)(?![\w-])/;
+    const oldUse = files.filter(f => /\.(css|js|html)$/.test(f) && OLD_TOKENS.test(read(f).replace(/\/\*[\s\S]*?\*\//g, '')));
+    ok('batch H: no old colour token left (--yellow*, --sand, --ink, --accent-deep/-dark, --pub, --calc, --draw, --live, --bar-mine, --map-0..4 ...)', !oldUse.length, oldUse.join());
+    const OLD_VALUES = /#(?:F1E6D0|D9C7A3|6B5532|a9cdf5|4a7bb0|9fe0d2|4e9585|8ec5f0|4a86e0|5fb3a1|e58a5b|9cc6ee|a9cff2|6fa38a|17383a|33668f|2a557c|3a6d98|4a80ad|5b93c2|6ea7d6|6d9bc2|5ED6B5|19856D|1FA588)\b/i;
+    ok('batch H: tokens.css holds none of the old second colours (beige, mint, the blues and teals)', !OLD_VALUES.test(tokens), (OLD_VALUES.exec(tokens) || [''])[0]);
+    // 4. every colour token is used and every token used is defined (no dead or missing colours)
+    const all = files.filter(f => /\.(css|js|html)$/.test(f) && f !== 'css/tokens.css').map(read).join('\n') + Object.values(ROOT).concat(Object.values(LT)).join(' ');
+    const isColour = k => { const v = val(ROOT, k) || ''; return /^#|^rgba?\(/i.test(v); };
+    const dead = Object.keys(ROOT).filter(k => isColour(k) && !new RegExp('var\\(' + k + '\\)').test(all));
+    ok('batch H: every colour token in tokens.css is used', !dead.length, dead.join());
+    const usedVars = new Set((files.filter(f => /\.(css|js)$/.test(f)).map(read).join('\n').match(/var\(--[\w-]+/g) || []).map(x => x.slice(4)));
+    const missing = [...usedVars].filter(k => !(k in ROOT) && !['--name'].includes(k));
+    ok('batch H: every token a stylesheet or script uses is defined in tokens.css', !missing.length, missing.join());
+    // 5. every stylesheet index.html loads (the frame, the tools and each screen's) paints with the accent
+    const html = read('index.html'), sheets = (html.match(/href="(css\/[^"?]+\.css)/g) || []).map(x => x.slice(6)).filter(f => f !== 'css/tokens.css');
+    const noAcc = sheets.filter(f => !/var\(--(?:accent|accent-[\w-]+|focus-ring)\)/.test(read(f)));
+    ok('batch H: each screen\u2019s stylesheet uses the accent token (' + sheets.length + ' sheets: ' + sheets.map(f => f.replace(/^css\/(screens\/)?/, '')).join(', ') + ')', sheets.length && files.filter(f => /\.css$/.test(f) && f !== 'css/tokens.css').every(f => sheets.includes(f)) && !noAcc.length, noAcc.join());
+    // 6. the shared frame puts the accent on every page: header rule, current tab, Ask Nudge, back arrow, buttons, links, chips, focus
+    const base = read('css/base.css');
+    const FRAME = [['the header\u2019s rule', /\n\.top \{[^}]*border-bottom: 1px solid var\(--accent-line\)/], ['the current tab', /\.nav5 a\[aria-current\] \.in \{[^}]*background: var\(--accent\);[^}]*color: var\(--accent-ink\)/],
+      ['Ask Nudge', /#app \.askfab \{[^}]*background: var\(--accent\); color: var\(--accent-ink\)/], ['the back arrow', /\.back svg \{[^}]*color: var\(--accent\)/],
+      ['the main button', /\.btn\.y \{[^}]*background: var\(--accent\);[^}]*color: var\(--accent-ink\)/], ['links', /\.link\.y \{[^}]*color: var\(--accent\)/],
+      ['a pressed chip', /\.schip\[aria-pressed="true"\] \{[^}]*background: var\(--accent\);[^}]*color: var\(--accent-ink\)/], ['the section tabs', /\.tabs a\[aria-current\] \{[^}]*background: var\(--accent\)/],
+      ['keyboard focus', /a:focus-visible, button:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--focus-ring\)/], ['Nudge\u2019s cards', /\.brief, \.ncard \{[^}]*border: 2px solid var\(--accent\)/],
+      ['light cards\u2019 edge', /\n\.lt \{[^}]*border-color: var\(--accent\)/]];
+    const frameBad = FRAME.filter(x => !x[1].test(base)).map(x => x[0]);
+    ok('batch H: the shared frame paints the accent on every page (' + FRAME.map(x => x[0]).join(', ') + ')', !frameBad.length, frameBad.join());
+    const charts = read('js/charts.js');
+    ok('batch H: charts draw in the accent (line, area, price bars, the donut\u2019s first part)', /stroke="var\(--accent\)"/.test(charts) && /stop-color="var\(--accent\)"/.test(charts) && /rx="2" fill="var\(--accent\)"/.test(charts) && /var DONUT = \['var\(--chart-1\)'/.test(charts));
+    // 7. one accent button: the old accent classes (.btn.a, .line-a) are gone from the CSS and the screens
+    const oldBtn = files.filter(f => /\.(css|js)$/.test(f) && /\.btn\.a\b|\.line-a\b|class="btn (?:[\w-]+ )*(?:a|line-a)\b|'(?:a|line-a) '/.test(read(f)));
+    ok('batch H: one accent button (.btn.y, .line-y): no .btn.a or .line-a left', !oldBtn.length, oldBtn.join());
+    // 8. contrast, from the token values themselves (WCAG 2.1 AA: text 4.5:1, lines and fills 3:1)
     const L = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
     const R = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const pairs = [['#F1E6D0', '#0c2a44', 4.5, 'sand text on the lightest navy'], ['#0b1b2e', '#F1E6D0', 4.5, 'navy text on sand'], ['#0b1b2e', '#FBF8F2', 4.5, 'navy text on paper'],
-      ['#6B5532', '#FBF8F2', 4.5, 'sand-brown text on paper'], ['#6B5532', '#F1E6D0', 4.5, 'sand-brown text on sand'], ['#4a5a6e', '#F1E6D0', 4.5, 'muted text on sand'], ['#4a5a6e', '#FBF8F2', 4.5, 'muted text on paper'],
-      ['#D9C7A3', '#0c2a44', 3, 'deeper sand border on navy'], ['#7a5c00', '#F1E6D0', 3, 'yellow button edge on sand'], ['#0b1d33', '#FBF8F2', 3, 'navy chart bars on paper'], ['#ffc907', '#0f2b47', 3, 'yellow chart bars on a navy card']];
-    const bad = pairs.filter(x => R(x[0], x[1]) < x[2]);
-    ok('beige palette meets AA: ' + pairs.map(x => x[3] + ' ' + R(x[0], x[1]).toFixed(2)).join(', '), !bad.length, bad.map(x => x[3]).join());
+    const P = (set, k) => { const v = val(set, k); return /^#[0-9a-f]{6}$/i.test(v || '') ? v : /^#[0-9a-f]{3}$/i.test(v || '') ? '#' + v.slice(1).split('').map(c => c + c).join('') : null; };
+    const pairs = [[ROOT, '--accent', ROOT, '--bg-mid', 4.5, 'accent text on the lightest navy'], [ROOT, '--accent', ROOT, '--card-2', 4.5, 'accent text on a raised card'],
+      [ROOT, '--accent-ink', ROOT, '--accent', 4.5, 'navy text on the accent'], [LT, '--accent-text', LT, '--paper', 4.5, 'accent text on a light card'], [LT, '--accent-text', ROOT, '--accent-paper', 4.5, 'accent text on the pale amber card'],
+      [LT, '--accent-text', LT, '--card', 4.5, 'accent text on a light card\u2019s inner card'], [LT, '--text', ROOT, '--accent-paper', 4.5, 'navy text on the pale amber card'], [LT, '--muted', ROOT, '--accent-paper', 4.5, 'muted text on the pale amber card'],
+      [LT, '--accent-text', ROOT, '--accent', 3, 'a light card\u2019s amber button edge against the button'], [ROOT, '--chart-2', ROOT, '--card', 3, 'the second chart colour on a navy card'], [ROOT, '--chart-4', ROOT, '--card', 3, 'the grey chart colour on a navy card'],
+      [ROOT, '--ok', ROOT, '--ok-bg', 4.5, 'fits: text on its fill'], [LT, '--ok', LT, '--ok-bg', 4.5, 'fits on a light card'], [LT, '--ok', LT, '--paper', 4.5, 'fits text on a light card'], [LT, '--ok-line', LT, '--paper', 3, 'fits edge on a light card'],
+      [ROOT, '--accent', ROOT, '--bg', 3, 'accent edges and focus ring on the page'], [LT, '--focus-ring', LT, '--paper', 3, 'focus ring on a light card']];
+    const res = pairs.map(x => { const a = P(x[0], x[1]), b = P(x[2], x[3]); return { name: x[5], need: x[4], r: a && b ? R(a, b) : 0 }; });
+    const low = res.filter(x => x.r < x.need);
+    ok('batch H: the accent meets WCAG AA: ' + res.map(x => x.name + ' ' + x.r.toFixed(2)).join(', '), !low.length, low.map(x => x.name + ' ' + x.r.toFixed(2)).join(' | '));
   }
   {
   // ── the Ask reader (js/reader.js): how typed requests are classified ──
@@ -453,13 +521,6 @@ const before = () => fetches;
     const rel = f => path.relative(APP, f).split(path.sep).join('/');
     const files = allFiles().map(rel), html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
     const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
-    // colours live in tokens.css only
-    const COL = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b(?![\w-])|rgba?\(|hsla?\(/i;
-    const cssOut = files.filter(f => /\.css$/.test(f) && f !== 'css/tokens.css').filter(f => COL.test(read(f).replace(/url\([^)]*\)/g, '').replace(/\/\*[\s\S]*?\*\//g, '')));
-    const jsOut = files.filter(f => /\.js$/.test(f)).filter(f => { let s = read(f); if (f === 'js/icons.js') s = s.slice(0, s.indexOf('window.GOOGLE_G')); return /#[0-9a-f]{6}\b|["']#fff["']|rgba?\(/i.test(s); });
-    ok('colours are set only in css/tokens.css (no colour value in any other CSS or JS file; the Google G keeps Google\u2019s own colours)', !cssOut.length && !jsOut.length, cssOut.concat(jsOut).join());
-    const bg = /--bg:\s*(#[0-9a-f]{6})/i.exec(read('css/tokens.css'))[1];
-    ok('the only colour in index.html is the phone theme colour, equal to --bg', (html.match(/#[0-9a-f]{6}/gi) || []).every(c => c.toLowerCase() === bg.toLowerCase()));
     // one build version
     const ver = /data-version="([^"]+)"/.exec(html)[1], vs = (html.match(/\?v=[^"]+/g) || []).map(x => x.slice(3));
     ok('one build version: every file address in index.html carries data-version (' + ver + ')', vs.length > 20 && vs.every(v => v === ver), [...new Set(vs)].join());

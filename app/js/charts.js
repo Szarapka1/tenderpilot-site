@@ -33,15 +33,15 @@
     var area = line + ' L' + X(points.length - 1).toFixed(1) + ' ' + base + ' L' + X(0).toFixed(1) + ' ' + base + ' Z';
     var gid = 'g' + (opts.id || Math.random().toString(36).slice(2, 7));
     var out = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="' + esc(opts.label || 'Chart') + '">' +
-      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--yellow)" stop-opacity="' + (opts.areaTop || '.42') + '"/><stop offset="1" stop-color="var(--yellow)" stop-opacity=".03"/></linearGradient></defs>';
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="' + (opts.areaTop || '.42') + '"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".03"/></linearGradient></defs>';
     if (opts.ylabel) out += '<path d="M' + padL + ' ' + padT + 'V' + base + 'H' + (w - 4) + '" stroke="var(--axis)" fill="none" stroke-width="1"/><text x="12" y="' + ((padT + base) / 2) + '" fill="var(--muted)" font-size="12" text-anchor="middle" transform="rotate(-90 12 ' + ((padT + base) / 2) + ')">' + esc(opts.ylabel) + '</text>';
     else out += '<path d="M0 ' + (base + .5) + 'H' + w + '" stroke="var(--line-2)" stroke-width="1"/>';
     if (opts.xlabels) opts.xlabels.forEach(function (l, i) { out += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" fill="var(--muted)" font-size="12" text-anchor="middle">' + esc(l) + '</text>'; });
-    out += '<path d="' + area + '" fill="url(#' + gid + ')"/><path d="' + line + '" fill="none" stroke="var(--yellow)" stroke-width="' + (opts.stroke || 2.6) + '" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
-    if (opts.dots) points.forEach(function (p, i) { out += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Yf(p[1]).toFixed(1) + '" r="5" fill="var(--yellow)"/>'; });
+    out += '<path d="' + area + '" fill="url(#' + gid + ')"/><path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="' + (opts.stroke || 2.6) + '" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+    if (opts.dots) points.forEach(function (p, i) { out += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Yf(p[1]).toFixed(1) + '" r="5" fill="var(--accent)"/>'; });
     return out + '</svg>';
   };
-  var DONUT = ['var(--yellow)', 'var(--chart-2)', 'var(--bar-mine)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
+  var DONUT = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)'];   // the accent first, then a deeper amber, a light and a grey (a buyer's mix has at most 4 parts)
   BS.donut = function (parts) {
     var total = parts.reduce(function (s, p) { return s + p[1]; }, 0);
     if (!total) return '<div class="empty small">No values published.</div>';
@@ -66,7 +66,7 @@
       '<path class="pbase" d="M' + pl + ' ' + (base + .5) + 'H' + (W - pr) + '" stroke="var(--axis)" stroke-width="1"/>';
     s.slots.forEach(function (k, i) {
       var cx = pl + slot * (i + .5), pt0 = s.points.filter(function (x) { return x.month === k; })[0];
-      if (pt0) out += '<rect class="pbar" x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(pt0.median).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - Y(pt0.median)).toFixed(1) + '" rx="2" fill="var(--yellow)" data-month="' + k + '" data-median="' + pt0.median + '" data-n="' + pt0.n + '"><title>' + esc(monthName(k, true) + ': ' + BS.moneyShort(pt0.median) + ' median of ' + N.plural(pt0.n, 'award')) + '</title></rect>';
+      if (pt0) out += '<rect class="pbar" x="' + (cx - bw / 2).toFixed(1) + '" y="' + Y(pt0.median).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - Y(pt0.median)).toFixed(1) + '" rx="2" fill="var(--accent)" data-month="' + k + '" data-median="' + pt0.median + '" data-n="' + pt0.n + '"><title>' + esc(monthName(k, true) + ': ' + BS.moneyShort(pt0.median) + ' median of ' + N.plural(pt0.n, 'award')) + '</title></rect>';
       if (!small || i % 2 === 0) out += '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" fill="var(--muted)" font-size="' + (small ? 10 : 10.5) + '" text-anchor="middle">' + monthName(k) + '</text>';
     });
     return out + '</svg>';

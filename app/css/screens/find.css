@@ -1,4 +1,4 @@
 /* Find work. */
 .sfind { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.readas { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px; border: 1px solid var(--accent-deep); border-radius: 12px; background: var(--accent-soft); }
+.readas { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }
 .readas p { margin: 0 0 4px; }

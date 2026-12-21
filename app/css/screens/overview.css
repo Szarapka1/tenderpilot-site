@@ -9,8 +9,8 @@
 .ovgrid > .brief .bline { margin: 4px 0; }
 .ovt { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
 .ovt h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .7px; font-weight: 800; margin: 0; }
-.ovi { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--yellow-soft-2); color: var(--yellow); flex: none; }
-.lt .ovi { background: var(--bg); color: var(--yellow); }
+.ovi { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.lt .ovi { background: var(--bg); color: var(--accent); }
 .ovi svg { width: 18px; height: 18px; }
 .big-n { margin: 2px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .big-n b { font-family: var(--cond); font-size: 42px; line-height: 1; }
@@ -32,7 +32,7 @@
 .ovwon li:first-child, .sbrows li:first-child { border-top: 0; }
 .sbrows a { padding: 8px 0; }
 .sbrows a b { font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
-.sbfig { font-family: var(--cond); font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--accent); }
+.sbfig { font-family: var(--cond); font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--accent-text); }
 .sbfig.none { font-family: var(--font); font-size: 15px; font-weight: 600; color: var(--muted); }
 .sbrows .small { overflow-wrap: anywhere; }
 .ovwon a { padding: 8px 0; }

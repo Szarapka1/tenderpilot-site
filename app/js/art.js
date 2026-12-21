@@ -2,19 +2,19 @@
    Colours are the design tokens in css/tokens.css. */
 (function () {
   var ART = window.ART = {};
-  var Y = 'var(--yellow)';
+  var Y = 'var(--accent)';
 
   /* Home hero: blueprint building, yellow scaffold over its right side, construction lines fading left. */
   ART.hero = function () {
     var s = '<svg class="hero-art" viewBox="0 0 210 360" aria-hidden="true"><defs>' +
-      '<linearGradient id="hfade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--draw)" stop-opacity="0"/><stop offset=".55" stop-color="var(--draw)" stop-opacity=".55"/><stop offset="1" stop-color="var(--draw)" stop-opacity=".8"/></linearGradient>' +
+      '<linearGradient id="hfade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--muted)" stop-opacity="0"/><stop offset=".55" stop-color="var(--muted)" stop-opacity=".55"/><stop offset="1" stop-color="var(--muted)" stop-opacity=".8"/></linearGradient>' +
       '<linearGradient id="hbot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--white)" stop-opacity="1"/><stop offset=".86" stop-color="var(--white)" stop-opacity="1"/><stop offset="1" stop-color="var(--white)" stop-opacity="0"/></linearGradient>' +
       '<mask id="hmask"><rect width="210" height="360" fill="url(#hbot)"/></mask></defs><g mask="url(#hmask)">';
     // construction lines to the left (perspective) and the target mark
     s += '<g stroke="url(#hfade)" stroke-width=".8" fill="none"><path d="M70 40 -10 92M70 40 -10 160M70 352 -10 300M70 120 -10 150" stroke-dasharray="3 4"/><path d="M70 40 18 70 18 352"/><path d="M18 70 70 92M18 120h52M18 170h52M18 220h52M18 270h52"/></g>';
-    s += '<g stroke="var(--draw)" stroke-opacity=".35" fill="none" stroke-width=".9"><circle cx="16" cy="120" r="9"/><path d="M16 106v28M2 120h28"/></g>';
+    s += '<g stroke="var(--muted)" stroke-opacity=".35" fill="none" stroke-width=".9"><circle cx="16" cy="120" r="9"/><path d="M16 106v28M2 120h28"/></g>';
     // the building: front face with a grid of windows
-    s += '<g stroke="var(--draw-2)" stroke-opacity=".75" stroke-width="1.1" fill="none"><path d="M70 40h112v312H70z"/><path d="M70 40 96 26h104l-18 14M200 26v326"/><path d="M70 64h112"/>';
+    s += '<g stroke="var(--body)" stroke-opacity=".75" stroke-width="1.1" fill="none"><path d="M70 40h112v312H70z"/><path d="M70 40 96 26h104l-18 14M200 26v326"/><path d="M70 64h112"/>';
     for (var r = 0; r < 11; r++) for (var c = 0; c < 4; c++) s += '<rect x="' + (78 + c * 26) + '" y="' + (74 + r * 25) + '" width="16" height="15"/>';
     s += '</g>';
     // the yellow scaffold: poles, boarded lifts, braces, over about four levels on the right side

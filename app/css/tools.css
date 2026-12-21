@@ -15,28 +15,28 @@
 .ptitle { font-size: 24px; margin: 0 0 12px; }
 ul.dots { list-style: none; padding: 0; margin: 0; }
 ul.dots li { position: relative; padding-left: 18px; font-size: 14px; margin: 6px 0; line-height: 1.4; }
-ul.dots li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); }
+ul.dots li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .up { color: var(--up); } .dn { color: var(--no); }
 .scroll-x { overflow-x: auto; }
 .icon-btn.sm { width: 48px; height: 48px; } .icon-btn.sm svg { width: 16px; height: 16px; }
 
 /* ── shared pieces: stat tiles, section heads, rows ── */
 .stat { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-decoration: none; min-height: 54px; }
-.stat.hl { border: 2px solid var(--yellow); }
+.stat.hl { border: 2px solid var(--accent); }
 .stat svg { width: 24px; height: 24px; flex: none; }
 .stat .l { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .stat b { display: block; font-size: 22px; line-height: 1.1; }
 h2.sec { font-size: 16px; margin: 16px 0 8px; }
-.closes { flex: none; background: var(--yellow); color: var(--ink); font-weight: 800; font-size: 9.5px; padding: 4px 7px; border-radius: 10px; white-space: nowrap; }
+.closes { flex: none; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 9.5px; padding: 4px 7px; border-radius: 10px; white-space: nowrap; }
 .sechead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 8px; }
 .sechead h2 { font-size: 16px; }
-.inforow.hl { border: 2px solid var(--yellow); }
+.inforow.hl { border: 2px solid var(--accent); }
 
 /* ── the map ── */
 .seg.two { border: 0; gap: 4px; }
 .seg.two > a { border: 1px solid var(--line-2); border-radius: 6px; padding: 8px; }
 .seg.two > a + a { border-left: 1px solid var(--line-2); }
-.seg.two > a[aria-current] { border-color: var(--yellow); }
+.seg.two > a[aria-current] { border-color: var(--accent); }
 .srow { display: flex; gap: 8px; }
 .srow .field { min-height: 48px; font-size: 12.5px; letter-spacing: -.1px; padding-top: 8px; padding-bottom: 8px; padding-left: 36px; }
 .srow .search > svg { left: 11px; width: 18px; height: 18px; }
@@ -46,8 +46,8 @@ h2.sec { font-size: 16px; margin: 16px 0 8px; }
 .mtool .btn svg { width: 16px; height: 16px; }
 .mapbox { position: relative; margin-top: 10px; height: 430px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 40% 40%, var(--map-glow), var(--map-sea) 70%); }
 .ukmap { display: block; width: 100%; height: 100%; }
-.ukmap .land path { fill: var(--map-land); stroke: var(--map-land); stroke-width: 1.6; stroke-linejoin: round; }
-.ukmap .land { filter: drop-shadow(0 0 1.5px var(--map-edge)) drop-shadow(0 0 0 var(--map-edge-2)); }
+.ukmap .land path { fill: var(--line); stroke: var(--line); stroke-width: 1.6; stroke-linejoin: round; }
+.ukmap .land { filter: drop-shadow(0 0 1.5px var(--hair)); }
 .ukmap .lbl { font: 700 16.5px var(--font); fill: var(--white); paint-order: stroke; stroke: var(--map-sea); stroke-width: 4px; stroke-linejoin: round; }
 .ukmap a { cursor: pointer; }
 .mapnote { position: absolute; right: 8px; top: 8px; width: 128px; display: flex; gap: 6px; font-size: 10px; line-height: 1.3; padding: 7px 8px; border: 1px solid var(--line-3); border-radius: 6px; background: var(--bg-veil); }
@@ -154,7 +154,7 @@ table.grid tbody th { font-weight: 700; width: 24%; }
 .stats .n { display: block; font-size: 17px; margin-top: 4px; }
 .ptabs { margin: 12px 0; border: 0; gap: 4px; }
 .ptabs > a { border: 1px solid var(--line-2) !important; border-radius: 8px; padding: 8px 2px; font-size: 13px; }
-.ptabs > a[aria-current] { border-color: var(--yellow) !important; }
+.ptabs > a[aria-current] { border-color: var(--accent) !important; }
 .ahist h2 { font-size: 18px; }
 .ahist .field { font-size: 13px; }
 .rtitle { margin: 12px 0 6px; font-size: 14px; }
@@ -177,7 +177,7 @@ table.grid tbody th { font-weight: 700; width: 24%; }
 /* ── buyers ── */
 .kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
 .kinds button { min-height: 48px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; font-weight: 600; font-size: 13.5px; }
-.kinds button[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink); font-weight: 700; }
+.kinds button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .bfil { margin-top: 12px; }
 .bfil label.f { font-size: 13px; }
 .bcard .itile { width: 48px; height: 48px; background: var(--tile); }
@@ -217,8 +217,8 @@ table.rtab .sub { font-size: 11.5px; }
 .field.it::placeholder { font-style: italic; }
 .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 12px; }
 .tiles a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 76px; border: 1px solid var(--line-2); border-radius: 8px; text-decoration: none; font-size: 12px; font-weight: 700; background: var(--card); }
-.tiles a svg { width: 28px; height: 28px; color: var(--yellow); }
-.tiles a[aria-current] { border: 2px solid var(--yellow); background: var(--yellow-soft); }
+.tiles a svg { width: 28px; height: 28px; color: var(--accent); }
+.tiles a[aria-current] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .chartc { margin-top: 12px; padding: 12px; border-radius: 10px; }
 .chartc h3.caps { font-size: 17px; line-height: 1.1; }
 .seg.mini { border-radius: 5px; flex: none; }
@@ -238,7 +238,7 @@ table.rtab .sub { font-size: 11.5px; }
 .spark .chart { width: 100%; height: 34px; display: block; }
 .spark .chart path[stroke="var(--line-2)"] { display: none; }
 .addwrap { margin-top: 12px; min-height: 38px; font-size: 16px; }
-.addwrap { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--yellow); color: var(--ink); border-radius: 8px; font-weight: 700; }
+.addwrap { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border-radius: 8px; font-weight: 700; }
 .addwrap svg { width: 18px; height: 18px; stroke-width: 2.6; }
 .addwrap select { position: absolute; inset: 0; opacity: 0; width: 100%; min-height: 48px; cursor: pointer; }
 .addwrap select option, .addwrap select optgroup { color: var(--black); }
@@ -249,7 +249,7 @@ table.rtab .sub { font-size: 11.5px; }
 .lsel label.f { font-size: 14px; }
 .pillseg { display: inline-flex; width: 220px; min-height: 50px; border: 1px solid var(--line-2); border-radius: 25px; overflow: hidden; }
 .pillseg button { flex: 1; min-height: 48px; border: 0; background: transparent; font-weight: 700; font-size: 13.5px; }
-.pillseg button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); border-radius: 17px; }
+.pillseg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-radius: 17px; }
 .rcards { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .rcard { padding: 8px 10px; border-radius: 10px; margin: 0 !important; }
 .rcard .rt b { font-size: 16px; }
@@ -266,8 +266,8 @@ table.rtab .sub { font-size: 11.5px; }
 .lfoot { margin-top: 14px; gap: 8px; }
 .lfoot .tiny { font-size: 11px; }
 .bar-row { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 6px; }
-.bar-row i { display: block; height: 10px; border-radius: 5px; background: var(--yellow); }
-.bar-row.mine i { background: var(--bar-mine); }
+.bar-row i { display: block; height: 10px; border-radius: 5px; background: var(--accent); }
+.bar-row.mine i { background: var(--chart-3); }
 .bar-row b { text-align: right; }
 .estc { margin-top: 10px; padding: 12px; }
 .estc h3 { margin-bottom: 10px; }
@@ -284,24 +284,24 @@ table.est td.t { font-weight: 700; font-size: 13px; white-space: nowrap; }
 .del { margin-left: 4px; text-decoration: none; }
 .addrow { margin-top: 8px; }
 .totbar { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); font-size: 17px; }
-.totbar .total { color: var(--yellow); font-size: 20px; }
+.totbar .total { color: var(--accent); font-size: 20px; }
 .brk { margin-top: 8px; }
 .calcb { margin-top: 12px; }
 .calcb svg { width: 22px; height: 22px; }
 .r-estimate .foot { margin: 10px 0 0; font-size: 14px; }
 
 /* ── plans and pricing, help ── */
-.ico.y { color: var(--yellow); }
+.ico.y { color: var(--accent); }
 .r-pricing h1 { font-size: 28px; }
 .lede.body { color: var(--white); font-size: 14.5px; }
 .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .plan { display: flex; flex-direction: column; padding: 12px 10px; position: relative; border-radius: 10px; margin: 0 !important; }
-.plan.pro { border: 2px solid var(--yellow); background: var(--card-2); }
+.plan.pro { border: 2px solid var(--accent); background: var(--card-2); }
 .plan h2 { font-size: 24px; }
 .plan ul { list-style: none; padding: 0; margin: 0 0 12px; flex: 1; }
 .plan li { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; margin: 7px 0; line-height: 1.3; }
 .plan li > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; stroke-width: 2.6; }
-.plan li.ck-y > svg { color: var(--yellow); }
+.plan li.ck-y > svg { color: var(--accent); }
 .plan li b { font-weight: 500; }
 .plan.pro li b { font-weight: 700; }
 .plan li .sub { font-size: 11.5px; }
@@ -354,15 +354,15 @@ table.est .field.name { font-size: 12px; text-overflow: ellipsis; }
 }
 
 /* Map: each region shaded by its open-tender total; the total sits in a badge. No pins: notices give regions, not sites. */
-.ukmap .land path.sh0 { fill: var(--map-0); stroke: var(--map-0); }
-.ukmap .land path.sh1 { fill: var(--map-1); stroke: var(--map-1); }
-.ukmap .land path.sh2 { fill: var(--map-2); stroke: var(--map-2); }
-.ukmap .land path.sh3 { fill: var(--map-3); stroke: var(--map-3); }
-.ukmap .land path.sh4 { fill: var(--map-4); stroke: var(--map-4); }
-.ukmap .land path.on { stroke: var(--yellow); stroke-width: 2.4; }
-.ukmap .rbadge .rb { fill: var(--yellow); stroke: var(--ink); stroke-width: 2; }
-.ukmap .rbadge .rn { font: 800 16px var(--font); fill: var(--ink); }
-.ukmap .rbadge.on .rb { fill: var(--white); stroke: var(--yellow); stroke-width: 3; }
+.ukmap .land path.sh0 { fill: var(--line); stroke: var(--line); }
+.ukmap .land path.sh1 { fill: var(--line-2); stroke: var(--line-2); }
+.ukmap .land path.sh2 { fill: var(--line-3); stroke: var(--line-3); }
+.ukmap .land path.sh3 { fill: var(--axis); stroke: var(--axis); }
+.ukmap .land path.sh4 { fill: var(--dim); stroke: var(--dim); }
+.ukmap .land path.on { stroke: var(--accent); stroke-width: 2.4; }
+.ukmap .rbadge .rb { fill: var(--accent); stroke: var(--accent-ink); stroke-width: 2; }
+.ukmap .rbadge .rn { font: 800 16px var(--font); fill: var(--accent-ink); }
+.ukmap .rbadge.on .rb { fill: var(--white); stroke: var(--accent); stroke-width: 3; }
 .ukmap .rbadge .lbl { font-size: 14.5px; }
 .mapnote { width: 150px; }
 .offmap { margin-top: 10px; }
