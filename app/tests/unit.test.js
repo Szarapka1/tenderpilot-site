@@ -975,9 +975,11 @@ const before = () => fetches;
       // 3. earlyburd is always lower case in everything people can read in the app (code names and addresses are lower case already)
       const wrong = allFiles().filter(f => /\.(js|css|html|json|txt|xml)$/.test(f) && !/[\/\\](tests|data)[\/\\]/.test(f)).map(f => [f.slice(APP.length + 1), (fs.readFileSync(f, 'utf8').match(/early[\s_-]?burd/gi) || []).filter(m => m !== 'earlyburd')]).filter(x => x[1].length);
       ok(C4 + 'earlyburd is spelled in lower case in every app file (no other spelling anywhere)', !wrong.length, JSON.stringify(wrong));
-      // 4. CASL: the place on the Privacy Notice (and Terms); no street, no postal code
+      // 4. CASL: the place on the Privacy Notice (and Terms); no street. Batch I: with the shipped config.json, the postal code V6B 1C5
+      const cfgC4 = BS.config; BS.config = JSON.parse(read('config.json'));
       const priv = R['/privacy'].view({ params: {}, query: {} }), terms = R['/terms'].view({ params: {}, query: {} });
-      ok(C4 + 'Privacy and Terms: run by earlyburd Corp, Vancouver, BC, Canada; no postal code or street', /run by earlyburd Corp, Vancouver, BC, Canada \(\u201cwe\u201d\)/.test(priv) && /run by earlyburd Corp, Vancouver, BC, Canada\./.test(terms) && !/V\d[A-Z] ?\d[A-Z]\d|Street|Avenue/.test(priv + terms));
+      BS.config = cfgC4;
+      ok(C4 + 'Privacy and Terms: run by earlyburd Corp, Vancouver, BC V6B 1C5, Canada; no street', /run by earlyburd Corp, Vancouver, BC V6B 1C5, Canada \(\u201cwe\u201d\)/.test(priv) && /run by earlyburd Corp, Vancouver, BC V6B 1C5, Canada\./.test(terms) && !/Street|Avenue/.test(priv + terms));
       ok(C4 + 'Privacy: earlyburd is named as another site that gets only the search words, and its logos are served from bidly.guru', /<b>earlyburd<\/b> \(www\.earlyburd\.com\), another site: a used-equipment search opens earlyburd with only your search words\. The earlyburd logos in Bidly are served from bidly\.guru/.test(priv));
     }
     // ── batch E (20 Dec 2026): consent tick-boxes, the contact address, one address setting, the AI advisor wired in but off ──
@@ -1046,13 +1048,27 @@ const before = () => fetches;
       ok(E + 'Privacy and Terms say "Last updated 20 December 2026" (= BS.LEGAL, the version members agree to) and describe the tick-boxes and what is kept', /Last updated 20 December 2026\./.test(pv) && /Last updated 20 December 2026\./.test(tv) && BS.LEGAL.version === '2026-12-20' &&
         /<b>Your agreement:<\/b> when you tick the box/.test(pv) && /whether you also ticked the separate box for news and alert emails/.test(pv) && /To make an account you tick a box to agree to these terms and the Privacy Notice/.test(tv));
       // 6. the address is ONE setting: config.json "address"
-      const place = 'earlyburd Corp, Vancouver, BC, Canada';
-      ok(E + 'the place shown on Privacy, Terms, Help and Contact is config.json address ("Vancouver, BC, Canada"), with no postal code made up', cfgE.address === 'Vancouver, BC, Canada' && [pv, tv, hv, ctv].every(v => v.indexOf(place) >= 0) && !/V\d[A-Z] ?\d[A-Z]\d/.test(pv + tv + hv + ctv));
+      const place = 'earlyburd Corp, Vancouver, BC V6B 1C5, Canada';   // batch I: the postal code Shane gave
+      ok(E + 'the place shown on Privacy, Terms, Help and Contact is config.json address ("Vancouver, BC V6B 1C5, Canada"), with no other postal code', cfgE.address === 'Vancouver, BC V6B 1C5, Canada' && [pv, tv, hv, ctv].every(v => v.indexOf(place) >= 0) && (pv + tv + hv + ctv).match(/[A-Z]\d[A-Z] ?\d[A-Z]\d/g).every(p => p === 'V6B 1C5'));
       BS.config.address = 'Vancouver, BC V6B 1A1, Canada';
       const moved = ['/privacy', '/terms', '/help', '/contact'].map(r => R[r].view({ params: {}, query: {} }));
       ok(E + 'changing only config.json address changes every page that shows it (postal code test value)', moved.every(v => v.indexOf('earlyburd Corp, Vancouver, BC V6B 1A1, Canada') >= 0 && v.indexOf(place) < 0));
       BS.config.address = cfgE.address;
       ok(E + 'no other place in the app code writes the town (only core.js\u2019s fallback)', allJs().filter(f => /Vancouver/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(APP, f)).join() === path.join('js', 'core.js'));
+      // ── batch I (20 Dec 2026): the postal address, from the one setting (config.json "address"); no street ──
+      {
+        const I = 'batch I: ', LINE = 'earlyburd Corp, Vancouver, BC V6B 1C5, Canada';
+        ok(I + 'config.json address is "Vancouver, BC V6B 1C5, Canada" and the operator line reads "' + LINE + '"', cfgE.address === 'Vancouver, BC V6B 1C5, Canada' && BS.operatorLine() === LINE, BS.operatorLine());
+        const views = { Privacy: R['/privacy'].view({ params: {}, query: {} }), Terms: R['/terms'].view({ params: {}, query: {} }), Help: R['/help'].view({ params: {}, query: {} }), Contact: R['/contact'].view({ params: {}, query: {} }) };
+        const missing = Object.keys(views).filter(k => views[k].indexOf(LINE) < 0);
+        ok(I + 'Privacy, Terms, Help and Contact each show "' + LINE + '"', !missing.length, missing.join());
+        ok(I + 'Privacy and Terms: "run by ' + LINE + '"; Contact\u2019s place line is exactly it; Help ends its contact line with it', views.Privacy.indexOf('run by ' + LINE + ' (\u201cwe\u201d)') >= 0 && views.Terms.indexOf('run by ' + LINE + '.') >= 0 &&
+          views.Contact.indexOf('<p class="small" id="contactplace">' + LINE + '</p>') >= 0 && /id="helpmail">[^<]*<a [^>]*>[^<]*<\/a>\. earlyburd Corp, Vancouver, BC V6B 1C5, Canada\.<\/p>/.test(views.Help));
+        const all = Object.values(views).join('\n'), codes = all.match(/[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d/g) || [];
+        ok(I + 'no street and no other postal code on those pages (the only one is V6B 1C5)', codes.length >= 4 && codes.every(p => p === 'V6B 1C5') && !/\d+\s+\w+\s+(Street|St|Avenue|Ave|Road|Rd|Way|Drive|Blvd)\b|Suite|P\.?O\.? Box/i.test(all), codes.join());
+        const writes = allFiles().filter(f => /\.(js|css|html|txt|xml)$/.test(f) && !/[\/\\](tests|data)[\/\\]/.test(f) && /V6B|1C5/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(APP, f));
+        ok(I + 'the postal code is written only in config.json (no copy in any page, script or style)', !writes.length, writes.join());
+      }
       // 7. the AI advisor: wired in, switched off
       const html = read('index.html');
       ok(E + 'config.json: ai_enabled false, ai_advisor_url is the ask function (https), no gateway, empty allowlist', cfgE.ai_enabled === false && cfgE.ai_advisor_url === 'https://yshqpizlwajqiwuozdcd.supabase.co/functions/v1/ask' && cfgE.ai_gateway_url === '' && cfgE.ai_allowlist.length === 0);

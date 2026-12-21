@@ -36,7 +36,10 @@ class SameSetting(unittest.TestCase):
         app_default = re.search(r"BS\.DEFAULT_PLACE = '([^']+)'", core).group(1)
         line, _c, _s = self.service_says("/", {"BIDLY_APP_CONFIG": "/nonexistent.json"})
         self.assertEqual(line, "earlyburd Corp, " + app_default)
-        self.assertEqual(json.load(open(CFG, encoding="utf-8"))["address"], app_default)
+        # batch I: the shipped setting is the same place with the postal code Shane gave (the fallbacks, used only when
+        # config.json cannot be read, stay the town, province and country)
+        self.assertEqual(json.load(open(CFG, encoding="utf-8"))["address"], app_default.replace(", BC,", ", BC V6B 1C5,"))
+        self.assertEqual(app_default, "Vancouver, BC, Canada")
 
 
 if __name__ == "__main__":

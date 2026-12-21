@@ -1362,7 +1362,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'c4-2-find-tender-search-box-390x844');
     await go(pg, '#/privacy', 800);
     const pv = await text(pg, 'main');
-    ok('C4 Privacy on screen: run by earlyburd Corp, Vancouver, BC, Canada; earlyburd named as another site', /run by earlyburd Corp, Vancouver, BC, Canada/.test(pv) && /earlyburd \(www\.earlyburd\.com\), another site/.test(pv), pv.slice(0, 300));
+    ok('C4 Privacy on screen: run by earlyburd Corp, Vancouver, BC V6B 1C5, Canada; earlyburd named as another site', /run by earlyburd Corp, Vancouver, BC V6B 1C5, Canada/.test(pv) && /earlyburd \(www\.earlyburd\.com\), another site/.test(pv), pv.slice(0, 300));
     await shot(pg, 'c4-3-privacy-390x844');
     await pg.evaluate(() => { const b = [...document.querySelectorAll('main b')].find(x => x.innerText === 'earlyburd'); if (b) b.scrollIntoView({ block: 'center' }); }); await W(pg, 300);
     await shot(pg, 'c4-3b-privacy-processors-390x844');
@@ -1392,7 +1392,7 @@ srv.listen(0, '127.0.0.1', async () => {
     for (const [h, name] of [['#/privacy', 'Privacy'], ['#/terms', 'Terms'], ['#/help', 'Help'], ['#/contact', 'Contact']]) {
       await go(pg, h, 700);
       const t = await text(pg, 'main');
-      ok('E ' + name + ': shows info.earlyburd@gmail.com in full (a mailto link) and "earlyburd Corp, Vancouver, BC, Canada"', (await mailLink()) >= 1 && /earlyburd Corp, Vancouver, BC, Canada/.test(t) && !/example\.invalid|hello@|\{\{/.test(t), t.slice(0, 200));
+      ok('E ' + name + ': shows info.earlyburd@gmail.com in full (a mailto link) and "earlyburd Corp, Vancouver, BC V6B 1C5, Canada" (batch I)', (await mailLink()) >= 1 && /earlyburd Corp, Vancouver, BC V6B 1C5, Canada/.test(t) && !/example\.invalid|hello@|\{\{/.test(t), t.slice(0, 200));
     }
     await go(pg, '#/privacy', 700);
     ok('E Privacy: Last updated 20 December 2026; says what the agreement keeps and that the news box is separate and never ticked', /Last updated 20 December 2026/.test(await text(pg, 'main')) && /Your agreement: when you tick the box/.test(await text(pg, 'main')) && /never ticked for you/.test(await text(pg, 'main')) && !/written by an AI/.test(await text(pg, 'main')));

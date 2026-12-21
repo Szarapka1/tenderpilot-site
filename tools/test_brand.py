@@ -50,8 +50,10 @@ def publish(d):
     env = dict(os.environ, PYTHONPATH=SERVICE, PYTHONDONTWRITEBYTECODE="1", SITE_URL="https://bidly.guru",
                CONTACT_EMAIL="info@example.com", OPERATOR_NAME="Early" + "Burd Corp", SIGNUP_MODE="allowlist",
                RELAY_PUBLIC_URL="https://script.google.com/macros/s/EXAMPLE/exec", MAILBOX="files",
-               BIDSCAFFOLD_SECRET="test-secret", GITHUB_STEP_SUMMARY=os.path.join(d, "summary.md"))
+               BIDSCAFFOLD_SECRET="test-secret", GITHUB_STEP_SUMMARY=os.path.join(d, "summary.md"),
+               BIDLY_APP_CONFIG=os.path.join(ROOT, "app", "config.json"))   # batch I: the place, as the daily run reads it
     env.pop("GITHUB_ACTIONS", None)
+    env.pop("OPERATOR_PLACE", None)
     r = subprocess.run([sys.executable, "-P", "-m", "bidscaffold", "run", "--dry-run", "--fixtures", fx,
                         "--state", os.path.join(d, "state"), "--site-out", os.path.join(d, "svc_site"),
                         "--outbox", os.path.join(d, "outbox"), "--now", "2026-12-18T05:00:00Z"],
@@ -118,7 +120,8 @@ class Published(unittest.TestCase):
             problems += [(f, h) for h in banned(text)]
             self.assertEqual(msg["From"].addresses[0].display_name, "Bidly")
             # batch C4 (CASL): every email names the sender with its town, province and country, in lower case, never a street
-            self.assertIn("Sent by earlyburd Corp, Vancouver, BC, Canada", text, f)
+            # batch I: with the postal code, from app/config.json "address"
+            self.assertIn("Sent by earlyburd Corp, Vancouver, BC V6B 1C5, Canada", text, f)
         with open(os.path.join(d, "summary.md"), encoding="utf-8") as fh:
             problems += [("run summary", h) for h in banned(fh.read())]
         problems += [("run log", h) for h in banned((r.stdout + r.stderr).replace("BIDSCAFFOLD_SECRET", ""))]
