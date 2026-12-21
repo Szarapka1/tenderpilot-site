@@ -48,9 +48,14 @@
     return out.filter(function (w) { return PROVEN.indexOf(w) < 0; }).slice(0, 8);
   };
   /* earlyburd's search address takes only the words (no place), so Bidly cannot ask it for UK results: every link says
-     the results are earlyburd's own, from another site, and not UK-specific (batch C3, C4). */
-  BS.USED_NOT_UK = 'Results are earlyburd\u2019s own, from another site, and not UK-specific: they may not be in the UK or near you.';
-  var NOTE = 'This opens earlyburd; only your search words are sent. ' + BS.USED_NOT_UK;
+     the results are earlyburd's own, from another site, and not UK-specific (batch C3, C4). Batch M3: a tester got
+     Craigslist listings from Port Moody, Canada, priced in CA$. earlyburd's own About page (read 21 Dec 2026) says it
+     works best in Canada and the United States today, so every link says plainly that listings may be overseas and in
+     another currency. */
+  BS.USED_NOT_UK = 'Results are earlyburd\u2019s own, from another site, and not UK-specific: they may be overseas and not priced in \u00a3.';
+  var OVERSEAS = '<span class="tag outline" id="usedabroad">May show overseas listings, not in \u00a3</span>';
+  var ABROAD = 'earlyburd works best in Canada and the US today (its About page says so), so listings may be in Canada or the US and priced in CA$ or US$, not in pounds: check the place and the currency on each listing.';
+  var NOTE = 'This opens earlyburd; only your search words are sent. ' + BS.USED_NOT_UK + ' ' + ABROAD;
   var CHECK = 'Buying used can lower what you spend, but check the condition and the safety standards yourself before you buy or use it. Bidly does not check listings and does not claim any saving.';
   var LOGOSM = '<span class="ebmark sm" aria-hidden="true"><img class="eblogo" src="img/earlyburd-eb.png" alt="" width="28" height="28" decoding="async"><span class="ebword"><b>early</b><i>burd</i></span></span>';
   /* The slim row: bottom of Home and Find work, and on More. The eb logo, a search box, a button and one line that
@@ -74,7 +79,7 @@
       return BS.back('/costs', 'Costs', '', 'chevl') + '<p class="eyebrow">Costs</p>' + BS.head('Used equipment', '', { caps: true }) +
         '<div class="ebhero"><img class="ebbird" src="img/earlyburd-bird.png" alt="earlyburd logo" width="64" height="64" decoding="async"><p class="lede">Kit is a big part of a job. Search used listings across the marketplaces earlyburd covers and see what is out there before you buy new.</p></div>' +
         '<section class="card"><form id="uf" role="search"><label class="f" for="uq">What do you need?</label><div class="search">' + I('search') + '<input class="field it" id="uq" type="search" placeholder="e.g. scaffold tube, ladder, cement mixer" maxlength="80" value="' + esc(q) + '" aria-label="What used equipment do you need"></div>' +
-        '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search earlyburd</button>' +
+        '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search earlyburd</button><p style="margin:8px 0 0">' + OVERSEAS + '</p>' +
         '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' earlyburd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +
         '<h2 class="sec">Searches that have worked</h2><div class="chips" id="uproven">' +
         PROVEN.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +

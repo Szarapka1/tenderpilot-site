@@ -25,7 +25,9 @@
       trade filter at a time (chips, My trades, a typed trade), Home's count, one row that scrolls, accent tokens only.
    12. Batch M: one verdict (N.verdict: Bid, Maybe, Skip and one line of why) on every screen for the same tender, its rules
       and reason words, frameworks never First pick, UK time, the region rule, the job-size row, typed words, no "Loading",
-      the signed-in state (boot, back-forward cache, Back), the Pro price label, tokens only. */
+      the signed-in state (boot, back-forward cache, Back), the Pro price label, tokens only.
+   13. Batch M3: data trust. Award values in one wording (a framework ceiling is never a value), the award list's order and
+      search, related awards, company totals equal to their rows, competitors by trade, the map, labour, used equipment. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -943,11 +945,11 @@ const before = () => fetches;
     ok('the per-line uses the unit typed ("Per day over 5 days"), never "Per week over 5 weeks" for days', /Per ' \+ dur\.unit \+ ' over ' \+ esc\(dur\.words\)/.test(read('js/screens/costs.js')) && !/Per week over ' \+ num\(e\.weeks\)/.test(read('js/screens/costs.js')));
     // 4. labour rates: where your rate sits, shown as soon as it is saved (Enter saves, as leaving the box does)
     const money0 = v => '£' + Math.round(v);
-    ok('labour: £220 a day against a £135 median (middle half £115 to £158): 63% above the median and above the middle half', BS.rateWhere(220, 135, 115, 158, money0, 'day') === 'Your £220 / day is 63% above the median (£135) and above the middle half (£115 to £158). Employee pay, not a charge-out rate: a firm\u2019s rate is usually higher.', BS.rateWhere(220, 135, 115, 158, money0, 'day'));
-    ok('labour: inside, below, the same, and no line without a rate', /inside the middle half/.test(BS.rateWhere(140, 135, 115, 158, money0, 'day')) && /19% below the median \(£135\) and below the middle half/.test(BS.rateWhere(110, 135, 115, 158, money0, 'day')) && /is the same as the median/.test(BS.rateWhere(135, 135, 115, 158, money0, 'day')) && BS.rateWhere(0, 135, 1, 2, money0, 'day') === '');
+    ok('labour: £220 a day against a £135 median (middle half £115 to £158): 63% above the median and above the middle half', BS.rateWhere(220, 135, 115, 158, money0, 'day') === 'Your charge-out rate of £220 / day is 63% above the median employee pay (£135) and above the middle half (£115 to £158). That compares a charge-out rate with employee pay: a firm\u2019s rate is usually higher, as it also carries overheads, travel, tools and profit.', BS.rateWhere(220, 135, 115, 158, money0, 'day'));
+    ok('labour: inside, below, the same, and no line without a rate', /inside the middle half/.test(BS.rateWhere(140, 135, 115, 158, money0, 'day')) && /19% below the median employee pay \(£135\) and below the middle half/.test(BS.rateWhere(110, 135, 115, 158, money0, 'day')) && /is the same as the median employee pay/.test(BS.rateWhere(135, 135, 115, 158, money0, 'day')) && BS.rateWhere(0, 135, 1, 2, money0, 'day') === '');
     ok('labour: Enter in a rate box saves it (blur, then the change handler)', /e\.key === 'Enter' && e\.target\.getAttribute\('data-rate'\) != null\) \{ e\.preventDefault\(\); e\.target\.blur\(\);/.test(read('js/screens/costs.js')));
     // 5. used-equipment links say the results are from another site and may not be in the UK
-    ok('used equipment: every earlyburd link and search says its results are from another site and may not be in the UK', /may not be in the UK/.test(BS.USED_NOT_UK) && /BS\.USED_NOT_UK/.test(BS.usedCard()) === false && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 &&
+    ok('used equipment: every earlyburd link and search says its results are from another site and may not be in the UK', /may be overseas/.test(BS.USED_NOT_UK) && /BS\.USED_NOT_UK/.test(BS.usedCard()) === false && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 &&
       /Search earlyburd \(other site\)/.test(read('js/screens/costs.js')) && /' \+ BS\.USED_NOT_UK \+ ' Buying used/.test(read('js/screens/costs.js')));
     // 6. past awards: the profile's trade and area first; Compare only what was chosen; Export all
     delete store['bs:awardFilters']; store['bs:prefs'] = JSON.stringify(P({ trades: ['roofing'], areas: ['Scotland'] }));
@@ -977,7 +979,7 @@ const before = () => fetches;
       const row = BS.usedBonus(), card = BS.usedCard(), page = R['/costs/used'].view({ params: {}, query: {} });
       // 1. the slim earlyburd row: small, the eb logo (Bidly's copy), says what it is, links out only
       ok(C4 + 'the slim row shows the eb logo from img/ and says: used equipment, earlyburd\u2019s own results, not UK-specific', /class="usedc tidy slim" id="used-promo"/.test(row) && /<img class="eblogo" src="img\/earlyburd-eb\.png" alt="" width="28" height="28"/.test(row) &&
-        /Used equipment from earlyburd\./.test(row) && /earlyburd\u2019s own/.test(row) && /not UK-specific/.test(row) && /may not be in the UK/.test(row), row);
+        /Used equipment from earlyburd\./.test(row) && /earlyburd\u2019s own/.test(row) && /not UK-specific/.test(row) && /may be overseas/.test(row), row);
       ok(C4 + 'the used-equipment page shows the bird-bell mark (img/earlyburd-bird.png, 64 px from a 128 px file); the Costs line shows the eb logo', /<img class="ebbird" src="img\/earlyburd-bird\.png" alt="earlyburd logo" width="64" height="64"/.test(page) && /img\/earlyburd-eb\.png/.test(card));
       const png = f => { const b = fs.readFileSync(path.join(APP, f)); return b.slice(1, 4).toString() === 'PNG' ? [b.readUInt32BE(16), b.readUInt32BE(20), b[25]] : null; };
       ok(C4 + 'the logo files are real PNGs at 2x their shown size, with transparency (eb 56 px for 28, bird-bell 128 px for 64)', JSON.stringify(png('img/earlyburd-eb.png')) === '[56,56,6]' && JSON.stringify(png('img/earlyburd-bird.png')) === '[128,128,6]', JSON.stringify([png('img/earlyburd-eb.png'), png('img/earlyburd-bird.png')]));
@@ -1414,7 +1416,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261221-1 (batch M)', /js\/account\.js\?v=20261221-1"><\/script>\n<script defer src="js\/billing\.js\?v=20261221-1"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261221-1/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261221-3 (batch M3)', /js\/account\.js\?v=20261221-3"><\/script>\n<script defer src="js\/billing\.js\?v=20261221-3"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261221-3/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1525,7 +1527,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261221-1, batch M) on every file address', /data-version="20261221-1"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261221-1/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261221-1/.test(read('index.html')) && !/20261220-6/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261221-3, batch M3) on every file address', /data-version="20261221-3"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261221-3/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261221-3/.test(read('index.html')) && !/20261220-6|20261221-1"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1690,6 +1692,130 @@ const before = () => fetches;
     } catch (e) { ok(M + 'the batch M checks ran to the end', false, e.stack); }
     Date.now = realNow; global.location = locBefore; delete BS.data['bid-cards']; delete store['bs:saved'];
     BS.auth = realAuth; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
+  }
+
+  // ── batch M3 (21 Dec 2026): data trust (tester 5). Award values in one wording (a framework's ceiling is never a value),
+  //    the award list's order and search, related awards by trade and size, company totals that equal their rows, likely
+  //    competitors by trade, the map's own scope and total note, the labour labels, used equipment's overseas line, the
+  //    Free plan's sentence. The export's side (duplicates, companies, trades, dates) is tools/test_batch_m3.py. ──
+  {
+    const M = 'batch M3: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8');
+    const R = {}; BS.route = (p, d) => { R[p] = d; };
+    const fresh = f => { const m = path.join(APP, 'js', f + '.js'); delete require.cache[require.resolve(m)]; require(m); };
+    const realRefilter = BS.refilter, realSet = BS.set, prefsBefore = store['bs:prefs'], realCfg = BS.config, realAuth = BS.auth;
+    BS.auth = { ready: () => true, signedIn: () => false, changed() {}, email: () => '' };
+    BS.config = JSON.parse(read('config.json'));
+    fresh('billing');
+    ['awards', 'companies', 'map', 'costs', 'used'].forEach(f => fresh('screens/' + f));
+    const view = (p, params, q) => R[p].view({ params: params || {}, query: q || {} });
+    const A = (id, o) => Object.assign({ id, title: 'Award ' + id, buyer: 'Fife Council', buyer_id: 'fife', regions: ['Scotland'], trades: ['roofing'], value: 100000, counted: true, framework: false,
+      date: '2026-11-01', suppliers: ['Roof Co Ltd'], supplier_ids: ['roof-co'], url: 'https://www.find-tender.service.gov.uk/Notice/' + id, overseas: '' }, o || {});
+    try {
+      // 1. one wording for an award's value
+      ok(M + 'a value, a framework ceiling and no value: "£100,000", "Framework ceiling £3bn", "Value not published"; never a dash',
+        BS.awardValueText(A('v')) === '£100,000' && BS.awardValueText(A('f', { value: 3e9, framework: true, counted: false }), true) === 'Framework ceiling £3bn' &&
+        BS.awardValueText(A('n', { value: null, counted: false })) === 'Value not published' && BS.awardMoney(A('n', { value: null })) === 'Value not published');
+      const noDash = ['js/screens/awards.js', 'js/screens/companies.js', 'js/screens/buyers.js', 'js/screens/intel.js', 'js/reader.js'].filter(f => /'£—'|£—</.test(read(f)));
+      ok(M + 'no award screen writes "£—" for a missing value (awards, companies, buyers, Intelligence, the Ask reader)', !noDash.length, noDash.join());
+      ok(M + 'how a value stands in a winner\'s total: own, ceiling, shared, unpublished, other (as tools/export_data.py share_kind)',
+        BS.shareKind(A('a')) === 'own' && BS.shareKind(A('b', { framework: true, counted: false })) === 'ceiling' && BS.shareKind(A('c', { suppliers: ['X', 'Y'], supplier_ids: ['x', 'y'] })) === 'shared' &&
+        BS.shareKind(A('d', { value: null, counted: false })) === 'unpublished' && BS.shareKind(A('e', { counted: false })) === 'other' &&
+        /def share_kind/.test(fs.readFileSync(path.join(APP, '..', 'tools', 'export_data.py'), 'utf8')));
+      // 2. the award list: its order, ceilings out of value sorting and value filters, the search button and live search
+      store['bs:prefs'] = JSON.stringify({}); BS.data.buyers = [];
+      const realSince = BS.billing.awardSince; BS.billing.awardSince = () => null;   // Pro's whole record here; Free's line is checked below
+      const list = [A('old', { date: '2025-03-01' }), A('new', { date: '2026-12-01' }), A('fw', { date: '2026-06-01', value: 3e9, framework: true, counted: false }), A('mid', { date: '2026-06-01', value: 400000 })];
+      BS.data.awards = list.slice();
+      store['bs:awardFilters'] = JSON.stringify({});
+      const order = v => Array.from(v.matchAll(/data-go="\/award\/([a-z0-9]+)"/g), m => m[1]).join();
+      const first = order(view('/awards'));
+      BS.data.awards = list.slice().reverse();
+      ok(M + 'the list is Latest first by default, whatever order the awards came in (a first visit and a reload agree)', first === 'new,fw,mid,old' && order(view('/awards')) === first, first + ' / ' + order(view('/awards')));
+      store['bs:awardFilters'] = JSON.stringify({ sort: 'value' });
+      ok(M + 'Highest value: a GBP 3bn framework ceiling is not sorted as a value (it comes after every real value)', order(view('/awards')) === 'mid,new,old,fw', order(view('/awards')));
+      store['bs:awardFilters'] = JSON.stringify({ value: '1000000-' });
+      ok(M + 'the "Over £1m" filter does not take a framework ceiling as a value', !/data-go="\/award\/fw"/.test(view('/awards')));
+      store['bs:awardFilters'] = JSON.stringify({});
+      const av = view('/awards');
+      ok(M + 'the award card says "Framework ceiling £3,000,000,000" and the sort says ceilings come last', /Award value: <b>Framework ceiling £3,000,000,000<\/b>/.test(av) && /Sort: Highest value \(ceilings last\)/.test(av));
+      ok(M + 'the search has a visible Search button (a submit button inside the search form)', /<form id="as" class="srow" role="search">[\s\S]*?<button class="btn y" type="submit" id="asgo">Search<\/button><\/form>/.test(av));
+      // live search: typing then a pause applies the words without Enter, and keeps the focus
+      const handlers = {}, sets = [], q = { value: '', focus() { q.focused = true; }, setSelectionRange() {}, addEventListener: (k, f) => { handlers['q:' + k] = f; } };
+      const node = { addEventListener: (k, f) => { handlers[k] = f; }, querySelector: s => s === '#q' ? q : { addEventListener: (k, f) => { handlers[s + ':' + k] = f; } }, querySelectorAll: () => [] };
+      let refilters = 0; BS.refilter = () => { refilters++; }; BS.set = (k, v) => { sets.push([k, JSON.parse(JSON.stringify(v))]); realSet(k, v); };
+      const onPageBefore = document.body.contains; document.body.contains = () => true; const activeBefore = document.activeElement; document.activeElement = q;
+      const timers = [], realST = global.setTimeout, realCT = global.clearTimeout;
+      global.setTimeout = (f, ms) => { const t = { f, ms, on: true }; timers.push(t); return t; }; global.clearTimeout = t => { if (t) t.on = false; };
+      const tick = ms => timers.filter(t => t.on && t.ms <= ms).forEach(t => { t.on = false; t.f(); });
+      R['/awards'].mount(node, { params: {}, query: {} });
+      q.value = 'roof'; handlers['q:input']();
+      const beforeWait = refilters; tick(BS.AWARD_SEARCH_MS);
+      ok(M + 'typing in the award search applies the words after a short pause (' + BS.AWARD_SEARCH_MS + ' ms), without Enter', BS.AWARD_SEARCH_MS <= 500 && beforeWait === 0 && refilters === 1 && sets.some(s => s[0] === 'awardFilters' && s[1].q === 'roof'));
+      q.focused = false; R['/awards'].mount(node, { params: {}, query: {} });
+      ok(M + 'after the redraw the search box has the focus again', q.focused === true);
+      document.body.contains = onPageBefore; document.activeElement = activeBefore; BS.refilter = realRefilter; BS.set = realSet; global.setTimeout = realST; global.clearTimeout = realCT;
+      // 3. the Free plan's sentence has its subject
+      BS.billing.awardSince = () => '2025-12-21';
+      const fv = view('/awards');
+      ok(M + 'Free plan line: "The Pro plan searches every award Bidly holds. See the plans." (no sentence that starts with a link)', /id="freehist">Free plan: awards from 21 Dec 2025 on \(the last 12 months\)\. The Pro plan searches every award Bidly holds\. <a class="link y" href="#\/plan">See the plans<\/a>\.<\/p>/.test(fv) && !/<\/a> searches/.test(fv), (fv.match(/id="freehist">[^]*?<\/p>/) || [''])[0]);
+      BS.billing.awardSince = realSince;
+      // 4. award details: a ceiling says so; related awards share trade, size and area
+      BS.data.awards = [A('me', { value: 200000 }), A('near', { value: 500000, date: '2026-10-01' }), A('far', { value: 5e6 }), A('elec', { trades: ['electrical'] }), A('wales', { regions: ['Wales'] }),
+        A('fw1', { value: 2e7, framework: true, counted: false }), A('fw2', { value: 9e8, framework: true, counted: false, date: '2026-09-01' }), A('nov', { value: null, counted: false }),
+        A('same', { url: 'https://www.find-tender.service.gov.uk/Notice/me' })];
+      const rel = (id) => BS.relatedAwards(BS.byId('awards', id), BS.data.awards).map(x => x.id).join();
+      ok(M + 'related awards: same trade, area and size (within 3x), latest first; never the award itself or another row of its notice', rel('me') === 'near', rel('me'));
+      ok(M + 'related awards: a framework only with frameworks; an award with no value only with others without one', rel('fw1') === 'fw2' && rel('nov') === '', rel('fw1') + ' / ' + rel('nov'));
+      const dv = view('/award/:id', { id: 'fw1' });
+      ok(M + 'award details: a framework says "Framework ceiling £20,000,000" and that it is shared by every winner, in no total', /Framework ceiling £20,000,000/.test(dv) && /id="aceil"/.test(dv) && /adds it to no total/.test(dv));
+      ok(M + 'award details: no value says "Value not published"; related awards say what they share', /Value not published/.test(view('/award/:id', { id: 'nov' })) && /id="relwhy"[^>]*>Latest awards worth £67k to £600k in the same trade \(Roofing\) and area\./.test(view('/award/:id', { id: 'me' })));
+      // 5. a company: its total equals its rows; why the rest are not in it; competitors by trade, never itself
+      BS.data.awards = [A('o1', { value: 150000 }), A('o2', { value: 50000, date: '2022-05-01' }), A('c1', { value: 1.5e7, framework: true, counted: false }), A('c2', { value: 1.5e7, framework: true, counted: false }),
+        A('sh', { value: 300000, suppliers: ['Roof Co Ltd', 'Other Ltd'], supplier_ids: ['roof-co', 'other'] }), A('nv', { value: null, counted: false }),
+        A('r1', { suppliers: ['Slate Ltd'], supplier_ids: ['slate'] }), A('r2', { suppliers: ['Slate Ltd'], supplier_ids: ['slate'] }), A('r3', { suppliers: ['Tile Ltd'], supplier_ids: ['tile'] }),
+        A('t1', { trades: ['landscaping'], suppliers: ['Tree Co'], supplier_ids: ['tree'] }), A('t2', { trades: ['landscaping'], suppliers: ['Arbor Ltd'], supplier_ids: ['arbor'] }), A('t3', { trades: ['landscaping'], suppliers: ['Arbor Ltd'], supplier_ids: ['arbor'] })];
+      BS.data.suppliers = [{ id: 'roof-co', name: 'Roof Co Ltd', awards: 6, total: 200000, counted: 2, ceilings: 2, shared: 1, unpublished: 1, first: '2022-05-01', last: '2026-11-01', trades: [['roofing', 6]], regions: [['Scotland', 6]], buyers: [['Fife Council', 6]] },
+        { id: 'tree', name: 'Tree Co', awards: 1, total: 100000, counted: 1, ceilings: 0, shared: 0, unpublished: 0, first: '2026-11-01', last: '2026-11-01', trades: [['landscaping', 1]], regions: [['Scotland', 1]], buyers: [['Fife Council', 1]] },
+        { id: 'city', name: 'City Gate Ltd', awards: 2, total: 0, counted: 0, ceilings: 2, shared: 0, unpublished: 0, first: '2026-01-01', last: '2026-02-01', trades: [], regions: [], buyers: [] }];
+      const cv = view('/company/:id', { id: 'roof-co' }, { v: 'overview' }), sums = BS.companySums(BS.data.awards.filter(a => a.supplier_ids.indexOf('roof-co') >= 0));
+      ok(M + 'company header total = the sum of the rows it won alone with a counted value (£200k from 2), the same as the export\'s total', /id="ctotal">£200k</.test(cv) && sums.total === 200000 && sums.counted === 2 && BS.data.suppliers[0].total === sums.total, JSON.stringify(sums));
+      ok(M + 'company: says which rows are not in the total and why, the period, and that the Free limit is the award search\'s only', /Not in it: 2 framework ceilings, 1 shared award, 1 with no published value\./.test(cv) && /These are all 6 awards Bidly holds for it, 01 May 2022 to 01 Nov 2026 \(the Free plan\u2019s 12-month limit is on the Award history search only\)\./.test(cv), (cv.match(/id="cperiod">[^<]*/) || [''])[0]);
+      const ah = view('/company/:id', { id: 'roof-co' }, { v: 'awards' });
+      ok(M + 'company rows: a ceiling row says "Framework ceiling £15m" and "framework ceiling, not in the total"; a shared row says so; no dash', /Framework ceiling £15m<\/b><span class="tiny muted">framework ceiling, not in the total/.test(ah) && /shared by several winners, not in the total/.test(ah) && !/£—/.test(ah));
+      ok(M + 'likely competitors: the most frequent other winners of the company\'s main trade in its main region, never itself', BS.companyRivals('roof-co', 'roofing', 'Scotland', BS.data.awards).map(r => r.id).join() === 'slate,other,tile' && /Slate Ltd \(2\)/.test(cv) && !/>Roof Co Ltd \(/.test(cv));
+      ok(M + 'likely competitors differ by trade: a tree company gets landscaping winners, not roofers', BS.companyRivals('tree', 'landscaping', 'Scotland', BS.data.awards).map(r => r.id).join() === 'arbor');
+      BS.data.awards.push(A('cg1', { value: 1.5e7, framework: true, counted: false, suppliers: ['City Gate Ltd'], supplier_ids: ['city'] }), A('cg2', { value: 1.5e7, framework: true, counted: false, suppliers: ['City Gate Ltd'], supplier_ids: ['city'] }));
+      const cgv = view('/company/:id', { id: 'city' }, { v: 'overview' });
+      ok(M + 'company with no award of its own: "Framework places only" in the header and "No award this company won alone has a published value, so there is no total. Its awards: 2 framework ceilings."', /id="ctotal">Framework places only</.test(cgv) && /No award this company won alone has a published value, so there is no total\. Its awards: 2 framework ceilings\./.test(cgv), (cgv.match(/id="cperiod">[^<]*/) || [''])[0]);
+      const cl = view('/companies');
+      ok(M + 'Companies list: a company with only framework places says so, never "£—"', /City Gate Ltd[\s\S]*?Framework places only/.test(cl) && !/£—/.test(cl));
+      // 6. the map: the profile's own region and trades by default; the total note; untagged notices left out
+      BS.data.meta = Object.assign({}, BS.data.meta); BS.data.regions = { regions: [], credit: 'Contains OS data' };
+      BS.data.tenders = [{ id: 't1', title: 'Roof repairs', regions: ['Scotland', 'North East'], trades: ['roofing'], deadline: '2099-01-01', published: '2026-12-01', buyer_kind: 'Councils', overseas: '' },
+        { id: 't2', title: 'Training for Mobile Device Repair', regions: ['Scotland'], trades: [], deadline: '2099-01-01', published: '2026-12-01', buyer_kind: 'Other', overseas: '' },
+        { id: 't3', title: 'Gearbox Removal', regions: ['North East'], trades: ['design-surveying'], deadline: '2099-01-01', published: '2026-12-01', buyer_kind: 'Other', overseas: '' }];
+      store['bs:prefs'] = JSON.stringify(P({ trades: ['roofing'], areas: ['North East'], home: 'North East' }));
+      const sc = BS.mapScope({}), mv = view('/find/map');
+      ok(M + 'map: opens on the profile\'s own region and trades ("Your trades"), not the busiest region or every notice', sc.region === 'North East' && sc.trade === 'mine' && sc.trades.join() === 'roofing' && /Selected region: North East \(England\)/.test(mv) && /<option value="mine" selected>Your trades<\/option>/.test(mv) && !/Gearbox Removal|Mobile Device Repair/.test(mv));
+      ok(M + 'map: the note beside the totals says they add up to more than the open tenders, and why', /id="mtotal"[^>]*>The region numbers add up to 2 because a tender that names several regions is counted in each; 1 open tender in all\./.test(mv), (mv.match(/id="mtotal"[^>]*>[^<]*/) || [''])[0]);
+      store['bs:prefs'] = JSON.stringify({});
+      const mall = view('/find/map', {}, { trade: 'all' });
+      ok(M + 'map, all trades: a notice with no trade tag (training, IT) is left out and counted in the note', BS.mapScope({}).trade === 'all' && !/Mobile Device Repair/.test(mall) && /1 open notice with no trade tag \(for example training or IT\) is left out\./.test(mall));
+      // 7. labour: what is compared with what; no charge-out range without a source
+      BS.data.labour = { rows: [{ code: '5314', name: 'Roofers, roof tilers and slaters', trade: 'roofing', median: 16, p25: 14, p75: 19 }], source: 'ONS ASHE', licence: 'OGL', url: 'https://www.ons.gov.uk/', edition: '2026 provisional', released: '2026-10-22' };
+      BS.labourEdition(BS.data.labour);
+      const lv = view('/costs/labour');
+      ok(M + 'labour: the figure is "ONS employee pay (median)", the box is "Your charge-out rate", and the page says it has no source for charge-out rates', /ONS employee pay \(median\)/.test(lv) && /Your charge-out rate/.test(lv) && /id="l-nocharge"><b>No charge-out rates here\.<\/b> Bidly has no published source/.test(lv.replace(/<span>/g, '')) && !/Benchmark rate|>Day rate</.test(lv));
+      // 8. used equipment: overseas listings and another currency said plainly; the name in lower case
+      const uv = view('/costs/used');
+      ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
+      ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
+      // 9. the build
+      ok(M + 'build 20261221-3 on every file address in index.html', (read('index.html').match(/\?v=20261221-3"/g) || []).length > 40 && !/\?v=(?!20261221-3")/.test(read('index.html')) && /data-version="20261221-3"/.test(read('index.html')));
+    } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
+    BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
+    if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
+    delete store['bs:awardFilters']; BS.data.awards = []; BS.data.suppliers = []; BS.data.tenders = [];
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

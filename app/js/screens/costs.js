@@ -104,7 +104,7 @@
     if (!(mine > 0) || !(median > 0)) return '';
     var pc = Math.round((mine - median) / median * 100), side = pc === 0 ? 'the same as' : Math.abs(pc) + '% ' + (pc > 0 ? 'above' : 'below');
     var half = p25 != null && p75 != null ? (mine > p75 ? ' and above the middle half (' + money(p25) + ' to ' + money(p75) + ')' : mine < p25 ? ' and below the middle half (' + money(p25) + ' to ' + money(p75) + ')' : ', inside the middle half (' + money(p25) + ' to ' + money(p75) + ')') : '';
-    return 'Your ' + money(mine) + ' / ' + unit + ' is ' + side + (pc === 0 ? ' ' : ' ') + 'the median (' + money(median) + ')' + half + '. Employee pay, not a charge-out rate: a firm\u2019s rate is usually higher.';
+    return 'Your charge-out rate of ' + money(mine) + ' / ' + unit + ' is ' + side + ' the median employee pay (' + money(median) + ')' + half + '. That compares a charge-out rate with employee pay: a firm\u2019s rate is usually higher, as it also carries overheads, travel, tools and profit.';
   };
   BS.route('/costs/labour', Object.assign({
     title: 'Labour rates', needs: ['labour'], cls: 'labour', wide: true,
@@ -112,10 +112,11 @@
       var L = BS.data.labour, st = BS.get('labour', {}) || {}, rates = st.rates || {}, type = st.type || 'day', trade = ctx.query.t || '', cmp = ctx.query.cmp;
       var per = type === 'day' ? HOURS : 1, unit = type === 'day' ? 'day' : 'hour';
       var jobs = L.rows.filter(function (r) { return r.code; }), allRow = L.rows.filter(function (r) { return !r.code; })[0];
-      var top = head('Labour rates', BS.dataTag()) + '<p class="lede">' + ('Median employee pay by trade from the ONS, beside the rates you charge. Employee pay is not a charge-out rate.') + '</p>' + seg('/costs/labour') +
+      var top = head('Labour rates', BS.dataTag()) + '<p class="lede">' + ('What employees in each trade are paid (ONS, median), beside the rate you charge. These are two different things: employee pay is not a charge-out rate.') + '</p>' + seg('/costs/labour') +
         '<div class="grid-2 lsel"><div><label class="f" for="lt">Trade</label><select class="field" id="lt">' + (BS.options(jobs.map(function (r) { return [r.code, shortJob(r.name)]; }), trade, 'All trades')) + '</select></div>' +
         ('<div><span class="f">Region</span><p class="small fixed" id="lr-note">UK only. ONS does not publish these by region at this level of trade.</p></div></div>') +
-        '<label class="f" style="margin-top:12px">Rate type</label><div class="pillseg"><button type="button" data-type="day" aria-pressed="' + (type === 'day') + '">Day rate</button><button type="button" data-type="hour" aria-pressed="' + (type === 'hour') + '">Hourly rate</button></div>';
+        '<label class="f" style="margin-top:12px">Show per</label><div class="pillseg"><button type="button" data-type="day" aria-pressed="' + (type === 'day') + '">Day (8 hours)</button><button type="button" data-type="hour" aria-pressed="' + (type === 'hour') + '">Hour</button></div>' +
+        '<p class="note" id="l-nocharge">' + I('info', 'ico-s') + '<span><b>No charge-out rates here.</b> Bidly has no published source for what firms or self-employed trades typically charge, so it shows none. The figures below are what employees are paid.</span></p>';
       var money = function (v) { return v == null ? '£—' : '£' + (v * per).toFixed(type === 'day' ? 0 : 2); };
       var plain = function (v) { return '£' + (+v).toFixed(type === 'day' ? 0 : 2); };
       var mine = function (name) { var d = rates[name]; if (!d) return ''; return type === 'day' ? d : Math.round(d / HOURS * 100) / 100; };
@@ -123,8 +124,8 @@
       var rows = jobs.filter(function (r) { return !trade || r.code === trade; }).sort(function (a, b) { return rank(a) - rank(b); });
       var out = top + '<div class="rcards grid">' + rows.map(function (r) {
         return rateCard(JOB_ICON[r.trade] || 'hat', shortJob(r.name), r.name + (r.jobs_thousand ? ' · ' + Math.round(r.jobs_thousand) + 'k jobs' : ''), money(r.median) + ' / ' + unit,
-          '<div class="row myrate"><span class="small muted grow">' + (r.p25 != null && r.p75 != null ? 'Middle half: ' + money(r.p25) + ' to ' + money(r.p75) : 'Range withheld by ONS') + '</span><label class="rate"><span class="small muted">Your rate</span><b>£</b><input class="field" inputmode="decimal" data-rate="' + esc(r.name) + '" value="' + esc(mine(r.name)) + '" placeholder="—" aria-label="Your ' + unit + ' rate for ' + esc(r.name) + '"></label></div>' +
-          (mine(r.name) && r.median != null ? '<p class="small rwhere" data-where="' + esc(r.name) + '">' + esc(BS.rateWhere(+mine(r.name), r.median * per, r.p25 == null ? null : r.p25 * per, r.p75 == null ? null : r.p75 * per, plain, unit)) + '</p>' : ''), 'Median employee pay');
+          '<div class="row myrate"><span class="small muted grow">' + (r.p25 != null && r.p75 != null ? 'Middle half: ' + money(r.p25) + ' to ' + money(r.p75) : 'Range withheld by ONS') + '</span><label class="rate"><span class="small muted">Your charge-out rate</span><b>£</b><input class="field" inputmode="decimal" data-rate="' + esc(r.name) + '" value="' + esc(mine(r.name)) + '" placeholder="—" aria-label="Your charge-out rate per ' + unit + ' for ' + esc(r.name) + '"></label></div>' +
+          (mine(r.name) && r.median != null ? '<p class="small rwhere" data-where="' + esc(r.name) + '">' + esc(BS.rateWhere(+mine(r.name), r.median * per, r.p25 == null ? null : r.p25 * per, r.p75 == null ? null : r.p75 * per, plain, unit)) + '</p>' : ''), 'ONS employee pay (median)');
       }).join('') + '</div>' +
         '<p class="note">' + I('info', 'ico-s') + '<span><b>Employee pay, not a charge-out rate.</b> These are the median gross earnings of full-time employees, before overtime. A firm\u2019s or a self-employed day rate is higher: it also carries overheads, travel, tools and profit.' + (type === 'day' ? ' A day here is 8 hours of that pay.' : '') + '</span></p>' +
         (allRow ? '<p class="note">' + I('info', 'ico-s') + '<span>All full-time employees in the UK, for comparison: ' + money(allRow.median) + ' / ' + unit + '.</span></p>' : '') +
@@ -133,8 +134,8 @@
         '<a class="btn y block caps cmpbtn" href="#/costs/labour?cmp=1">' + I('scales') + 'Compare trades</a>';
       if (cmp) {
         var sorted = jobs.filter(function (r) { return r.median != null; }).sort(function (a, b) { return b.median - a.median; }), max = sorted[0].median;
-        out += '<section class="card" id="cmp" style="margin-top:10px"><h3>Trades compared (median ' + unit + ' pay)</h3>' + sorted.map(function (r) {
-          return '<div class="bar-row"><span class="clip">' + esc(shortJob(r.name)) + '</span><i style="width:' + Math.round(r.median / max * 100) + '%"></i><b>' + money(r.median) + '</b></div>' + (rates[r.name] ? '<div class="bar-row mine"><span class="small muted">your rate</span><i style="width:' + Math.min(100, Math.round(rates[r.name] / HOURS / max * 100)) + '%"></i><b>\u00a3' + mine(r.name) + '</b></div>' : '');
+        out += '<section class="card" id="cmp" style="margin-top:10px"><h3>Trades compared (ONS median employee pay per ' + unit + ')</h3>' + sorted.map(function (r) {
+          return '<div class="bar-row"><span class="clip">' + esc(shortJob(r.name)) + '</span><i style="width:' + Math.round(r.median / max * 100) + '%"></i><b>' + money(r.median) + '</b></div>' + (rates[r.name] ? '<div class="bar-row mine"><span class="small muted">your charge-out rate</span><i style="width:' + Math.min(100, Math.round(rates[r.name] / HOURS / max * 100)) + '%"></i><b>\u00a3' + mine(r.name) + '</b></div>' : '');
         }).join('') + '</section>';
       }
       return out + '<div class="row lfoot"><span class="grow tiny">Sources: ' + esc(L.source) + ' (' + esc(L.licence) + ').</span><i class="vsep"></i><a class="link y small nowrap" href="' + BS.href(L.url) + '" target="_blank" rel="noopener">Source ' + I('chev', 'ico-xs') + '</a></div>';

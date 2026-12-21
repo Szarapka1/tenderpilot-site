@@ -144,11 +144,28 @@
   };
   BS.awardDate = function (a, short) { return a.date ? BS.date(a.date, short) : 'Not given'; };
   BS.awardMoney = function (a, short) {
-    if (!a.value) return '£—';
+    if (!a.value) return 'Value not published';
     if (a.foreign) return a.foreign + ' ' + Math.round(a.value).toLocaleString('en-GB');
     var v = short ? BS.moneyShort(a.value) : BS.money(a.value);
     return a.overseas ? v + ' (currency not confirmed)' : v;
   };
+  /* Batch M3: an award's value in words, the same on every screen. A framework's figure is the ceiling every winner
+     shares, never what one contract is worth, so it is always called that; no value is "Value not published", never a dash. */
+  BS.awardValueText = function (a, short) {
+    if (!a.value) return 'Value not published';
+    return (a.framework ? 'Framework ceiling ' : '') + BS.awardMoney(a, short);
+  };
+  /* How an award's value stands in one winner's total (tools/export_data.py share_kind says the same, and its supplier
+     totals are the sum of the "own" rows): own (counted, one winner), ceiling (a framework's ceiling), shared (a counted
+     value split between winners: who got what is not published), unpublished (no value), other (left out of totals as
+     far outside similar awards, or not in pounds). */
+  BS.shareKind = function (a) {
+    if (!a.value) return 'unpublished';
+    if (a.framework) return 'ceiling';
+    if (!a.counted) return 'other';
+    return a.suppliers.length === 1 ? 'own' : 'shared';
+  };
+  BS.SHARE_NOTE = { own: '', ceiling: 'framework ceiling, not in the total', shared: 'shared by several winners, not in the total', unpublished: '', other: 'left out of totals' };
   BS.CURRENCY_NOTE = 'Shown in £. Bidly\u2019s data does not yet keep the currency written on the notice; UK notices are normally in pounds.';
   /* ONS ASHE labour file (audit 26). ONS's own page metadata gives the "2026 provisional" edition a release date of
      22 Oct 2025, a year before it came out (it was published on 22 Oct 2026); app/data/labour.json now says 2026-10-22.

@@ -252,7 +252,7 @@
   }
   function median(v) { var s = v.slice().sort(function (a, b) { return a - b; }), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; }
   function tItem(t) { var l = BS.left(t); return { href: '#/t/' + BS.id(t.id), title: t.title, sub: t.buyer + ' \u00b7 ' + BS.regionsLabel(t.regions, t) + ' \u00b7 ' + l.text, right: t.value ? BS.moneyShort(t.value) : 'Value not given' }; }
-  function aItem(a) { return { href: '#/award/' + BS.id(a.id), title: a.title, sub: (a.suppliers[0] || 'Winner not named') + ' \u00b7 ' + BS.awardDate(a, true) + ' \u00b7 ' + BS.regionsLabel(a.regions, a), right: a.value ? (a.framework ? 'Ceiling ' : '') + BS.awardMoney(a, true) : 'Value not given' }; }
+  function aItem(a) { return { href: '#/award/' + BS.id(a.id), title: a.title, sub: (a.suppliers[0] || 'Winner not named') + ' \u00b7 ' + BS.awardDate(a, true) + ' \u00b7 ' + BS.regionsLabel(a.regions, a), right: BS.awardValueText(a, true) }; }
   R.HELP = ['roofing tenders in Scotland over £100k closing this week', 'how many open tenders', 'median award for electrical', 'who wins most roofing work in London', 'remind me 3 days before my bids close', '20% of £45,000'];
 
   /* An .ics file the visitor's own calendar uses to remind them: Bidly sends nothing. */

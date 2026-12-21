@@ -30,9 +30,27 @@ Batch G (20 Dec 2026):
   value (so it is in no sum, median, range or "in all" total) and the published figure is kept as value_published;
 - the full awards.json (31 MB on 20 Dec 2026) is no longer published. The awards are app/data/awards/: index.json, one
   list file per year from 2025 (older years in one file) with only what the award screens list and filter on, and
-  text/NN.json (TEXT_FILES of them, by a hash of the award id) with each award's description, procedure and per-award
-  facts, fetched only for an award's own page (or an Ask question that searches award text). read_awards() puts the rows
-  back together exactly as awards.json had them.
+  text/NN.json (by a hash of the award id) with each award's description, procedure and per-award facts, fetched only
+  for an award's own page (or an Ask question that searches award text). read_awards() puts the rows back together
+  exactly as awards.json had them. There are at least TEXT_FILES text files, more as the text grows, so none is over
+  TEXT_FILE_MOST (text_file_count, batch M3 review); index.json says how many (text_files) and the app reads it there.
+
+Batch M3 (21 Dec 2026, data trust; tidy_awards and suppliers_from):
+- every stored award row is tagged again with the service's one tagger (bidscaffold.trades.classify, v16: an award's own
+  (lot) title first, then its codes, then its description, plus a trade most winners' names name), so rows stored before
+  v16 get the same trades as new ones; a row the service's ingest tagged with that same rule (trades_rule) keeps its
+  trades, which ingest took from the whole notice;
+- a signed date before EARLIEST_AWARD ("0024-07-17") is a slip in the notice: the notice's published date is used;
+- an award dated after the run day has not been awarded yet and is not published at all (meta.counts.awards_after_today);
+- a winner "name" that only points elsewhere ("A list of successful suppliers can be found in the attachments") is not
+  a company and is dropped from the winners;
+- the same award republished (same source and ocid, title, winners and value) is one row, the newest notice kept;
+- one notice's lot awarded to several winners in one row each (same notice, title and value) is one row with every
+  winner: the value is the lot's (a framework ceiling or a shared value), never one winner's;
+- a title that is only a lot label ("LOT-0001. Works up to GBP 200,000") is named with its buyer;
+- one company written several ways (WSP UK Limited / WSP UK Ltd / Wsp Uk Ltd.) is one supplier: one id and name for
+  every row, so its counts and totals are whole;
+- non-GBP values are in no GBP total (counted false), as the app already treats them.
 """
 from __future__ import annotations
 
@@ -40,9 +58,11 @@ import collections
 import glob
 import gzip
 import json
+import math
 import os
 import re
 import sys
+import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The service code sits beside this folder on a developer's computer; the daily job unpacks it elsewhere and says where.
@@ -59,7 +79,10 @@ AWARD_FACTS = {"bids": "bids", "price_weight": "price_weight", "estimate": "esti
 # Batch G: a published award value under this (GBP) is not a contract total (a rate, a lot score or a placeholder).
 MIN_CONTRACT_VALUE = 1000
 # Batch G: the published award files (app/data/awards/). The app has the same numbers (app/js/data.js; tests check).
-TEXT_FILES = 64            # text/00.json .. text/63.json
+TEXT_FILES = 64            # at least this many text files (text/00.json ..); more when the text is large (text_file_count)
+TEXT_FILE_MOST = 320 * 1024   # no text file over this many bytes (the real-state test allows 400 KB: room for a day's growth)
+TEXT_FILE_FILL = 0.8          # the first guess fills the files to this share of TEXT_FILE_MOST on average (the hash is uneven)
+TEXT_FILES_MOST = 1000        # the most text files (an award whose own text is over TEXT_FILE_MOST cannot be split)
 LIST_FROM_YEAR = "2025"    # a list file per year from this one; earlier (and undated) awards are in older.json
 TEXT_KEYS = ["description", "method", "source", "source_name", "cpv", "value_published"] + list(AWARD_FACTS) + ["criteria"]
 
@@ -255,16 +278,44 @@ def award_value(a: dict) -> tuple:
 
 
 # ── the published award files (batch G item 4) ──
-def text_file(award_id: str, files: int = TEXT_FILES) -> str:
-    """Which text/NN.json holds an award's text: FNV-1a (32 bit) of the id's UTF-16 code units, as BS.textFile in
-    app/js/data.js, so the app finds the file from the id alone. The file is the hash's top bits (scaled to files): its
-    low bits depend only on the low bits of each character, and ids are mostly hex digits, so they bunch up."""
+def text_hash(award_id: str) -> int:
+    """FNV-1a (32 bit) of the id's UTF-16 code units, as BS.textFile in app/js/data.js."""
     h = 0x811C9DC5
     b = str(award_id).encode("utf-16-le")
     for i in range(0, len(b), 2):
         h ^= b[i] | (b[i + 1] << 8)
         h = (h * 0x01000193) & 0xFFFFFFFF
-    return "%02d" % ((h * files) >> 32)
+    return h
+
+
+def text_file(award_id: str, files: int = TEXT_FILES) -> str:
+    """Which text/NN.json of `files` holds an award's text: the top bits of text_hash (scaled to files), as BS.textFile
+    in app/js/data.js (which reads files from awards/index.json's text_files), so the app finds the file from the id
+    alone. Its low bits depend only on the low bits of each character, and ids are mostly hex digits, so they bunch up."""
+    return "%02d" % ((text_hash(award_id) * files) >> 32)
+
+
+def text_entry_bytes(award_id: str, values: list) -> int:
+    """The bytes an award's entry takes in its text file ('"id":[...],')."""
+    return len(json.dumps(award_id, ensure_ascii=False).encode("utf-8")) + len(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 2
+
+
+def text_file_count(entries: dict, most: int = TEXT_FILE_MOST, least: int = TEXT_FILES) -> int:
+    """How many text files the awards' text needs: at least `least`, and enough that no file is over `most` bytes, so the
+    files stay small as the awards grow (the review of 21 Dec 2026: 64 files had grown to 414 KB each at the largest).
+    The first guess fills them to TEXT_FILE_FILL of `most` on average; while the largest is still over, a quarter more.
+    Stops at TEXT_FILES_MOST (one award's text over `most` cannot be split: the tests then fail and say so)."""
+    head = len(json.dumps({"v": 1, "keys": TEXT_KEYS, "rows": {}}, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    sized = [(text_hash(k), text_entry_bytes(k, v)) for k, v in entries.items()]
+    n = max(least, min(TEXT_FILES_MOST, math.ceil(sum(b for _, b in sized) / (TEXT_FILE_FILL * most))))
+    while n < TEXT_FILES_MOST:
+        per = collections.Counter()
+        for h, b in sized:
+            per[(h * n) >> 32] += b
+        if max(per.values(), default=0) + head <= most:
+            break
+        n = min(TEXT_FILES_MOST, n + max(1, n // 4))
+    return n
 
 
 def list_file(a: dict) -> str:
@@ -289,7 +340,7 @@ def publish_awards(rows: list[dict], out: str, abroad, updated: str = "", today:
     for a in rows:
         groups.setdefault(list_file(a), []).append(a)
     order = sorted((k for k in groups if k != "older"), reverse=True) + (["older"] if "older" in groups else [])
-    texts: dict[str, dict] = {"%02d" % i: {} for i in range(TEXT_FILES)}
+    entries: dict = {}
     files = []
     for name in order:
         tables = {k: [] for k in ("buyers", "suppliers", "regions", "trades", "hosts")}
@@ -316,21 +367,26 @@ def publish_awards(rows: list[dict], out: str, abroad, updated: str = "", today:
             while t and t[-1] is None:
                 t.pop()
             if t:
-                texts[text_file(a["id"])][a["id"]] = t
+                entries[a["id"]] = t
         with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as fh:
             json.dump(dict(tables, v=1, rows=out_rows), fh, ensure_ascii=False, separators=(",", ":"))
         files.append({"name": name, "n": len(out_rows), "bytes": os.path.getsize(os.path.join(folder, name + ".json"))})
+    n_text = text_file_count(entries, TEXT_FILE_MOST, TEXT_FILES)
+    texts: dict[str, dict] = {"%02d" % i: {} for i in range(n_text)}
+    for k, t in entries.items():
+        texts[text_file(k, n_text)][k] = t
     for k, t in texts.items():
         with open(os.path.join(folder, "text", k + ".json"), "w", encoding="utf-8") as fh:
             json.dump({"v": 1, "keys": TEXT_KEYS, "rows": t}, fh, ensure_ascii=False, separators=(",", ":"))
-    index = {"v": 1, "updated": updated, "today": today, "n": len(rows), "files": files, "text_files": TEXT_FILES,
+    index = {"v": 1, "updated": updated, "today": today, "n": len(rows), "files": files, "text_files": n_text,
              "text_keys": TEXT_KEYS, "about": "Published award notices. One list file per year (older: before " + LIST_FROM_YEAR +
              "); each award's description, procedure and facts are in text/NN.json (NN from the award id)."}
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
     size = sum(f["bytes"] for f in files) // 1024
     tsize = sum(os.path.getsize(os.path.join(folder, "text", f)) for f in os.listdir(os.path.join(folder, "text"))) // 1024
-    print(f"awards/: {len(rows)} awards in {len(files)} list files, {size} KB; text/: {TEXT_FILES} files, {tsize} KB")
+    big = max(os.path.getsize(os.path.join(folder, "text", f)) for f in os.listdir(os.path.join(folder, "text"))) // 1024
+    print(f"awards/: {len(rows)} awards in {len(files)} list files, {size} KB; text/: {n_text} files, {tsize} KB, the largest {big} KB")
     return index
 
 
@@ -365,6 +421,246 @@ def read_awards(out: str, text: bool = True) -> list[dict]:
     return rows
 
 
+# ── batch M3: data trust (tidy_awards, suppliers_from) ──
+EARLIEST_AWARD = "1990-01-01"   # a signed date before this is a slip in the notice ("0024-07-17" for 2024-07-17)
+# A winner "name" that is a pointer or a placeholder, not a company (seen: "A list of successful suppliers can be found in
+# the attachments a...", "Refer  to the attachments area", "N/A - project abandoned", "Various Providers"). Words such as
+# Various, Multiple, TBC or N/A are a placeholder only as the whole name, before " - ", or before a word for several firms
+# or works: "Multiple Solutions Ltd", "NA Construction Ltd" and "TBC Construction" are companies (review of 21 Dec 2026).
+# A "name" of punctuation only (".") is not a company either.
+PLACEHOLDER_SUPPLIER = re.compile(r"\battachments?\b|\brefer\s+to\b|\bsee (?:the )?(?:attached|notice|documents?)\b|"
+                                  r"\blist of (?:the )?(?:successful|awarded|appointed)\b|"
+                                  r"^[\W_]*$|^\W*(?:various|multiple|tbc|tba|n/?a|none|to be (?:confirmed|advised))\W*$|"
+                                  r"^\W*(?:various|multiple|tbc|n/?a)\s+-\s|"
+                                  r"^\W*(?:various|multiple)\s+(?:[\w&]+\s+){0,6}?(?:suppliers|contractors|providers|companies|firms|"
+                                  r"winners|bidders|organisations|organizations|works)\W*$", re.I)
+LEGAL_SUFFIX = re.compile(r"\s+(?:limited|ltd|plc|llp|lp|cic|inc|incorporated|co|company)$")
+LOT_ONLY = re.compile(r"^lot[\s_-]*0*(\d+(?:\.\d+)?)\s*[.:)\u2013-]?\s*", re.I)
+
+
+def company_key(name: str) -> str:
+    """A company's name as one key: case, '&', punctuation, a leading 'The' and a trailing legal form (Limited, Ltd,
+    PLC, LLP...) set aside. 'WSP UK Limited' and 'WSP UK Ltd.' are one key; 'WSP UK' and 'WSP' are not."""
+    k = re.sub(r"[^a-z0-9]+", " ", str(name or "").lower().replace("&", " and ")).strip()
+    k = re.sub(r"^the\s+", "", k)
+    prev = None
+    while k != prev:   # every trailing legal form, as many as there are ("... Company Inc Limited" is "...")
+        prev = k
+        k = LEGAL_SUFFIX.sub("", k).strip()
+    # a name with no Latin letters or digits (in Japanese or Greek script, say) has nothing left: its own words, cleaned,
+    # are its key, so two such companies never share the empty key
+    return k or "~" + re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(name or "")).strip().casefold())
+
+
+def title_key(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(title or "").lower()).strip()
+
+
+def award_date(a: dict) -> tuple:
+    """(the award's date, how it was found): the signed date, or the published date when the signed one is missing or
+    before EARLIEST_AWARD (a slip in the notice), or '' when neither is a real date."""
+    ok = lambda d: bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)) and d >= EARLIEST_AWARD
+    signed, published = str(a.get("date_signed") or "")[:10], str(a.get("published") or "")[:10]
+    if ok(signed):
+        return signed, "signed"
+    if ok(published):
+        return published, "published" if not signed else "published, signed date " + signed + " is not a date"
+    return "", "none"
+
+
+def lot_title(title: str, buyer: str) -> str:
+    """A title that is only a lot label, named with its buyer: 'LOT-0001. Works up to ...' -> 'Birmingham City Council:
+    Lot 1. Works up to ...'. Any other title is returned as it is."""
+    m = LOT_ONLY.match(title or "")
+    if not m or not buyer:
+        return title
+    rest = title[m.end():].strip()
+    return buyer + ": Lot " + m.group(1) + (". " + rest[:1].upper() + rest[1:] if rest else "")
+
+
+def tidy_awards(rows: list[dict], today: str) -> tuple:
+    """The exported award rows made trustworthy (batch M3; see the module notes). rows carry '_ocid', '_published' and
+    '_date_how' (award_date's second value). Returns (rows, report): report holds every count the batch M3 evidence quotes."""
+    rep = collections.Counter()
+    out = []
+    for a in rows:
+        keep = [n for n in a["suppliers"] if not PLACEHOLDER_SUPPLIER.search(n)]
+        if len(keep) != len(a["suppliers"]):
+            rep["placeholder_winner_names_dropped"] += len(a["suppliers"]) - len(keep)
+            a["suppliers"] = keep
+        if a["_date_how"].startswith("published, signed"):
+            rep["dates_from_published_signed_not_a_date"] += 1
+        if a["date"] and a["date"] > today:
+            rep["future_dated_left_out"] += 1
+            continue
+        out.append(a)
+    # the same award republished: one row, the newest notice
+    groups: dict = collections.OrderedDict()
+    for a in out:
+        k = (a["source"], a.get("_ocid") or a["url"] or a["id"], title_key(a["title"]),
+             tuple(sorted(company_key(n) for n in a["suppliers"])), a["value"], a.get("value_published"))
+        groups.setdefault(k, []).append(a)
+    once = []
+    for g in groups.values():
+        g.sort(key=lambda a: (a["_published"], a["id"]), reverse=True)
+        once.append(g[0])
+        rep["republished_duplicates_removed"] += len(g) - 1
+    # one lot, several winners in one row each: one row with every winner
+    lots: dict = collections.OrderedDict()
+    for a in once:
+        k = (a["url"], title_key(a["title"]), a["value"], a.get("value_published")) if a["url"] else ("", a["id"])
+        lots.setdefault(k, []).append(a)
+    merged = []
+    for g in lots.values():
+        a = g[0]
+        if len(g) > 1:
+            rep["lot_rows_merged_into_one"] += len(g) - 1
+            rep["lots_with_several_winners_in_rows"] += 1
+            names: dict = {}
+            for n in (n for b in g for n in b["suppliers"]):
+                names.setdefault(company_key(n), n)
+            names = list(names.values())
+            a = dict(a, suppliers=names, framework=any(b["framework"] for b in g))
+            a["counted"] = a["counted"] and not a["framework"]
+        merged.append(a)
+    for a in merged:
+        t = lot_title(a["title"], a["buyer"])
+        if t != a["title"]:
+            rep["lot_titles_named_with_buyer"] += 1
+            a["title"] = t
+        if a.get("currency") and a["currency"] != "GBP" and a["counted"]:
+            a["counted"] = False
+            rep["non_gbp_values_out_of_totals"] += 1
+    rep["supplier_name_variants_merged"] = name_companies(merged)
+    return merged, dict(rep)
+
+
+def name_companies(rows: list[dict]) -> int:
+    """One supplier id and name per company over every row: names with one company_key are one company ('WSP UK Limited',
+    'WSP UK Ltd' and 'Wsp Uk Ltd.'). Its name is the spelling most rows use (then the longer). Sets each row's suppliers
+    and supplier_ids; returns how many spellings were folded into another. Companies House numbers in the notices are
+    NOT used: on the real data of 21 Dec 2026 one number stood for AECOM and Mott MacDonald, another for Kier and Wates."""
+    spell = collections.Counter((company_key(n), n) for a in rows for n in a["suppliers"])
+    best: dict = {}
+    for (k, n), c in spell.items():
+        if k not in best or (c, len(n), n) > best[k]:
+            best[k] = (c, len(n), n)
+    names = {k: v[2] for k, v in best.items()}
+    ids: dict = {}
+    for k, n in sorted(names.items(), key=lambda x: (x[1], x[0])):
+        sid, j = slug(n) or "supplier", 2
+        while sid in ids.values():
+            sid, j = (slug(n) or "supplier") + "-" + str(j), j + 1
+        ids[k] = sid
+    for a in rows:
+        keys = list(dict.fromkeys(company_key(n) for n in a["suppliers"]))   # one company named twice in a row: once
+        a["suppliers"], a["supplier_ids"] = [names[k] for k in keys], [ids[k] for k in keys]
+    return len(spell) - len(names)
+
+
+def suppliers_from(current: list[dict]) -> list[dict]:
+    """The supplier directory from the published award rows. A supplier's total is the sum of the values of the awards
+    it won alone that are counted (a value, not a framework ceiling, not an outlier, in pounds): exactly the rows its
+    profile lists with a value in the total. The rest are counted by kind, so the profile can say why they are not in it."""
+    suppliers: dict = {}
+    for a in current:
+        for name, sid in zip(a["suppliers"], a["supplier_ids"]):
+            s = suppliers.setdefault(sid, {"id": sid, "name": name, "awards": 0, "total": 0.0, "counted": 0, "ceilings": 0, "shared": 0,
+                                           "unpublished": 0, "first": a["date"], "last": a["date"], "trades": collections.Counter(),
+                                           "regions": collections.Counter(), "buyers": collections.Counter()})
+            s["awards"] += 1
+            s["first"] = min(s["first"], a["date"]) if a["date"] else s["first"]
+            s["last"] = max(s["last"], a["date"])
+            kind = share_kind(a)
+            if kind == "own":
+                s["total"] += a["value"]
+                s["counted"] += 1
+            elif kind in ("shared", "unpublished"):
+                s[kind] += 1
+            elif kind == "ceiling":
+                s["ceilings"] += 1
+            for t in a["trades"]:
+                s["trades"][t] += 1
+            for r in a["regions"]:
+                s["regions"][r] += 1
+            if a["buyer"]:
+                s["buyers"][a["buyer"]] += 1
+    return list(suppliers.values())
+
+
+def share_kind(a: dict) -> str:
+    """How an award's value stands in a winner's total (the app's BS.shareKind says the same): own (counted, one winner:
+    in the total), ceiling (a framework's ceiling), shared (a counted value split between several winners: who got what
+    is not published), unpublished (no value), other (a value left out as an outlier or not in pounds)."""
+    if not a.get("value"):
+        return "unpublished"
+    if a.get("framework"):
+        return "ceiling"
+    if not a.get("counted"):
+        return "other"
+    return "own" if len(a.get("suppliers") or []) == 1 else "shared"
+
+
+def export_awards(awards: list[dict], today: str) -> tuple:
+    """The stored award rows (after ingest.dedupe_awards) as published rows, newest first: tagged again by the service's
+    tagger, valued (batch G), dated (award_date) and tidied (tidy_awards). Returns (rows, the same rows with the fields
+    only the bid suggester reads, the tidy report). Needs the service code on sys.path."""
+    from bidscaffold import awards as awards_mod
+    from bidscaffold.normalize import SOURCE_NAMES
+    from bidscaffold.trades import classify
+    # batch M3: every award row, old or new, has the service's v16 award rule's trades (its own title first). Tenders keep
+    # the trades the service gave them on the way in: their rule is unchanged, and the stored rows keep only 8 codes and
+    # 600 characters of description, so tagging them again here would drop trades the full notice gave.
+    # A row the service's ingest already tagged with this same rule (trades_rule) keeps those trades: ingest read the whole
+    # notice (every code, the full description), the stored row only 8 codes and 240 characters.
+    from bidscaffold import trades as trades_mod
+    rule = getattr(trades_mod, "AWARD_RULE", None)
+    retagged = collections.Counter()
+    for n in awards:
+        if rule and n.get("trades_rule") == rule:
+            retagged["kept_from_ingest"] += 1
+            continue
+        new = classify(n)
+        retagged["changed" if new != (n.get("trades") or []) else "same"] += 1
+        n["trades"] = new
+    # batch G: a value too small to be a contract total is not a value at all, for the outlier caps too
+    caps = awards_mod.outlier_caps([dict(a, award_value=award_value(a)[0]) for a in awards])
+    inner = []
+    for a in awards:
+        suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
+        value, small = award_value(a)
+        row = {
+            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": slug(a.get("buyer") or ""),
+            "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
+            # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
+            "counted": bool(value) and not awards_mod.is_framework(a) and not awards_mod.value_excluded(a, caps),
+            "framework": awards_mod.is_framework(a),
+            "date": award_date(a)[0], "suppliers": suppliers,
+            "supplier_ids": [slug(s) for s in suppliers], "url": a.get("url") or "", "method": a.get("procurement_method") or "",
+            "description": text(a.get("description"), 400), "source": a.get("source") or "",
+            "source_name": SOURCE_NAMES.get(a.get("source"), a.get("source") or ""),
+        }
+        if main_cpv(a):
+            row["cpv"] = main_cpv(a)
+        if small is not None:
+            row["value_published"] = small   # batch G: published, but too small to be a contract total
+        if a.get("currency") and value:
+            row["currency"] = a["currency"]
+        for name, field in AWARD_FACTS.items():
+            if a.get(field) not in (None, ""):
+                row[name] = a[field]
+        if a.get("criteria"):
+            row["criteria"] = [[c.get("type"), c.get("weight")] for c in a["criteria"]]
+        inner.append({**row, "_cpvs": [str(c) for c in a.get("cpvs") or []], "_lots": a.get("lots") or 0, "_ocid": a.get("ocid") or "",
+                      "_published": str(a.get("published") or ""), "_date_how": award_date(a)[1]})
+    before = len(inner)
+    inner, tidy = tidy_awards(inner, today)
+    inner.sort(key=lambda a: (a["date"], a["id"]), reverse=True)
+    out_awards = [{k: v for k, v in a.items() if not k.startswith("_")} for a in inner]
+    tidy.update({"rows_before": before, "rows_after": len(out_awards), "retagged": dict(retagged)})
+    return out_awards, inner, tidy
+
+
 def write_json(name: str, data, out: str = OUT) -> None:
     with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
@@ -377,7 +673,7 @@ def main(backtest_to: str = "") -> None:
     sys.path.insert(0, SERVICE)
     from bidscaffold.trades import TRADES
     from bidscaffold.regions import REGION_NAMES
-    from bidscaffold import awards as awards_mod, bulk, ingest
+    from bidscaffold import bulk, ingest
     from bidscaffold.normalize import SOURCE_NAMES
     abroad = abroad_rule()
     os.makedirs(OUT, exist_ok=True)
@@ -395,37 +691,8 @@ def main(backtest_to: str = "") -> None:
             briefs.update(json.load(fh).get("briefs") or {})
 
     # ── awards ──
-    # batch G: a value too small to be a contract total is not a value at all, for the outlier caps too
-    caps = awards_mod.outlier_caps([dict(a, award_value=award_value(a)[0]) for a in awards])
-    out_awards, inner = [], []   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
-    for a in awards:
-        suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
-        value, small = award_value(a)
-        row = {
-            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": slug(a.get("buyer") or ""),
-            "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
-            # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
-            "counted": bool(value) and not awards_mod.is_framework(a) and not awards_mod.value_excluded(a, caps),
-            "framework": awards_mod.is_framework(a),
-            "date": (a.get("date_signed") or a.get("published") or "")[:10], "suppliers": suppliers,
-            "supplier_ids": [slug(s) for s in suppliers], "url": a.get("url") or "", "method": a.get("procurement_method") or "",
-            "description": text(a.get("description"), 400), "source": a.get("source") or "",
-            "source_name": SOURCE_NAMES.get(a.get("source"), a.get("source") or ""),
-        }
-        if main_cpv(a):
-            row["cpv"] = main_cpv(a)
-        if small is not None:
-            row["value_published"] = small   # batch G: published, but too small to be a contract total
-        if a.get("currency") and value:
-            row["currency"] = a["currency"]
-        for name, field in AWARD_FACTS.items():
-            if a.get(field) not in (None, ""):
-                row[name] = a[field]
-        if a.get("criteria"):
-            row["criteria"] = [[c.get("type"), c.get("weight")] for c in a["criteria"]]
-        out_awards.append(row)
-        inner.append({**row, "_cpvs": [str(c) for c in a.get("cpvs") or []], "_lots": a.get("lots") or 0})
-    out_awards.sort(key=lambda a: a["date"], reverse=True)
+    out_awards, inner, tidy = export_awards(awards, today)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
+    print("batch M3 tidy:", json.dumps(tidy, sort_keys=True))
     if backtest_to:
         B = bid_module()
         result = B.backtest(inner, today, abroad, B.taxonomy(TRADES))
@@ -433,13 +700,10 @@ def main(backtest_to: str = "") -> None:
             json.dump(result, fh, indent=1)
         print(json.dumps({k: v for k, v in result.items() if k != "grid_tune_half"}, indent=1))
         return
-    # dated after today: not awarded yet, so in no total (the app leaves them out of every list by the visitor's date)
-    future = [a for a in out_awards if a["date"] > today]
-    current = [a for a in out_awards if a["date"] <= today]
+    current = out_awards   # batch M3: an award dated after the run day is not published at all (tidy_awards)
 
     # ── buyers and suppliers, from the awards and the open tenders ──
     buyers: dict[str, dict] = {}
-    suppliers: dict[str, dict] = {}
 
     def buyer(name: str) -> dict:
         return buyers.setdefault(slug(name), {"id": slug(name), "name": name, "kind": buyer_kind(name), "awards": 0, "total": 0.0, "counted": 0,
@@ -461,22 +725,6 @@ def main(backtest_to: str = "") -> None:
             b["by_year"][a["date"][:4]] += a["value"]
             for t in a["trades"][:1]:
                 b["trade_value"][t] += a["value"]
-        for name, sid in zip(a["suppliers"], a["supplier_ids"]):
-            s = suppliers.setdefault(sid, {"id": sid, "name": name, "awards": 0, "total": 0.0, "counted": 0, "first": a["date"], "last": a["date"],
-                                           "trades": collections.Counter(), "regions": collections.Counter(), "buyers": collections.Counter()})
-            s["awards"] += 1
-            s["first"] = min(s["first"], a["date"]) if a["date"] else s["first"]
-            s["last"] = max(s["last"], a["date"])
-            if a["counted"]:
-                # An award shared by several suppliers does not say who got what: its value is counted for none of them.
-                if len(a["suppliers"]) == 1:
-                    s["total"] += a["value"]
-                    s["counted"] += 1
-            for t in a["trades"]:
-                s["trades"][t] += 1
-            for r in a["regions"]:
-                s["regions"][r] += 1
-            s["buyers"][a["buyer"]] += 1
 
     # ── tenders ──
     out_tenders, inner_t = [], []
@@ -505,7 +753,7 @@ def main(backtest_to: str = "") -> None:
                    "by_year": sorted([[y, round(v, 2)] for y, v in b["by_year"].items() if y])} for b in buyers.values()]
     out_buyers.sort(key=lambda b: (b["awards"] + b["open_tenders"]), reverse=True)
     out_suppliers = [{**s, "total": round(s["total"], 2), "trades": top(s["trades"]), "regions": top(s["regions"], 4), "buyers": top(s["buyers"], 8)}
-                     for s in suppliers.values()]
+                     for s in suppliers_from(current)]
     out_suppliers.sort(key=lambda s: s["awards"], reverse=True)
 
     # ── cost series (Office for National Statistics, Open Government Licence) ──
@@ -538,7 +786,7 @@ def main(backtest_to: str = "") -> None:
     if via_ocp:  # the bulk load's own attribution (bidscaffold/bulk.py), and the registry it came from
         sources.append(["Open Contracting Partnership Data Registry", "https://data.open-contracting.org/"])
     meta = {"updated": updated, "trades": [[t.slug, t.name] for t in TRADES], "regions": REGION_NAMES,
-            "counts": {"tenders": len(out_tenders), "awards": len(current), "awards_after_today": len(future), "buyers": len(out_buyers),
+            "counts": {"tenders": len(out_tenders), "awards": len(current), "awards_after_today": tidy.get("future_dated_left_out", 0), "buyers": len(out_buyers),
                        "suppliers": len(out_suppliers), "planning": len(planning)},
             "sources": sources, "licence": bulk.ATTRIBUTION if via_ocp else LICENCE}
 

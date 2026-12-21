@@ -75,16 +75,13 @@ class Export(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_future_dated_awards_are_in_no_total(self):
+    def test_future_dated_awards_are_not_published(self):
+        """Batch M3: an award dated after the run day (two in these notices: 26 Dec 2026 and 8 Dec 2027) is not awarded
+        yet, so it is not published at all; meta counts it. (Before batch M3 it was published and only left out of totals.)"""
         aw, meta = self.data["awards"], self.data["meta"]
-        future = [a for a in aw if a["date"] > "2026-12-19"]
-        self.assertEqual(sorted(a["date"] for a in future), ["2026-12-26", "2027-12-08"])
-        self.assertEqual((meta["counts"]["awards"], meta["counts"]["awards_after_today"]), (len(aw) - 2, 2))
-        names = {s for a in future for s in a["suppliers"]}
-        self.assertFalse(names & {s["name"] for s in self.data["suppliers"]})
-        for b in self.data["buyers"]:
-            fb = [a for a in future if a["buyer"] == b["name"]]
-            self.assertEqual(b["awards"], sum(1 for a in aw if a["buyer"] == b["name"]) - len(fb))
+        self.assertFalse([a for a in aw if a["date"] > "2026-12-19"])
+        self.assertEqual((meta["counts"]["awards"], meta["counts"]["awards_after_today"]), (len(aw), 2))
+        self.assertEqual(sum(b["awards"] for b in self.data["buyers"]), sum(1 for a in aw if a["buyer"]))
         self.assertFalse([r for r in self.data["awards-summary"]["rows"] if r[0] > "2026-12-19"])
 
     def test_same_award_on_two_services_is_exported_once(self):

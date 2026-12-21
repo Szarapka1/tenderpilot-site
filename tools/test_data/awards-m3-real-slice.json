@@ -1,0 +1,7669 @@
+{
+"about": "Real stored award rows (state/notices, 21 Dec 2026), cut to the fields tools/export_data.py export_awards reads, for the batch M3 tests: West Lothian Council's trades framework (Find a Tender 045661/045666/045672-2026, each lot published three times), Thames Water's Control and Automation framework (120475-2026: 43 winners in 43 rows), Birmingham City Council's highways lots (120353-2026, LOT-0001..4), the row signed '0024-07-17', rows signed after 21 Dec 2026, winners named only as 'see the attachments', the GBP 2.5bn repairs framework, and rows won by WSP UK, Bell Group and AECOM under several spellings. Notices are public (Open Government Licence v3.0); no person's details.",
+"today": "2026-12-21",
+"rows": [
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-1",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 1 - Bricklayer (incl. stone mason)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 260000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-1"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-10",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-10",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 10 - Plumber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "WQS WONDERSEAL Ltd"
+}
+],
+"award_value": 820000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-10"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-11",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-11",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 11 - Roofing (all types)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "Faskin Group Ltd"
+}
+],
+"award_value": 2200000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-11"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-12",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-12",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 12 - Roughcasting",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Bell Group Limited"
+},
+{
+"name": "Insulated Render Systems (Scotland) Limited"
+}
+],
+"award_value": 3120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-12"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-13",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-13",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 13 - Suspended Ceilings",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Carter Ceilings Limited"
+},
+{
+"name": "Howe Ceilings & Interiors Ltd"
+}
+],
+"award_value": 180000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-13"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-14",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-14",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 14 - Fencing & Blacksmiths",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Ross Contractors Ltd"
+}
+],
+"award_value": 1120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-14"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-15",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-15",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 15 - Multi Trades",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+},
+{
+"name": "Building Finishing Services Ltd"
+}
+],
+"award_value": 11920000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-15"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-2",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 2 - Minor Civils",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "John McGeady Ltd"
+},
+{
+"name": "Bottom Groundworks"
+}
+],
+"award_value": 4400000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-2"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-3",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-3",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 3 - Electrician",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "tt testing ltd"
+},
+{
+"name": "RB Grant Ltd"
+}
+],
+"award_value": 3500000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-3"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-4",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 4 - Tiling - Wall and Floor",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 80000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-4"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-5",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-5",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 5 - Flooring - including Vinyl / Gym Vinyl and Timber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Kirkton Flooring Ltd"
+}
+],
+"award_value": 1040000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-5"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-6",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-6",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 6 - Glazing (Supply and Installation)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+}
+],
+"award_value": 440000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-6"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-7",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-7",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 7 - Joiner",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+}
+],
+"award_value": 1800000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-7"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-8",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-8",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 8 - Painter",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "Dumbreck Decorators"
+},
+{
+"name": "The Pres Dec (UK) Ltd"
+}
+],
+"award_value": 1408000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-8"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045661-2026-9",
+"id": "fts:ocds-h6vhtk-05f3e1:045661-2026-9",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 9 - Plasterer",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Bell Group Limited"
+}
+],
+"award_value": 100000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T09:52:39Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045661-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045661-2026",
+"lots": 15,
+"award_id": "045661-2026-9"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-1",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 1 - Bricklayer (incl. stone mason)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 260000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-1"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-10",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-10",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 10 - Plumber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "WQS WONDERSEAL Ltd"
+}
+],
+"award_value": 820000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-10"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-11",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-11",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 11 - Roofing (all types)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "Faskin Group Ltd"
+}
+],
+"award_value": 2200000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-11"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-12",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-12",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 12 - Roughcasting",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Bell Group Limited"
+},
+{
+"name": "Insulated Render Systems (Scotland) Limited"
+}
+],
+"award_value": 3120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-12"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-13",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-13",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 13 - Suspended Ceilings",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Carter Ceilings Limited"
+},
+{
+"name": "Howe Ceilings & Interiors Ltd"
+}
+],
+"award_value": 180000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-13"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-14",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-14",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 14 - Fencing & Blacksmiths",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Ross Contractors Ltd"
+}
+],
+"award_value": 1120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-14"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-15",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-15",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 15 - Multi Trades",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+},
+{
+"name": "Building Finishing Services Ltd"
+}
+],
+"award_value": 11920000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-15"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-2",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 2 - Minor Civils",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "John McGeady Ltd"
+},
+{
+"name": "Bottom Groundworks"
+}
+],
+"award_value": 4400000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-2"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-3",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-3",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 3 - Electrician",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "tt testing ltd"
+},
+{
+"name": "RB Grant Ltd"
+}
+],
+"award_value": 3500000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-3"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-4",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 4 - Tiling - Wall and Floor",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 80000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-4"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-5",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-5",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 5 - Flooring - including Vinyl / Gym Vinyl and Timber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Kirkton Flooring Ltd"
+}
+],
+"award_value": 1040000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-5"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-6",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-6",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 6 - Glazing (Supply and Installation)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+}
+],
+"award_value": 440000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-6"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-7",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-7",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 7 - Joiner",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+}
+],
+"award_value": 1800000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-7"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-8",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-8",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 8 - Painter",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "Dumbreck Decorators"
+},
+{
+"name": "The Pres Dec (UK) Ltd"
+}
+],
+"award_value": 1408000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-8"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045666-2026-9",
+"id": "fts:ocds-h6vhtk-05f3e1:045666-2026-9",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 9 - Plasterer",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Bell Group Limited"
+}
+],
+"award_value": 100000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:09:43Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045666-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045666-2026",
+"lots": 15,
+"award_id": "045666-2026-9"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-1",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 1 - Bricklayer (incl. stone mason)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 260000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-1"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-10",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-10",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 10 - Plumber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "WQS WONDERSEAL Ltd"
+}
+],
+"award_value": 820000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-10"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-11",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-11",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 11 - Roofing (all types)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Saltire Roofing & Building Ltd"
+},
+{
+"name": "Faskin Group Ltd"
+}
+],
+"award_value": 2200000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-11"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-12",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-12",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 12 - Roughcasting",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Bell Group Limited"
+},
+{
+"name": "Insulated Render Systems (Scotland) Limited"
+}
+],
+"award_value": 3120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-12"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-13",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-13",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 13 - Suspended Ceilings",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Carter Ceilings Limited"
+},
+{
+"name": "Howe Ceilings & Interiors Ltd"
+}
+],
+"award_value": 180000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-13"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-14",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-14",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 14 - Fencing & Blacksmiths",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "Ross Contractors Ltd"
+}
+],
+"award_value": 1120000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-14"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-15",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-15",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 15 - Multi Trades",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+},
+{
+"name": "Building Finishing Services Ltd"
+}
+],
+"award_value": 11920000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-15"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-2",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 2 - Minor Civils",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "P1 Solutions Ltd"
+},
+{
+"name": "John McGeady Ltd"
+},
+{
+"name": "Bottom Groundworks"
+}
+],
+"award_value": 4400000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-2"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-3",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-3",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 3 - Electrician",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "tt testing ltd"
+},
+{
+"name": "RB Grant Ltd"
+}
+],
+"award_value": 3500000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-3"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-4",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 4 - Tiling - Wall and Floor",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Firstcall Trade Services Ltd"
+}
+],
+"award_value": 80000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-4"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-5",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-5",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 5 - Flooring - including Vinyl / Gym Vinyl and Timber",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Kirkton Flooring Ltd"
+}
+],
+"award_value": 1040000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-5"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-6",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-6",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 6 - Glazing (Supply and Installation)",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Firstcall Trade Services Ltd"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+}
+],
+"award_value": 440000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-6"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-7",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-7",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 7 - Joiner",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "City Gate Construction Limited"
+},
+{
+"name": "Response Building Maintenance Services (Scotland) Ltd"
+},
+{
+"name": "Robert P. Slight & Sons Limited"
+}
+],
+"award_value": 1800000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-7"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-8",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-8",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 8 - Painter",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "Dumbreck Decorators"
+},
+{
+"name": "The Pres Dec (UK) Ltd"
+}
+],
+"award_value": 1408000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-8"
+},
+{
+"key": "fts:ocds-h6vhtk-05f3e1:045672-2026-9",
+"id": "fts:ocds-h6vhtk-05f3e1:045672-2026-9",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f3e1",
+"title": "WLC Lot 9 - Plasterer",
+"description": "WLC awarded a framework for trades contractors to supplement their Property & Building Service departments. This framework will be split into 14 individual trade lots and 1 multi trade lot. Tenders could be submitted for individual or all…",
+"buyer": "West Lothian Council",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45210000",
+"45262500",
+"45262520",
+"45262521",
+"45262522",
+"45200000",
+"45310000",
+"45311000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"groundworks",
+"roofing",
+"bricklaying",
+"electrical",
+"mechanical",
+"joinery",
+"glazing",
+"plastering",
+"painting",
+"flooring",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Consilium Contracting Services Ltd"
+},
+{
+"name": "Bell Group Limited"
+}
+],
+"award_value": 100000.0,
+"date_signed": "2026-04-09T23:00:00Z",
+"published": "2026-05-19T10:15:42Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/045672-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "045672-2026",
+"lots": 15,
+"award_id": "045672-2026-9"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:1",
+"id": "fts:ocds-h6vhtk-0602e6:1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "COUGAR AUTOMATION LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "1"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:10",
+"id": "fts:ocds-h6vhtk-0602e6:10",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "BREXONS LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "10"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:11",
+"id": "fts:ocds-h6vhtk-0602e6:11",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "BRIDGES (ELECTRICAL ENGINEERS) LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "11"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:12",
+"id": "fts:ocds-h6vhtk-0602e6:12",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "C. & P. ENGINEERING SERVICES LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "12"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:13",
+"id": "fts:ocds-h6vhtk-0602e6:13",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "CEMA GROUP LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "13"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:14",
+"id": "fts:ocds-h6vhtk-0602e6:14",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "COGNIZANT WORLDWIDE LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "14"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:15",
+"id": "fts:ocds-h6vhtk-0602e6:15",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "COTEQ SUPPORT SERVICES LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "15"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:16",
+"id": "fts:ocds-h6vhtk-0602e6:16",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "DONAVALLI CONSULTING LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "16"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:17",
+"id": "fts:ocds-h6vhtk-0602e6:17",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "EJ PARKER TECHNICAL SERVICES (CENTRAL) LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "17"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:18",
+"id": "fts:ocds-h6vhtk-0602e6:18",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "EJ PEAK TECHNOLOGY SOLUTIONS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "18"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:19",
+"id": "fts:ocds-h6vhtk-0602e6:19",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "ELEKTRATEX ENGINEERING LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "19"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:2",
+"id": "fts:ocds-h6vhtk-0602e6:2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "ADSYST (AUTOMATION) LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "2"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:20",
+"id": "fts:ocds-h6vhtk-0602e6:20",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "ENVIROMONTEL LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "20"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:21",
+"id": "fts:ocds-h6vhtk-0602e6:21",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "GB FIELD SERVICES LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "21"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:22",
+"id": "fts:ocds-h6vhtk-0602e6:22",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "GEMINI CONTROL SYSTEMS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "22"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:23",
+"id": "fts:ocds-h6vhtk-0602e6:23",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "IPSUM WATER (ENGLAND & WALES) LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "23"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:24",
+"id": "fts:ocds-h6vhtk-0602e6:24",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "ITI OPERATIONS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "24"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:25",
+"id": "fts:ocds-h6vhtk-0602e6:25",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "JV CONTROLS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "25"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:26",
+"id": "fts:ocds-h6vhtk-0602e6:26",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "KEY INTEGRATED SERVICES (ELECTRICAL) LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "26"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:27",
+"id": "fts:ocds-h6vhtk-0602e6:27",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "LINTOTT CONTROL SYSTEMS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "27"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:28",
+"id": "fts:ocds-h6vhtk-0602e6:28",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "MARLN GROUP LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "28"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:29",
+"id": "fts:ocds-h6vhtk-0602e6:29",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "MAX WRIGHT LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "29"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:3",
+"id": "fts:ocds-h6vhtk-0602e6:3",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "AMBRA ELECTRICAL LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "3"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:30",
+"id": "fts:ocds-h6vhtk-0602e6:30",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "MID KENT ELECTRICAL ENGINEERING COMPANY LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "30"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:31",
+"id": "fts:ocds-h6vhtk-0602e6:31",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "MP&E Trading Co Ltd. T/A EMR Integrated Solutions"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "31"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:32",
+"id": "fts:ocds-h6vhtk-0602e6:32",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "MURRAY TECHNICAL SERVICES LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "32"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:33",
+"id": "fts:ocds-h6vhtk-0602e6:33",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "NETWORK PLANNING SOLUTIONS LTD."
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "33"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:34",
+"id": "fts:ocds-h6vhtk-0602e6:34",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "PROEON SYSTEMS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "34"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:35",
+"id": "fts:ocds-h6vhtk-0602e6:35",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "PROFITEC SOLUTIONS LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "35"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:36",
+"id": "fts:ocds-h6vhtk-0602e6:36",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "PRONTO ENGINEERING GROUP LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "36"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:37",
+"id": "fts:ocds-h6vhtk-0602e6:37",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "QUANTUM CONTROLS LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "37"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:38",
+"id": "fts:ocds-h6vhtk-0602e6:38",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "ROSS-SHIRE ENGINEERING LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "38"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:39",
+"id": "fts:ocds-h6vhtk-0602e6:39",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "TATA CONSULTANCY SERVICES LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "39"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:4",
+"id": "fts:ocds-h6vhtk-0602e6:4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "AMEY OW LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "4"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:40",
+"id": "fts:ocds-h6vhtk-0602e6:40",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "TRANT ENGINEERING LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "40"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:41",
+"id": "fts:ocds-h6vhtk-0602e6:41",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "UNITSPARK LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "41"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:42",
+"id": "fts:ocds-h6vhtk-0602e6:42",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "WARD AND BURKE CONSTRUCTION LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "42"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:43",
+"id": "fts:ocds-h6vhtk-0602e6:43",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "WIPRO LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "43"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:5",
+"id": "fts:ocds-h6vhtk-0602e6:5",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "AVIATION AUTOMATION AND CONTROL LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "5"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:6",
+"id": "fts:ocds-h6vhtk-0602e6:6",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "AVRS SYSTEMS LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "6"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:7",
+"id": "fts:ocds-h6vhtk-0602e6:7",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "BANDGI TECHNOLOGIES LTD"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "7"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:8",
+"id": "fts:ocds-h6vhtk-0602e6:8",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "BGEN LIMITED"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "8"
+},
+{
+"key": "fts:ocds-h6vhtk-0602e6:9",
+"id": "fts:ocds-h6vhtk-0602e6:9",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-0602e6",
+"title": "Control and Automation",
+"description": "Thames Water wishes to award a framework agreement to suppliers capable of project design, manufacture, installation and testing of low voltage assemblies, motor control centres and system integration across the identified the lotting…",
+"buyer": "THAMES WATER UTILITIES LIMITED",
+"buyer_region": "South East",
+"delivery_regions": [
+"London",
+"South East"
+],
+"cpvs": [
+"45310000",
+"72227000",
+"32420000",
+"32562000",
+"72267100",
+"31682540",
+"72254100",
+"72260000"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "Bilfinger UK Limited"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T15:14:26Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120475-2026",
+"currency": "GBP",
+"procurement_method": "Competitive flexible procedure",
+"notice": "120475-2026",
+"lots": 8,
+"award_id": "9"
+},
+{
+"key": "fts:ocds-h6vhtk-051149:-1",
+"id": "fts:ocds-h6vhtk-051149:-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-051149",
+"title": "P1228 - Highways and Infrastructure Works Framework Agreement",
+"description": "The provision of Highways and Infrastructure Works via the Highways and Infrastructure Works Framework Agreement. These works will range from minor highway improvements, for examples new white lining, through various pedestrian and…",
+"buyer": "Birmingham City Council",
+"buyer_region": "West Midlands",
+"delivery_regions": [
+"West Midlands",
+"East Midlands"
+],
+"cpvs": [
+"45233000",
+"45233100",
+"45233120",
+"45233121",
+"45233122",
+"45233128",
+"45233129",
+"45233130"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [],
+"award_value": null,
+"date_signed": null,
+"published": "2026-12-18T13:33:14Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120353-2026",
+"currency": null,
+"procurement_method": "Open procedure",
+"notice": "120353-2026",
+"lots": 5,
+"award_id": "-1"
+},
+{
+"key": "fts:ocds-h6vhtk-051149:1",
+"id": "fts:ocds-h6vhtk-051149:1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-051149",
+"title": "LOT-0001. Works with an estimated value of up to £200,000",
+"description": "The provision of Highways and Infrastructure Works via the Highways and Infrastructure Works Framework Agreement. These works will range from minor highway improvements, for examples new white lining, through various pedestrian and…",
+"buyer": "Birmingham City Council",
+"buyer_region": "West Midlands",
+"delivery_regions": [
+"West Midlands",
+"East Midlands"
+],
+"cpvs": [
+"45233000",
+"45233100",
+"45233120",
+"45233121",
+"45233122",
+"45233128",
+"45233129",
+"45233130"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [
+{
+"name": "Canwell Ltd"
+},
+{
+"name": "Neom Engineering Ltd"
+},
+{
+"name": "Parade Civil Engineering Limited"
+},
+{
+"name": "R W Services Contractors Ltd"
+},
+{
+"name": "S&R Construction Limited"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T13:33:14Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120353-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "120353-2026",
+"lots": 5,
+"award_id": "1"
+},
+{
+"key": "fts:ocds-h6vhtk-051149:2",
+"id": "fts:ocds-h6vhtk-051149:2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-051149",
+"title": "LOT-0002. Works with an estimated value of between £200,001 and £1,000,000",
+"description": "The provision of Highways and Infrastructure Works via the Highways and Infrastructure Works Framework Agreement. These works will range from minor highway improvements, for examples new white lining, through various pedestrian and…",
+"buyer": "Birmingham City Council",
+"buyer_region": "West Midlands",
+"delivery_regions": [
+"West Midlands",
+"East Midlands"
+],
+"cpvs": [
+"45233000",
+"45233100",
+"45233120",
+"45233121",
+"45233122",
+"45233128",
+"45233129",
+"45233130"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [
+{
+"name": "Fitzgerald Contractors Ltd"
+},
+{
+"name": "McPhillips (Wellington) Limited"
+},
+{
+"name": "Neom Engineering Ltd"
+},
+{
+"name": "Parade Civil Engineering Limited"
+},
+{
+"name": "R W Services Contractors Ltd"
+},
+{
+"name": "Winvic Construction Ltd"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T13:33:14Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120353-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "120353-2026",
+"lots": 5,
+"award_id": "2"
+},
+{
+"key": "fts:ocds-h6vhtk-051149:3",
+"id": "fts:ocds-h6vhtk-051149:3",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-051149",
+"title": "LOT-0003. Works with an estimated value of between £1,000,001 and £10,000,000",
+"description": "The provision of Highways and Infrastructure Works via the Highways and Infrastructure Works Framework Agreement. These works will range from minor highway improvements, for examples new white lining, through various pedestrian and…",
+"buyer": "Birmingham City Council",
+"buyer_region": "West Midlands",
+"delivery_regions": [
+"West Midlands",
+"East Midlands"
+],
+"cpvs": [
+"45233000",
+"45233100",
+"45233120",
+"45233121",
+"45233122",
+"45233128",
+"45233129",
+"45233130"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [
+{
+"name": "Danaher & Walsh (Civil Engineering) Ltd"
+},
+{
+"name": "McPhillips (Wellington) Limited"
+},
+{
+"name": "Winvic Construction Ltd"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T13:33:14Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120353-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "120353-2026",
+"lots": 5,
+"award_id": "3"
+},
+{
+"key": "fts:ocds-h6vhtk-051149:4",
+"id": "fts:ocds-h6vhtk-051149:4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-051149",
+"title": "LOT-0004. Works with an estimated value greater than £10,000,000",
+"description": "The provision of Highways and Infrastructure Works via the Highways and Infrastructure Works Framework Agreement. These works will range from minor highway improvements, for examples new white lining, through various pedestrian and…",
+"buyer": "Birmingham City Council",
+"buyer_region": "West Midlands",
+"delivery_regions": [
+"West Midlands",
+"East Midlands"
+],
+"cpvs": [
+"45233000",
+"45233100",
+"45233120",
+"45233121",
+"45233122",
+"45233128",
+"45233129",
+"45233130"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [
+{
+"name": "Graham Construction Limited"
+},
+{
+"name": "John Sisk & Son (Holdings) Ltd"
+}
+],
+"award_value": 0.0,
+"date_signed": "2026-12-18T00:00:00Z",
+"published": "2026-12-18T13:33:14Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/120353-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "120353-2026",
+"lots": 5,
+"award_id": "4"
+},
+{
+"key": "cf:ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9:ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9-1",
+"id": "cf:ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9:ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9",
+"title": "Phase 2 Roofing Works at the Square Shopping Centre, Camberley",
+"description": "Surrey Heath Borough Council (SHBC) working in partnership with Praxis Real Estate Management Limited and Black Cat Building Consultancy Limited is seeking to appoint a supplier to undertake Phase Roofing Works at the Square Shopping…",
+"buyer": "Surrey Heath Borough Council",
+"buyer_region": null,
+"delivery_regions": [
+"South East"
+],
+"cpvs": [
+"45261900"
+],
+"is_construction": true,
+"trades": [
+"roofing",
+"glazing"
+],
+"suppliers": [
+{
+"name": "Premier Seal Limited"
+}
+],
+"award_value": 311386.09,
+"date_signed": "0024-07-17T00:00:00Z",
+"published": "2024-07-18T20:30:03Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/a40e8244-168b-4040-bb32-6044a0e04f35",
+"currency": "GBP",
+"procurement_method": "Restricted procedure",
+"notice": "a40e8244-168b-4040-bb32-6044a0e04f35",
+"lots": 0,
+"award_id": "ocds-b5fd17-e1cae1f7-8fb9-4578-b232-c1a1104e68a9-1"
+},
+{
+"key": "cf:ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8:ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8-1",
+"id": "cf:ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8:ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8",
+"title": "Office Accommodation RIBA 2, 3 and 4",
+"description": "RIBA 2, 3 and 4 design services for Dstl Office Accommodation. Please note this contract utilised NEC4 PSC and SCAPE Construction Framework terms and conditions and therefore is subject to copyright restrictions.",
+"buyer": "Defence Science and Technology Laboratory",
+"buyer_region": null,
+"delivery_regions": [
+"South West"
+],
+"cpvs": [
+"71220000"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "MORGAN SINDALL CONSTRUCTION & INFRASTRUCTURE LTD"
+}
+],
+"award_value": 673476.16,
+"date_signed": "2026-12-26T00:00:00Z",
+"published": "2026-12-16T09:21:07Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/4d3b4631-c070-4f82-a8a3-fac13d85d45c",
+"currency": "GBP",
+"procurement_method": "Other - Direct Award under SCAPE National Construction Framework",
+"notice": "4d3b4631-c070-4f82-a8a3-fac13d85d45c",
+"lots": 0,
+"award_id": "ocds-b5fd17-c24e807b-214a-4810-a3ba-9d5ecaffbbb8-1"
+},
+{
+"key": "cf:ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1:ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1-1",
+"id": "cf:ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1:ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1",
+"title": "Gassiot House (East) Electrical Rewire",
+"description": "The Trust has a requirement for electrical rewiring in Gassiot House (East), Floors 1,2,3 and 6. The rewiring will provide an upgrade to the building's infrastructure. This was awarded through the LPP Works and Maintenance Dynamic…",
+"buyer": "Guy's and St Thomas' NHS Foundation Trust",
+"buyer_region": null,
+"delivery_regions": [
+"London"
+],
+"cpvs": [
+"45262690"
+],
+"is_construction": true,
+"trades": [
+"electrical"
+],
+"suppliers": [
+{
+"name": "Re-Gen (M&E Services) Ltd"
+}
+],
+"award_value": 650000.0,
+"date_signed": "2027-03-27T00:00:00Z",
+"published": "2026-08-14T08:59:23Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/9c506ba6-0075-4081-8f24-4d6ca36fd70b",
+"currency": "GBP",
+"procurement_method": "Call-off from a dynamic purchasing system",
+"notice": "9c506ba6-0075-4081-8f24-4d6ca36fd70b",
+"lots": 0,
+"award_id": "ocds-b5fd17-912ccb72-904d-45a6-bfcb-e52bc6a2e2e1-1"
+},
+{
+"key": "cf:ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b:ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b-1",
+"id": "cf:ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b:ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b",
+"title": "The Academy, Exeter Airport - Cold Smoke Villa Upgrade and Renovation",
+"description": "The Authority has awarded a contract for internal remodelling of its cold smoke villa training facility, including new M&E equipment and emergency escape lighting, at its premises located at Exeter Airport.",
+"buyer": "DEVON & SOMERSET FIRE & RESCUE SERVICE",
+"buyer_region": null,
+"delivery_regions": [
+"South West"
+],
+"cpvs": [
+"45310000",
+"45450000"
+],
+"is_construction": true,
+"trades": [
+"electrical",
+"m-and-e",
+"fit-out"
+],
+"suppliers": [
+{
+"name": "C.L.C Contractors Ltd"
+}
+],
+"award_value": 67500.0,
+"date_signed": "2027-06-08T23:00:00Z",
+"published": "2024-10-04T13:06:31Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/2e3422dc-2a3b-4b49-ad79-c7d9bcc764c4",
+"currency": "GBP",
+"procurement_method": "Single tender action (below threshold)",
+"notice": "2e3422dc-2a3b-4b49-ad79-c7d9bcc764c4",
+"lots": 0,
+"award_id": "ocds-b5fd17-cad99617-8107-4ca0-aa06-03b7ca46353b-1"
+},
+{
+"key": "cf:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-1",
+"id": "cf:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f",
+"title": "Bridon Way Cluster & Knowl Park Way Play Areas",
+"description": "This is Further Competition which has run through the KMCEGS-174 Landscapes Framework in the YORtender portal. It's split into the following two lots; Lot 1 - Bridon Way Cluster Play Areas (x3) Cleckheaton (start 22/02/2027 - 31/05/2027…",
+"buyer": "Kirklees Council",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45112711"
+],
+"is_construction": true,
+"trades": [
+"groundworks",
+"landscaping"
+],
+"suppliers": [
+{
+"name": "J Paxman Landscapes Ltd"
+}
+],
+"award_value": 83677.6,
+"date_signed": "2027-12-08T00:00:00Z",
+"published": "2026-12-11T08:27:18Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/8275cdba-60b5-47f8-8110-e1320f1130de",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "8275cdba-60b5-47f8-8110-e1320f1130de",
+"lots": 0,
+"award_id": "ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-1"
+},
+{
+"key": "cf:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-2",
+"id": "cf:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f:ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-2",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f",
+"title": "Bridon Way Cluster & Knowl Park Way Play Areas",
+"description": "This is Further Competition which has run through the KMCEGS-174 Landscapes Framework in the YORtender portal. It's split into the following two lots; Lot 1 - Bridon Way Cluster Play Areas (x3) Cleckheaton (start 22/02/2027 - 31/05/2027…",
+"buyer": "Kirklees Council",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45112711"
+],
+"is_construction": true,
+"trades": [
+"groundworks",
+"landscaping"
+],
+"suppliers": [
+{
+"name": "LANDSCAPE ENGINEERING LTD."
+}
+],
+"award_value": 69072.28,
+"date_signed": "2027-12-08T00:00:00Z",
+"published": "2026-12-11T08:27:18Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/8275cdba-60b5-47f8-8110-e1320f1130de",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "8275cdba-60b5-47f8-8110-e1320f1130de",
+"lots": 0,
+"award_id": "ocds-b5fd17-c5720a32-d245-4d94-9c54-1bd69c99e89f-2"
+},
+{
+"key": "cf:ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe:ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe-1",
+"id": "cf:ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe:ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe",
+"title": "Gigabit Infrastructure Subsidy Programme - Regional Supplier Contract - Beds",
+"description": "The Gigabit Infrastructure Subsidy programme, part of Project Gigabit, is a government programme aimed to support the build of gigabit-capable broadband infrastructure in the areas of the UK which are unlikely to attract commercial…",
+"buyer": "CityFibre Limited",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"32510000",
+"50330000",
+"45314000",
+"45231600",
+"64210000",
+"32425000",
+"32000000",
+"45314310"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"electrical"
+],
+"suppliers": [
+{
+"name": "CityFibre Limited"
+}
+],
+"award_value": 51439000.0,
+"date_signed": "2028-02-02T00:00:00Z",
+"published": "2024-05-09T11:33:02Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/406020ab-c768-40f8-b9b9-754591a87b47",
+"currency": "GBP",
+"procurement_method": "Restricted procedure (above threshold)",
+"notice": "406020ab-c768-40f8-b9b9-754591a87b47",
+"lots": 0,
+"award_id": "ocds-b5fd17-4a2b9959-b14c-4794-a062-b9dae901cdbe-1"
+},
+{
+"key": "cf:ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0:ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0-1",
+"id": "cf:ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0:ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0",
+"title": "Construction Works and Associated Services",
+"description": "Government Commercial Agency (GCA) has awarded a Framework Agreement for the provision of construction works and associated services for use by eligible Central Government Departments (and Arms Length Bodies) and all other UK Public…",
+"buyer": "GOVERNMENT COMMERCIAL AGENCY",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"31000000",
+"45000000",
+"51000000",
+"71000000"
+],
+"is_construction": true,
+"trades": [
+"building"
+],
+"suppliers": [
+{
+"name": "Please refer to the Attachments Section"
+}
+],
+"award_value": 30000000000.0,
+"date_signed": "2019-10-29T00:00:00Z",
+"published": "2021-07-06T15:59:36Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/1341ea32-a24b-4057-93c4-f406f04348ca",
+"currency": "GBP",
+"procurement_method": "Open procedure (above threshold)",
+"notice": "1341ea32-a24b-4057-93c4-f406f04348ca",
+"lots": 0,
+"award_id": "ocds-b5fd17-42e9a88b-1302-4963-ad7b-60f4eda5aff0-1"
+},
+{
+"key": "cf:ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341:ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341-1",
+"id": "cf:ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341:ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341",
+"title": "Courier and Specialist Movements",
+"description": "Crown Commercial Service (CCS) as the authority has put in place a Pan Government Collaborative agreement for the provision of Courier and Specialist Movements to be utilised by central government departments and all other UK public…",
+"buyer": "Crown Commercial Service",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"15991000",
+"18500000",
+"22832000",
+"24600000",
+"33000000",
+"35113410",
+"35200000",
+"35300000"
+],
+"is_construction": true,
+"trades": [
+"groundworks"
+],
+"suppliers": [
+{
+"name": "A list of successful suppliers can be found in the attachments a"
+}
+],
+"award_value": 2000000000.0,
+"date_signed": "2021-08-10T23:00:00Z",
+"published": "2021-09-10T07:48:03Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/5ada1977-4c24-4b8f-9e0c-090f59b2c707",
+"currency": "GBP",
+"procurement_method": "Open procedure (above threshold)",
+"notice": "5ada1977-4c24-4b8f-9e0c-090f59b2c707",
+"lots": 0,
+"award_id": "ocds-b5fd17-ec0298f6-3bd3-43b3-b52b-5db1c49fc341-1"
+},
+{
+"key": "cf:ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a:ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a-1",
+"id": "cf:ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a:ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a",
+"title": "Construction Professional Services",
+"description": "Government Commercial Agency (GCA) has put in place a framework agreement for the provision of Construction Professional Services. This will be utilised by Central Government Departments and all other UK Public Sector Bodies, including…",
+"buyer": "GOVERNMENT COMMERCIAL AGENCY",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"50200000",
+"70110000",
+"70120000",
+"71000000",
+"72000000",
+"73000000",
+"75251110",
+"90712000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "A list of successful suppliers can be found in the attachments a"
+}
+],
+"award_value": 1722500000.0,
+"date_signed": "2021-09-30T23:00:00Z",
+"published": "2026-06-29T15:02:18Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/ffc200ce-c1dd-4de8-8bc4-44a457dfb162",
+"currency": "GBP",
+"procurement_method": "Open procedure (above threshold)",
+"notice": "ffc200ce-c1dd-4de8-8bc4-44a457dfb162",
+"lots": 0,
+"award_id": "ocds-b5fd17-06e61449-3102-4d65-a360-8533faf2764a-1"
+},
+{
+"key": "fts:ocds-h6vhtk-06636f:1",
+"id": "fts:ocds-h6vhtk-06636f:1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-06636f",
+"title": "Repairs & Maintenance and Planned Works",
+"description": "As part of our ongoing efforts to support the co-op and community-led housing sector, we have procured a managing agent for Frameworks designed to deliver flexible, technology-enabled repairs, maintenance, consultancy and major works…",
+"buyer": "CDS Cooperatives",
+"buyer_region": "London",
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"31620000",
+"31700000",
+"35111000",
+"35113100",
+"35113300",
+"35120000",
+"39700000",
+"42160000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"civils",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "DOE: DESIGN & BUILD LTD"
+},
+{
+"name": "Eduart Allko nee Allko Brothers"
+},
+{
+"name": "HERTS HERITAGE BUILDING AND ROOFING LIMITED"
+},
+{
+"name": "UK ROOFING SPECIALIST LIMITED"
+},
+{
+"name": "BELL DECORATING AND BUILDING LIMITED"
+},
+{
+"name": "P.J.C. LOCKSMITH AND SECURITY LIMITED"
+},
+{
+"name": "NEWTONS PLUMBING SERVICES LTD"
+},
+{
+"name": "FUSE WISE ELECTRICAL LTD"
+},
+{
+"name": "THE RTR GROUP NATIONWIDE LIMITED"
+},
+{
+"name": "WRIGHTWAY CONSTRUCTION AND MAINTENANCE LTD"
+},
+{
+"name": "FRIERN HOUSING LIMITED"
+},
+{
+"name": "Hryhoriy Chemerys"
+},
+{
+"name": "PROJECT SKILLS SOLUTIONS LIMITED"
+},
+{
+"name": "CF BUILDING AND PLUMBING LTD"
+},
+{
+"name": "LONDON & ESSEX DRAINS LIMITED"
+},
+{
+"name": "FIX PLUMBERS LTD"
+},
+{
+"name": "CLARITYBUILD LIMITED"
+},
+{
+"name": "GREENER WATTS LIMITED"
+},
+{
+"name": "SH PLUMBING LTD"
+},
+{
+"name": "PJM DRAINAGE SERVICES LTD"
+},
+{
+"name": "GAUGED MASONRY LTD"
+},
+{
+"name": "ECB DRAINAGE & PEST CONTROL SERVICES LTD"
+},
+{
+"name": "APPLIANCE VITALS LTD"
+},
+{
+"name": "RJA ELECTRICAL SERVICES LTD"
+},
+{
+"name": "Ahmad FARHADI"
+},
+{
+"name": "GC DOORS LTD"
+},
+{
+"name": "KABAKU GENERAL SERVICES LTD"
+},
+{
+"name": "A.T.K BUILD LTD"
+},
+{
+"name": "REAL CONSTRUCTORS"
+},
+{
+"name": "C BIRKBY ELECTRICAL LTD"
+},
+{
+"name": "A.D PLASTERING SERVICES LTD"
+},
+{
+"name": "UK ELECTRICIAN SERVICES LIMITED"
+},
+{
+"name": "INSTALOCK LIMITED"
+},
+{
+"name": "STARS ROOFING LTD"
+},
+{
+"name": "YOUNG ENERGY SOLUTIONS LTD"
+},
+{
+"name": "UK GLASS EXPRESS LTD"
+},
+{
+"name": "HYDRAFLOW PLUMBING AND DRAINAGE LTD"
+},
+{
+"name": "ENER-G GROUP LTD"
+},
+{
+"name": "JLS LOCKSMITH"
+},
+{
+"name": "SAXON LG LIMITED"
+},
+{
+"name": "CROFTSTONS LTD"
+},
+{
+"name": "FLORIAN PPD"
+},
+{
+"name": "DnD maintenance"
+},
+{
+"name": "DOM GLOBAL SOLUTIONS LTD"
+},
+{
+"name": "GOLDEN EAGLE LONDON LTD"
+},
+{
+"name": "CAPITAL MAINTENANCE SOLUTIONS LTD"
+},
+{
+"name": "K ALLAM AND CO LTD"
+},
+{
+"name": "MAE BUILDING SERVICES MAE LTD"
+},
+{
+"name": "Ryfield Group"
+},
+{
+"name": "SS UK PROPERTY MANAGEMENT LIMITED"
+},
+{
+"name": "EFFECTIVE PROPERTY MAINTENANCE LTD"
+},
+{
+"name": "MAINTENANCE&CONSTRUCTION LIMITED"
+},
+{
+"name": "Z&M MAINTENANCE LTD"
+},
+{
+"name": "SMITH GW LTD"
+},
+{
+"name": "A2B RAPID RESPONSE MAINTENANCE LTD"
+},
+{
+"name": "SOLVIAN LTD"
+},
+{
+"name": "NOBEL BUILD & REPAIRS LIMITED"
+},
+{
+"name": "BPH electrics"
+},
+{
+"name": "COREVUE LTD"
+},
+{
+"name": "MIGHTY WORKS LIMITED"
+},
+{
+"name": "PRIME FSM LTD"
+},
+{
+"name": "HYBRID DEVELOPERS LTD"
+},
+{
+"name": "PRIME TIME REPAIRS LTD"
+},
+{
+"name": "ULTRANERD LTD"
+},
+{
+"name": "OPPRO LTD"
+},
+{
+"name": "MANN PROPERTY PARTNERS LTD"
+},
+{
+"name": "SUPEREFFICIENT LTD"
+},
+{
+"name": "QEEPER LIMITED"
+},
+{
+"name": "BOBSPARKS CERTS 4 U LIMITED"
+},
+{
+"name": "ADGRAND PRO LTD"
+},
+{
+"name": "A C DAVIS ELECTRICAL LTD"
+},
+{
+"name": "HOLLINGTON & SONS (BUILDERS) LIMITED"
+},
+{
+"name": "Kenny Harrison Roofing"
+},
+{
+"name": "MCINTYRE COMPLIANCE SERVICES LIMITED"
+},
+{
+"name": "Focus Furnishing"
+},
+{
+"name": "LITES CONSTRUCTION LTD"
+},
+{
+"name": "TRADES2YOU LTD"
+},
+{
+"name": "HUNCHO COMPANY LIMITED"
+},
+{
+"name": "COAJA CONSTRUCT LTD"
+},
+{
+"name": "HSN BUILDING SOLUTIONS LTD"
+},
+{
+"name": "LONDON GENERAL MAINTENANCE LTD"
+},
+{
+"name": "ANY.ALL MAINTENANCE LIMITED"
+},
+{
+"name": "PURDY CONTRACTS LIMITED"
+},
+{
+"name": "Mpire FM"
+},
+{
+"name": "PROTEA PROPERTY MAINTENANCE LTD"
+},
+{
+"name": "BFIX LTD"
+},
+{
+"name": "Local Handyman Property Maintenance"
+},
+{
+"name": "ASJ LOCKSMITHS LTD"
+},
+{
+"name": "TM ROOFING SERVICE N/W LIMITED"
+},
+{
+"name": "BAILLIE REYNOLDS MAINTENANCE LIMITED"
+},
+{
+"name": "GME PAINTING CONTRACTORS"
+},
+{
+"name": "ROGER LITTLE (NORTH WEST) LIMITED"
+},
+{
+"name": "4FRONT PROPERTY SERVICES LTD"
+},
+{
+"name": "I Like The Way U Move Removals"
+},
+{
+"name": "ANTAL REPAIR SERVICES LIMITED"
+},
+{
+"name": "BETTER FIX UK LTD"
+},
+{
+"name": "J Electrics"
+},
+{
+"name": "LONDON BUILDING COMPLIANCE LTD"
+},
+{
+"name": "A&S CONSTRUCTION SERVICES LIMITED"
+},
+{
+"name": "Corevia Group"
+},
+{
+"name": "ELECTRICAL GAS SERVICES LONDON LTD"
+},
+{
+"name": "ABBINS MAINTENANCE LIMITED"
+},
+{
+"name": "A 4 ALL APPLIANCES LTD"
+},
+{
+"name": "LPC MAINTENANCE LIMITED"
+},
+{
+"name": "TNS CONTRACTORS LTD"
+},
+{
+"name": "BUILDTRUST LIMITED"
+},
+{
+"name": "HTK CONSTRUCTION LTD"
+},
+{
+"name": "christopher wright t/a C & G carpets"
+},
+{
+"name": "JJC PLUMBERS LTD"
+},
+{
+"name": "STANNIS LTD"
+},
+{
+"name": "LONDON BOILER SERVICES LTD"
+},
+{
+"name": "LOCAL PROPERTY GROUP LIMITED"
+},
+{
+"name": "A&A BUILDS LTD"
+},
+{
+"name": "KC HOME SOLUTIONS LTD"
+},
+{
+"name": "PLUMB AND HEAT CARE LONDON LTD"
+},
+{
+"name": "YS CONSULTANT SERVICES LTD"
+},
+{
+"name": "VINS ALUMINIUM & GLASS SOLUTIONS LTD"
+},
+{
+"name": "MNM PROPERTY SERVICES LIMITED"
+},
+{
+"name": "ARAY ELECTRICAL LTD"
+},
+{
+"name": "R & O PROPERTY SERVICES LIMITED"
+},
+{
+"name": "HANCOCK & SONS BUILDERS LIMITED"
+},
+{
+"name": "ESSEX ELECTRICAL SOLUTIONS LTD"
+},
+{
+"name": "SER CONTRACTOR LTD"
+},
+{
+"name": "ROOF MAINTENANCE LONDON LTD"
+},
+{
+"name": "DMP O'Connell"
+},
+{
+"name": "MARDLE CONSTRUCTION LTD"
+},
+{
+"name": "SIMPLED SERVICES LTD"
+},
+{
+"name": "BARLOWS (U.K.) LIMITED"
+},
+{
+"name": "EQUA DESIGN LTD"
+},
+{
+"name": "GRAYS BUILDERS LIMITED"
+},
+{
+"name": "BCS Group Solutions"
+},
+{
+"name": "GC CONSTRUCT LTD"
+},
+{
+"name": "MINT GREEN CONTRACTORS LTD"
+},
+{
+"name": "MULAVERSE LTD"
+},
+{
+"name": "WILLIAM PARKER LTD"
+},
+{
+"name": "RG Builder"
+},
+{
+"name": "PRECISION MAINTENANCE LIMITED"
+},
+{
+"name": "LONDON & ESSEX MAINTENANCE LIMITED"
+},
+{
+"name": "EMF ROOFING LTD"
+},
+{
+"name": "THE ROOFING COMPANY NORTH WEST LTD"
+},
+{
+"name": "NORTH KENT SCAFFOLDING LTD"
+},
+{
+"name": "SPECTRUM BUILDING CARE LTD"
+},
+{
+"name": "CHIGWELL (LONDON) PLC"
+},
+{
+"name": "THE DWELLING DOCTORS LTD"
+},
+{
+"name": "FLOORING MATTERS SW LTD"
+},
+{
+"name": "DIFFERENT TOUCH PROPERTY SERVICES LTD"
+},
+{
+"name": "10/10 FIX & REPAIR LTD"
+},
+{
+"name": "CLOUD9 PROPERTY MAINTENANCE LTD"
+},
+{
+"name": "AC1 ELECTRICAL SERVICES LIMITED"
+},
+{
+"name": "A&D UK PROPERTIES LTD"
+},
+{
+"name": "ZEE CONSTRUCTION LIMITED"
+},
+{
+"name": "Clairglow Heating Ltd"
+},
+{
+"name": "PHOENIX GAS SERVICES LIMITED"
+},
+{
+"name": "First Response Maintenance"
+},
+{
+"name": "TASKHER LTD"
+},
+{
+"name": "KRS SOUTHERN LTD"
+},
+{
+"name": "GEM ENVIRONMENTAL BUILDING SERVICES LIMITED"
+},
+{
+"name": "VM ELEVATORS LIMITED"
+},
+{
+"name": "4&J CONSTRUCTION LTD"
+},
+{
+"name": "A&M ALL BUILDING SERVICES LTD"
+},
+{
+"name": "LBN GROUP13 LTD"
+},
+{
+"name": "A2B RAPID RESPONSE GROUNDWORKS AND LANDSCAPING LTD"
+},
+{
+"name": "A2B RAPID RESPONSE ELECTRICAL LTD"
+},
+{
+"name": "TCD Group"
+},
+{
+"name": "S.L.R.G LTD"
+},
+{
+"name": "JOS PROPERTY SERVICES LIMITED"
+},
+{
+"name": "NO1 CONSTRUCTION MANAGEMENT LTD"
+}
+],
+"award_value": 2500000000.0,
+"date_signed": "2026-06-30T23:00:00Z",
+"published": "2026-09-11T16:01:23Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/086636-2026",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "086636-2026",
+"lots": 1,
+"award_id": "1"
+},
+{
+"key": "cf:ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15:ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15-1",
+"id": "cf:ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15:ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15",
+"title": "RM6165 - The Stage - Employers Agent",
+"description": "Employers Agent for The Stage",
+"buyer": "Luton Council",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71315200"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "WSP UK Ltd"
+}
+],
+"award_value": 400000.0,
+"date_signed": "2022-10-06T23:00:00Z",
+"published": "2024-04-17T11:06:46Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/601c5594-87f5-4f36-befc-50a519823f8c",
+"currency": "GBP",
+"procurement_method": "Other - ",
+"notice": "601c5594-87f5-4f36-befc-50a519823f8c",
+"lots": 0,
+"award_id": "ocds-b5fd17-f96b91d4-6560-4faf-a2e6-19fc7fb1ed15-1"
+},
+{
+"key": "cf:ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1:ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1-1",
+"id": "cf:ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1:ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1",
+"title": "ESG Corporate Strategy",
+"description": "Direct award made via CCS RM6314 - Lot 5 for Provider to work with NS&I develop Corporate ESG Strategy on a short term 3 month agreement.",
+"buyer": "National Savings & Investments",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71314300"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "WSP UK Ltd"
+}
+],
+"award_value": 50000.0,
+"date_signed": "2023-01-19T00:00:00Z",
+"published": "2024-02-13T12:19:16Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/bbf34d0b-a5f1-4948-abd0-5c8b897ab371",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "bbf34d0b-a5f1-4948-abd0-5c8b897ab371",
+"lots": 0,
+"award_id": "ocds-b5fd17-402d14e2-6ec3-4190-b859-edbb1cdd5ab1-1"
+},
+{
+"key": "cf:ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858:ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858-1",
+"id": "cf:ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858:ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858",
+"title": "Northern Health Centres and Clinics RAAC Surveys",
+"description": "Northern Health Centres and Clinics RAAC Surveys",
+"buyer": "NHS PROPERTY SERVICES LIMITED",
+"buyer_region": null,
+"delivery_regions": [
+"North East",
+"Yorkshire and the Humber"
+],
+"cpvs": [
+"71530000"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "WSP UK Ltd"
+}
+],
+"award_value": 26196.0,
+"date_signed": "2024-01-17T00:00:00Z",
+"published": "2024-03-08T11:29:08Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/84326836-c31d-404b-8ee9-631ba1fffbe4",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "84326836-c31d-404b-8ee9-631ba1fffbe4",
+"lots": 0,
+"award_id": "ocds-b5fd17-664c21ae-71d9-4afa-83d8-b1636620b858-1"
+},
+{
+"key": "cf:ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd:ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd-1",
+"id": "cf:ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd:ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd",
+"title": "Reading Kings Meadow House Full Refurb RIBA Stage 2-4",
+"description": "Reading Kings Meadow House Full Refurb RIBA Stage 2-4",
+"buyer": "Defra (core)",
+"buyer_region": null,
+"delivery_regions": [
+"South East"
+],
+"cpvs": [
+"71500000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "WSP UK Ltd"
+}
+],
+"award_value": 238969.09,
+"date_signed": "2024-01-25T00:00:00Z",
+"published": "2024-04-18T13:36:03Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/80097b52-1660-4c19-af86-07f176fecf5a",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "80097b52-1660-4c19-af86-07f176fecf5a",
+"lots": 0,
+"award_id": "ocds-b5fd17-85aaf101-ec9b-4bae-9ac2-356df86f59fd-1"
+},
+{
+"key": "fts:ocds-h6vhtk-05f106:080733-2025-SDSC2160-2",
+"id": "fts:ocds-h6vhtk-05f106:080733-2025-SDSC2160-2",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f106",
+"title": "Old Oak Common",
+"description": "HS2 Ltd has awarded the Stations Design Services Contracts (SDSC) which are divided into the following 4 Lots: Southern Lots • London Euston; and • Old Oak Common. Northern Lots • Interchange Station; and • Birmingham Curzon Street. The…",
+"buyer": "High Speed Two (HS2) Ltd",
+"buyer_region": "UK-wide",
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71000000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "WSP UK Limited"
+}
+],
+"award_value": 70000000.0,
+"date_signed": "2018-02-13T00:00:00Z",
+"published": "2025-12-08T15:48:45Z",
+"framework": false,
+"url": "https://www.find-tender.service.gov.uk/Notice/080733-2025",
+"currency": "GBP",
+"procurement_method": "Award procedure without prior publication of a call for competition",
+"notice": "080733-2025",
+"lots": 1,
+"award_id": "080733-2025-SDSC2160-2"
+},
+{
+"key": "fts:ocds-h6vhtk-05f106:080733-2025-SDSC2162-4",
+"id": "fts:ocds-h6vhtk-05f106:080733-2025-SDSC2162-4",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-05f106",
+"title": "Birmingham Curzon St",
+"description": "HS2 Ltd has awarded the Stations Design Services Contracts (SDSC) which are divided into the following 4 Lots: Southern Lots • London Euston; and • Old Oak Common. Northern Lots • Interchange Station; and • Birmingham Curzon Street. The…",
+"buyer": "High Speed Two (HS2) Ltd",
+"buyer_region": "UK-wide",
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71000000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "WSP UK Limited"
+}
+],
+"award_value": 30000000.0,
+"date_signed": "2018-02-13T00:00:00Z",
+"published": "2025-12-08T15:48:45Z",
+"framework": false,
+"url": "https://www.find-tender.service.gov.uk/Notice/080733-2025",
+"currency": "GBP",
+"procurement_method": "Award procedure without prior publication of a call for competition",
+"notice": "080733-2025",
+"lots": 1,
+"award_id": "080733-2025-SDSC2162-4"
+},
+{
+"key": "fts:ocds-h6vhtk-02a697:050667-2026-SEWTAPS-2021-1",
+"id": "fts:ocds-h6vhtk-02a697:050667-2026-SEWTAPS-2021-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-02a697",
+"title": "Multi-Disciplinary",
+"description": "(This is a modification notice) The Framework provision is available for use to all contracting authorities throughout all administrative regions of the UK (as defined by the Public Contracts Regulations 2015)including but not limited to:…",
+"buyer": "Cardiff Council",
+"buyer_region": "Wales",
+"delivery_regions": [
+"Wales"
+],
+"cpvs": [
+"71530000"
+],
+"is_construction": true,
+"trades": [
+"groundworks",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "AHR Architects Ltd"
+},
+{
+"name": "Amey OW Limited"
+},
+{
+"name": "Arcadis Consulting"
+},
+{
+"name": "Jacobs UK Ltd"
+},
+{
+"name": "Mace Ltd"
+},
+{
+"name": "Ove Arup & Partners"
+},
+{
+"name": "Rhomco Consulting"
+},
+{
+"name": "Stride Treglown"
+},
+{
+"name": "WARDELL ARMSTRONG"
+},
+{
+"name": "WSP UK Limited"
+},
+{
+"name": "AECOM Ltd"
+},
+{
+"name": "Mott MacDonald"
+},
+{
+"name": "Tetra Tech Europe"
+},
+{
+"name": "Arcadis consulting (UK) Ltd"
+},
+{
+"name": "AECOM LTD"
+},
+{
+"name": "Mott MacDonald"
+},
+{
+"name": "Rhomco Consulting Ltd"
+}
+],
+"award_value": 125000000.0,
+"date_signed": "2021-04-06T23:00:00Z",
+"published": "2026-05-29T09:31:45Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/050667-2026",
+"currency": "GBP",
+"procurement_method": null,
+"notice": "050667-2026",
+"lots": 1,
+"award_id": "050667-2026-SEWTAPS-2021-1"
+},
+{
+"key": "fts:ocds-h6vhtk-02a697:050694-2026-SEWTAPS-2021-1",
+"id": "fts:ocds-h6vhtk-02a697:050694-2026-SEWTAPS-2021-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-02a697",
+"title": "Transportation Consultancy",
+"description": "(This is a modification notice) The Framework provision is available for use to all contracting authorities throughout all administrative regions of the UK (as defined by the Public Contracts Regulations 2015)including but not limited to:…",
+"buyer": "Cardiff Council",
+"buyer_region": "Wales",
+"delivery_regions": [
+"Wales"
+],
+"cpvs": [
+"71530000"
+],
+"is_construction": true,
+"trades": [
+"groundworks",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "AECOM LTD"
+},
+{
+"name": "Amey OW Limited"
+},
+{
+"name": "ARCADIS CONSULTING (UK) LIMITED"
+},
+{
+"name": "Atkins Ltd"
+},
+{
+"name": "Jacobs UK Ltd"
+},
+{
+"name": "Local Transport Projects"
+},
+{
+"name": "Mott MacDonald"
+},
+{
+"name": "Ove Arup & Partners"
+},
+{
+"name": "RPS Consultancy Services Ltd"
+},
+{
+"name": "WSP UK Limited"
+},
+{
+"name": "Tetra Tech Europe"
+},
+{
+"name": "Arcadis consulting (UK) Ltd"
+},
+{
+"name": "Atkins"
+}
+],
+"award_value": 19000000.0,
+"date_signed": "2021-04-06T23:00:00Z",
+"published": "2026-05-29T09:49:40Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/050694-2026",
+"currency": "GBP",
+"procurement_method": null,
+"notice": "050694-2026",
+"lots": 1,
+"award_id": "050694-2026-SEWTAPS-2021-1"
+},
+{
+"key": "cf:ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd:ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd-1",
+"id": "cf:ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd:ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd",
+"title": "Decorations and Flooring to Highfield and Truro Court via Procurement for Housing - Planned Maintenance framework",
+"description": "Decorations and Flooring to Highfield and Truro Court via Procurement for Housing - Planned Maintenance framework",
+"buyer": "STEVENAGE BOROUGH COUNCIL",
+"buyer_region": null,
+"delivery_regions": [
+"East of England"
+],
+"cpvs": [
+"45430000"
+],
+"is_construction": true,
+"trades": [
+"painting",
+"flooring",
+"repairs-maintenance"
+],
+"suppliers": [
+{
+"name": "Bell Group Ltd"
+}
+],
+"award_value": 126630.17,
+"date_signed": "2024-01-23T00:00:00Z",
+"published": "2024-01-30T12:53:32Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/0be7bc78-ab63-4616-9a2e-8a2b487f4399",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "0be7bc78-ab63-4616-9a2e-8a2b487f4399",
+"lots": 0,
+"award_id": "ocds-b5fd17-12577829-c2d2-421e-a423-64810e82f4fd-1"
+},
+{
+"key": "cf:ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2:ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2-1",
+"id": "cf:ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2:ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2",
+"title": "Refurbishment and Modernisation Framework Agreement",
+"description": "This opportunity has been awarded on behalf of LHC Procurement Group (LHC) and our regional entities: Consortium Procurement Construction (CPC) LHC London and South East (LSE) Scottish Procurement Alliance (SPA) South-West Procurement…",
+"buyer": "LHC",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45000000",
+"50000000"
+],
+"is_construction": true,
+"trades": [
+"electrical",
+"joinery",
+"painting",
+"fit-out"
+],
+"suppliers": [
+{
+"name": "A&E Elkins Ltd, trading as Elkins Construction"
+},
+{
+"name": "Amber Construction Services Ltd"
+},
+{
+"name": "Arc Group London Ltd"
+},
+{
+"name": "Axis Europe plc"
+},
+{
+"name": "Bell Group Ltd"
+},
+{
+"name": "Breyer Group plc."
+},
+{
+"name": "Cablesheer Asbestos Ltd"
+},
+{
+"name": "Classic Builders Ltd"
+},
+{
+"name": "CLC Contractors Ltd"
+},
+{
+"name": "Durkan Ltd"
+},
+{
+"name": "Etec Contract Services Ltd"
+},
+{
+"name": "Everwarm Ltd"
+},
+{
+"name": "Foster Property Maintenance Ltd"
+},
+{
+"name": "Gelder Ltd"
+},
+{
+"name": "Greyline Builders Ltd"
+},
+{
+"name": "Higgins Partnerships 1961 plc"
+},
+{
+"name": "Hugh LS McConnell Ltd"
+},
+{
+"name": "Ian Williams Ltd"
+},
+{
+"name": "Jefferies Contractors Ltd"
+},
+{
+"name": "Joyner PA Cymru Ltd"
+},
+{
+"name": "LCB Group Holdings Ltd"
+},
+{
+"name": "M&J Group (Construction and Roofing) Ltd"
+},
+{
+"name": "McLoughlin Decorating Ltd"
+},
+{
+"name": "Mitie Property Services (UK) Ltd"
+},
+{
+"name": "Mulalley and Company Ltd"
+},
+{
+"name": "MY Holdings Group Ltd"
+},
+{
+"name": "Niblock (Builders) Ltd"
+},
+{
+"name": "NKS Contracts Ltd"
+},
+{
+"name": "Osborne Property Services Ltd"
+},
+{
+"name": "P Casey & Co Ltd"
+},
+{
+"name": "PFL Electrical Ltd"
+},
+{
+"name": "R. Benson Property Maintenance Ltd"
+},
+{
+"name": "RE:GEN North East Ltd"
+},
+{
+"name": "Re-Gen (M&E Services) Ltd"
+},
+{
+"name": "Re-Gen UK Construction Ltd"
+},
+{
+"name": "Saltash Enterprises Ltd"
+},
+{
+"name": "SER Contractor Ltd"
+},
+{
+"name": "Topcoat Construction Ltd T/A TCL Group"
+},
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "United Living (South) Ltd"
+},
+{
+"name": "VINCI Construction UK Ltd"
+},
+{
+"name": "Wates Property Services Ltd"
+},
+{
+"name": "Westcountry Maintenance Services Ltd"
+},
+{
+"name": "Westone Housing Ltd"
+}
+],
+"award_value": 210000000.0,
+"date_signed": "2024-02-20T00:00:00Z",
+"published": "2024-03-08T17:56:48Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/6e095edf-22d8-49eb-bafa-fba3be1ae0c0",
+"currency": "GBP",
+"procurement_method": "Open procedure (above threshold)",
+"notice": "6e095edf-22d8-49eb-bafa-fba3be1ae0c0",
+"lots": 0,
+"award_id": "ocds-b5fd17-6b7eb61f-8ac9-429b-87ea-e48cb9b4bba2-1"
+},
+{
+"key": "fts:ocds-h6vhtk-03a449:073778-2025-1-1",
+"id": "fts:ocds-h6vhtk-03a449:073778-2025-1-1",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-03a449",
+"title": "Refurbishment and Modernisation Framework Agreement",
+"description": "LHC Procurement Group Limited is a not for profit central purchasing body acting on behalf of contracting authorities throughout Scotland, England and Wales (including partners of the Scottish Procurement Alliance, Welsh Procurement…",
+"buyer": "LHC for the Scottish Procurement Alliance (SPA)",
+"buyer_region": "Scotland",
+"delivery_regions": [
+"Scotland"
+],
+"cpvs": [
+"45000000",
+"45421151",
+"45211310",
+"45300000"
+],
+"is_construction": true,
+"trades": [
+"building",
+"joinery",
+"fit-out"
+],
+"suppliers": [
+{
+"name": "Everwarm Ltd"
+},
+{
+"name": "Hugh LS McConnell Ltd"
+},
+{
+"name": "McGregor Projects Ltd"
+},
+{
+"name": "Northseal Facades Ltd"
+},
+{
+"name": "Compass Building & Construction Services Ltd"
+},
+{
+"name": "Bell Group Ltd"
+},
+{
+"name": "CCG (Scotland) Ltd"
+},
+{
+"name": "Chap Group (Aberdeen) Ltd"
+},
+{
+"name": "Clark Contracts Limited"
+},
+{
+"name": "Easy Heat Systems Ltd"
+},
+{
+"name": "GMG Contractors Ltd"
+},
+{
+"name": "Lochlie Construction LTD"
+},
+{
+"name": "Ogilvie Construction Limited"
+},
+{
+"name": "Procast Building Contractors Ltd."
+},
+{
+"name": "Robertson Construction Group"
+},
+{
+"name": "G.D. CHALMERS LIMITED"
+},
+{
+"name": "Magnus Electrical Services Ltd"
+},
+{
+"name": "dumbreck decorators"
+},
+{
+"name": "Mitie Property Services (UK) Ltd"
+},
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "TCS Response LTD."
+}
+],
+"award_value": 150000000.0,
+"date_signed": "2024-02-20T00:00:00Z",
+"published": "2025-11-14T08:36:11Z",
+"framework": true,
+"url": "https://www.find-tender.service.gov.uk/Notice/073778-2025",
+"currency": "GBP",
+"procurement_method": null,
+"notice": "073778-2025",
+"lots": 1,
+"award_id": "073778-2025-1-1"
+},
+{
+"key": "cf:ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d:ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d-1",
+"id": "cf:ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d:ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d",
+"title": "Investment Framework 2024 - 2028",
+"description": "Provision of minor works and maintenance services, carrying out improvements to domestic, commercial and communal properties. Workstreams include: \\r \\r Lot Workstream\\r 1 Kitchens and Bathrooms\\r 2 Windows and Doors\\r 3 Roofing\\r 4 Hard…",
+"buyer": "Great Places Housing Group",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"34928220",
+"39141400",
+"39715240",
+"44112500",
+"44113100",
+"44115220",
+"44231000",
+"44410000"
+],
+"is_construction": true,
+"trades": [
+"roofing",
+"mechanical",
+"joinery",
+"glazing",
+"painting",
+"landscaping",
+"fencing"
+],
+"suppliers": [
+{
+"name": "A Connolly Ltd"
+},
+{
+"name": "Alfred Bagnall & Sons"
+},
+{
+"name": "Anglian Windows Ltd"
+},
+{
+"name": "Ashley & Mcdonough Limited"
+},
+{
+"name": "Bell Group Ltd"
+},
+{
+"name": "BURNGREAVE BUILDING COMPANY LTD"
+},
+{
+"name": "City Gate Construction (Scotland) Limited"
+},
+{
+"name": "CLC Contractors Ltd"
+},
+{
+"name": "Complete Roofing Systems Ltd"
+},
+{
+"name": "Dasco Construction Ltd"
+},
+{
+"name": "Emanuel Whittaker Ltd"
+},
+{
+"name": "Evolution Construction Group Ltd"
+},
+{
+"name": "Groundwork Landscapes Limited"
+},
+{
+"name": "Groundwork Greater Manchester"
+},
+{
+"name": "Hankinson Whittle Programmed Limited"
+},
+{
+"name": "Ian Williams Ltd"
+},
+{
+"name": "Jackson Jackson & Sons Ltd"
+},
+{
+"name": "Lovell Partnerships Ltd"
+},
+{
+"name": "P Casey & Co Ltd"
+},
+{
+"name": "P Casey Land Reclaimation Ltd"
+},
+{
+"name": "Protecttwentyfour Ltd"
+},
+{
+"name": "RE:GEN North West Limited"
+},
+{
+"name": "RJR (Eng) Ltd"
+},
+{
+"name": "Seddon Construction Ltd"
+},
+{
+"name": "Trident Maintenance Services Ltd"
+},
+{
+"name": "Wharfdale Decorations Ltdv"
+},
+{
+"name": "Wrightbuild Ltd"
+}
+],
+"award_value": 100000000.0,
+"date_signed": "2024-04-20T23:00:00Z",
+"published": "2024-06-17T13:35:19Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/475338a9-5475-4029-bdaa-609b313966d1",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "475338a9-5475-4029-bdaa-609b313966d1",
+"lots": 0,
+"award_id": "ocds-b5fd17-9b7dc1e9-5948-47f0-b3a5-b061b6298b7d-1"
+},
+{
+"key": "cf:ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776:ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776-1",
+"id": "cf:ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776:ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776",
+"title": "EN:Procure - Framework for Installation, Servicing, Maintenance and Repair Works (GEN4)",
+"description": "EN:Procure Ltd. (ENP) is a social housing regeneration consortium based in North of England. ENP specialises in the procurement of goods, works and services for the construction and maintenance of social housing properties.\\r \\r ENP…",
+"buyer": "EN Procure Ltd",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45000000",
+"50000000"
+],
+"is_construction": true,
+"trades": [
+"electrical",
+"fit-out",
+"repairs-maintenance"
+],
+"suppliers": [
+{
+"name": "A. CONNOLLY LIMITED"
+},
+{
+"name": "AARON SERVICES LIMITED"
+},
+{
+"name": "ABSOLUTE SOLAR LIMITED"
+},
+{
+"name": "ACS ROOFING SERVICES LTD"
+},
+{
+"name": "AIRCO REFRIGERATION AND AIRCONDITIONING LIMITED"
+},
+{
+"name": "ALFRED BAGNALL & SONS (LEEDS) LIMITED"
+},
+{
+"name": "ALLERTON DAMP-PROOFING LIMITED"
+},
+{
+"name": "ALTERNATIVE HEAT LIMITED"
+},
+{
+"name": "APEXSG LTD"
+},
+{
+"name": "ARAN INSULATION LIMITED"
+},
+{
+"name": "ASHLEY & MCDONOUGH LIMITED"
+},
+{
+"name": "ASPECT BUILDING SOLUTIONS LIMITED"
+},
+{
+"name": "AWB AND SON LTD"
+},
+{
+"name": "B & K PASSMORE LIMITED"
+},
+{
+"name": "BAAS CONSTRUCTION LIMITED"
+},
+{
+"name": "BELL GROUP LTD"
+},
+{
+"name": "BLUE LINES ROOFING LTD."
+},
+{
+"name": "BROAD OAK PROPERTIES LIMITED"
+},
+{
+"name": "BSEL CONTRACTS LIMITED"
+},
+{
+"name": "CERTUS CONSTRUCTION GROUP LIMITED"
+},
+{
+"name": "CHORES HYGIENE MANAGEMENT LTD"
+},
+{
+"name": "C.L.C. CONTRACTORS LIMITED"
+},
+{
+"name": "COCUUN LTD"
+},
+{
+"name": "COMPLETE CONSTRUCTION & DESIGN LIMITED"
+},
+{
+"name": "COMPLETE DETECTION SYSTEMS LIMITED"
+},
+{
+"name": "COMPLETE ELECTRICAL UK LTD."
+},
+{
+"name": "COMPLETE ROOFING SYSTEMS LIMITED"
+},
+{
+"name": "CONCEPT HEATING SYSTEMS LIMITED"
+},
+{
+"name": "CONCORDE BGW LIMITED"
+},
+{
+"name": "CPM (CONTRACTS) LIMITED"
+},
+{
+"name": "DENTON NICKELS (UK) LIMITED"
+},
+{
+"name": "DEVLIN (LINCS) LIMITED"
+},
+{
+"name": "DUTTON CONSTRUCTION LTD"
+},
+{
+"name": "DYSON ENERGY SERVICES LTD."
+},
+{
+"name": "ECOGEE LIMITED"
+},
+{
+"name": "EFT SYSTEMS LIMITED"
+},
+{
+"name": "ELECT BUILDING AND MAINTENANCE LIMITED"
+},
+{
+"name": "EMANUEL WHITTAKER LIMITED"
+},
+{
+"name": "EQUANS REGENERATION LIMITED"
+},
+{
+"name": "EVERWARM LTD"
+},
+{
+"name": "FIELDWAY SUPPLIES LIMITED"
+},
+{
+"name": "FLOWING CONSTRUCTION SERVICES LIMITED"
+},
+{
+"name": "FORTEM SOLUTIONS LIMITED"
+},
+{
+"name": "GRANT STORE LIMITED"
+},
+{
+"name": "GTM FIRE PROTECTION LIMITED"
+},
+{
+"name": "HEATHROW ROOFING AND BUILDING SERVICES LTD"
+},
+{
+"name": "HOLISTIC FIRE SAFETY LTD"
+},
+{
+"name": "HOME UTILITY GROUP LIMITED"
+},
+{
+"name": "HORBURY JOINERY LIMITED"
+},
+{
+"name": "IAG MECHANICAL LTD"
+},
+{
+"name": "IAN WILLIAMS LIMITED"
+},
+{
+"name": "IMPART LINKS LIMITED"
+},
+{
+"name": "INNERCITY ROOFING (YORKSHIRE) LIMITED"
+},
+{
+"name": "INSULATED RENDER SYSTEMS (SCOTLAND) LTD."
+},
+{
+"name": "J C POMFRET CONSTRUCTION LIMITED"
+},
+{
+"name": "JACKSON, JACKSON & SONS LIMITED"
+},
+{
+"name": "KEYSTONE FIRE SAFETY LIMITED"
+},
+{
+"name": "BES GROUP ELECTRICAL LIMITED"
+},
+{
+"name": "LEES ELECTRICAL SERVICES LIMITED"
+},
+{
+"name": "LIVGREEN FUTURES LIMITED"
+},
+{
+"name": "LOVELL PARTNERSHIPS LIMITED"
+},
+{
+"name": "MELIUS HOMES LIMITED"
+},
+{
+"name": "MITIE PROPERTY SERVICES (UK) LIMITED"
+},
+{
+"name": "NEO PROPERTY SOLUTIONS LIMITED"
+},
+{
+"name": "NEXT ENERGY SOLUTIONS LTD"
+},
+{
+"name": "OPENVIEW SECURITY SOLUTIONS LIMITED"
+},
+{
+"name": "OVO (S) ENERGY SOLUTIONS LIMITED"
+},
+{
+"name": "PHS HOME SOLUTIONS LIMITED"
+},
+{
+"name": "PRESERVATION TREATMENTS LIMITED"
+},
+{
+"name": "PROTEC FIRE DETECTION PUBLIC LIMITED COMPANY"
+},
+{
+"name": "R.H.FULLWOOD & CO LIMITED"
+},
+{
+"name": "RESIDENTIAL FIRE PROTECTION LIMITED"
+},
+{
+"name": "RIGFORD LTD"
+},
+{
+"name": "RJR GROUP (ENG) LIMITED"
+},
+{
+"name": "ROBERT HEATH HEATING LIMITED"
+},
+{
+"name": "ROSSCO CONSTRUCTION SERVICES LTD"
+},
+{
+"name": "ROTHWELL PLUMBING SERVICES LIMITED"
+},
+{
+"name": "S. R. BLACK PLUMBING AND HEATING LTD"
+},
+{
+"name": "SCARBROOK PLUMBING AND HEATING LIMITED"
+},
+{
+"name": "SEDDON CONSTRUCTION LIMITED"
+},
+{
+"name": "SKH PLUMBING & HEATING LTD"
+},
+{
+"name": "SOLARGEN ENERGY LTD"
+},
+{
+"name": "SURE MAINTENANCE LIMITED"
+},
+{
+"name": "SUSTAINABLE BUILDING SERVICES (UK) LIMITED"
+},
+{
+"name": "SYNERGIZE LTD"
+},
+{
+"name": "T. M. BROWNE LIMITED"
+},
+{
+"name": "TH MICHAELS (CONSTRUCTION) LIMITED"
+},
+{
+"name": "P. CASEY & CO., LIMITED"
+},
+{
+"name": "P. CASEY (LAND RECLAMATION) LIMITED"
+},
+{
+"name": "THE GAS COMPANY (UK) LIMITED"
+},
+{
+"name": "TRIDENT MAINTENANCE SERVICES LTD"
+},
+{
+"name": "URBAN CONSTRUCTION INTERIORS LIMITED"
+},
+{
+"name": "VENTRO LTD"
+},
+{
+"name": "WATES PROPERTY SERVICES LIMITED"
+},
+{
+"name": "WESTDALE NORTH LIMITED"
+},
+{
+"name": "WRPS GROUP LIMITED"
+},
+{
+"name": "WESTLINKS JOINERS & LOCKSMITHS LIMITED"
+},
+{
+"name": "WHARFEDALE DECORATIONS LIMITED"
+},
+{
+"name": "YGI LIMITED"
+},
+{
+"name": "YORKSHIRE ENERGY SERVICES CIC"
+}
+],
+"award_value": 3249000000.0,
+"date_signed": "2024-02-20T00:00:00Z",
+"published": "2024-09-10T13:33:57Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/1ecbabf8-4310-40ed-9de3-8c44f8a947bf",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "1ecbabf8-4310-40ed-9de3-8c44f8a947bf",
+"lots": 0,
+"award_id": "ocds-b5fd17-9ed586fe-3de1-4192-bad1-94e6a8bea776-1"
+},
+{
+"key": "cf:ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73:ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73-1",
+"id": "cf:ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73:ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73",
+"title": "Fire Doors Replacement Works 2024",
+"description": "Flagship Housing Group intend to roll out a 3-year program of fire door upgrades/replacement to our existing stock portfolio. The purpose of this tender is to appoint an approved contractor that can deliver quality and quantity to…",
+"buyer": "Flagship Housing Group",
+"buyer_region": null,
+"delivery_regions": [
+"East of England"
+],
+"cpvs": [
+"45421100"
+],
+"is_construction": true,
+"trades": [
+"fire-safety",
+"joinery",
+"glazing"
+],
+"suppliers": [
+{
+"name": "BELL GROUP LTD"
+}
+],
+"award_value": 5516100.0,
+"date_signed": "2024-10-02T23:00:00Z",
+"published": "2024-10-07T08:50:06Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/0551b814-80f9-4003-afca-b7306af34c1c",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "0551b814-80f9-4003-afca-b7306af34c1c",
+"lots": 0,
+"award_id": "ocds-b5fd17-613d3ba3-ae7d-49c3-bca5-07f0ff715b73-1"
+},
+{
+"key": "cf:ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f:ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f-1",
+"id": "cf:ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f:ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f",
+"title": "GB-Norwich: Kitchen upgrades",
+"description": "Programme of approximately 30 kitchen installations and other associated works Additional information: Awarded with the use of Eastern Procurement Limited (EPL)",
+"buyer": "Flagship Housing Group",
+"buyer_region": null,
+"delivery_regions": [
+"East of England"
+],
+"cpvs": [
+"45000000"
+],
+"is_construction": true,
+"trades": [
+"joinery"
+],
+"suppliers": [
+{
+"name": "BELL GROUP LTD"
+}
+],
+"award_value": 200000.0,
+"date_signed": "2025-02-16T00:00:00Z",
+"published": "2025-02-28T10:40:05Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/5da1da10-7c3f-4747-8082-3a5c2e5cad94",
+"currency": "GBP",
+"procurement_method": "Not specified",
+"notice": "5da1da10-7c3f-4747-8082-3a5c2e5cad94",
+"lots": 0,
+"award_id": "ocds-b5fd17-adb8dfc1-ad60-4843-8a9d-3c1f129f8a1f-1"
+},
+{
+"key": "fts:050554-2025",
+"id": "fts:050554-2025",
+"source": "fts",
+"stage": "award",
+"ocid": "ocds-h6vhtk-04d4d5",
+"title": "NHMF Frameworx Planned Maintenance, Net Zero carbon and Passive Fire Safety Works Framework Agreements Version 8 2025",
+"description": "NHMF Frameworx on behalf of NHMF (NPC) members wishes to appoint a number of Contractors, to two Frameworks, one for Direct Awards, and one for Mini-Competitions. Each of the Frameworks is broken down into 5 workstreams which are: Planned…",
+"buyer": "NHMF (NPC) LIMITED",
+"buyer_region": "London",
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45400000",
+"45420000",
+"45430000",
+"45440000",
+"45450000",
+"50000000"
+],
+"is_construction": true,
+"trades": [
+"fire-safety",
+"joinery",
+"painting",
+"flooring",
+"fit-out",
+"repairs-maintenance"
+],
+"suppliers": [
+{
+"name": "AD Construction Group"
+},
+{
+"name": "AJS Ltd"
+},
+{
+"name": "BELL GROUP LTD"
+},
+{
+"name": "BPM CONTRACTING SERVICES LIMITED"
+},
+{
+"name": "BUSTON & MAUGHAN LIMITED"
+},
+{
+"name": "CARDO (SOUTH) LIMITED"
+},
+{
+"name": "CBM GROUP LTD"
+},
+{
+"name": "CHIGWELL (LONDON) PLC"
+},
+{
+"name": "CLC GROUP LIMITED"
+},
+{
+"name": "COMBINED FACILITIES MANAGEMENT LTD"
+},
+{
+"name": "ELITE SOUTH LTD"
+},
+{
+"name": "ETEC CONTRACT SERVICES LIMITED"
+},
+{
+"name": "FIELDWAY SUPPLIES LIMITED"
+},
+{
+"name": "GREYLINE GROUP LIMITED"
+},
+{
+"name": "HOLDEN BUILDING SOLUTIONS LTD"
+},
+{
+"name": "Hollmark Ltd"
+},
+{
+"name": "HOUGHTON HOMES PARTNERSHIP LLP"
+},
+{
+"name": "HUGH L S MCCONNELL LIMITED"
+},
+{
+"name": "HUGHES AND ASSOCIATES PROPERTY SERVICES LTD"
+},
+{
+"name": "IAN WILLIAMS LIMITED"
+},
+{
+"name": "INTEGRATED COMPARTMENT SOLUTIONS LTD"
+},
+{
+"name": "JNR LTD"
+},
+{
+"name": "KBH BUILDING SERVICES LIMITED"
+},
+{
+"name": "LAKER BUILDING MANAGEMENT SOLUTIONS LIMITED"
+},
+{
+"name": "M.D. BUILDING SERVICES LIMITED"
+},
+{
+"name": "MNM PROPERTY SERVICES LIMITED"
+},
+{
+"name": "MULALLEY & CO. LIMITED"
+},
+{
+"name": "NEO PROPERTY SOLUTIONS LIMITED"
+},
+{
+"name": "HOLLINGTON & SONS (BUILDERS) LIMITED"
+},
+{
+"name": "POLYTECK BUILDING SERVICES LIMITED"
+},
+{
+"name": "SKAFFTEC LIMITED"
+},
+{
+"name": "R. BENSON PROPERTY MAINTENANCE LIMITED"
+},
+{
+"name": "SALTASH ENTERPRISES LIMITED"
+},
+{
+"name": "SGD FIRE PROTECTION LIMITED"
+},
+{
+"name": "SURESERVE COMPLIANCE FIRE LIMITED"
+},
+{
+"name": "SURESERVE ENERGY SERVICES UK LIMITED"
+},
+{
+"name": "SYNERGIZE LTD"
+},
+{
+"name": "TRAIL GROUP LIMITED"
+},
+{
+"name": "UNITED LIVING PROPERTY SERVICES LIMITED"
+},
+{
+"name": "VENTRO LTD"
+}
+],
+"award_value": 6150000000.0,
+"date_signed": "2025-07-22T23:00:00Z",
+"published": "2025-08-21T13:24:55Z",
+"url": "https://www.find-tender.service.gov.uk/Notice/050554-2025",
+"currency": null,
+"procurement_method": "Open procedure",
+"lots": 10
+},
+{
+"key": "cf:ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592:ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592-1",
+"id": "cf:ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592:ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592",
+"title": "Painting, Decoration and Associated Repairs",
+"description": "To carry out external painting and associated repairs as identified and agreed to the Council's property list provided as part of the cyclical programme.",
+"buyer": "Welland Procurement Unit",
+"buyer_region": null,
+"delivery_regions": [],
+"cpvs": [
+"45442100"
+],
+"is_construction": true,
+"trades": [
+"painting"
+],
+"suppliers": [
+{
+"name": "Bell Group Limited"
+}
+],
+"award_value": 100000.0,
+"date_signed": "2023-09-10T23:00:00Z",
+"published": "2025-01-30T12:49:43Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/b6c9caa2-fbf4-4197-96c7-29aa5abefd25",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "b6c9caa2-fbf4-4197-96c7-29aa5abefd25",
+"lots": 0,
+"award_id": "ocds-b5fd17-74fde154-0c40-4f41-b459-2e9248c0a592-1"
+},
+{
+"key": "cf:ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf:ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf-1",
+"id": "cf:ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf:ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf",
+"title": "VIVID - Cyclical Decorations",
+"description": "Provision of Cyclical decorations across VIVIDs housing stock",
+"buyer": "VIVID",
+"buyer_region": null,
+"delivery_regions": [
+"South East"
+],
+"cpvs": [
+"45451000"
+],
+"is_construction": true,
+"trades": [
+"painting",
+"fit-out"
+],
+"suppliers": [
+{
+"name": "Bell Group Limited"
+},
+{
+"name": "Ian Williams Limited"
+}
+],
+"award_value": 23500000.0,
+"date_signed": "2023-11-09T00:00:00Z",
+"published": "2024-02-08T15:39:48Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/395e2476-4819-41dc-870d-8892e7d66d90",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "395e2476-4819-41dc-870d-8892e7d66d90",
+"lots": 0,
+"award_id": "ocds-b5fd17-7b8c2658-a1bc-49ff-b2f5-566d67e934cf-1"
+},
+{
+"key": "cf:ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435:ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435-1",
+"id": "cf:ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435:ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435",
+"title": "Fire Prevention Measures and Associated Works - Holdsworth House, Dartmouth and Home Meadow, Totnes",
+"description": "Fire Prevention Measures and Associated Works - Holdsworth House, Dartmouth and Home Meadow, Totnes",
+"buyer": "LiveWest Homes Limited",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45343000"
+],
+"is_construction": true,
+"trades": [
+"fire-safety",
+"fencing"
+],
+"suppliers": [
+{
+"name": "Bell Group Limited"
+}
+],
+"award_value": 932178.28,
+"date_signed": "2024-02-09T00:00:00Z",
+"published": "2024-06-26T14:03:42Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/6c2c6de8-e386-4dfd-abc0-84b71bdc4dc5",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "6c2c6de8-e386-4dfd-abc0-84b71bdc4dc5",
+"lots": 0,
+"award_id": "ocds-b5fd17-5526cc5d-cff2-41e0-834c-1ba319726435-1"
+},
+{
+"key": "cf:ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec:ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec-1",
+"id": "cf:ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec:ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec",
+"title": "WDH Painting Program",
+"description": "WDH wish to source a panel of 3 providers for the Painting and Pre-paint repairs works undertaken by WDH on approximately 32,000 properties it owns and manages.",
+"buyer": "Wakefield and District Housing Limited",
+"buyer_region": null,
+"delivery_regions": [
+"Yorkshire and the Humber"
+],
+"cpvs": [
+"45442110",
+"45442100"
+],
+"is_construction": true,
+"trades": [
+"painting"
+],
+"suppliers": [
+{
+"name": "Alfred Bagnall & Sons (Leeds)Ltd"
+},
+{
+"name": "Bell Group Limited"
+},
+{
+"name": "Trident Maintenance Services Ltd"
+}
+],
+"award_value": 3600000.0,
+"date_signed": "2024-03-12T00:00:00Z",
+"published": "2024-05-01T10:46:06Z",
+"framework": true,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/bd323b83-c725-4ac4-9c48-e2d02ba38cb5",
+"currency": "GBP",
+"procurement_method": "Open procedure",
+"notice": "bd323b83-c725-4ac4-9c48-e2d02ba38cb5",
+"lots": 0,
+"award_id": "ocds-b5fd17-b66464e9-8196-45f4-b288-c49309a950ec-1"
+},
+{
+"key": "cf:ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483:ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483-1",
+"id": "cf:ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483:ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483",
+"title": "709518456 - CAN",
+"description": "Contract Award Notice",
+"buyer": "Ministry of Defence",
+"buyer_region": null,
+"delivery_regions": [
+"North East",
+"North West",
+"Scotland"
+],
+"cpvs": [
+"71500000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "Aecom Ltd"
+}
+],
+"award_value": 920436.0,
+"date_signed": "2024-01-26T00:00:00Z",
+"published": "2024-02-13T16:03:22Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/c1d29f08-2eb1-4a52-a796-10f83cbdf5c7",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "c1d29f08-2eb1-4a52-a796-10f83cbdf5c7",
+"lots": 0,
+"award_id": "ocds-b5fd17-83e77b5c-010f-42ff-b6bd-84fd62bfc483-1"
+},
+{
+"key": "cf:ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c:ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c-1",
+"id": "cf:ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c:ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c",
+"title": "GB-Kettering: - High Voltage and Standby Power Systems Design and Associated Utilities",
+"description": "Direct Award against SBS Healthcare Planning, Construction Consultancy and Ancillary Services (HPCCAS) SBS10190 Lot 7 Multidisciplinary Services Continuation of services orignally awarded against Mini Competition Ref BIP825124609 /…",
+"buyer": "Kettering General Hospital NHS Foundation Trust",
+"buyer_region": null,
+"delivery_regions": [
+"East Midlands"
+],
+"cpvs": [
+"71311300"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Ltd"
+}
+],
+"award_value": 185265.0,
+"date_signed": "2024-02-01T00:00:00Z",
+"published": "2024-04-25T08:25:03Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/612bc7df-922f-4779-b3dc-3fe1a9a61c66",
+"currency": "GBP",
+"procurement_method": "Not specified",
+"notice": "612bc7df-922f-4779-b3dc-3fe1a9a61c66",
+"lots": 0,
+"award_id": "ocds-b5fd17-b43bcd24-d5f4-4e99-8384-29bb6220614c-1"
+},
+{
+"key": "cf:ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889:ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889-1",
+"id": "cf:ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889:ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889",
+"title": "Professional Services Design",
+"description": "Provision of professional services in design across various HMRC projects",
+"buyer": "H M Revenue & Customs",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71530000"
+],
+"is_construction": true,
+"trades": [
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Ltd"
+}
+],
+"award_value": 2273723.0,
+"date_signed": "2024-03-15T00:00:00Z",
+"published": "2024-03-26T12:40:42Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/445cefba-4549-44e6-aafc-f64ae84c30c0",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "445cefba-4549-44e6-aafc-f64ae84c30c0",
+"lots": 0,
+"award_id": "ocds-b5fd17-de65eae9-e487-4181-bb76-8a5689480889-1"
+},
+{
+"key": "cf:ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c:ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c-1",
+"id": "cf:ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c:ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c",
+"title": "Planning consultant for A511",
+"description": "To provide services in relation to A511 planning condition discharge. There are 12 planning conditions which are to be discharged before construction can comment. The support of a planning consultant is required to provide expert advice,…",
+"buyer": "Leicestershire County Council",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"45100000"
+],
+"is_construction": true,
+"trades": [],
+"suppliers": [
+{
+"name": "Aecom Ltd"
+}
+],
+"award_value": 83897.34,
+"date_signed": "2024-04-04T23:00:00Z",
+"published": "2024-04-15T16:03:38Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/f8b4cc6e-1133-4d7a-939a-62a0fea40ca0",
+"currency": "GBP",
+"procurement_method": "Direct award",
+"notice": "f8b4cc6e-1133-4d7a-939a-62a0fea40ca0",
+"lots": 0,
+"award_id": "ocds-b5fd17-5ef79ba5-77fc-4239-ae22-b6b25ba96d8c-1"
+},
+{
+"key": "cf:ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f:ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f-1",
+"id": "cf:ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f:ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f",
+"title": "Community Diagnostic Centres Multi-Disciplinary Professional Team Appointment",
+"description": "Community Diagnostic Centre This is a multi-disciplinary team appointment that is to include all those duties required to cover the tasks for project delivery. The appointment is expected to include: - 1.Lead consultant/Project Manager…",
+"buyer": "Kettering General Hospital NHS Foundation Trust",
+"buyer_region": null,
+"delivery_regions": [
+"East Midlands"
+],
+"cpvs": [
+"71530000"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"m-and-e",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Limited"
+}
+],
+"award_value": 500000.0,
+"date_signed": "2023-04-16T23:00:00Z",
+"published": "2024-04-17T10:00:09Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/82038d92-fb92-410d-ab44-1215cb279be3",
+"currency": "GBP",
+"procurement_method": "Other - ",
+"notice": "82038d92-fb92-410d-ab44-1215cb279be3",
+"lots": 0,
+"award_id": "ocds-b5fd17-d80289c7-2c40-4977-9a87-8b9c92b8433f-1"
+},
+{
+"key": "cf:ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab:ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab-1",
+"id": "cf:ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab:ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab",
+"title": "Highway Inspection",
+"description": "Wolverhampton Homes require a contractor to carry out surveys of Unadopted footways, which is a crucial part of the risk management of Wolverhampton Homes assets and is key to the protection of the public and the prevention of accidents…",
+"buyer": "Wolverhampton City Council",
+"buyer_region": null,
+"delivery_regions": [
+"West Midlands"
+],
+"cpvs": [
+"71311210"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Limited"
+}
+],
+"award_value": 22750.0,
+"date_signed": "2024-03-31T23:00:00Z",
+"published": "2024-07-16T13:57:04Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/6f7ce6c1-caf0-4983-8aae-c167258c16a6",
+"currency": "GBP",
+"procurement_method": "Single tender action (below threshold)",
+"notice": "6f7ce6c1-caf0-4983-8aae-c167258c16a6",
+"lots": 0,
+"award_id": "ocds-b5fd17-1f0dc1d8-08e3-4b6a-9490-d6303fcabcab-1"
+},
+{
+"key": "cf:ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb:ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb-1",
+"id": "cf:ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb:ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb",
+"title": "CWC24057 BCT A4123 Environmental Assessment April - Sept 24",
+"description": "City of Wolverhampton Council on behalf of Black Country Transport is procuring an Environmental appraisal to support an Outline Business Case (OBC) development and transport appraisal for the A4123 Walk/ Cycle and Bus Measures Project,…",
+"buyer": "Wolverhampton City Council",
+"buyer_region": null,
+"delivery_regions": [
+"UK-wide"
+],
+"cpvs": [
+"71311210"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Limited"
+}
+],
+"award_value": 50000.0,
+"date_signed": "2024-03-31T00:00:00Z",
+"published": "2024-04-24T14:26:54Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/27b925c4-c206-4ca4-9f99-8eab7420c572",
+"currency": "GBP",
+"procurement_method": "Direct award",
+"notice": "27b925c4-c206-4ca4-9f99-8eab7420c572",
+"lots": 0,
+"award_id": "ocds-b5fd17-8a9071f7-82ca-41e6-ac8c-0c1e87b01afb-1"
+},
+{
+"key": "cf:ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22:ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22-1",
+"id": "cf:ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22:ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22-1",
+"source": "cf",
+"stage": "award",
+"ocid": "ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22",
+"title": "Northamptonshire Strategic Transport Model",
+"description": "The Customer is issuing this Invitation to Tender as a Further Competition under Lot 5 - Highways, Traffic and Transport of ESPO Framework 664_21. The current Northamptonshire Strategic Transport Model (NSTM) last had a major update in…",
+"buyer": "West Northamptonshire Council",
+"buyer_region": null,
+"delivery_regions": [
+"East Midlands"
+],
+"cpvs": [
+"71311200"
+],
+"is_construction": true,
+"trades": [
+"civils",
+"design-surveying"
+],
+"suppliers": [
+{
+"name": "Aecom Limited"
+}
+],
+"award_value": 2305763.0,
+"date_signed": "2024-04-08T23:00:00Z",
+"published": "2024-04-10T11:17:09Z",
+"framework": false,
+"url": "https://www.contractsfinder.service.gov.uk/Notice/451789a1-af93-40e2-a431-f193274bffb8",
+"currency": "GBP",
+"procurement_method": "Call-off from a framework agreement",
+"notice": "451789a1-af93-40e2-a431-f193274bffb8",
+"lots": 0,
+"award_id": "ocds-b5fd17-2d857265-c69c-4ccf-b9ae-d4c2c528db22-1"
+}
+]
+}

@@ -23,7 +23,8 @@
    first tap and Back; UK time on a phone in Canada; screenshots of the card, the notice top, Home and the ask box.
    Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
-   money worked out here, not by the app. */
+   money worked out here, not by the app.
+   Batch M3: the data-trust checks (M3 ...) read the award and supplier files served and check the screens against them. */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -908,7 +909,7 @@ srv.listen(0, '127.0.0.1', async () => {
         $('#reset').click(); await W(200); sub('#ef'); await W(200); ok('estimator asks for a project name', /Give the project a name/.test($('#err').innerText));
         ok('estimator ignores bad input', BS.estimateTotals({ items: [{ qty: 'abc', cost: '-5' }], hours: '', rate: '', overhead: '', contingency: '' }).total === 0);
         await go('/costs/labour', 600);
-        ok('labour cards say "Median employee pay", never "Benchmark rate"', document.querySelectorAll('.rcard').length > 5 && Array.from(document.querySelectorAll('.rcard .rv .l')).every(l => l.innerText.trim() === 'Median employee pay') && !/Benchmark rate/.test($('main').innerText));
+        ok('labour cards say "ONS employee pay (median)", never "Benchmark rate"', document.querySelectorAll('.rcard').length > 5 && Array.from(document.querySelectorAll('.rcard .rv .l')).every(l => l.innerText.trim() === 'ONS employee pay (median)') && !/Benchmark rate/.test($('main').innerText));
         ok('labour: no dead region select, says UK only', !$('#lr') && /UK only/.test($('#lr-note').innerText) && !document.querySelector('.rcard .chev'));
         let r = document.querySelectorAll('[data-rate]'); r[0].value = '220'; r[0].dispatchEvent(new Event('change', { bubbles: true })); await W(300);
         $('[data-type=hour]').click(); await W(300); ok('labour: your hourly rate is your day rate / 8', document.querySelectorAll('[data-rate]')[0].value === '27.5');
@@ -1813,6 +1814,121 @@ srv.listen(0, '127.0.0.1', async () => {
     await signIn(pg, PREFS); await W(pg, 1000);
     const hl = await text(pg, 'h1.hello'), when = await text(pg, '#briefing .tiny');
     ok(M + 'a phone in Vancouver at 17:30 on 20 Dec: Home greets by the UK hour (01:30: Good morning) and dates the data in UK time', /^good morning$/i.test(hl) && /UK time\)/.test(when), hl + ' / ' + when);
+    await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch M3 (21 Dec 2026): data trust, on the data served (real data in a real-data run). 390 x 844 phone, signed out,
+  //    then a signed-in member (Pro, as the stand-in answers). Screenshots: M3-*.png. ──
+  {
+    const M = 'M3 ', errBefore = errors.length, all = readAwards();
+    const sups = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'suppliers.json'), 'utf8'));
+    let { ctx, pg } = await newPage(390, 844);
+    // 1. the award files hold no duplicate rows, no award dated after the run, no date before 1990
+    const ix = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards', 'index.json'), 'utf8')), runDay = String(ix.today || ix.updated || '').slice(0, 10);
+    /* an award's published small value (a rate, batch G) is in its text file; rows of one notice that differ only by it are
+       different awards (each lot's own rate), so it is part of the key (the file is found as BS.textFile finds it) */
+    const textOf = {}, small = a => { let h = 0x811c9dc5; for (const ch of String(a.id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+      const k = Math.floor(h * ix.text_files / 4294967296), f = (k < 10 ? '0' : '') + k;
+      const t = textOf[f] = textOf[f] || JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards', 'text', f + '.json'), 'utf8')), r = t.rows[a.id];
+      return r ? r[t.keys.indexOf('value_published')] : null; };
+    const seen = {}, dup = [];
+    all.forEach(a => { const k = [a.url, a.title.toLowerCase(), a.value, a.value == null ? small(a) : '', a.suppliers.slice().sort().join('|')].join('#'); if (seen[k]) dup.push(a.title); seen[k] = 1; });
+    ok(M + 'the award files: no two rows of the same notice with the same title, value and winners (' + all.length.toLocaleString('en-GB') + ' rows)', !dup.length, dup.slice(0, 5).join(' | '));
+    const lotRows = {};
+    all.forEach(a => { if (a.url) { const k = a.url + '#' + a.title.toLowerCase() + '#' + a.value + '#' + (a.value == null ? small(a) : ''); lotRows[k] = (lotRows[k] || 0) + 1; } });
+    const split = Object.keys(lotRows).filter(k => lotRows[k] > 1);
+    ok(M + 'one notice\u2019s lot with several winners is one row (no notice + title + value repeated)', !split.length, split.slice(0, 3).join(' | '));
+    ok(M + 'no award dated after the run day (' + runDay + ') and no date before 1990 is published', !all.some(a => a.date && (a.date > runDay || a.date < '1990-01-01')), all.filter(a => a.date && (a.date > runDay || a.date < '1990')).map(a => a.date).slice(0, 5).join());
+    ok(M + 'no title is a bare lot label without its buyer ("LOT-0001. ...")', !all.some(a => /^lot[\s_-]*\d/i.test(a.title)), all.filter(a => /^lot[\s_-]*\d/i.test(a.title)).slice(0, 3).map(a => a.title).join(' | '));
+    // 2. companies: one id per company spelling; totals equal their own rows
+    const key = n => n.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^the /, '').replace(/( (limited|ltd|plc|llp|lp|cic|inc|incorporated|co|company))+$/, '') ||
+      '~' + n.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');   // a name with no Latin letters or digits: its own words (export_data.company_key)
+    const byKey = {}; sups.forEach(s => { (byKey[key(s.name)] = byKey[key(s.name)] || []).push(s.name); });
+    const twice = Object.keys(byKey).filter(k => byKey[k].length > 1);
+    ok(M + 'Companies: no company listed twice under two spellings (WSP UK Ltd / Limited, Bell Group Ltd / Limited)', !twice.length, twice.slice(0, 5).map(k => byKey[k].join(' / ')).join(' | '));
+    const own = {}; all.filter(a => a.date <= runDay).forEach(a => { if (a.value && !a.framework && a.counted && a.suppliers.length === 1 && !(a.currency && a.currency !== 'GBP')) own[a.supplier_ids[0]] = (own[a.supplier_ids[0]] || 0) + a.value; });
+    const off = sups.filter(s => Math.abs((own[s.id] || 0) - s.total) > 1);
+    ok(M + 'every company\u2019s total (' + sups.length.toLocaleString('en-GB') + ') equals the sum of the awards it won alone with a counted value', !off.length, off.slice(0, 3).map(s => s.name + ' ' + s.total + ' vs ' + own[s.id]).join(' | '));
+    // 3. the Awards screen: order on a first visit and after a reload, the search button, typing without Enter
+    const listed = () => pg.waitForSelector('main .acard', { timeout: 45000 }).catch(() => {});
+    await pg.goto(BASE + '#/awards'); await listed(); await pg.click('#clear').catch(() => {}); await W(pg, 1000); await listed();
+    const dates = () => pg.$$eval('main .acard .meta', ms => ms.filter(m => /Awarded:/.test(m.innerText)).map(m => m.innerText.replace(/.*Awarded:\s*/, '').trim()));
+    const firstVisit = await dates();
+    await pg.reload(); await listed(); await W(pg, 500);
+    const afterReload = await dates();
+    const asDay = s => { const m = /(\d\d) (\w{3}) (\d{4})/.exec(s), MON = 'JanFebMarAprMayJunJulAugSepOctNovDec'; return m ? m[3] + '-' + String(MON.indexOf(m[2]) / 3 + 1).padStart(2, '0') + '-' + m[1] : ''; };
+    ok(M + 'Awards: Latest first on a first visit and the same after a reload; the sort box says "Latest first"', firstVisit.length > 5 && firstVisit.join() === afterReload.join() && firstVisit.map(asDay).every((d, i, xs) => !i || d <= xs[i - 1]) && (await pg.$eval('.sortsel', s => s.options[s.selectedIndex].text)) === 'Sort: Latest first', firstVisit.slice(0, 4).join());
+    ok(M + 'Awards: no award card dated after today or in "0024"', !firstVisit.some(d => asDay(d) > TODAY || / 00\d\d$/.test(d)));
+    await shot(pg, 'M3-awards-list-390x844');
+    const btn = await pg.$('#asgo');
+    const bb = btn && await btn.boundingBox();
+    ok(M + 'Awards: a visible Search button beside the box, at least 44 px tall', !!bb && bb.height >= 44 && bb.y < 844 * 2, JSON.stringify(bb));
+    const n0 = await text(pg, '.acount .grow');
+    await pg.fill('#q', 'roof'); await W(pg, 1500);
+    const n1 = await text(pg, '.acount .grow'), focused = await pg.evaluate(() => document.activeElement && document.activeElement.id);
+    ok(M + 'Awards: typing "roof" (no Enter) filters the list after a pause, and the box keeps the focus', n0 !== n1 && +n1.replace(/\D/g, '') < +n0.replace(/\D/g, '') && focused === 'q', n0 + ' -> ' + n1 + ' focus ' + focused);
+    await shot(pg, 'M3-awards-typed-roof-390x844');
+    await pg.fill('#q', ''); await pg.click('#asgo'); await W(pg, 1200);
+    ok(M + 'Awards: emptying the box and pressing Search shows every award again', (await text(pg, '.acount .grow')) === n0);
+    // value wording: never a dash beside values; a ceiling is called a ceiling
+    const fw = all.find(a => a.framework && a.value && a.date <= runDay);
+    if (fw) {
+      await go(pg, '#/award/' + encodeURIComponent(fw.id), 2500);
+      const t = await text(pg, '#aval');
+      ok(M + 'award details: a framework value reads "Framework ceiling £..." and says it is in no total', /^Framework ceiling £[\d,]+/.test(t) && /adds it to no total/.test(t), t.slice(0, 120));
+      await shot(pg, 'M3-award-framework-ceiling-390x844');
+    }
+    const ca = all.find(a => /^Control and Automation$/.test(a.title) && a.suppliers.length > 20);
+    if (ca) {
+      await go(pg, '#/award/' + encodeURIComponent(ca.id), 2500);
+      ok(M + 'Thames Water\u2019s Control and Automation lot: one award with its ' + ca.suppliers.length + ' winners', (await pg.$$eval('.adet .kvr .v a[href^="#/company/"]', as => as.length)) === ca.suppliers.length);
+      ok(M + 'related awards: the line says they share the trade, size and area', /^Latest other frameworks in the same trade/.test(await text(pg, '#relwhy')), await text(pg, '#relwhy'));
+      await shot(pg, 'M3-award-control-automation-one-row-390x844');
+    }
+    // 4. a company: the header total equals the rows; the reasons; competitors are not the company itself
+    const wsp = sups.find(s => /^WSP UK L/i.test(s.name));
+    if (wsp) {
+      await go(pg, '#/company/' + encodeURIComponent(wsp.id) + '?v=overview', 3500);
+      const head = await text(pg, '#ctotal'), per = await text(pg, '#cperiod'), rivals = await pg.$$eval('.rivals .chip', cs => cs.map(c => c.innerText));
+      const short = v => v >= 1e9 ? '£' + (v / 1e9).toFixed(1).replace(/\.0$/, '') + 'bn' : v >= 1e6 ? '£' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'm' : '£' + Math.round(v / 1e3) + 'k';
+      ok(M + wsp.name + ': header total ' + head + ' = its own rows (' + short(own[wsp.id] || 0) + '), and says what is left out and why', head === short(own[wsp.id] || 0) && /The total adds the \d+ awards? this company won alone/.test(per) && /Not in it: \d+ framework ceiling/.test(per), head + ' | ' + per);
+      ok(M + wsp.name + ': likely competitors never include itself or another spelling of it', rivals.length > 0 && !rivals.some(r => /^WSP UK L/i.test(r)), rivals.join(', '));
+      await shot(pg, 'M3-company-wsp-390x844');
+      await go(pg, '#/company/' + encodeURIComponent(wsp.id) + '?v=awards', 2500);
+      const rowsText = await text(pg, '.awlist');
+      ok(M + wsp.name + ': award rows never show "£—"; ceilings and shared awards say they are not in the total', !/£—/.test(rowsText) && (!/Framework ceiling/.test(rowsText) || /not in the total/.test(rowsText)));
+      await shot(pg, 'M3-company-wsp-awards-390x844');
+    }
+    const city = sups.find(s => /^City Gate Construction/i.test(s.name) && !s.counted);
+    if (city) {
+      await go(pg, '#/company/' + encodeURIComponent(city.id) + '?v=awards', 2500);
+      ok(M + city.name + ': no "£—" in the header beside rows with values', !/£—/.test(await text(pg, 'main')), await text(pg, '#ctotal'));
+      await shot(pg, 'M3-company-city-gate-390x844');
+    }
+    await go(pg, '#/companies', 2500);
+    ok(M + 'Companies list: no "£—"', !/£—/.test(await text(pg, 'main')));
+    // 5. the map and labour and used equipment, signed out
+    await go(pg, '#/find/map', 2500);
+    const note = await text(pg, '#mtotal');
+    ok(M + 'map: the note beside the totals says the region numbers add up to more and how many are open in all', /^The region numbers add up to [\d,]+ because a tender that names several regions is counted in each; [\d,]+ open tenders? in all\./.test(note), note);
+    await shot(pg, 'M3-map-signed-out-390x844');
+    await go(pg, '#/costs/labour', 2000);
+    ok(M + 'labour: "No charge-out rates here" and the cards say "ONS employee pay (median)"', /No charge-out rates here\./.test(await text(pg, '#l-nocharge')) && /ONS employee pay \(median\)/.test(await text(pg, 'main')));
+    await shot(pg, 'M3-labour-390x844');
+    await go(pg, '#/costs/used', 2000);
+    const ut = await text(pg, 'main');
+    ok(M + 'used equipment: says listings may be overseas (Canada) and in CA$ or US$; a tag under the button; lower-case name', /May show overseas listings, not in £/.test(ut) && /Canada/.test(ut) && /CA\$ or US\$/.test(ut) && !/Early ?[Bb]urd|EARLY/.test(ut) && !/Early ?[Bb]urd/.test(await pg.title()), await pg.title());
+    await shot(pg, 'M3-used-390x844');
+    await ctx.close();
+    // 6. signed in (roofing, Scotland): the map opens on Scotland with the member's trades
+    ({ ctx, pg } = await newPage(390, 844));
+    await signIn(pg, PREFS);
+    await go(pg, '#/find/map', 2500);
+    ok(M + 'map, signed in: opens on the member\u2019s own region (Scotland) with "Your trades"', /Selected region: Scotland/.test(await text(pg, '#sheet')) && (await pg.$eval('#m-trade', s => s.value)) === 'mine');
+    const items = await pg.$$eval('#sheet .sitem b.clip', bs => bs.map(b => b.innerText));
+    ok(M + 'map, signed in: the list holds no notice without the member\u2019s trade (no "Mobile Device Repair", no "Gearbox Removal")', !items.some(t => /Mobile Device Repair|Gearbox Removal/i.test(t)), items.slice(0, 5).join(' | '));
+    await shot(pg, 'M3-map-signed-in-roofing-scotland-390x844');
     await ctx.close();
     ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }
