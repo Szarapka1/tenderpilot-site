@@ -21,7 +21,12 @@
      - number words one to ten (and zero), half, a third, a quarter, double / twice, triple / treble only when the same
        quantity is in the ledger, or the same word is in the input (double and triple need a "times" figure or the word);
      - digits in other scripts are refused; full-width and other compatibility digits (４５) are read as the digits they
-       are (Unicode NFKC) and checked like any other; fraction signs (½ ⅓ ¼ ¾) are read as their words. */
+       are (Unicode NFKC) and checked like any other; fraction signs (½ ⅓ ¼ ¾) are read as their words.
+   And (batch L3, D2): a bare number the AI writes AS MONEY ("valued at 731", "it costs 488", "a budget of 14") must be a
+   sum of money it was given (a gbp ledger entry), not merely a count, a year, a day or a notice number. As money means: a
+   money word before it in the same sentence (MONEY_BEFORE) or after it (MONEY_AFTER), unless a count noun follows it
+   ("up to 24 months"), it is a code or an id ("Lot 2", 2026/27), a year after "in / for / from / by...", or a weighting
+   given as one ("price 40" where 40 is a weight). Invisible characters (Unicode Cf) are taken out before reading. */
 'use strict';
 const path = require('path');
 const A = require(path.join(__dirname, '..', 'app', 'js', 'advisor.js'));
@@ -37,7 +42,7 @@ const PCT_AFTER = /^\s*(?:%|per ?cent|percent|marks?|points?)/i;
 const ID_BEFORE = /\b(?:notice|ref|reference|id|no\.?|number|cpv|code|lot|tel|phone|ocds|item|section|clause|paragraph|page|version|v)\s*[:#.]?\s*$/i;
 
 function normal(s) {
-  return String(s == null ? '' : s).replace(/[\u00bd\u2153\u2154\u00bc\u00be]/g, c => FRACTION_SIGNS[c]).normalize('NFKC');
+  return String(s == null ? '' : s).replace(/[\u00bd\u2153\u2154\u00bc\u00be]/g, c => FRACTION_SIGNS[c]).normalize('NFKC').replace(/\p{Cf}/gu, '');
 }
 
 function ledgerOf(sources, values) {
@@ -135,6 +140,32 @@ function numberWords(text, ledger, sourceWords) {
   return errs;
 }
 
+// ── batch L3 (D2): a bare number written as money must be money that was given ──
+const MONEY_FOLLOW = new Set(['per', 'a', 'an', 'the', 'each', 'for', 'in', 'on', 'at', 'to', 'with', 'plus', 'and', 'or', 'of', 'from', 'excluding',
+  'including', 'ex', 'excl', 'inc', 'incl', 'vat', 'gbp', 'pounds', 'pound', 'sterling', 'net', 'gross', 'over', 'across', 'which', 'that', 'is', 'was',
+  'are', 'were', 'but', 'so', 'total', 'overall', 'annually', 'as', 'by', 'under', 'before', 'after', 'when', 'if', 'this', 'its', 'their', 'all']);
+const YEAR_BEFORE = /\b(?:in|for|from|by|until|till|since|during|before|after|of|to|and|year|years|fy|financial year)\s+$/i;
+
+function bareMoney(text, ledger) {
+  const errs = [], gbp = ledger.filter(x => x.unit === 'gbp'), pct = ledger.filter(x => x.unit === 'pct');
+  let from = 0;
+  A.numbersIn(text).forEach(t => {
+    const i = text.indexOf(t.text, from), at = i >= 0 ? i : from, end = at + t.text.length;
+    from = end;
+    if (t.money || t.pct || t.times) return;                        // written with its own unit: the advisor's rule has it
+    const before = text.slice(Math.max(0, at - 40), at).split(/[.!?;:]\s/).pop(), after = text.slice(end, end + 30);
+    if (!(MONEY_BEFORE.test(before) || MONEY_AFTER.test(after))) return;
+    if (/^[-\/]\d/.test(after) || /\d[-\/]$/.test(before) || ID_BEFORE.test(before)) return;   // a code, a range, an id
+    const next = /^\s*-?\s*([a-z]+)/i.exec(after);
+    if (next && !MONEY_FOLLOW.has(next[1].toLowerCase()) && !MONEY_AFTER.test(after)) return;      // a count of something
+    if (/^\d{4}$/.test(t.text) && t.v >= 1900 && t.v <= 2100 && YEAR_BEFORE.test(before)) return;  // a year
+    if (PCT_BEFORE.test(before) && pct.some(x => near(x.v, t.v, 1e-9))) return;                    // a weighting given as one
+    if (gbp.some(x => near(x.v, t.v, 0.5))) return;
+    errs.push({ code: 'number', detail: '"' + t.text + '" is written as money but is not a sum of money in what you were given: write the sum as given (for example the estimated value), or leave it out' });
+  });
+  return errs;
+}
+
 function check(req) {
   const ledger = ledgerOf(req.sources, req.values), errors = [];
   const srcText = (Array.isArray(req.sources) ? req.sources : []).map(x => normal(Array.isArray(x) ? x[1] : (x && typeof x === 'object' ? x.s : x))).join('\n');
@@ -149,6 +180,7 @@ function check(req) {
     let bare = text;
     names.filter(n => n && n.length > 2).sort((p, q) => q.length - p.length).forEach(n => { bare = bare.split(n).join(' \u0003 '); });
     numberWords(bare, ledger, sourceWords).forEach(push);
+    bareMoney(bare, ledger).forEach(push);
   });
   return { ok: !errors.length, errors, ledger: ledger.length };
 }
@@ -163,4 +195,4 @@ if (require.main === module) {
     process.stdout.write(JSON.stringify(check(req)));
   });
 }
-module.exports = { check, ledgerOf, numberWords, normal };
+module.exports = { check, ledgerOf, numberWords, bareMoney, normal };

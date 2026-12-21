@@ -27,7 +27,7 @@ HAS_SERVICE = os.path.isfile(os.path.join(SERVICE, "bidscaffold", "ingest.py"))
 FX = os.path.join(TOOLS, "test_data", "analysis")
 NOW = "2026-12-21T06:00:00Z"
 ON_ENV = {"NUDGE_AI_KEY": "test-key-not-real", "NUDGE_AI_ACCOUNT": "tester@example.test", "NUDGE_AI_URL": "https://lane.example.test"}
-ON = {"analysis_enabled": True, "analysis_per_run": 60, "analysis_lane_share": 0.67}
+ON = {"analysis_enabled": True, "analysis_per_run": 300, "analysis_lane_share": 0.67}
 
 
 def later(hours):
@@ -145,8 +145,9 @@ def good_answer(body):
 class FakeLane:
     """The lane's HTTP contract, played back: POST /v1/jobs -> 202 id; GET /v1/jobs/<id> -> queued once, then done."""
 
-    def __init__(self, answer=good_answer, post=None, poll=None, delay=0.0):
+    def __init__(self, answer=good_answer, post=None, poll=None, delay=0.0, ping=(200, {"ok": True})):
         self.answer, self.post_script, self.poll_script, self.delay = answer, list(post or []), list(poll or []), delay
+        self.ping = ping                     # batch L3: POST /v1/ping (no answer made): the lane's own health, asked only on doubt
         self.bodies, self.calls, self.jobs = [], [], {}
         self.lock = threading.Lock()
         self.now = self.peak = 0
@@ -156,6 +157,8 @@ class FakeLane:
         with self.lock:
             self.calls.append((method, url))
             self.headers.append(dict(headers))
+        if method == "POST" and url.endswith("/v1/ping"):
+            return self.ping
         if method == "POST":
             with self.lock:
                 self.bodies.append(body)
@@ -241,9 +244,10 @@ class TheSwitch(Base):
         with open(os.path.join(ROOT, "app", "config.json"), encoding="utf-8") as fh:
             c = json.load(fh)
         self.assertIs(c["analysis_enabled"], False, "the job ships OFF")
-        self.assertEqual((c["analysis_per_run"], c["analysis_lane_share"]), (60, 0.67))
+        self.assertEqual((c["analysis_per_run"], c["analysis_lane_share"]), (300, 0.67), "batch L3: 300 a run, the lane share as it was")
         s = A.settings(os.path.join(ROOT, "app", "config.json"))
-        self.assertEqual(s, {"analysis_enabled": False, "analysis_per_run": 60, "analysis_lane_share": 0.67})
+        self.assertEqual(s, {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67})
+        self.assertEqual(A.DEFAULTS, {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67})
 
     def test_odd_settings_fall_back(self):
         p = os.path.join(self.tmp, "c.json")
@@ -251,7 +255,11 @@ class TheSwitch(Base):
             open(p, "w").write(json.dumps(raw))
             self.assertEqual(A.settings(p)["analysis_enabled"], want, raw)
         open(p, "w").write(json.dumps({"analysis_per_run": 10000, "analysis_lane_share": 3}))
-        self.assertEqual((A.settings(p)["analysis_per_run"], A.settings(p)["analysis_lane_share"]), (60, 0.67))
+        self.assertEqual((A.settings(p)["analysis_per_run"], A.settings(p)["analysis_lane_share"]), (300, 0.67))
+        open(p, "w").write(json.dumps({}))
+        self.assertEqual(A.settings(p)["analysis_per_run"], 300, "batch L3: the default is 300 a run")
+        open(p, "w").write(json.dumps({"analysis_per_run": 60}))
+        self.assertEqual(A.settings(p)["analysis_per_run"], 60, "a smaller cap in config.json is kept")
 
     def test_gate_needs_the_setting_and_all_three_secrets(self):
         self.assertFalse(A.gate({"analysis_enabled": False}, ON_ENV)[0])
@@ -835,12 +843,15 @@ class BatchL2SetAside(Base):
         self.assertIn("fts: 5 notice fetches failed", rep["stop"])
 
     def test_too_large_and_not_found_are_counted_and_set_aside(self):
-        for st, code in ((413, "too_large"), (404, "not_found"), (400, "bad_request"), (413, None)):
+        # batch L3: not_found / bad_request / a raw 400 or 404 are counted only once the lane's own ping says it is there
+        for st, code in ((413, "too_large"), (404, "not_found"), (400, "bad_request"), (413, None), (404, None)):
             shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
             n = [t1()]
             self.world(n)
-            rep = self.go(n, lane=FakeLane(post=[(st, {"ok": False, "code": code} if code else None)]))
+            first = FakeLane(post=[(st, {"ok": False, "code": code} if code else None)])
+            rep = self.go(n, lane=first)
             self.assertEqual((rep["stored"], rep["stop"]), (0, ""), code)
+            self.assertEqual(any(u.endswith("/v1/ping") for _m, u in first.calls), st == 404 or st == 400, (st, code))
             q = self.queue()[n[0][0]["key"]]
             self.assertEqual((q.get("fails"), q.get("next")), (1, later(6)), (st, code, q))
             lane = FakeLane()
@@ -1134,6 +1145,378 @@ class BatchL2Checker(Base):
                  {"where": "f", "text": "works start in 2026"}]
         errs = A.numbers_check(texts, given, [])
         self.assertEqual(sorted({e["where"] for e in errs}), ["b", "c", "d", "e"], errs)
+
+
+class BatchL3Prep(Base):
+    """D1: a notice that fetches but cannot be prepared is set aside on its own; it never crashes the run or blocks the queue."""
+
+    def queue(self):
+        return A.Store(os.path.join(self.state, "analysis")).queue
+
+    def test_an_end_date_at_24_00_or_unpadded_is_read(self):
+        for end, day in (("2027-02-12T24:00:00Z", "13 February 2027"), ("2027-2-12", "12 February 2027"), ("2027-02-12T24:00", "13 February 2027")):
+            shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
+            row, rel, card = t1()
+            rel = copy.deepcopy(rel)
+            rel["tender"]["tenderPeriod"]["endDate"] = end
+            n = [(row, rel, card), t2()]
+            self.world(n)
+            lane = FakeLane()
+            rep = self.go(n, lane=lane)
+            self.assertEqual((rep["stored"], rep["failed"], rep.get("prep_failed")), (2, 0, 0), (end, rep["failures"]))
+            sig = [s for b in lane.bodies for s in b["data"]["signals"] if s["ref"] == "s:days_left" and day in s["text"]]
+            self.assertTrue(sig, (end, [b["data"]["signals"] for b in lane.bodies]))
+
+    def test_times_are_read_tolerantly_and_strictly_otherwise(self):
+        self.assertEqual(A.iso(A.parse("2027-02-12T24:00:00Z")), "2027-02-13T00:00:00Z")
+        self.assertEqual(A.iso(A.parse("2027-2-3T9:05:00Z")), "2027-02-03T09:05:00Z")
+        self.assertEqual(A.iso(A.parse("2027-02-12T10:00:00+01:00")), "2027-02-12T09:00:00Z")
+        for bad in ("soon", "2027-02-30", "", "2027-02-12T25:00:00Z", None, 20270212):
+            with self.assertRaises((ValueError, TypeError), msg=bad):
+                A.parse(bad)
+        ev = A.evidence_of(None, [], {}, {"closing": "2027-02-30T10:00:00Z", "documents": "no"}, NOW)
+        self.assertIn("s:closing_unreadable", [s["ref"] for s in ev["signals"]], "an unreadable closing date is said, not crashed on")
+
+    def test_a_notice_whose_preparation_fails_is_set_aside_and_never_blocks(self):
+        n = extra_rows(4)
+        self.world(n)
+        order = [r["key"] for r in A.queue_order(A.candidates([r for r, _x, _c in n], NOW), NOW)]
+        bad = order[0]
+        real = A.facts_of
+        def broken(notice, row, export_row, card):
+            if row["key"] == bad:
+                raise ValueError("Invalid isoformat string: '2027-02-12T99:00:00Z'")
+            return real(notice, row, export_row, card)
+        A.facts_of = broken
+        try:
+            for hour in (0, 1, 2):
+                rep = self.go(n, lane=FakeLane(), now=later(hour))       # never raises
+            self.assertEqual(len(self.stored()), 3, "the three behind it are read on the first run")
+            q = self.queue()[bad]
+            self.assertEqual((q["fails"], q["fail_h"], q["next"]), (1, "prep", later(6)), q)
+            self.assertIn("prep ValueError", q["last"])
+            self.assertEqual(A.pending(self.state, later(3)), 0, "set aside: not pending, so no hourly work")
+            rep = self.go(n, lane=FakeLane(), now=later(6))
+            self.assertEqual((rep["prep_failed"], self.queue()[bad]["fails"], self.queue()[bad]["next"]), (1, 2, later(30)))
+        finally:
+            A.facts_of = real
+        rep = self.go(n, lane=FakeLane(), now=later(30))
+        self.assertEqual(rep["stored"], 1, "once it can be prepared, it is read")
+        self.assertNotIn("fails", self.queue()[bad])
+
+    def test_a_queue_entry_or_row_that_breaks_the_loop_is_set_aside_too(self):
+        n = extra_rows(3)
+        self.world(n)
+        order = [r["key"] for r in A.queue_order(A.candidates([r for r, _x, _c in n], NOW), NOW)]
+        real = A.notice_text
+        def broken(rel, row, S):
+            if row["key"] == order[0]:
+                raise TypeError("'<' not supported between instances of 'int' and 'str'")
+            return real(rel, row, S)
+        A.notice_text = broken
+        try:
+            rep = self.go(n, lane=FakeLane())
+        finally:
+            A.notice_text = real
+        self.assertEqual((rep["stored"], rep["prep_failed"]), (2, 1), rep["failures"])
+        self.assertEqual(self.queue()[order[0]]["fail_h"], "prep")
+
+    def test_a_crash_outside_one_notice_still_saves_what_was_read(self):
+        """Anything that ends the run early (a bug, an interrupt, the step's time running out) saves the reads first."""
+        n = extra_rows(14)
+        self.world(n)
+        class Cut(FakeFetcher):
+            def release(self, row):
+                if len(self.calls) >= 12:
+                    raise KeyboardInterrupt
+                return FakeFetcher.release(self, row)
+        with self.assertRaises(KeyboardInterrupt):
+            self.go(n, lane=FakeLane(), fetcher=Cut(n), cfg={"analysis_lane_share": 0.34})
+        self.assertGreaterEqual(len(self.stored()), A.SAVE_EVERY + 1, "more than the last 10-answer save is on disk")
+        self.assertFalse([f for f in os.listdir(os.path.join(self.state, "analysis")) if f.endswith(".part")])
+
+
+class BatchL3Money(Base):
+    """D2: a bare number written as pounds must be a sum of money that was given (every number in an answer must appear in
+    what was given, as what it was given as)."""
+
+    one = BatchL2Words.one
+    refused = BatchL2Words.refused
+    allowed = BatchL2Words.allowed
+
+    def test_bare_digits_written_as_pounds_are_refused(self):
+        for text, notice in (("Valued at 118229.", t1), ("Valued at 2026.", t1), ("The budget is 731.", t1), ("It costs 488.", t2),
+                             ("Costs 16 for the work.", t2), ("A budget of 14.", t2), ("The contract value is 8 for the lots.", t1)):
+            self.refused(text, "number", "why", [notice()])
+
+    def test_bare_money_and_counts_that_were_given_still_pass(self):
+        for text in ("The estimate is 17,850,000 across the lots.", "Quality 60, price 40 in the award criteria.",
+                     "The budget covers 8 lots over 24 months.", "The budget for 2027 is set out in the notice.",
+                     "Value is in the notice: it closes on 12 February 2027."):
+            self.allowed(text)
+
+    def test_the_checker_itself(self):
+        given = {"notice": {"description": "Estimated value of the contract is 250000. Works take 731 days.", "closing": "2027-02-12T10:00:00Z"},
+                 "comparable": [], "incumbents": []}
+        texts = [{"where": "a", "text": "Valued at 250000."}, {"where": "b", "text": "Valued at 731."}, {"where": "c", "text": "Works take 731 days."},
+                 {"where": "d", "text": "The budget is 2027."}, {"where": "e", "text": "Works start in 2027 on a budget of 250000."},
+                 {"where": "f", "text": "It costs 12 per hour."}, {"where": "g", "text": "Works take 7\u200b31 days."}]
+        errs = A.numbers_check(texts, given, [])
+        self.assertEqual(sorted({e["where"] for e in errs}), ["b", "d", "f"], errs)
+
+
+class BatchL3Words(Base):
+    """D3: the checks run on the NFKC text with invisible characters taken out; more win-odds words; any web address."""
+
+    one = BatchL2Words.one
+    refused = BatchL2Words.refused
+    allowed = BatchL2Words.allowed
+
+    WIN = ("You'll win this one.", "You\u2019ll win this one.", "You'd win it easily.", "You won't win this.", "You can't win on price.",
+           "You should be winning this.", "You are well placed to secure the contract.", "It is likely to be awarded to you.",
+           "You should land this job.", "You will be successful.", "You are almost certain to be appointed.", "Success is likely here.",
+           "You are the frontrunner.", "A front-runner for the work.", "You are in pole position.", "A strong contender for this.",
+           "It is a dead cert.", "This is a good bet for you.", "It is a long shot.", "It is even money.", "You stand to win here.",
+           "You will w\u200bin this.", "You will \uff57\uff49\uff4e this.", "A 1 in 3 shot at it.", "You are in the running for it.")
+    NOT_WIN = ("Winning gives a place on the framework, not a job.", "The award goes to the best score on quality and price.",
+               "Your best bet is to read the documents first.", "The contract is expected to be awarded in March 2027.",
+               "Bidders must secure a performance bond.", "Shot blasting and repainting of the steel frame.",
+               "Successful bidders will be appointed to the framework.", "The buyer will evaluate quality before price.")
+    LINKS = ("See bidly.guru for more.", "See proactisplaza.ie for the documents.", "Go to example.app/x first.", "Register at portal.tech today.",
+             "https\uff1a//x\uff0ecom has it.", "See www\uff0ex\uff0ecom for it.", "See council\uff0egov\uff0euk for it.", "Write to info at council dot gov dot uk.",
+             "See BIDLY.GURU for more.", "Bidly.guru has it.", "Email bids@council.gov.uk today.", "Ask at bids (at) council (dot) gov.",
+             "See bidly\u200b.guru for more.")
+    NOT_LINKS = ("The U.K. buyer wants St. Albans experience.", "For example e.g. roofing, i.e. repairs.", "No.10 is the lot.",
+                 "Similar awards ran to about 1.5m pounds.", "Leicestershire County Council.", "The drawings.pdf file is in the pack.",
+                 "Engineers with a B.Sc are needed.", "The work starts at 9 a.m. daily.", "The red dot on the plan marks the site.",
+                 "It runs 24 months.Then it ends.")
+
+    def codes(self, text):
+        return {e["code"] for e in A.words_check([{"where": "x", "text": text}])}
+
+    def test_win_odds_gaps_are_closed(self):
+        for t in self.WIN:
+            self.assertIn("win_probability", self.codes(t), t)
+        for t in self.NOT_WIN:
+            self.assertNotIn("win_probability", self.codes(t), t)
+
+    def test_any_web_address_is_refused(self):
+        for t in self.LINKS:
+            self.assertIn("contact_or_link", self.codes(t), t)
+        for t in self.NOT_LINKS:
+            self.assertNotIn("contact_or_link", self.codes(t), t)
+
+    def test_invisible_and_full_width_tricks_are_refused_in_a_real_read(self):
+        for text, code in (("You will w\u200bin this framework place.", "win_probability"), ("You\u2019ll win this framework place.", "win_probability"),
+                           ("Read it at bidly\uff0eguru before bidding.", "contact_or_link"), ("Read it at bidly.guru before bidding.", "contact_or_link"),
+                           ("Repairs <\u200bb>framework</b> for the council.", "markup")):
+            self.refused(text, code)
+
+    def test_what_is_stored_is_what_was_checked(self):
+        def ans(body):
+            a = good_answer(body)
+            a["summary"] = "Repairs\u200b and main\u00adtenance across the county, \uff18 lots."
+            return a
+        rep, _lane = self.one(ans)
+        self.assertEqual(rep["stored"], 1, rep["failures"])
+        e = list(self.stored().values())[0]
+        self.assertEqual(e["read"]["summary"], "Repairs and maintenance across the county, 8 lots.")
+
+
+class BatchL3Lane(Base):
+    """D4: an error of the lane itself (a wrong address, a 404 for every request, a key or account refused) stops the run
+    with a clear message and sets nothing aside; only when the lane's own ping says it is there is a 404/400 about the notice."""
+
+    def queue(self):
+        return A.Store(os.path.join(self.state, "analysis")).queue
+
+    def posts(self, lane):
+        return [u for m, u in lane.calls if m == "POST" and u.endswith("/v1/jobs")]
+
+    def test_a_wrong_lane_address_stops_the_run_and_sets_nothing_aside(self):
+        for post, ping in (((404, {"ok": False, "code": "not_found"}), (404, {"ok": False, "code": "not_found"})), ((404, None), (404, None)),
+                           ((405, None), (405, None)), ((400, {"ok": False, "code": "bad_request"}), (0, None)),
+                           ((404, {"ok": False, "code": "not_found"}), (200, None))):
+            shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
+            n = extra_rows(8)
+            self.world(n)
+            lane = FakeLane(post=[post] * 8, ping=ping)
+            rep = self.go(n, lane=lane)
+            self.assertEqual(rep["stored"], 0)
+            self.assertTrue(rep.get("lane_error"), (post, ping, rep))
+            self.assertIn("NUDGE_AI_URL", rep["stop"])
+            self.assertIn("nothing was set aside", rep["stop"])
+            self.assertLessEqual(len(self.posts(lane)), 2, "the run stops at once (at most the jobs already in flight)")
+            self.assertFalse([k for k, q in self.queue().items() if q.get("fails")], (post, ping, self.queue()))
+            self.assertEqual(A.pending(self.state, later(1)), 8, "every notice still waits, none set aside")
+            self.assertEqual(A.exit_code(rep), 2, "the run shows red")
+
+    def test_a_lane_that_never_answers_stops_the_run(self):
+        """A mistyped lane host (no answer at all, or a page that is not the lane's JSON) to the first requests of a run."""
+        for post, ping in (((0, None), (0, None)), ((502, None), (502, None))):
+            shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
+            n = extra_rows(8)
+            self.world(n)
+            lane = FakeLane(post=[post] * 8, ping=ping)
+            rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+            self.assertTrue(rep.get("lane_error"), (post, rep))
+            self.assertIn("NUDGE_AI_URL", rep["stop"])
+            self.assertEqual(len(self.posts(lane)), A.LANE_ERRORS_IN_A_ROW, "it stops after a few, not after the whole queue")
+            self.assertFalse([k for k, q in self.queue().items() if q.get("fails")])
+        lane = FakeLane(post=[(0, None)] * 3, ping=(200, {"ok": True}))
+        rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+        self.assertEqual((rep["stored"], rep.get("lane_error")), (5, None), "the lane answers its ping: a blip, the run goes on")
+        self.assertTrue(any(u.endswith("/v1/ping") for _m, u in lane.calls))
+        self.assertFalse([k for k, q in self.queue().items() if q.get("fails")], "a blip is never counted")
+
+    def test_a_refused_key_or_account_is_a_lane_error_too(self):
+        for st, b, word in ((401, {"ok": False, "code": "bad_key"}, "NUDGE_AI_KEY"), (403, {"ok": False, "code": "not_allowed"}, "NUDGE_AI_ACCOUNT"),
+                            (401, None, "NUDGE_AI_KEY")):
+            shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
+            n = extra_rows(4)
+            self.world(n)
+            lane = FakeLane(post=[(st, b)] * 4)
+            rep = self.go(n, lane=lane)
+            self.assertTrue(rep.get("lane_error"))
+            self.assertIn(word, rep["stop"])
+            self.assertEqual(A.exit_code(rep), 2)
+            self.assertFalse([k for k, q in self.queue().items() if q.get("fails")])
+
+    def test_the_lane_off_or_busy_is_not_an_error(self):
+        n = [t1()]
+        self.world(n)
+        rep = self.go(n, lane=FakeLane(post=[(503, {"ok": False, "code": "lane_off"})]))
+        self.assertTrue(rep["stop"])
+        self.assertFalse(rep.get("lane_error"))
+        self.assertEqual(A.exit_code(rep), 0)
+
+    def test_three_lane_errors_in_a_row_after_good_reads_stop_without_counting(self):
+        n = extra_rows(6)
+        self.world(n)
+        nf = (404, {"ok": False, "code": "not_found"})
+        lane = FakeLane(post=[None, None, nf, nf, nf, nf], ping=(404, None))
+        rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+        self.assertEqual(rep["stored"], 2)
+        self.assertTrue(rep.get("lane_error"))
+        self.assertEqual(len(self.posts(lane)), 2 + A.LANE_ERRORS_IN_A_ROW)
+        self.assertFalse([k for k, q in self.queue().items() if q.get("fails")], self.queue())
+
+    def test_lane_errors_the_ping_clears_are_about_their_notices(self):
+        n = extra_rows(6)
+        self.world(n)
+        nf = (404, {"ok": False, "code": "not_found"})
+        lane = FakeLane(post=[None, None, nf, nf, nf], ping=(200, {"ok": True}))
+        rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+        self.assertEqual((rep["stored"], rep["stop"], rep.get("lane_error")), (3, "", None), rep)
+        self.assertEqual(len([k for k, q in self.queue().items() if q.get("fails") == 1 and q.get("next") == later(6)]), 3)
+
+    def test_one_odd_error_after_good_reads_is_counted_against_its_notice(self):
+        n = extra_rows(4)
+        self.world(n)
+        lane = FakeLane(post=[None, (400, {"ok": False, "code": "bad_request"})], ping=(404, None))
+        rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+        self.assertEqual((rep["stored"], rep["stop"]), (3, ""), rep)
+        self.assertFalse(any(u.endswith("/v1/ping") for _m, u in lane.calls), "the lane had answered: no doubt, no ping")
+        self.assertEqual(len([k for k, q in self.queue().items() if q.get("fails")]), 1)
+
+    def test_one_odd_error_at_the_end_of_a_good_run_is_counted(self):
+        n = extra_rows(3)
+        self.world(n)
+        lane = FakeLane(post=[None, None, (400, {"ok": False, "code": "bad_request"})], ping=(404, None))
+        rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
+        self.assertEqual((rep["stored"], rep["stop"]), (2, ""), rep)
+        self.assertEqual(len([k for k, q in self.queue().items() if q.get("fails")]), 1)
+
+    def test_a_lost_job_is_not_counted_against_the_notice(self):
+        n = [t1()]
+        self.world(n)
+        rep = self.go(n, lane=FakeLane(poll=[(404, {"ok": False, "code": "not_found"})]))
+        self.assertEqual((rep["stored"], rep["stop"]), (0, ""))
+        self.assertNotIn("fails", self.queue()[n[0][0]["key"]])
+        self.assertTrue(any("lost_job" in f for f in rep["failures"]), rep["failures"])
+
+
+class BatchL3Time(Base):
+    """D7: the read step's own limit is shorter than the job's, no job runs past the run's hard end, and the state is saved
+    even when the time runs out."""
+
+    def read_job(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "analysis.yml"), encoding="utf-8").read()
+        return wf, wf.split("\n  read:\n")[1]
+
+    def test_every_step_has_a_limit_and_they_fit_in_the_job(self):
+        wf, read = self.read_job()
+        job = int(re.search(r"^    timeout-minutes: (\d+)\b", read, re.M).group(1))
+        steps = re.split(r"\n      - ", read.split("\n    steps:\n", 1)[1])
+        limits = []
+        for s in steps:
+            m = re.search(r"^\s+timeout-minutes: (\d+)$", s, re.M)
+            self.assertTrue(m, "a step with no time limit of its own: " + s[:80])
+            limits.append(int(m.group(1)))
+        self.assertGreater(job, sum(limits), "the job's limit is longer than all its steps together, so the save step always runs")
+        cmd = next(s for s in steps if "tools/analysis.py run" in s)
+        mins = int(re.search(r"--minutes (\d+)", cmd).group(1))
+        step = int(re.search(r"timeout-minutes: (\d+)", cmd).group(1))
+        self.assertGreaterEqual(step, mins + A.HARD_EXTRA_MINUTES + 3, "the read stops itself well before its step limit")
+        self.assertIn("exec python3 -P tools/analysis.py run", cmd, "the step's stop signal reaches python, which saves")
+        save = next(s for s in steps if "git add state/analysis" in s)
+        self.assertIn("!cancelled()", save)
+        self.assertIn("analysis_per_run (default 300", wf)
+
+    def test_no_job_polls_past_the_hard_end(self):
+        t = {"polls": 0}
+        def http(method, url, headers, body=None):
+            if method == "POST":
+                return 202, {"ok": True, "id": "j1", "status": "queued"}
+            t["polls"] += 1
+            return 200, {"ok": True, "id": "j1", "status": "working"}
+        c = {"now": 0.0}
+        def clock():
+            c["now"] += 1
+            return c["now"]
+        L = A.Lane("https://lane.example.test", "k", "a@example.test", A.Limiter(10 ** 6), http=http, sleep=lambda s: None, clock=clock)
+        L.past = lambda: t["polls"] >= 5
+        ans, why, _m = L.job({"x": 1})
+        self.assertEqual((ans, why), (None, "timeout"))
+        self.assertLessEqual(t["polls"], 6, "it stops at the run's hard end, not after JOB_SECONDS of polls")
+
+    def test_no_retry_is_started_after_the_run_time(self):
+        n = [t1()]
+        self.world(n)
+        t = {"now": 0.0}
+        def ans(body):
+            t["now"] = 10 ** 6                       # the run's time is up while the first answer is made
+            return dict(good_answer(body), summary="About 12345 homes to repair across the county.")
+        lane = FakeLane(answer=ans)
+        rep = self.go(n, lane=lane, clock=lambda: t["now"], minutes=10)
+        self.assertEqual((rep["stored"], len(lane.bodies)), (0, 1), "no second attempt once the time is up")
+        self.assertNotIn("fails", A.Store(os.path.join(self.state, "analysis")).queue.get(n[0][0]["key"], {}), "not the notice's fault")
+
+    def test_a_stop_signal_saves_what_was_read(self):
+        """The step's limit sends a stop signal (SIGTERM / SIGINT): the reads so far are saved before it ends."""
+        import subprocess
+        import sys
+        n = extra_rows(16)
+        self.world(n)
+        child = (
+            "import os, signal, sys; sys.path.insert(0, %r); import tools.test_analysis as T\n"
+            "n = T.extra_rows(16); calls = [0]\n"
+            "def ans(body):\n"
+            "    calls[0] += 1\n"
+            "    if calls[0] == 14: os.kill(os.getpid(), signal.SIGTERM)\n"
+            "    return T.good_answer(body)\n"
+            "lane = T.FakeLane(answer=ans)\n"
+            "L = T.A.Lane('https://lane.example.test', 'k', 'a@example.test', T.A.Limiter(600), http=lane, sleep=lambda s: None)\n"
+            "T.A.on_signals()\n"
+            "try:\n"
+            "    T.A.run(%r, %r, dict(T.ON, analysis_lane_share=0.34), T.ON_ENV, now=T.NOW, lane=L, fetcher=T.FakeFetcher(n), log=lambda *a: None)\n"
+            "except KeyboardInterrupt:\n"
+            "    print('stopped by the signal'); os._exit(7)\n"
+            "print('not stopped')\n") % (ROOT, self.state, self.data)
+        p = subprocess.run([sys.executable, "-c", child], cwd=ROOT, capture_output=True, text=True, timeout=300,
+                           env=dict(os.environ, SERVICE_DIR=SERVICE, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
+        self.assertGreaterEqual(len(self.stored()), 13, "the 13 reads before the signal are on disk, not only the first 10")
 
 
 class TheFiles(unittest.TestCase):

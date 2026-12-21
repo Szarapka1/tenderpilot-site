@@ -23,7 +23,7 @@ Rules kept in code:
     (no party, contact point or person: only the buyer's name; descriptions with a mobile number are withheld whole);
   - anything but HTTP 200 + ok + status "done" + an answer that passes every check (one retry with the checker's
     error codes) means NOTHING is stored and the old analysis stays (the app keeps its rule-based text);
-  - a per-run cap (config.json analysis_per_run, default 60), a share of the lane (analysis_lane_share of the lane's
+  - a per-run cap (config.json analysis_per_run, default 300 since batch L3), a share of the lane (analysis_lane_share of the lane's
     concurrency and requests a minute), back-off on 429/503 busy, and a full stop on lane_off / paused / home_offline /
     plan_limit / bad_key / not_allowed;
   - it runs only when app/config.json analysis_enabled is true (default false) AND the secrets NUDGE_AI_KEY,
@@ -38,6 +38,22 @@ Batch L2 (21 Dec 2026), from the independent review of L:
   - the number check knows codes, ids, links and dates from money, refuses number words, fractions and other digits
     unless the same quantity was given (tools/numbers_check.js); more win-odds words, bare web addresses and people's
     names that were not in the input are refused.
+
+Batch L3 (21 Dec 2026), from the independent review of L2, before the job is switched on:
+  - D1 a notice that fetches but cannot be prepared (an end date such as 2027-02-12T24:00:00Z, any error in building its
+    text, facts or evidence) is set aside on its own ("prep", the same 6 h / 24 h / 7 days); it never crashes the run.
+    Times are read tolerantly (24:00, unpadded 2027-2-12); an unreadable closing date is a signal, not a crash. Whatever
+    ends a run early (an error, an interrupt, the step's stop signal) saves what was read first;
+  - D2 a bare number the AI writes as money ("valued at 731", "it costs 488") must be a sum of money it was given;
+  - D3 the AI's words are checked (and stored) as Unicode NFKC with invisible characters taken out; contractions ("you'll
+    win"), "winning", secure / land / be successful, front-runner, pole position, contender, dead cert, good bet, long
+    shot, even money are refused, and any web address (bidly.guru, x.ie, spelled "dot gov dot uk"), not a list of endings;
+  - D4 an error of the lane itself (a wrong NUDGE_AI_URL, a 404 / 400 / 405 to every request, a refused key or account)
+    stops the run with a clear message and sets nothing aside: a 404 / 400 counts against a notice only once the lane has
+    answered in this run, or its own ping (POST /v1/ping, no answer made) says it is there; a lost job is not counted;
+  - D7 no job runs past the run's hard end (its minutes + HARD_EXTRA_MINUTES), no retry starts after its minutes, and
+    the workflow's read step stops well inside its own limit, which is inside the job's;
+  - analysis_per_run defaults to 300 (still at most PER_RUN_MAX); in practice the run's minutes bind first.
 
 usage (repository root; SERVICE_DIR = the unpacked service code):
   python3 tools/analysis.py gate                            prints on/off and why (exit 0 either way; "on=true|false")
@@ -62,6 +78,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from itertools import zip_longest
 
@@ -76,7 +93,9 @@ BASIS = "similar-award signals"
 READ_FROM = "notice text only"
 LANE_CONCURRENCY = 3        # the lane's own limits (company_ai_config "get", 21 Dec 2026); the job takes a share of them
 LANE_RPM = 60
-DEFAULTS = {"analysis_enabled": False, "analysis_per_run": 60, "analysis_lane_share": 0.67}
+# batch L3: 300 notices a run by default (Shane, 21 Dec 2026), the lane share as it was. With 2 jobs in flight the run's
+# minutes (the workflow gives 40) bind before 300 unless the lane answers in well under a minute.
+DEFAULTS = {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67}
 PER_RUN_MAX = 300
 SOON_DAYS = 14              # "soonest-closing" = closing within this many days
 MIN_HOURS_LEFT = 24         # a notice closing sooner than this is not worth a read (nobody can act on it)
@@ -95,7 +114,20 @@ SAVE_EVERY = 10             # the store is saved after every 10 answers (and at 
 # the lane or was refused as malformed, the job was lost): counted, and the notice is set aside (BACKOFF_HOURS).
 # Anything else (the lane off or busy, the network, a Cloudflare page, a timeout) is the lane not being there: not counted.
 COUNTED = ("checks", "error", "failed", "bad_answer", "no_json", "needs_not_used", "rounds",
-           "too_large", "bad_request", "not_found", "http_400", "http_404", "http_413", "http_422")
+           "too_large", "http_413", "http_422", "prep")
+# batch L3: answers that may be the lane itself (its address wrong, its contract changed) as much as the notice. They
+# are held, not counted, until the lane is known to be there: it answered a job in this run, or its ping says so. Then
+# they count against their notices (COUNTED). If the ping says no, the run stops and none of them is counted.
+LANE_DOUBT = ("not_found", "bad_request", "http_400", "http_404", "http_405")
+LANE_ERRORS_IN_A_ROW = 3    # held errors in a row (no answer between) before the lane is asked again, even after it answered
+# no answer at all, or a page that is not the lane's JSON, before the lane has taken a job in this run: after
+# LANE_ERRORS_IN_A_ROW of them the lane is pinged, and if it does not answer the run stops (a mistyped address). Never counted.
+LANE_AWAY = ("network", "not_json")
+# the lane refusing the key, the account or the caller: the secrets are wrong. The run stops, shows red, sets nothing aside.
+MISCONFIG = {"bad_key": "NUDGE_AI_KEY (the lane key; set it again after any new_key)",
+             "not_allowed": "NUDGE_AI_ACCOUNT (an account on the lane's allowlist)",
+             "bad_origin": "the request (an app key must not be sent with an Origin header)"}
+HARD_EXTRA_MINUTES = 10     # batch L3: no job polls past the run's minutes + this; the workflow's step limit is above both
 DESC_MAX = 15000            # characters of one description sent to the AI (the hash covers the whole text)
 MAX_LOTS = 30
 MAX_COMPARABLE = 10
@@ -105,19 +137,59 @@ STOP_CODES = {"lane_off", "paused", "home_offline", "plan_limit", "bad_key", "no
 NOT_DOCS = {"tenderNotice", "contractNotice", "awardNotice", "conflictOfInterest", "notice", "contractGuarantees"}
 PORTAL_WORDS = re.compile(r"e-?tender|e-?sourcing|\bportal\b|tender documents?|procurement documents?|\bITT\b|invitation to tender|"
                           r"in-tend|proactis|delta|atamis|jaggaer|bravo|mytenders|pcs-tender|multiquote|register\b", re.I)
+# (checked on the answer's plain text, plain(): NFKC, no invisible characters, straight apostrophes; batch L3)
+_WIN = r"(?:win(?:s|ning)?\b|succeed\b|be successful\b|(?:secure|land|clinch|bag|scoop)\s+(?:the |this |that )?(?:contract|job|work|tender|award|deal|it|one|place)\b)"
 WIN_ODDS = re.compile(
-    r"probabilit|\bchances?\b|\bodds\b|odds-on|likel(?:y|ihood)\b[^.;:!?]{0,25}\bwin\b|\blikely (?:winner|to succeed)|"
-    r"\b(?:will|would|should|could|can|may|might|must|shall|bound to|sure to|set to|going to|expect(?:ed)? to)\s+(?:\w+\s+){0,2}win\b|"
-    r"\b(?:probably|likely|certainly|surely|definitely|easily|clearly|comfortably)\s+(?:\w+\s+)?win\b|\bwin(?:ning)?\s+(?:rate|odds|percentage)|"
-    r"\bwinnable\b|\bshoo-?in\b|\bsure (?:thing|bet)\b|\bsafe bet\b|\bfavou?rites?\b|\bin with a (?:good |real |strong )?shot\b|"
-    r"\b(?:good|fair|real|decent|strong|excellent|great|reasonable|bright|high|low|slim|poor)\s+(?:prospects?|shot)\b|"
-    r"\bprospects? of (?:winning|success)|\bwell[- ]placed to win\b|\bstrong position to win\b|\bpercent(?:age)? chance\b", re.I)
-# a link (with or without https://; a bare domain such as council.gov.uk/tenders), an email address or a UK phone number
-# (the service's own phone pattern, bidscaffold.ingest._PHONE)
+    r"probabilit|\bchances?\b|\bodds\b|odds-on|likel(?:y|ihood)\b[^.;:!?]{0,25}\bwin(?:s|ning)?\b|\blikely (?:winner|to succeed)|"
+    r"(?:\b(?:will|would|should|could|can|cannot|may|might|must|shall|bound to|sure to|set to|going to|stand to|expect(?:ed)? to)|'ll|'d|n't)\s+(?:\w+\s+){0,2}" + _WIN + "|"
+    r"\b(?:probably|likely|certainly|surely|definitely|easily|clearly|comfortably)\s+(?:\w+\s+)?win(?:s|ning)?\b|\bwin(?:ning)?\s+(?:rate|odds|percentage)|"
+    r"\bwinnable\b|\bshoo-?in\b|\b(?:sure|safe|good) bet\b|\bsure thing\b|\bfavou?rites?\b|\bin with a (?:good |real |strong )?shot\b|"
+    r"\b(?:good|fair|real|decent|strong|excellent|great|reasonable|bright|high|low|slim|poor|long|outside)\s+(?:prospects?|shot)\b|"
+    r"\bprospects? of (?:winning|success)|\bpercent(?:age)? chance\b|"
+    # batch L3: a predictive frame and a verb of winning; idioms of the odds
+    r"\b(?:likely|unlikely|certain|sure|bound|poised|well[- ]placed|best[- ]placed|better[- ]placed|in (?:a|the) (?:good|strong|great|ideal|prime) position)\s+to\s+"
+    r"(?:\w+\s+)?(?:win|secure|land|clinch|be successful|be appointed|be selected|be chosen|succeed)\b|\bawarded to (?:you|your)\b|"
+    r"\bsuccess is (?:\w+\s+)?(?:likely|probable|certain|assured|guaranteed|on the cards)\b|\b(?:likely|probable|assured|guaranteed|certain) success\b|"
+    r"\bfront[- ]?runners?\b|\bpole position\b|\bcontenders?\b|\bdead cert(?:ainty)?\b|\beven money\b|\bin the running\b|\bone to beat\b|"
+    r"\b\d+\s+in\s+\d+\s+(?:shot|bet)\b", re.I)
+# a link (with or without https://; any bare domain such as bidly.guru or council.gov.uk/tenders; one spelled out "at x dot
+# gov dot uk"), an email address or a UK phone number (the service's own phone pattern, bidscaffold.ingest._PHONE).
+# batch L3: any ending, not a list; the ending must be all lower or all upper case ("work.The" with a missing space is not
+# a link), and a few abbreviations and file names are not links (LINK_NOT)
 LINK_OR_CONTACT = re.compile(r"https?://|\b(?:ftp|mailto|tel):|\bwww\.|[\w.%+'-]+@[\w.-]+\.[A-Za-z]{2,}|"
-                             r"\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:gov\.uk|gov\.scot|gov\.wales|llyw\.cymru|co\.uk|org\.uk|ac\.uk|nhs\.uk|"
-                             r"police\.uk|sch\.uk|ltd\.uk|plc\.uk|me\.uk|net\.uk|com|org|net|uk|scot|wales|cymru|eu|io|info|biz|co|online|site)\b(?:/[^\s]*)?|"
+                             r"\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?-i:[a-z]{2,24}|[A-Z]{2,24})\b(?:/[^\s]*)?|"
+                             r"[(\[]\s*(?:at|dot)\s*[)\]]|\bdot\s+(?:com|org|net|co|uk|gov|ac|nhs|io|ie|info|biz|guru|scot|wales|cymru|eu|app|tech|online|site)\b|"
                              r"(?<![\w/.-])(?:\+44\s?(?:\(0\)\s?)?|\(?0)\d{2,4}\)?(?:[\s-]?\d){6,8}(?![\w/-])", re.I)
+LINK_NOT = re.compile(r"(?i)(?:[a-z]\.(?:sc|eng|tech|ed|phil|arch|litt|mus)|[\w-]+\.(?:pdf|docx?|xlsx?|xlsm|csv|zip|dwg|dxf|txt|rtf|odt|ods|pptx?|jpe?g|png))")
+INVISIBLE = {"\u2018": "'", "\u2019": "'", "\u201b": "'", "\u2032": "'", "\u201c": '"', "\u201d": '"'}
+# the fraction signs as their words, before NFKC (which would make "1\u20442" of them): as tools/numbers_check.js reads them
+FRACTION_WORDS = {"\u00bd": " half ", "\u2153": " a third ", "\u2154": " two thirds ", "\u00bc": " a quarter ", "\u00be": " three quarters "}
+
+
+def plain(s) -> str:
+    """batch L3: the text as the checks read it, and as it is stored: Unicode NFKC (full-width letters, digits and dots are
+    the plain ones), no invisible characters (zero-width spaces, soft hyphens, joiners: Unicode Cf), straight quotes."""
+    s = unicodedata.normalize("NFKC", "".join(FRACTION_WORDS.get(c, c) for c in str(s)))
+    return "".join(INVISIBLE.get(c, c) for c in s if unicodedata.category(c) != "Cf")
+
+
+def plain_answer(a):
+    """Every string in the answer, plain(); the rest as it is."""
+    if isinstance(a, str):
+        return plain(a)
+    if isinstance(a, list):
+        return [plain_answer(x) for x in a]
+    if isinstance(a, dict):
+        return {k: plain_answer(v) for k, v in a.items()}
+    return a
+
+
+def link_in(text: str) -> str:
+    """The first link, email address, phone number or spelled-out address in a text, or ""."""
+    for m in LINK_OR_CONTACT.finditer(plain(text)):
+        if not LINK_NOT.fullmatch(m.group(0)):
+            return m.group(0)
+    return ""
 # batch L2: a person's name the AI wrote that is not in what it was given: a title and a name (Mr Smith, Dr A Jones), or
 # a common first name and a capitalised word (John Smith). Code cannot know every name: this is a net, not a proof.
 TITLED_NAME = re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame|Cllr|Councillor|Rev)\.?\s+(?:[A-Z]\.?\s+)?[A-Z][a-z'-]+")
@@ -162,8 +234,9 @@ Write:
 
 Hard rules:
 - Every number you write must appear in data exactly as written there (or as money written like £10.3m for 10300000). Never round, add, estimate or work out a new number. Write numbers in digits, never in words (no "thousand", "million", "per cent"; write %).
-- Never write a probability, a chance or odds of winning. The suggestion is a reading of similar-award signals, nothing more.
-- No email addresses, phone numbers, web links, people's names, HTML or curly braces.
+- Write a sum of money only as data gives a sum of money, with its £ sign. A number that is not money in data (a count, a day, a year, a code, a notice number) is never written as money.
+- Never write a probability, a chance or odds of winning, and never say or hint that the reader will, would, could or is likely to win, succeed, secure the work or be appointed (no front-runner, contender, good bet, long shot). The suggestion is a reading of similar-award signals, nothing more.
+- No email addresses, phone numbers, web links or web addresses of any kind (not even a bare name like example.co.uk), people's names, HTML or curly braces.
 - Plain English, short sentences, British spelling."""
 
 
@@ -301,15 +374,15 @@ def candidates(rows: list[dict], now: str) -> list[dict]:
     closing date given)."""
     cut = iso(parse(now) + dt.timedelta(hours=MIN_HOURS_LEFT))
     return [r for r in rows if r.get("stage") == "tender" and not r.get("sample") and r.get("status") not in ("cancelled", "unsuccessful", "complete")
-            and r.get("key") and (not r.get("deadline") or r["deadline"] >= cut)]
+            and r.get("key") and (not r.get("deadline") or str(r["deadline"]) >= cut)]
 
 
 def queue_order(rows: list[dict], now: str) -> list[dict]:
     """Newest AND soonest-closing first: the notices closing within SOON_DAYS (soonest first) and all notices (newest
     published first) are taken in turn, one from each, each notice once."""
     soon_cut = iso(parse(now) + dt.timedelta(days=SOON_DAYS))
-    soon = sorted((r for r in rows if r.get("deadline") and r["deadline"] <= soon_cut), key=lambda r: (r["deadline"], r["key"]))
-    newest = sorted(rows, key=lambda r: (r.get("published") or "", r["key"]), reverse=True)
+    soon = sorted((r for r in rows if r.get("deadline") and str(r["deadline"]) <= soon_cut), key=lambda r: (str(r["deadline"]), str(r["key"])))
+    newest = sorted(rows, key=lambda r: (str(r.get("published") or ""), str(r["key"])), reverse=True)
     out, seen = [], set()
     for pair in zip_longest(soon, newest):
         for r in pair:
@@ -320,8 +393,30 @@ def queue_order(rows: list[dict], now: str) -> list[dict]:
 
 
 # ── times ──
+_LOOSE_TIME = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.\d+)?)?)?\s*(Z|[+-]\d{2}:?\d{2})?")
+
+
 def parse(s: str) -> dt.datetime:
-    d = dt.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    """An ISO time; batch L3: also 24:00 (the end of that day, valid ISO 8601) and unpadded parts (2027-2-12, T9:05).
+    Anything else raises ValueError (or TypeError for a non-string): the caller decides what that means."""
+    if not isinstance(s, str):
+        raise TypeError("not a time: %r" % (s,))
+    try:
+        d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        m = _LOOSE_TIME.fullmatch(s.strip())
+        if not m:
+            raise
+        y, mo, da, hh, mi, ss, tz = m.groups()
+        hh, mi, ss = int(hh or 0), int(mi or 0), int(ss or 0)
+        extra = dt.timedelta(0)
+        if hh == 24 and mi == 0 and ss == 0:
+            hh, extra = 0, dt.timedelta(days=1)
+        tzinfo = dt.timezone.utc
+        if tz and tz != "Z":
+            sign = -1 if tz[0] == "-" else 1
+            tzinfo = dt.timezone(sign * dt.timedelta(hours=int(tz[1:3]), minutes=int(tz[-2:])))
+        d = dt.datetime(int(y), int(mo), int(da), hh, mi, ss, tzinfo=tzinfo) + extra
     return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
@@ -530,7 +625,7 @@ def facts_of(notice: dict, row: dict, export_row: dict | None, card: dict | None
     if days is None and cp.get("start") and cp.get("end"):
         try:
             days = (parse(cp["end"]) - parse(cp["start"])).days + 1
-        except ValueError:
+        except (TypeError, ValueError):
             days = None
     ext = next((l.get("renewal") for l in notice.get("lots") or [] if l.get("renewal")), None)
     if ext and ext.get("description") and len(ext["description"]) > 300:
@@ -645,8 +740,11 @@ def evidence_of(card: dict | None, incumbents: list, notice: dict, facts: dict, 
     inc = [dict(x, ref="i%d" % (i + 1)) for i, x in enumerate(incumbents)]
     signals = []
     if facts.get("closing"):
-        left = (parse(facts["closing"]) - parse(now)).total_seconds() / 86400
-        signals.append({"ref": "s:days_left", "text": "closes in %d days (%s)" % (max(0, math.floor(left)), day_words(facts["closing"]))})
+        try:
+            left = (parse(facts["closing"]) - parse(now)).total_seconds() / 86400
+            signals.append({"ref": "s:days_left", "text": "closes in %d days (%s)" % (max(0, math.floor(left)), day_words(facts["closing"]))})
+        except (TypeError, ValueError):        # batch L3: said, not crashed on
+            signals.append({"ref": "s:closing_unreadable", "text": "the notice's closing date could not be read: check it in the notice"})
     else:
         signals.append({"ref": "s:no_closing_date", "text": "the notice gives no closing date"})
     n_lots = (facts.get("lots") or {}).get("n") or 0
@@ -817,11 +915,28 @@ def check_shape(a) -> list:
     return errs
 
 
+def words_check(texts: list) -> list:
+    """No win probability, no link or contact, no markup: on each text's plain() form (batch L3), so a zero-width space,
+    a full-width letter or a curly apostrophe cannot hide a word from the check."""
+    errs = []
+    for t in texts:
+        s = plain(t["text"])
+        if WIN_ODDS.search(s):
+            errs.append({"code": "win_probability", "where": t["where"], "detail": "no probability, chance or odds of winning"})
+        if link_in(s):
+            errs.append({"code": "contact_or_link", "where": t["where"], "detail": "no email, phone number, web address or link"})
+        if MARKUP.search(s):
+            errs.append({"code": "markup", "where": t["where"], "detail": "no HTML or curly braces"})
+    return errs
+
+
 def validate(answer, given: dict, ev: dict, names: list) -> list:
-    """[] when the answer may be stored; else the error codes (sent back once for a retry)."""
+    """[] when the answer may be stored; else the error codes (sent back once for a retry). The answer is checked as
+    plain() text, which is also what is stored (attempt_read), so what is checked is what is shown."""
     errs = check_shape(answer)
     if errs:
         return errs
+    answer = plain_answer(answer)
     cap = ev["card"]["max_suggestion"]
     if RANK[answer["suggestion"]] < RANK[cap]:
         errs.append({"code": "suggestion_raised", "where": "suggestion", "detail": "the most it may say is " + cap})
@@ -833,13 +948,7 @@ def validate(answer, given: dict, ev: dict, names: list) -> list:
         for r in b["refs"]:
             if r not in refs:
                 errs.append({"code": "ref_unknown", "where": "why[%d].refs" % i, "detail": '"%s" was not in the evidence sent' % r[:40]})
-    for t in texts:
-        if WIN_ODDS.search(t["text"]):
-            errs.append({"code": "win_probability", "where": t["where"], "detail": "no probability, chance or odds of winning"})
-        if LINK_OR_CONTACT.search(t["text"]):
-            errs.append({"code": "contact_or_link", "where": t["where"], "detail": "no email, phone number or link"})
-        if MARKUP.search(t["text"]):
-            errs.append({"code": "markup", "where": t["where"], "detail": "no HTML or curly braces"})
+    errs += words_check(texts)
     errs += people_check(texts, json.dumps(given, ensure_ascii=False))
     return errs + numbers_check(texts, given, names)
 
@@ -918,6 +1027,8 @@ class Lane:
         self.limiter, self.http, self.sleep, self.clock = limiter, http, sleep, clock
         self.requests = 0
         self.busy_waits = 0
+        self.accepted = False             # batch L3: the lane took a job in this run (its address and key are right)
+        self.past = lambda: False         # batch L3: run() sets it: True once the run's hard end has come
 
     def call(self, method: str, path: str, body=None):
         self.limiter.take()
@@ -928,14 +1039,22 @@ class Lane:
     def code_of(status: int, b) -> str:
         if isinstance(b, dict) and isinstance(b.get("code"), str):
             return b["code"]
-        if b is None and status in (400, 404, 413, 422):
-            return "http_%d" % status         # batch L2: refused for its size or shape even without JSON: about the notice
+        if b is None and status in (400, 404, 405, 413, 422):
+            return "http_%d" % status         # 413 / 422: about the notice; 400 / 404 / 405: LANE_DOUBT (batch L3)
         return "not_json" if b is None and status else ("network" if not status else "http_%d" % status)
+
+    def ping(self) -> tuple[bool, str]:
+        """batch L3: POST /v1/ping (the contract: whether this account may use the AI now, with no answer made). (True, "")
+        when the lane answers 200 with JSON there, so its address and key are right; else (False, what it said)."""
+        status, b = self.call("POST", "/v1/ping", {"account": self.account})
+        if status == 200 and isinstance(b, dict) and b.get("ok") is not False:
+            return True, ""
+        return False, "ping " + self.code_of(status, b)
 
     def refuse(self, status: int, b) -> None:
         code = self.code_of(status, b)
         if code in STOP_CODES or status in (401, 403):
-            raise Stop(code)
+            raise Stop(code, status)
         if status == 429 or code in ("rate_limited", "busy"):
             raise Busy(code)
 
@@ -949,14 +1068,18 @@ class Lane:
             except Busy:
                 if attempt >= BUSY_TRIES:
                     raise Stop("busy")
+                if self.past():
+                    return None, "timeout", {}
                 self.busy_waits += 1
                 self.sleep(15 * 2 ** attempt)
         if status == 200 and isinstance(b, dict) and b.get("ok") is True and b.get("status") == "done":
+            self.accepted = True
             return self.done(b)
         if not (status == 202 and isinstance(b, dict) and b.get("ok") is True and isinstance(b.get("id"), str)):
             return None, self.code_of(status, b), {}
+        self.accepted = True
         jid, end = b["id"], self.clock() + JOB_SECONDS
-        while self.clock() < end:
+        while self.clock() < end and not self.past():
             status, p = self.call("GET", "/v1/jobs/%s?wait=%d" % (jid, POLL_WAIT))
             if status == 200 and isinstance(p, dict) and p.get("ok") is True and p.get("status") == "done":
                 return self.done(p)
@@ -967,7 +1090,10 @@ class Lane:
                 continue
             self.refuse(status, p)
             st = p.get("status") if isinstance(p, dict) else None
-            return None, ("needs_not_used" if st == "needs" else self.code_of(status, p)), {}
+            code = self.code_of(status, p)
+            if code in ("not_found", "http_404"):
+                return None, "lost_job", {}       # batch L3: the lane lost the job it took: not the notice's fault
+            return None, ("needs_not_used" if st == "needs" else code), {}
         return None, "timeout", {}
 
     @staticmethod
@@ -1116,8 +1242,9 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     now = now or iso(dt.datetime.now(dt.timezone.utc))
     today = now[:10]
     on, why = gate(cfg, env)
-    report = {"at": now, "gate": why, "read": 0, "stored": 0, "unchanged": 0, "failed": 0, "fetch_failed": 0, "skipped_gave_up": 0,
-              "backing_off": 0, "source_skipped": 0, "saves": 0, "pruned": 0, "stop": "", "queue": 0, "dry_run": dry_run, "failures": []}
+    report = {"at": now, "gate": why, "read": 0, "stored": 0, "unchanged": 0, "failed": 0, "fetch_failed": 0, "prep_failed": 0,
+              "skipped_gave_up": 0, "backing_off": 0, "source_skipped": 0, "saves": 0, "pruned": 0, "stop": "", "queue": 0,
+              "dry_run": dry_run, "failures": []}
     if not on and not dry_run:
         log("[analysis] " + why + ": nothing read, nothing changed")
         return report
@@ -1147,12 +1274,16 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     if lane is None and not dry_run:
         lane = Lane(env["NUDGE_AI_URL"].strip(), env["NUDGE_AI_KEY"].strip(), env["NUDGE_AI_ACCOUNT"].strip(), Limiter(per_minute))
     end = clock() + max_minutes * 60
+    hard_end = end + HARD_EXTRA_MINUTES * 60                  # batch L3: no job polls past this (the workflow's step limit is above it)
+    if lane is not None:
+        lane.past = lambda: clock() >= hard_end
     lock = threading.Lock()
     stop = threading.Event()
     fetch_fails = collections.Counter()   # notice fetches failed one after another, per source
     down = set()                          # sources that failed FETCH_FAILS_IN_A_ROW times in a row: left for the next run
     lat = []
     answers = [0]
+    doubt = {"held": [], "streak": 0, "away": 0}   # batch L3: LANE_DOUBT answers held until the lane is known to be there
 
     run_id = now[:13].replace("-", "").replace("T", "")
 
@@ -1162,12 +1293,28 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
         except Exception as exc:          # never lets one notice stop the run; nothing is stored for it
             return tid, h, None, "error %s" % type(exc).__name__, sig
 
+    def lane_stop(code: str, said: str) -> None:
+        """batch L3: the lane itself is wrong (its address, key or account): stop, say so plainly, count nothing."""
+        stop.set()
+        if report.get("lane_error"):
+            return
+        report["lane_error"] = code
+        if code in MISCONFIG:
+            fix = "check the repository secret " + MISCONFIG[code]
+        else:
+            fix = ("check the repository secret NUDGE_AI_URL: it must be the lane's base address (https://..., without /v1/jobs), "
+                   "and the lane must be on its contract (POST /v1/jobs, POST /v1/ping)")
+        report["stop"] = "the AI lane itself refused the run (%s%s): %s. The run stopped and nothing was set aside" % (
+            code, (", " + said) if said else "", fix)
+
     def attempt_read(tid, h, notice, facts, ev):
         names = names_of(notice, ev)
         errors = None
         for attempt in (1, 2):
             if stop.is_set():
                 return tid, h, None, "stopped"
+            if attempt == 2 and clock() >= end:
+                return tid, h, None, "stopped for time"    # batch L3: no retry starts after the run's minutes
             body = build_request(lane.account, tid, h, notice, facts, ev, attempt, errors, run_id)
             try:
                 t0 = clock()
@@ -1175,17 +1322,31 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 lat.append(clock() - t0)
             except Stop as exc:
                 stop.set()
+                code, status = exc.args[0], (exc.args[1] if len(exc.args) > 1 else 0)
                 with lock:
-                    report["stop"] = report["stop"] or "the lane said %s: the rest wait for the next run" % exc
-                return tid, h, None, "stop:%s" % exc
+                    if code in MISCONFIG or status in (401, 403):    # batch L3: the key or account is wrong: say so, show red
+                        lane_stop(code if code in MISCONFIG else ("bad_key" if status == 401 else "not_allowed"), code)
+                    report["stop"] = report["stop"] or "the lane said %s: the rest wait for the next run" % code
+                return tid, h, None, "stop:%s" % code
             except Busy as exc:
                 return tid, h, None, "busy:%s" % exc
             if answer is None:
                 return tid, h, None, why
+            answer = plain_answer(answer)                 # batch L3: what is checked is what is stored
             errors = validate(answer, body["data"], ev, names)
             if not errors:
                 return tid, h, entry_of(tid, h, answer, facts, ev, meta, today), ""
         return tid, h, None, "checks: " + ",".join(sorted({e["code"] for e in errors}))
+
+    def count(tid, h, sig, why):
+        """A failure about the notice: counted, and the notice set aside (BACKOFF_HOURS)."""
+        record_failure(store.queue.setdefault(tid, {}), h, sig, why, now)
+
+    def lane_known() -> None:
+        """The lane is there: the held answers were about their notices."""
+        for held in doubt["held"]:
+            count(*held)
+        doubt["held"], doubt["streak"] = [], 0
 
     def done(fut):
         tid, h, entry, why, sig = fut.result()
@@ -1196,13 +1357,35 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 report["stored"] += 1
                 q["sig"] = sig                    # read: the stored row's signature is only recorded once it is resolved
                 clear_failure(q)
+                lane_known()
+            elif why in LANE_DOUBT:
+                report["failed"] += 1
+                report["failures"].append("%s: %s" % (tid, why))
+                doubt["held"].append((tid, h, sig, why))
+                doubt["streak"] += 1
+                if not lane.accepted or doubt["streak"] >= LANE_ERRORS_IN_A_ROW:
+                    ok, said = lane.ping()
+                    if ok:
+                        lane_known()
+                    else:
+                        doubt["held"] = []
+                        lane_stop(why, said)
             else:
                 report["failed"] += 1
                 report["failures"].append("%s: %s" % (tid, why))
                 if why.startswith(COUNTED):       # about the notice: counted, and set aside (BACKOFF_HOURS)
-                    record_failure(q, h, sig, why, now)
-                else:                             # the lane away or busy: tried again next run, never counted
-                    q["last"] = why[:80]
+                    count(tid, h, sig, why)
+                    lane_known()                  # the lane answered: anything held was about its notice
+                elif not why.startswith(("stop", "stopped")):
+                    q["last"] = why[:80]          # the lane away or busy: tried again next run, never counted
+                    if why in LANE_AWAY and not lane.accepted:
+                        doubt["away"] += 1        # batch L3: has the lane ever been reached in this run?
+                        if doubt["away"] >= LANE_ERRORS_IN_A_ROW:
+                            ok, said = lane.ping()
+                            if ok:
+                                doubt["away"] = 0
+                            else:
+                                lane_stop(why, said)
             answers[0] += 1
             if not dry_run and answers[0] % SAVE_EVERY == 0:
                 store.save(now)                   # batch L2: saved as it goes, so a run cut short keeps its reads
@@ -1213,6 +1396,49 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             done(fut)
         finally:
             gate_sem.release()
+
+    def prepare(row, tid, sig, old):
+        """Fetch and prepare one notice. Returns what to read, or None when there is nothing to read now."""
+        src = str(row.get("source") or "")
+        if src in down:
+            report["source_skipped"] += 1             # its source failed 5 times in a row this run: next run
+            return None
+        try:
+            rel = fetcher.release(row)
+            fetch_fails[src] = 0
+        except Exception as exc:                      # the source is down or the notice is gone: set aside
+            fetch_fails[src] += 1
+            report["fetch_failed"] += 1
+            reason = "fetch " + (type(exc).__name__ + " " + str(exc))[:120]
+            report["failures"].append("%s: %s" % (tid, reason))
+            with lock:
+                record_failure(store.queue.setdefault(tid, {}), "fetch", sig, reason, now)
+            if fetch_fails[src] >= FETCH_FAILS_IN_A_ROW:
+                down.add(src)
+                report["stop"] = report["stop"] or "%s: %d notice fetches failed in a row: its other notices wait for the next run" % (src, fetch_fails[src])
+            return None
+        notice = notice_text(rel, row, scrub)
+        h = text_hash(notice)
+        with lock:
+            qq = store.queue.setdefault(tid, {})
+            qq["checked"] = today
+            if qq.get("fail_h") == "fetch":
+                clear_failure(qq)                     # fetched now: a fetch failure no longer counts
+        if old and old.get("v") == VERSION and old.get("h") == h:
+            with lock:
+                qq["sig"] = sig                       # the row changed but not the text: nothing to read
+                clear_failure(qq)
+            report["unchanged"] += 1
+            return None
+        if qq.get("fails") and qq.get("fail_h") == h and qq.get("next") and now < qq["next"]:
+            with lock:
+                qq["fsig"] = sig                      # the row changed, the text that failed did not: still set aside
+            report["skipped_gave_up"] += 1
+            return None
+        card = load_card(data_dir, tid)
+        facts = facts_of(notice, row, export.get(tid), card)
+        ev = evidence_of(card, awards.incumbents(row), notice, facts, now)
+        return h, notice, facts, ev
 
     pool = ThreadPoolExecutor(max_workers=in_flight)
     futures = []
@@ -1226,52 +1452,26 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             if clock() >= end:
                 report["stop"] = report["stop"] or "stopped for time: the rest wait for the next run"
                 break
-            tid = row["key"]
-            with lock:
-                q = dict(store.queue.get(tid) or {})
-            old = store.items.get(tid)
-            sig = row_sig(row)
-            if not due(q, old, sig, now)[0]:
-                continue                                  # read and unchanged, or set aside after a failure
-            src = str(row.get("source") or "")
-            if src in down:
-                report["source_skipped"] += 1             # its source failed 5 times in a row this run: next run
-                continue
+            tid = row.get("key")
+            sig = ""
             try:
-                rel = fetcher.release(row)
-                fetch_fails[src] = 0
-            except Exception as exc:                      # the source is down or the notice is gone: set aside
-                fetch_fails[src] += 1
-                report["fetch_failed"] += 1
-                reason = "fetch " + (type(exc).__name__ + " " + str(exc))[:120]
+                with lock:
+                    q = dict(store.queue.get(tid) or {})
+                old = store.items.get(tid)
+                sig = row_sig(row)
+                if not due(q, old, sig, now)[0]:
+                    continue                              # read and unchanged, or set aside after a failure
+                todo = prepare(row, tid, sig, old)
+            except Exception as exc:                      # batch L3 (D1): this notice cannot be prepared: set aside, go on
+                reason = "prep " + (type(exc).__name__ + " " + str(exc))[:120]
+                report["prep_failed"] += 1
                 report["failures"].append("%s: %s" % (tid, reason))
                 with lock:
-                    record_failure(store.queue.setdefault(tid, {}), "fetch", sig, reason, now)
-                if fetch_fails[src] >= FETCH_FAILS_IN_A_ROW:
-                    down.add(src)
-                    report["stop"] = report["stop"] or "%s: %d notice fetches failed in a row: its other notices wait for the next run" % (src, fetch_fails[src])
+                    record_failure(store.queue.setdefault(str(tid), {}), "prep", sig, reason, now)
                 continue
-            notice = notice_text(rel, row, scrub)
-            h = text_hash(notice)
-            with lock:
-                qq = store.queue.setdefault(tid, {})
-                qq["checked"] = today
-                if qq.get("fail_h") == "fetch":
-                    clear_failure(qq)                     # fetched now: a fetch failure no longer counts
-            if old and old.get("v") == VERSION and old.get("h") == h:
-                with lock:
-                    qq["sig"] = sig                       # the row changed but not the text: nothing to read
-                    clear_failure(qq)
-                report["unchanged"] += 1
+            if todo is None:
                 continue
-            if qq.get("fails") and qq.get("fail_h") == h and qq.get("next") and now < qq["next"]:
-                with lock:
-                    qq["fsig"] = sig                      # the row changed, the text that failed did not: still set aside
-                report["skipped_gave_up"] += 1
-                continue
-            card = load_card(data_dir, tid)
-            facts = facts_of(notice, row, export.get(tid), card)
-            ev = evidence_of(card, awards.incumbents(row), notice, facts, now)
+            h, notice, facts, ev = todo
             report["read"] += 1
             if dry_run:
                 continue
@@ -1279,8 +1479,20 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             fut = pool.submit(work, tid, h, notice, facts, ev, sig)
             fut.add_done_callback(finish)
             futures.append(fut)
-    finally:
-        pool.shutdown(wait=True)
+    except BaseException:
+        # batch L3 (D7): an error outside one notice, an interrupt or the step's stop signal: save what was read FIRST,
+        # then let the jobs in flight go (they are not waited for), and end as asked
+        stop.set()
+        report["stop"] = "interrupted: what was read so far is saved"
+        if not dry_run:
+            with lock:
+                store.save(now)
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    with lock:
+        if doubt["held"] and not report.get("lane_error") and lane is not None and lane.accepted:
+            lane_known()                                  # held to the end of a run in which the lane answered
     if not dry_run:                                       # a dry run changes nothing, not even the queue
         report["changed"] = store.save(now)
     if lane is not None:
@@ -1294,6 +1506,25 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     for f in report["failures"][:10]:
         log("[analysis]   " + f)
     return report
+
+
+def exit_code(report: dict) -> int:
+    """batch L3: 2 (the run shows red) when the lane itself refused the run (a wrong address, key or account); else 0."""
+    return 2 if report.get("lane_error") else 0
+
+
+def on_signals() -> None:
+    """batch L3: the workflow step's time limit (or a cancel) sends SIGINT / SIGTERM: either ends the run as an interrupt,
+    which saves what was read (run()). A second signal while saving is ignored, so the save is not cut in half."""
+    import signal
+
+    def stop_now(signum, _frame):
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        raise KeyboardInterrupt("signal %d" % signum)
+
+    signal.signal(signal.SIGINT, stop_now)
+    signal.signal(signal.SIGTERM, stop_now)
 
 
 # ── publishing (tools/export_data.py calls this): state/analysis -> app/data/analysis, open notices only ──
@@ -1362,14 +1593,21 @@ def main(argv: list) -> int:
     if a.cmd == "size":
         print(json.dumps(size_report(a.state)))
         return 0
-    rep = run(a.state, a.data, cfg, os.environ, now=a.now, max_minutes=a.minutes, dry_run=a.dry_run)
+    on_signals()
+    try:
+        rep = run(a.state, a.data, cfg, os.environ, now=a.now, max_minutes=a.minutes, dry_run=a.dry_run)
+    except KeyboardInterrupt as exc:
+        print("::warning::[analysis] stopped by %s: what was read is saved; the rest wait for the next run" % (exc or "an interrupt"))
+        return 1
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:
         with open(summ, "a", encoding="utf-8") as fh:
             fh.write("## Shared tender analysis\n\n" + "\n".join("- %s: %s" % (k, v) for k, v in rep.items() if k != "failures") + "\n")
             for f in rep["failures"][:10]:
                 fh.write("  - " + f + "\n")
-    return 0
+    if rep.get("lane_error"):
+        print("::error::[analysis] " + rep["stop"])
+    return exit_code(rep)
 
 
 if __name__ == "__main__":
