@@ -1,27 +1,27 @@
 {
  "alarms": [],
  "data": {
-  "awards": 33005,
-  "newest_notice": "2026-12-18T20:18:24Z",
-  "open_tenders": 571,
+  "awards": 38180,
+  "newest_notice": "2026-12-20T17:27:57Z",
+  "open_tenders": 568,
   "planning": 1477,
-  "pruned": 26,
-  "stored": 36274
+  "pruned": 11,
+  "stored": 41449
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 33005,
-  "open_tenders": 571,
-  "run_at": "2026-12-20T14:56:31Z",
-  "stored": 36274
+  "awards": 38180,
+  "open_tenders": 568,
+  "run_at": "2026-12-20T23:18:41Z",
+  "stored": 41449
  },
  "mode": "dry-run",
  "problems": [
   "estimate look-ups: 2 failed of 100; 2 look-up(s) skipped; last: ocds-h6vhtk-0583df: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-0583df"
  ],
- "run_at": "2026-12-20T14:56:31Z",
- "seconds": 2782.7,
+ "run_at": "2026-12-20T23:18:41Z",
+ "seconds": 2904.2,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -51,32 +51,32 @@
       "ocds-h6vhtk-0583df: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-0583df"
      ],
      "procurements_asked": 100,
-     "rows_filled": 65,
-     "rows_waiting": 13490
+     "rows_filled": 38,
+     "rows_waiting": 14973
     },
     "_tidy": {
-     "chain_rows_merged": 25,
+     "chain_rows_merged": 10,
      "estimates_filled": 0,
      "estimates_known": 2061,
      "private_text_scrubbed": 0
     },
     "cf:award": {
-     "backfill": "24 of 61 months done, reading 2024-12",
+     "backfill": "27 of 61 months done, reading 2024-09",
      "errors": [],
-     "high": "2026-12-20T14:56:31Z",
-     "kept": 3573,
+     "high": "2026-12-20T23:18:41Z",
+     "kept": 3668,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 150,
-     "releases": 14464,
-     "skipped": 10891,
-     "written": 3606
+     "releases": 14428,
+     "skipped": 10760,
+     "written": 3560
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-20T14:56:31Z",
+     "high": "2026-12-20T23:18:41Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -87,19 +87,19 @@
      "written": 0
     },
     "fts:all": {
-     "backfill": "7 of 61 months done, reading 2026-05",
+     "backfill": "9 of 61 months done, reading 2026-03",
      "cancelled": 0,
      "errors": [],
-     "high": "2026-12-20T14:56:31Z",
-     "kept": 1729,
+     "high": "2026-12-20T23:18:41Z",
+     "kept": 1912,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 415,
+     "other_type": 399,
      "pages": 149,
-     "releases": 14645,
-     "skipped": 12501,
-     "written": 2075
+     "releases": 14510,
+     "skipped": 12199,
+     "written": 2282
     },
     "pcs:notices": {
      "available": true,
@@ -161,13 +161,13 @@
   "members": {
    "awards": 300,
    "briefs": 7,
-   "jobs": 571,
+   "jobs": 568,
    "no_pin": 65,
    "ok": true,
-   "pins_area": 501,
+   "pins_area": 498,
    "pins_postcode": 5,
    "published": false,
-   "total": 571,
+   "total": 568,
    "why": "dry run"
   },
   "send": {
