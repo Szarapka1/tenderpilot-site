@@ -1,0 +1,108 @@
+name: analysis
+# Bidly's shared tender analysis (batch L, 21 Dec 2026): Nudge reads each open tender ONCE for the whole app.
+# tools/analysis.py reads the full notice text of new and changed notices (newest and soonest-closing first; a notice
+# is read again only when the hash of its text changes), asks the AI lane (Nudge) for a fast read, checks every answer
+# in code (every number must appear in what it was given; no win probability; no contact details) and keeps the
+# results in state/analysis/ (small shards). The daily service run publishes them as data/analysis/.
+#
+# OFF unless BOTH hold:
+#   1. app/config.json "analysis_enabled": true   (shipped false)
+#   2. the repository secrets NUDGE_AI_KEY, NUDGE_AI_ACCOUNT and NUDGE_AI_URL are set
+#      (Settings > Secrets and variables > Actions; how: design/bidly/BATCH-L-REPORT.md). No key is in any file.
+# When off, the scheduled run stops at the first step and changes nothing. A manual "dry run" fetches and picks the
+# notices but calls no AI and commits nothing (it proves the sources answer from here); it runs even when off.
+# Limits (app/config.json): analysis_per_run (default 60 notices a run) and analysis_lane_share (default 0.67 of the
+# lane's 3 jobs at once and 60 requests a minute: 2 and 40). Anything but a checked "done" answer stores nothing.
+on:
+  schedule:
+    - cron: "40 * * * *"     # every hour at :40 (the daily service run starts at 05:30 UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: fetch and pick the notices, call no AI, change nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analysis
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DRY: ${{ inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is it on? (config.json analysis_enabled and the three secrets)
+        id: gate
+        env:
+          NUDGE_AI_KEY: ${{ secrets.NUDGE_AI_KEY }}
+          NUDGE_AI_ACCOUNT: ${{ secrets.NUDGE_AI_ACCOUNT }}
+          NUDGE_AI_URL: ${{ secrets.NUDGE_AI_URL }}
+        run: |
+          if [ -f tools/analysis.py ]; then python3 -P tools/analysis.py gate > /tmp/gate.txt; else printf 'on=false\n[analysis] off: batch L (tools/analysis.py) is not deployed yet\n' > /tmp/gate.txt; fi
+          cat /tmp/gate.txt
+          on=$(grep -m1 '^on=' /tmp/gate.txt | cut -d= -f2)
+          if [ "$on" = "true" ] || [ "$DRY" = "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Unpack the service code
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+
+      - name: Anything to read?
+        id: pending
+        if: steps.gate.outputs.go == 'true'
+        env:
+          SERVICE_DIR: ${{ runner.temp }}/svc
+        run: python3 -P tools/analysis.py pending --state state | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'true' && steps.pending.outputs.pending != '0'
+        with:
+          node-version: 22
+
+      - name: The rules cards (export in a scratch copy; nothing in the repository changes)
+        if: steps.gate.outputs.go == 'true' && steps.pending.outputs.pending != '0'
+        env:
+          SERVICE_DIR: ${{ runner.temp }}/svc
+        run: |
+          rm -rf /tmp/x && mkdir -p /tmp/x && cp -a app tools state /tmp/x/
+          (cd /tmp/x && python3 tools/export_data.py > /tmp/export.txt 2>&1) || { tail -20 /tmp/export.txt; exit 1; }
+          tail -3 /tmp/export.txt
+
+      - name: Read (the AI lane, within the run's cap and the lane share)
+        if: steps.gate.outputs.go == 'true' && steps.pending.outputs.pending != '0'
+        env:
+          SERVICE_DIR: ${{ runner.temp }}/svc
+          NUDGE_AI_KEY: ${{ secrets.NUDGE_AI_KEY }}
+          NUDGE_AI_ACCOUNT: ${{ secrets.NUDGE_AI_ACCOUNT }}
+          NUDGE_AI_URL: ${{ secrets.NUDGE_AI_URL }}
+        run: python3 -P tools/analysis.py run --data /tmp/x/app/data --state state --minutes 45 $( [ "$DRY" = "true" ] && echo --dry-run )
+
+      - name: Save state/analysis (never on a dry run)
+        if: steps.gate.outputs.go == 'true' && steps.pending.outputs.pending != '0' && env.DRY != 'true'
+        env:
+          PYTHONPATH: ${{ runner.temp }}/svc
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 -P -m bidscaffold check-state state
+          git add state/analysis
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "analysis: run ${{ github.run_number }} [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "saved"; exit 0; fi
+            echo "push failed, retry $i"; sleep $((i * 10))
+          done
+          echo "::error::could not push state/analysis after 5 tries"
+          exit 1

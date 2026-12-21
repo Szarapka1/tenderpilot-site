@@ -1,0 +1,186 @@
+name: deploy-batch-l
+# Bidly batch L (21 Dec 2026): the SHARED TENDER ANALYSIS job, service side, switched OFF. Nudge reads each open tender
+# ONCE for the whole app: tools/analysis.py (run by .github/workflows/analysis.yml, uploaded by hand first) reads the full
+# notice text of new and changed notices, asks the AI lane for a fast read, checks every answer in code (every number must
+# appear in what it was given: the advisor's own rule, app/js/advisor.js checkNumbers via tools/numbers_check.js) and keeps
+# it in state/analysis/; the daily export publishes it as data/analysis/ (open notices only). app/config.json gains three
+# settings: analysis_enabled false, analysis_per_run 60, analysis_lane_share 0.67. Nothing reads the AI until Shane switches
+# it on AND the repository secrets NUDGE_AI_KEY, NUDGE_AI_ACCOUNT and NUDGE_AI_URL are set. No app screen changes.
+# Upload bidly-batch-l.tgz.b64.txt to the repository root, analysis.yml as .github/workflows/analysis.yml and this file as
+# .github/workflows/deploy-batch-l.yml, then run this once. It stops, changing nothing, unless the archive is batch L's
+# (sha256), analysis.yml is batch L's, every file it writes is exactly as it is live (a file batch L adds must not exist yet)
+# and config.json has none of the three settings yet. The daily service run can move main while this runs: the final push
+# pulls with rebase and tries again (3 times), and checks batch L's files are still batch L's after each rebase.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-l.tgz.b64.txt || { echo "::error::upload bidly-batch-l.tgz.b64.txt to the repository root"; exit 1; }
+          echo "17420cd6830072a8320e0e735e9b61db525169ab1709076dd0556ed630bf603f  bidly-batch-l.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-l.tgz.b64.txt is not batch L's archive"; exit 1; }
+          test -f .github/workflows/analysis.yml || { echo "::error::upload analysis.yml as .github/workflows/analysis.yml first"; exit 1; }
+          echo "d7029f619ad773b14619cf40cd06001729e7f18946089dafb4c3502409a34360  .github/workflows/analysis.yml" | sha256sum -c - || { echo "::error::.github/workflows/analysis.yml is not batch L's"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bl && mkdir -p /tmp/bl
+          base64 -d bidly-batch-l.tgz.b64.txt | tar xz -C /tmp/bl
+          (cd /tmp/bl && sha256sum -c --quiet -) <<'SUMS'
+          27b1ac0e28ce248ee5a9f0549b72687e2120426d2ebc8fde082b39cc28aacdfc  repo/app/js/advisor.js
+          27b1ac0e28ce248ee5a9f0549b72687e2120426d2ebc8fde082b39cc28aacdfc  repo/supabase/functions/_shared/advisor.js
+          536cc5fb1b0d7d1b7e9857d3b196a7f1db96e5c2ac0e27885948d6ded6b01484  repo/tools/analysis.py
+          64705dee36633d18c441343c868df5299f3a29527906136193094124131c8f56  repo/tools/export_data.py
+          26e796c996096b658502eb45fa56f1c15a07bad032a002138341de3d7aaf6724  repo/tools/numbers_check.js
+          782486fda9a2c01b19853ed465f9852387b6ca5c7628711f9561cf2536d8af53  repo/tools/test_analysis.py
+          e01ec8abafe0a36d1ca4b53134663eff95eee27ce430f4fc35ec43744c9eb77b  repo/tools/test_batch_g.py
+          a826de55622b6ce1fba09b0468829e4e642d54b0c10d441f7c555cfccb69c343  repo/tools/test_batch_i.py
+          c813ad31e7a36b66e9ff979d16c5d531e923b9ecbc607f503da0e7ac6532d019  repo/tools/test_data/analysis/fts-118229-2026-row-and-card.json
+          3aec26ac9b7fd8ab569357bba803c1ceb33d46a2a151d2669bbd8a2c0d3f8801  repo/tools/test_data/analysis/fts-118229-2026-uk4.json
+          014a0ea5a5c75219f8ce864c7352dd48695141aaa87220e5b02e47d966a05fb8  repo/tools/test_sources_d.py
+          95c040cbd636afde7bbb67be51454d5966b44762c3408fcf829cdc05499da989  repo/tools/test_tools.py
+          SUMS
+          test "$(cd /tmp/bl/repo && find . -type f | wc -l)" = "12" || { echo "::error::the archive does not hold exactly 12 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/js/advisor.js 87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b
+          supabase/functions/_shared/advisor.js 87865d47212b749da681047ba67e673ad60608b409f117261c497142dbdc4c8b
+          tools/analysis.py -
+          tools/export_data.py 5393acdf43ca06cb519eb3722b9b44ba4d781ab37a7ef28d31193561fba2acb2
+          tools/numbers_check.js -
+          tools/test_analysis.py -
+          tools/test_batch_g.py d96a80be146fa3dd65a4c1a67d35f861b250e5a510c2dc1c9a9b1d149c08ec52
+          tools/test_batch_i.py ecfab533605ca7f1501b67215fe7701481eb4a11d93d512aaf37d42be2748ffd
+          tools/test_data/analysis/fts-118229-2026-row-and-card.json -
+          tools/test_data/analysis/fts-118229-2026-uk4.json -
+          tools/test_sources_d.py 94b2e39c722a13b548f71ccd7c6103fa35097b84489de296e5236253a4fe7b6e
+          tools/test_tools.py f703e73931f1f522dc150c50637b85e7e0b3866c4fad8fcd1d44f50521d67253
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/js/advisor.js 27b1ac0e28ce248ee5a9f0549b72687e2120426d2ebc8fde082b39cc28aacdfc
+          supabase/functions/_shared/advisor.js 27b1ac0e28ce248ee5a9f0549b72687e2120426d2ebc8fde082b39cc28aacdfc
+          tools/analysis.py 536cc5fb1b0d7d1b7e9857d3b196a7f1db96e5c2ac0e27885948d6ded6b01484
+          tools/export_data.py 64705dee36633d18c441343c868df5299f3a29527906136193094124131c8f56
+          tools/numbers_check.js 26e796c996096b658502eb45fa56f1c15a07bad032a002138341de3d7aaf6724
+          tools/test_analysis.py 782486fda9a2c01b19853ed465f9852387b6ca5c7628711f9561cf2536d8af53
+          tools/test_batch_g.py e01ec8abafe0a36d1ca4b53134663eff95eee27ce430f4fc35ec43744c9eb77b
+          tools/test_batch_i.py a826de55622b6ce1fba09b0468829e4e642d54b0c10d441f7c555cfccb69c343
+          tools/test_data/analysis/fts-118229-2026-row-and-card.json c813ad31e7a36b66e9ff979d16c5d531e923b9ecbc607f503da0e7ac6532d019
+          tools/test_data/analysis/fts-118229-2026-uk4.json 3aec26ac9b7fd8ab569357bba803c1ceb33d46a2a151d2669bbd8a2c0d3f8801
+          tools/test_sources_d.py 014a0ea5a5c75219f8ce864c7352dd48695141aaa87220e5b02e47d966a05fb8
+          tools/test_tools.py 95c040cbd636afde7bbb67be51454d5966b44762c3408fcf829cdc05499da989
+          NEW
+          cat > /tmp/same.py <<'PY'
+          import hashlib, json, os, sys
+          ADD = {"analysis_enabled": False, "analysis_per_run": 60, "analysis_lane_share": 0.67}
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          cfg = json.load(open("app/config.json"))
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch L's files must still be batch L's
+              bad = [k for k in NEW if now[k] != NEW[k]] + [k for k in ADD if cfg.get(k) != ADD[k]]
+              if bad:
+                  sys.exit("::error::main changed batch L's files while it ran: " + ", ".join(bad))
+              print("batch L's files are intact after the rebase")
+              sys.exit(0)
+          if now == NEW and all(cfg.get(k) == ADD[k] for k in ADD):
+              sys.exit("::error::batch L is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]] + ["app/config.json already has " + k for k in ADD if k in cfg]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch L was built (rebuild L on what is live): " + ", ".join(bad))
+          known = set(["address", "ai_advisor_url", "ai_allowlist", "ai_enabled", "ai_gateway_url", "contact", "free_limits", "payments", "pro_price", "signup_url", "site", "supabase_key", "supabase_url"])
+          extra = sorted(set(cfg) - known - set(ADD))
+          if extra:
+              sys.exit("::error::not deployed: config.json has settings batch L was not built with (tools/test_batch_i.py lists them; rebuild L on what is live): " + ", ".join(extra))
+          if cfg.get("ai_enabled") is not False:
+              sys.exit("::error::not deployed: config.json ai_enabled is not false")
+          print("live files are as batch L expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new); config.json gets", ", ".join(ADD))
+          PY
+          python3 /tmp/same.py before
+          TAG=rollback-before-batch-l-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bl/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bl/repo/$f" "$f"; done
+          # the three settings are ADDED to the live config.json (written as it is written: one line, ", " and ": ")
+          python3 -c 'import json; p = "app/config.json"; raw = open(p).read(); c = json.loads(raw); c.update(analysis_enabled=False, analysis_per_run=60, analysis_lane_share=0.67); open(p, "w").write(json.dumps(c, ensure_ascii=False, separators=(", ", ": ")) + ("\n" if raw.endswith("\n") else ""))'
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          # the advisor: its literal-number rule is now shared (checkNumbers); Our read must behave exactly as before
+          node --test app/tests/advisor/advisor.test.js app/tests/advisor/client.test.js > /tmp/adv.txt 2>&1 || { tail -40 /tmp/adv.txt; exit 1; }
+          node --test app/tests/advisor/edge.test.mjs > /tmp/edge.txt 2>&1 || { tail -40 /tmp/edge.txt; exit 1; }
+          node app/tests/advisor/mutation.js > /tmp/advmut.txt 2>&1 || { tail -20 /tmp/advmut.txt; exit 1; }
+          grep -E '^# (pass|fail)' /tmp/adv.txt; tail -1 /tmp/advmut.txt
+          cmp app/js/advisor.js supabase/functions/_shared/advisor.js
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v tools.test_analysis > /tmp/an.txt 2>&1 || { grep -E '^(FAIL|ERROR)' /tmp/an.txt; tail -30 /tmp/an.txt; exit 1; }
+          grep -q "^Ran 51 tests" /tmp/an.txt && ! grep -q "skipped" /tmp/an.txt || { echo "::error::the 51 batch L tests did not all run and pass"; tail -5 /tmp/an.txt; exit 1; }
+          tail -3 /tmp/an.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          # the job is OFF: config.json says so and this run has no AI secrets
+          python3 -P tools/analysis.py gate | tee /tmp/gate.txt
+          grep -qx 'on=false' /tmp/gate.txt
+          # the service, run in the repository root as service.yml runs it, still reads config.json as before, and sends nothing
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; s = load(); l = s.email_operator_line(); print("emails would say: Sent by", l); assert l == sys.argv[1], l; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          if grep -rlE 'nudge-ai-lane|workers\.dev|x-ai-key' /tmp/check/site; then echo "::error::the AI lane's address or key header is in the published site"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["analysis_enabled"] is False and c["analysis_per_run"] == 60 and c["analysis_lane_share"] == 0.67, c
+          assert c["payments"] == "off", c["payments"]
+          ix = json.load(open("/tmp/check/site/data/analysis/index.json"))
+          assert ix["n"] == 0 and ix["items"] == {} and ix["basis"] == "similar-award signals", ix
+          assert os.listdir("/tmp/check/site/data/analysis") == ["index.json"]
+          d = "/tmp/check/site/data/awards"
+          a = json.load(open(d + "/index.json"))
+          assert len(os.listdir(d + "/text")) == a["text_files"] == 64
+          print("published: AI off, analysis off (data/analysis/index.json: 0 notices yet), payments off; awards:", a["n"])
+          PY
+          git rm -q bidly-batch-l.tgz.b64.txt
+          git add -- app/js/advisor.js supabase/functions/_shared/advisor.js tools/analysis.py tools/export_data.py tools/numbers_check.js tools/test_analysis.py tools/test_batch_g.py tools/test_batch_i.py tools/test_data/analysis/fts-118229-2026-row-and-card.json tools/test_data/analysis/fts-118229-2026-uk4.json tools/test_sources_d.py tools/test_tools.py app/config.json
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch L: the shared tender analysis job, switched off. tools/analysis.py reads each open tender's full notice text once for the whole app (newest and soonest-closing first; again only when its text hash changes), asks the AI lane for a fast read and checks it in code (every number must appear in its input: the advisor's own literal-number rule, now shared as checkNumbers; no win probability; no contact details), stores it in state/analysis/ and the daily export publishes data/analysis/; config.json analysis_enabled false, analysis_per_run 60, analysis_lane_share 0.67; runs only with the setting on and the NUDGE_AI secrets set"
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch L does not rebase cleanly onto it"; exit 1; }
+            python3 /tmp/same.py after
+          done
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
