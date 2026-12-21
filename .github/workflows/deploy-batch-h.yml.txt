@@ -1,0 +1,175 @@
+name: deploy-batch-h
+# Bidly batch H (20 Dec 2026): Shane, 6:59 PM: "On bidly I want the accent color to be on all pages." Colours only: no
+# layout or words change. Repository files only (the service's alert email colours ride in service.tgz.b64.txt).
+#   1. ONE accent, the yellow-amber on navy (#ffc907, dark navy text on it), from the tokens in app/css/tokens.css only:
+#      buttons, links, the current tab, pressed chips, Ask Nudge, highlight and light-card edges, the header rule, the back
+#      arrow, keyboard focus (--focus-ring), charts, Nudge's cards and the consent and sign-up screens. The beige second
+#      accent, the blue/teal provenance badges, chart colours, map shades and drawing lines are gone; "fits" is green,
+#      "needs checking" amber, "does not fit" red. .btn.a / .line-a merged into .btn.y / .line-y.
+#   2. The alert email (service v14) takes every colour from theme.PALETTE: the app's navy head bar and amber, dark-amber
+#      links, a pale amber bid brief. Alert emails stay off.
+#   3. Tests: the app unit test fails on any colour outside tokens.css (hex, rgb/hsl..., colour names, coloured data
+#      images, in CSS, JS and HTML), an old token, a dead or missing token, a stylesheet without the accent, a frame part
+#      or chart not in the accent, or contrast under WCAG AA; tools/test_batch_h.py ties the email's palette to the tokens.
+# Upload bidly-batch-h.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-h.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch H's (sha256) and every file it writes is exactly as it is live
+# (a file batch H adds must not exist yet).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-h.tgz.b64.txt || { echo "::error::upload bidly-batch-h.tgz.b64.txt to the repository root"; exit 1; }
+          echo "c641b9cfd193936b3051a845e67c302ef77f7cbc3dcf200f932a41a0a44dc3c4  bidly-batch-h.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-h.tgz.b64.txt is not batch H's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bh && mkdir -p /tmp/bh
+          base64 -d bidly-batch-h.tgz.b64.txt | tar xz -C /tmp/bh
+          (cd /tmp/bh && sha256sum -c --quiet -) <<'SUMS'
+          ace8499d06eae9adbb98a2579da041cd5fe17004a68f99f5b8bb6b98d9a16282  repo/app/css/base.css
+          069d3c54c9680cd7e8eb2220fbbb57439914a367b670c9a28d92a2846798bc71  repo/app/css/screens/find.css
+          4ae1b8c05bfac90ec8d515f5b99e8b5d8ca14baec0ec6e907cbb1324f72ca5bd  repo/app/css/screens/nudge.css
+          b139018058a1480dd37dc2f2b699a10b153829b15c5095e9743a819cbb6b4579  repo/app/css/screens/overview.css
+          7b647cba3f98cf33a3a87908ce2c38b5abdeab7fec4ac413e0b1071b34f0f455  repo/app/css/screens/splash.css
+          d7843442f8efc99f8e6ba35b54688c2c3fe76cfb2e9a69adafd6d40fa8dd9306  repo/app/css/screens/tender.css
+          ce9e91fb7b5bd6310b87111f269da5b31ea404caf0384ec3db734b0b259ae5de  repo/app/css/screens/used.css
+          560a2d4c5f39aab0ea8df0a29e035ea83beb3603c3d6a296c7ea3b84e28d32a7  repo/app/css/tokens.css
+          956a2afa04a9f6b54f54d3290f7663135bcbff32523ed444e5f1f104457bd8fb  repo/app/css/tools.css
+          72fe447ecf838a11370104b299a65772b71655b374a935074f02bb1cfffa4f91  repo/app/index.html
+          6722886c592166f6e718dd2dbabfd5de18ed9a71bea4549dc53e5bcb1c7a3c4e  repo/app/js/art.js
+          e67d575f9bee5742665a95fee25305c1d35647618fee726cb4ae4d0e30e79c6f  repo/app/js/charts.js
+          31e72a7fde3bf5dabebd66fd2cb9c5b8a32fdf9764be608906df911b78c3d0bc  repo/app/js/icons.js
+          ca92cf4eb76d61f02b76f4cd7d87a1d433e1534c35bd9b607a091bb67e8d6134  repo/app/js/screens/chat.js
+          eafe414688757ff37140a6e34f3702a94b5d85730c2dd45d75dac5b07eee9a4b  repo/app/js/screens/splash.js
+          14e2a09a5a9874fe080ae04ffc95b7e068ab5323caae5e56dd2dbf517753eac4  repo/app/js/ui.js
+          54e9db9e5d3b3f7230fc2017a550f1af06b4ce5a49397e7bf0823ef1d9d6fc1e  repo/app/tests/e2e.js
+          57d0445e1a0927724d78f14503217ccfbc3fc9665bf90921abb5679689a63740  repo/app/tests/unit.test.js
+          d5668fc3fc73b70a84c5b548fe515aaa7e48a3f244d709bfea88c00b24261816  repo/service.tgz.b64.txt
+          805bfe4041af70822fe77282e10f5577a04e809e51dc18384ac9ca4d1ba788ae  repo/tools/test_batch_h.py
+          SUMS
+          test "$(cd /tmp/bh/repo && find . -type f | wc -l)" = "20" || { echo "::error::the archive does not hold exactly 20 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/css/base.css f4a66a5b4e11e90908a1dc873753e00769dd17020b7f1a1880c59ed5ed7ff20c
+          app/css/screens/find.css 7452542208d445ca043ef88f408acd08acb2582939a405b67d0f1deef752d4a6
+          app/css/screens/nudge.css 1dd4f5a4d09f77ba17d110b31c8ac8b30bc9198290a3c85c1af90cecc8db165f
+          app/css/screens/overview.css 17a2ca990af748ae842616559143f89793af36dbbcca867bd36d1d22a2afd371
+          app/css/screens/splash.css e657da915ca9a7d0620a89e0e0a37db0060285c84f6ef573ddfe9e30a6a36fbf
+          app/css/screens/tender.css af23fb3ef89341158884e07ca9abe908d0502beee00e4b6d68be66c5b5b9ddcc
+          app/css/screens/used.css 63218f3ba41688c011ab9ca665dcd0e2b5cc29188887689d0280fcf62381e314
+          app/css/tokens.css 59b646490219b0ec9cb5bdd994580b5021610182dd72aabe7320771b1c892a66
+          app/css/tools.css dbbe4c39a5fbdf70676d31ae48a5f7f37fe64f76c82074f3900f784236954549
+          app/index.html 9f525c4df9d44c86f6ecfb353edeb96309746ed9fdab1ee4dd581b4066579d56
+          app/js/art.js db0b3187eef04f1f221a1f845bb11ab0b8c944d45545b3cc25ce1fb31dda1d2b
+          app/js/charts.js b2ad7ff316e0c894390e6ca44814e6d9be6ec3f7dd4387b2e07c76b109a66093
+          app/js/icons.js f153973e5eecb0e4790ca308265934d86f009e0eeeb69ee696f30dd3905d81ff
+          app/js/screens/chat.js fd95550ae33e7f179fcb90c6c55820c9bace47cf73c2da194ac2281377b2d211
+          app/js/screens/splash.js df8ca41f9635c8cc073c29ca9b343499aa030504dc7b57d3ba55914e57e7452b
+          app/js/ui.js d55d3104603dc1bc485920c31e1556ef475047c7c454e22b2db4e5c9981aa961
+          app/tests/e2e.js d257d269449e8fce68ff1f25b95b907ee06640761341c05c766371c7c4c3d3b5
+          app/tests/unit.test.js 0cdc895c447f35b31ad29af38bb943c5ae9cac7f3ecd4e3059fdc3dbcc8f64db
+          service.tgz.b64.txt 1ccbf26f98de83aa01beb540d0d4c5cfaf590cf5482bb14d52395710809dad1f
+          tools/test_batch_h.py -
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/css/base.css ace8499d06eae9adbb98a2579da041cd5fe17004a68f99f5b8bb6b98d9a16282
+          app/css/screens/find.css 069d3c54c9680cd7e8eb2220fbbb57439914a367b670c9a28d92a2846798bc71
+          app/css/screens/nudge.css 4ae1b8c05bfac90ec8d515f5b99e8b5d8ca14baec0ec6e907cbb1324f72ca5bd
+          app/css/screens/overview.css b139018058a1480dd37dc2f2b699a10b153829b15c5095e9743a819cbb6b4579
+          app/css/screens/splash.css 7b647cba3f98cf33a3a87908ce2c38b5abdeab7fec4ac413e0b1071b34f0f455
+          app/css/screens/tender.css d7843442f8efc99f8e6ba35b54688c2c3fe76cfb2e9a69adafd6d40fa8dd9306
+          app/css/screens/used.css ce9e91fb7b5bd6310b87111f269da5b31ea404caf0384ec3db734b0b259ae5de
+          app/css/tokens.css 560a2d4c5f39aab0ea8df0a29e035ea83beb3603c3d6a296c7ea3b84e28d32a7
+          app/css/tools.css 956a2afa04a9f6b54f54d3290f7663135bcbff32523ed444e5f1f104457bd8fb
+          app/index.html 72fe447ecf838a11370104b299a65772b71655b374a935074f02bb1cfffa4f91
+          app/js/art.js 6722886c592166f6e718dd2dbabfd5de18ed9a71bea4549dc53e5bcb1c7a3c4e
+          app/js/charts.js e67d575f9bee5742665a95fee25305c1d35647618fee726cb4ae4d0e30e79c6f
+          app/js/icons.js 31e72a7fde3bf5dabebd66fd2cb9c5b8a32fdf9764be608906df911b78c3d0bc
+          app/js/screens/chat.js ca92cf4eb76d61f02b76f4cd7d87a1d433e1534c35bd9b607a091bb67e8d6134
+          app/js/screens/splash.js eafe414688757ff37140a6e34f3702a94b5d85730c2dd45d75dac5b07eee9a4b
+          app/js/ui.js 14e2a09a5a9874fe080ae04ffc95b7e068ab5323caae5e56dd2dbf517753eac4
+          app/tests/e2e.js 54e9db9e5d3b3f7230fc2017a550f1af06b4ce5a49397e7bf0823ef1d9d6fc1e
+          app/tests/unit.test.js 57d0445e1a0927724d78f14503217ccfbc3fc9665bf90921abb5679689a63740
+          service.tgz.b64.txt d5668fc3fc73b70a84c5b548fe515aaa7e48a3f244d709bfea88c00b24261816
+          tools/test_batch_h.py 805bfe4041af70822fe77282e10f5577a04e809e51dc18384ac9ca4d1ba788ae
+          NEW
+          python3 - <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if now == NEW:
+              sys.exit("::error::batch H is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch H was built (rebuild H on what is live): " + ", ".join(bad))
+          print("live files are as batch H expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          TAG=rollback-before-batch-h-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bh/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bh/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          grep -c '^PASS batch H' /tmp/unit.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^earlyburd$'; then echo "::error::earlyburd written with capitals"; exit 1; fi
+          if grep -rliE 'F1E6D0|D9C7A3|6B5532|var\(--(yellow|sand|accent-deep|pub|calc|draw|bar-mine)' --exclude-dir=data /tmp/check/site; then echo "::error::an old colour or colour token is in the published app"; exit 1; fi
+          grep -q -- '--accent: #ffc907;' /tmp/check/site/css/tokens.css || { echo "::error::the published tokens.css does not set the amber accent"; exit 1; }
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.earlyburd@gmail.com", c
+          m = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          assert m["rules"]["dense_from"] == "2025-01-01", m["rules"]
+          d = "/tmp/check/site/data/awards"
+          ix = json.load(open(d + "/index.json"))
+          assert len(os.listdir(d + "/text")) == ix["text_files"] == 64
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261220-4"' in html and html.count("?v=20261220-4") > 20, "build version"
+          print("published: AI off, contact set, bid cards dense_from", m["rules"]["dense_from"], "; awards:", ix["n"], "; build 20261220-4; tokens.css sets the amber accent; no old colour")
+          PY
+          git rm -q bidly-batch-h.tgz.b64.txt
+          git add -- app/css/base.css app/css/screens/find.css app/css/screens/nudge.css app/css/screens/overview.css app/css/screens/splash.css app/css/screens/tender.css app/css/screens/used.css app/css/tokens.css app/css/tools.css app/index.html app/js/art.js app/js/charts.js app/js/icons.js app/js/screens/chat.js app/js/screens/splash.js app/js/ui.js app/tests/e2e.js app/tests/unit.test.js service.tgz.b64.txt tools/test_batch_h.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch H: the accent on every page. One accent, the yellow-amber on navy, from app/css/tokens.css only (buttons, links, current tab, chips, Ask Nudge, highlight edges, header rule, focus ring, charts, Nudge's cards); the beige second accent and the blue/teal badge, chart, map and drawing colours are gone; fits green, check amber, no red; the alert email takes the same navy and amber from theme.PALETTE (service v14, alert emails stay off); tests fail on any colour outside the tokens, an old or dead token, a page without the accent, or contrast under AA"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
