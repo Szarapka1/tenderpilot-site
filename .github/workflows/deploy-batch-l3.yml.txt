@@ -1,0 +1,187 @@
+name: deploy-batch-l3
+# Bidly batch L3 (21 Dec 2026): the fixes the independent review of batch L2 asked for before the shared tender analysis
+# job is switched on. The job stays OFF: app/config.json analysis_enabled must be false and stays false (switching it on
+# is a separate one-line edit, after this). tools/analysis.py: a notice whose preparation fails (an end date such as
+# T24:00:00Z) is set aside on its own and never crashes the run; an error of the AI lane itself (a wrong NUDGE_AI_URL, a
+# 404 to every request, a refused key) stops the run with a clear message and sets nothing aside; no job polls past the
+# run's hard end and the reads are saved when the step's time runs out; the AI's words are checked as NFKC with invisible
+# characters taken out, with more win-odds words and any web address refused. tools/numbers_check.js: a bare number
+# written as money must be money that was given. .github/workflows/analysis.yml: every read step has its own time limit
+# inside the job's. app/config.json: analysis_per_run 60 -> 300 (one value, edited in place).
+# Upload bidly-batch-l3.tgz.b64.txt to the repository root, analysis-l3.yml as .github/workflows/analysis.yml (replacing
+# batch L2's) and this file as .github/workflows/deploy-batch-l3.yml, then run this once. It stops, changing nothing,
+# unless the archive is batch L3's (sha256), analysis.yml is batch L3's, the three files it writes are exactly as they are
+# live (batch L2's) and analysis_enabled is false. The daily service run can move main while this runs: the final push
+# pulls with rebase and tries again (3 times), and checks batch L3's files are still batch L3's after each rebase.
+# Rollback: only batch L3's own 3 files (batch L2's code reads analysis_per_run 300 and batch L3's analysis.yml
+# as they are; to put batch L2's analysis.yml back too: sha256 45e2f8747f54a27cedda9e85591ae49e1dee343a8ab1b69b51ba258f286e02cf, commit b016b61), commit and push:
+#   git checkout rollback-before-batch-l3-2026-12-21 -- \
+#     tools/analysis.py \
+#     tools/numbers_check.js \
+#     tools/test_analysis.py
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          S="$RUNNER_TEMP/l3" && rm -rf "$S" && mkdir -p "$S"
+          test -f bidly-batch-l3.tgz.b64.txt || { echo "::error::upload bidly-batch-l3.tgz.b64.txt to the repository root"; exit 1; }
+          echo "file bidly-batch-l3.tgz.b64.txt: $(wc -c < bidly-batch-l3.tgz.b64.txt) bytes (expected 75404), sha256 $(sha256sum bidly-batch-l3.tgz.b64.txt | cut -c1-64)"
+          echo "e0124de5a91482d8e03179e5e90b3ab556a3815fdde82f230c44217df24def59  bidly-batch-l3.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-l3.tgz.b64.txt is not batch L3's archive (expected 75404 bytes, sha256 e0124de5a91482d8e03179e5e90b3ab556a3815fdde82f230c44217df24def59)"; exit 1; }
+          test -f .github/workflows/analysis.yml || { echo "::error::upload analysis-l3.yml as .github/workflows/analysis.yml first"; exit 1; }
+          echo "file .github/workflows/analysis.yml: $(wc -c < .github/workflows/analysis.yml) bytes (expected 7097), sha256 $(sha256sum .github/workflows/analysis.yml | cut -c1-64)"
+          echo "c6a7e206fb0a088f08eb53d523698eeff35734f73e9a01cf8512cb2a95898e7c  .github/workflows/analysis.yml" | sha256sum -c - || { echo "::error::.github/workflows/analysis.yml is not batch L3's (upload analysis-l3.yml over batch L2's analysis.yml first)"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          mkdir -p "$S/x"
+          base64 -d bidly-batch-l3.tgz.b64.txt | tar xz -C "$S/x"
+          (cd "$S/x" && sha256sum -c --quiet -) <<'SUMS'
+          aa9d67b7bae12927d22455a4b35d27c26ba89363705dfa3822be26bffd1c4733  repo/tools/analysis.py
+          3465668b0c5eae3263223e2d1eb20854084f3d9b7972b66241e4991c9ecd2fa5  repo/tools/numbers_check.js
+          afb93e515581e41df6d8a8dcf7c4d89046ebc34241ede780d2edd960dffb2464  repo/tools/test_analysis.py
+          SUMS
+          test "$(cd "$S/x/repo" && find . -type f | wc -l)" = "3" || { echo "::error::the archive does not hold exactly 3 files"; exit 1; }
+          cat > "$S/pre.txt" <<'PRE'
+          tools/analysis.py 6fe5e8a9c6199074c3f806083235e2d2b7d636f43ec916d2258f84d1aa5c6b27
+          tools/numbers_check.js 2908feb7c6ecce86b0d174af4930463d8e4098db9706fe859eaddd03476f7b25
+          tools/test_analysis.py 8e53ae9cb40819a1e3ad539529315fd9eede8a8859fdfe82699d60a6b8d47902
+          PRE
+          cat > "$S/new.txt" <<'NEW'
+          tools/analysis.py aa9d67b7bae12927d22455a4b35d27c26ba89363705dfa3822be26bffd1c4733
+          tools/numbers_check.js 3465668b0c5eae3263223e2d1eb20854084f3d9b7972b66241e4991c9ecd2fa5
+          tools/test_analysis.py afb93e515581e41df6d8a8dcf7c4d89046ebc34241ede780d2edd960dffb2464
+          NEW
+          cat > "$S/same.py" <<'PY'
+          import hashlib, json, os, sys
+          S = os.environ["S"]
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd(S + "/pre.txt"), rd(S + "/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          cfg = json.load(open("app/config.json"))
+          off = cfg.get("analysis_enabled") is False
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch L3's files must still be batch L3's
+              bad = [k for k in NEW if now[k] != NEW[k]] + ([] if sha(".github/workflows/analysis.yml") == "c6a7e206fb0a088f08eb53d523698eeff35734f73e9a01cf8512cb2a95898e7c" else [".github/workflows/analysis.yml"]) + ([] if off else ["app/config.json analysis_enabled"]) + ([] if cfg.get("analysis_per_run") == 300 else ["app/config.json analysis_per_run"])
+              if bad:
+                  sys.exit("::error::main changed batch L3's files while it ran: " + ", ".join(bad))
+              print("batch L3's files are intact after the rebase")
+              sys.exit(0)
+          if now == NEW:
+              sys.exit("::error::batch L3 is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch L3 was built on batch L2 (rebuild L3 on what is live): " + ", ".join(bad))
+          if not off:
+              sys.exit("::error::not deployed: app/config.json analysis_enabled is not false (deploy batch L3 first, then switch the job on)")
+          if cfg.get("analysis_per_run") not in (60, 300):
+              sys.exit("::error::not deployed: app/config.json analysis_per_run is %r, not 60 (batch L2's) or 300" % (cfg.get("analysis_per_run"),))
+          print("live files are as batch L3 expects (batch L2 live):", len(PRE), "; the job is off in config.json")
+          PY
+          cat > "$S/cfg.py" <<'PY'
+          # app/config.json: analysis_per_run 60 -> 300, the one value, in place (every other byte as it was); off stays off
+          import json
+          p = "app/config.json"
+          raw = open(p, encoding="utf-8").read()
+          was = json.loads(raw)
+          if was.get("analysis_per_run") == 300:
+              print("config.json: analysis_per_run is already 300")
+          else:
+              assert raw.count('"analysis_per_run": 60') == 1, "config.json: analysis_per_run is not written as expected"
+              new = raw.replace('"analysis_per_run": 60', '"analysis_per_run": 300')
+              now = json.loads(new)
+              assert dict(was, analysis_per_run=300) == now, "config.json: more than analysis_per_run would change"
+              open(p, "w", encoding="utf-8").write(new)
+              print("config.json: analysis_per_run 60 -> 300")
+          c = json.load(open(p, encoding="utf-8"))
+          assert c["analysis_enabled"] is False and c["analysis_per_run"] == 300, c
+          PY
+          export S
+          python3 "$S/same.py" before
+          git show HEAD:app/config.json > "$S/config-before.json"
+          TAG=rollback-before-batch-l3-2026-12-21
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd "$S/x/repo" && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "$S/x/repo/$f" "$f"; done
+          python3 "$S/cfg.py"
+          mkdir -p "$S/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$S/svc"
+          head -c 120 "$S/svc/VERSION.txt"; echo
+          SERVICE_DIR="$S/svc" python3 -m unittest -v tools.test_analysis > "$S/an.txt" 2>&1 || { grep -E '^(FAIL|ERROR)' "$S/an.txt"; tail -30 "$S/an.txt"; exit 1; }
+          grep -q "^Ran 105 tests" "$S/an.txt" && ! grep -q "skipped" "$S/an.txt" || { echo "::error::the 105 batch L/L2/L3 tests did not all run and pass"; tail -5 "$S/an.txt"; exit 1; }
+          test "$(grep -c '(tools\.test_analysis\.BatchL3' "$S/an.txt")" -ge 20 || { echo "::error::the batch L3 tests are missing"; exit 1; }
+          tail -3 "$S/an.txt"
+          # the whole tools suite: it must pass (tests allowed to fail as they already do on live main: none)
+          SERVICE_DIR="$S/svc" python3 -m unittest discover -s tools -p "test_*.py" -v > "$S/tools.txt" 2>&1 || true
+          python3 - "$S/tools.txt" <<'PY'
+          import re, sys
+          out = open(sys.argv[1]).read()
+          ran = re.search(r"^Ran (\d+) tests", out, re.M)
+          full = set(re.findall(r"^(?:FAIL|ERROR): \w+ \(([\w.]+)\)", out, re.M))
+          known = set([])
+          if not ran:
+              sys.exit("::error::the tools suite did not finish:\n" + out[-3000:])
+          new_bad = sorted(full - known)
+          if new_bad:
+              sys.exit("::error::tools tests fail: " + ", ".join(new_bad))
+          print("tools suite: ran", ran.group(1), "tests; failing as on live main already:", sorted(full & known) or "none")
+          PY
+          # the job is still OFF: config.json says so and this run has no AI secrets; the pending count still works
+          python3 -P tools/analysis.py gate | tee "$S/gate.txt"
+          grep -qx 'on=false' "$S/gate.txt"
+          SERVICE_DIR="$S/svc" python3 -P tools/analysis.py pending --state state
+          # the published site: the daily export with batch L3's analysis.py still publishes an empty analysis index
+          mkdir -p "$S/check" && cp -a app tools state "$S/check/"
+          (cd "$S/check" && SERVICE_DIR="$S/svc" python3 tools/export_data.py > "$S/export.txt" 2>&1) || { tail -20 "$S/export.txt"; exit 1; }
+          (cd "$S/check" && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out "$S/check/site" > "$S/assemble.txt" 2>&1) || { tail -20 "$S/assemble.txt"; exit 1; }
+          if grep -rlE 'nudge-ai-lane|workers\.dev|x-ai-key' "$S/check/site"; then echo "::error::the AI lane's address or key header is in the published site"; exit 1; fi
+          python3 - "$S/check/site" <<'PY'
+          import json, os, sys
+          site = sys.argv[1]
+          c = json.load(open(site + "/config.json"))
+          assert c["ai_enabled"] is False and c["analysis_enabled"] is False and c["payments"] == "off" and c["analysis_per_run"] == 300, c
+          ix = json.load(open(site + "/data/analysis/index.json"))
+          assert ix["basis"] == "similar-award signals", ix
+          print("published: AI off, analysis off, 300 a run; data/analysis/index.json holds", ix["n"], "notices")
+          PY
+          git rm -q bidly-batch-l3.tgz.b64.txt
+          git add -- tools/analysis.py tools/numbers_check.js tools/test_analysis.py app/config.json
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "app/config.json bidly-batch-l3.tgz.b64.txt tools/analysis.py tools/numbers_check.js tools/test_analysis.py " || { echo "::error::the commit would hold other files:"; git diff --cached --name-only; exit 1; }
+          python3 - "$S/config-before.json" <<'PY'
+          import json, sys
+          a, b = json.load(open(sys.argv[1])), json.load(open("app/config.json"))
+          assert dict(a, analysis_per_run=300) == b and b["analysis_enabled"] is False, "config.json: more than analysis_per_run changed"
+          print("config.json: only analysis_per_run changed (now 300); analysis_enabled false")
+          PY
+          git commit -q -m "Bidly batch L3: the shared tender analysis job's last fixes before it is switched on (still OFF here). A notice whose preparation fails (an end date such as T24:00:00Z) is set aside on its own and never crashes the run or blocks the queue; an error of the AI lane itself (wrong NUDGE_AI_URL, a 404 to every request, a refused key or account) stops the run with a clear message, shows red and sets nothing aside; no job polls past the run's hard end, no retry starts after its minutes, and the reads are saved when the step's time runs out; a bare number written as money must be money that was given; the AI's words are checked and stored as NFKC with invisible characters taken out, with contractions, more win-odds words and any web address refused; analysis.yml: every read step has its own time limit inside the job's; config.json analysis_per_run 300"
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch L3 does not rebase cleanly onto it"; exit 1; }
+            python3 "$S/same.py" after
+          done
+          git show --stat --format='%h %s' HEAD | head -12
+          echo "rollback, if ever needed (batch L3's own files only): git checkout rollback-before-batch-l3-2026-12-21 -- tools/analysis.py tools/numbers_check.js tools/test_analysis.py"
