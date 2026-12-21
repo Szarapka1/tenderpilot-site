@@ -16,6 +16,8 @@
      ask(fetchFn, endpoint, token, card, tender, {deadlineMs}) -> Promise (never rejects) of
                                              { source:'ai'|'rules', answer, reason, attempts, errors }
        endpoint is Bidly's own edge function (supabase/functions/ask), never the lane itself: the lane key stays there.
+     checkNumbers(text, ledger, names)    -> [{code, detail}]  the literal-number rule alone, and numbersIn(text): used by
+                                             the shared tender analysis job (tools/analysis.py via tools/numbers_check.js)
 
    Nothing personal is ever put in a request: only the card (computed from public notices) and the tender's own
    published fields. The signed-in user's email is added by the edge function as the lane's `account`, nowhere else. */
@@ -238,6 +240,47 @@
   }
   function sentences(s) { return s.replace(/([.!?;])\s+/g, '$1\n').split(/\n+/); }   // no lookbehind: older Safari
 
+  /* THE literal-number rule, shared by "Our read" (checkText) and the shared tender analysis job (tools/analysis.py,
+     through checkNumbers and tools/numbers_check.js): every literal number in `bare` must be a ledger value of its own
+     unit; no currency or percent sign without one; no number in words. Returns [[literal as written, ledger id], ...]
+     for the numbers that matched; err(code, detail) is called for each break. */
+  function literalNumbers(bare, by, err) {
+    var found = [], re = new RegExp(NUM_RE.source, 'gi'), m;
+    while ((m = re.exec(bare))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      var tok = parseNum(m), id = ledgerMatch(tok, by);
+      if (!id) err('number', '"' + m[0].trim() + '" is not a number in the ledger: use a {stat:ID} placeholder');
+      else found.push([m[0].trim(), id]);
+    }
+    var rest = bare.replace(new RegExp(NUM_RE.source, 'gi'), ' ');
+    if (/[\u00a3$\u20ac%]/.test(rest)) err('number', 'a currency or percent sign without a ledger number');
+    var w = NUM_WORDS.exec(rest) || SPELLED_BIG.exec(rest);
+    if (w) err('number_words', '"' + w[0] + '": numbers in words are not allowed, use a {stat:ID} placeholder');
+    return found;
+  }
+  /* The same rule on a text with no placeholders: ledger [{id, v, unit}]; names (a buyer "A1 Homes") written as given
+     are not numbers. Returns the errors [{code, detail}]: none when every literal number is a ledger value. */
+  function checkNumbers(text, ledger, names) {
+    var errs = [], by = {}, bare = str(text);
+    (Array.isArray(ledger) ? ledger : []).forEach(function (x) { if (x && typeof x.id === 'string') by[x.id] = x; });
+    (Array.isArray(names) ? names.slice() : []).filter(function (nm) { return typeof nm === 'string' && nm.length > 2; })
+      .sort(function (p, q) { return q.length - p.length; })
+      .forEach(function (nm) { if (bare.indexOf(nm) >= 0) bare = bare.split(nm).join(' \u0003 '); });
+    literalNumbers(bare, by, function (code, detail) { errs.push({ code: code, detail: detail || '' }); });
+    return errs;
+  }
+  /* Every literal number in a text as the rule reads it: [{text, v, money, pct, times}] (the job's ledger is built
+     from the numbers of its own input with this, so "appears in the input" means the same thing on both sides). */
+  function numbersIn(text) {
+    var out = [], re = new RegExp(NUM_RE.source, 'gi'), m;
+    while ((m = re.exec(str(text)))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      var t = parseNum(m);
+      out.push({ text: m[0].trim(), v: t.v, money: t.money, pct: t.pct, times: t.times });
+    }
+    return out;
+  }
+
   function checkText(text, where, ctx, errs) {
     var s = str(text), by = ctx.by;
     function err(code, detail) { errs.push({ code: code, where: where, detail: detail || '' }); }
@@ -251,17 +294,8 @@
     // names that may hold digits (a winner "A1 Roofing", a rung "3a") are not numbers when written as the card has them
     ctx.names.forEach(function (nm) { if (nm && bare.indexOf(nm) >= 0) bare = bare.split(nm).join(' \u0003 '); });
     // literal numbers: each must be a ledger value
-    var normal = s, re = new RegExp(NUM_RE.source, 'gi'), m;
-    while ((m = re.exec(bare))) {
-      if (!m[0]) { re.lastIndex++; continue; }
-      var tok = parseNum(m), id = ledgerMatch(tok, by);
-      if (!id) err('number', '"' + m[0].trim() + '" is not a number in the ledger: use a {stat:ID} placeholder');
-      else normal = normal.split(m[0].trim()).join('{stat:' + id + '}');
-    }
-    var rest = bare.replace(new RegExp(NUM_RE.source, 'gi'), ' ');
-    if (/[\u00a3$\u20ac%]/.test(rest)) err('number', 'a currency or percent sign without a ledger number');
-    var w = NUM_WORDS.exec(rest) || SPELLED_BIG.exec(rest);
-    if (w) err('number_words', '"' + w[0] + '": numbers in words are not allowed, use a {stat:ID} placeholder');
+    var normal = s;
+    literalNumbers(bare, by, err).forEach(function (p) { normal = normal.split(p[0]).join('{stat:' + p[1] + '}'); });
     // advice to copy the lowest price (allowed only when plainly negated before it)
     sentences(normal).forEach(function (sn) {
       COPY_LOW.forEach(function (rx) {
@@ -468,6 +502,7 @@
   return {
     VERSION: VERSION, VERDICT: VERDICT, CONF: CONF, SCHEMA: SCHEMA, CODES: CODES, MAX_USED: MAX_USED, MAX_APART: MAX_APART,
     buildRequest: buildRequest, validate: validate, fill: fill, fallback: fallback, ask: ask, toText: toText,
-    statWords: statWords, moneyShort: moneyShort, evidenceRefs: evidenceRefs, clean: clean, retryText: retryText
+    statWords: statWords, moneyShort: moneyShort, evidenceRefs: evidenceRefs, clean: clean, retryText: retryText,
+    checkNumbers: checkNumbers, numbersIn: numbersIn
   };
 });

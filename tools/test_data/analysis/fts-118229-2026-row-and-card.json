@@ -1,0 +1,330 @@
+{
+ "row": {
+  "buyer": "Leicestershire County Council",
+  "buyer_postcode": "LE3 8RA",
+  "buyer_region": "East Midlands",
+  "cpvs": [
+   "50800000",
+   "45000000",
+   "50711000",
+   "45310000",
+   "50720000",
+   "50511000",
+   "45330000",
+   "45260000"
+  ],
+  "currency": "GBP",
+  "deadline": "2027-02-12T10:00:00Z",
+  "delivery_regions": [
+   "West Midlands",
+   "East Midlands"
+  ],
+  "delivery_subregions": [],
+  "description": "The Council is conducting this procurement through a condensed multi-stage Competitive Flexible Procedure to establish a closed framework for Reactive Repairs and Maintenance and Planned Repairs and Maintenance services. The framework will appoint multiple Contractors across 8 Lots. The procurement will be delivered through a series of stages, with Contractors required to successfully meet the requirements of each stage in order to progress. Contractors that do not achieve the minimum required standard at any stage will not be invited to participate in subsequent stages. Lot 1 - General…",
+  "first_seen": "2026-12-20T00:27:18Z",
+  "id": "fts:118229-2026",
+  "is_construction": true,
+  "key": "fts:tender:ocds-h6vhtk-051508",
+  "lots": 8,
+  "ocid": "ocds-h6vhtk-051508",
+  "procurement_method": "Competitive flexible procedure",
+  "published": "2026-12-14T15:18:21Z",
+  "release_date": "2026-12-14T15:18:21Z",
+  "sample": false,
+  "sme_suitable": true,
+  "source": "fts",
+  "stage": "tender",
+  "status": "active",
+  "title": "Reactive Repairs and Maintenance Framework",
+  "trades": [
+   "civils",
+   "drainage",
+   "roofing",
+   "electrical",
+   "mechanical",
+   "fire-safety",
+   "repairs-maintenance"
+  ],
+  "url": "https://www.find-tender.service.gov.uk/Notice/118229-2026",
+  "value": 17850000.0
+ },
+ "card": {
+  "id": "fts:tender:ocds-h6vhtk-051508",
+  "v": 1,
+  "today": "2026-12-21",
+  "tier": "framework",
+  "rung": null,
+  "method": null,
+  "range": null,
+  "mid": null,
+  "n": 0,
+  "confidence": "low",
+  "confidence_why": [
+   "a framework or call-off: no single price"
+  ],
+  "class": "works",
+  "shape": "framework",
+  "core": [
+   "repairs-maintenance"
+  ],
+  "est": 17850000.0,
+  "left_out": {
+   "consultancy or survey awards": 65,
+   "land or property purchases": 2,
+   "service contracts": 6,
+   "supply contracts": 8
+  },
+  "verdict": "maybe",
+  "say": {
+   "price": "No price range: a framework’s value is a ceiling for all its work, and its jobs are priced later.",
+   "reasons": [
+    "A framework or call-off arrangement. Work comes later as orders or mini-competitions, so it is not one job to price. The estimate is for the whole arrangement over its life, not what one job pays."
+   ],
+   "proves": [
+    "The buyer’s estimate is {stat:estimate}.",
+    "Left out as not building work: {stat:x_consultancy} consultancy or survey awards, {stat:x_land} land or property purchases, {stat:x_services} service contracts, {stat:x_supplies} supply contracts.",
+    "The most frequent winner, {stat:top_winner}, won {stat:top_wins} of them.",
+    "Where the notice says, similar awards drew a middle of {stat:bids_mid} bids ({stat:bids_n} notices)."
+   ],
+   "suggests": [
+    "Similar awards that published their weighting gave price a middle of {stat:pw_mid}."
+   ],
+   "cannot": [
+    "Losing bids are never published: these are winning prices only. Subcontract prices are not in award notices.",
+    "Bidly does not read the tender documents (drawings, specification, pricing schedule): they decide the real scope."
+   ],
+   "check": [
+    "How jobs are given out (rates, rotation or mini-competition) and how long the arrangement runs.",
+    "The notice has {stat:lots} lots: the estimate may cover all of them, so price only the lots you bid for.",
+    "The award criteria and their weighting (price against quality): the notice text Bidly reads does not give them."
+   ],
+   "change": [
+    "A guaranteed amount of work, or one priced job instead of a call-off arrangement."
+   ]
+  },
+  "ledger": [
+   {
+    "id": "estimate",
+    "v": 17850000.0,
+    "unit": "gbp",
+    "label": "the buyer's estimate (tender notice)"
+   },
+   {
+    "id": "lots",
+    "v": 8,
+    "unit": "count",
+    "label": "lots in the tender notice"
+   },
+   {
+    "id": "x_consultancy",
+    "v": 65,
+    "unit": "count",
+    "label": "same-work awards left out: consultancy or survey awards"
+   },
+   {
+    "id": "x_land",
+    "v": 2,
+    "unit": "count",
+    "label": "same-work awards left out: land or property purchases"
+   },
+   {
+    "id": "x_services",
+    "v": 6,
+    "unit": "count",
+    "label": "same-work awards left out: service contracts"
+   },
+   {
+    "id": "x_supplies",
+    "v": 8,
+    "unit": "count",
+    "label": "same-work awards left out: supply contracts"
+   },
+   {
+    "id": "top_winner",
+    "v": "ABCA SYSTEMS LIMITED",
+    "unit": "text",
+    "label": "the most frequent winner"
+   },
+   {
+    "id": "top_wins",
+    "v": 6,
+    "unit": "count",
+    "label": "awards won by the most frequent winner"
+   },
+   {
+    "id": "bids_mid",
+    "v": 6.0,
+    "unit": "count",
+    "label": "median number of bids received"
+   },
+   {
+    "id": "bids_n",
+    "v": 147,
+    "unit": "count",
+    "label": "awards publishing a bid count"
+   },
+   {
+    "id": "pw_mid",
+    "v": 47.5,
+    "unit": "pct",
+    "label": "median price weighting in similar awards"
+   },
+   {
+    "id": "no_winner",
+    "v": 1,
+    "unit": "count",
+    "label": "similar awards that name no winner"
+   }
+  ],
+  "evidence": {
+   "used": [
+    [
+     "fts:ocds-h6vhtk-06e319:1",
+     "The Provision of Specialist Repairs for Disabled Wet Rooms Within Council Properties",
+     "London Borough of Harrow",
+     "MNM PROPERTY SERVICES LIMITED",
+     1800000,
+     null,
+     "2026-12-21",
+     "https://www.find-tender.service.gov.uk/Notice/120647-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-05a277:2",
+     "General Building Maintenance",
+     "SUTTON HOUSING PARTNERSHIP LIMITED",
+     "D R JONES YEOVIL LTD.",
+     21000000,
+     23916666,
+     "2026-12-16",
+     "https://www.find-tender.service.gov.uk/Notice/120493-2026",
+     "framework ceiling"
+    ],
+    [
+     "fts:ocds-h6vhtk-07d268:1",
+     "Byker District Heating Network - Building Management System (BMS) Core Services",
+     "Newcastle City Council",
+     "SCHNEIDER ELECTRIC LIMITED",
+     null,
+     null,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/118458-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-067705:3",
+     "Passive Fire Protection Works - Lot 2",
+     "PLATFORM HOUSING LIMITED",
+     "BLUE WIRE MECHANICAL & ELECTRICAL LTD",
+     14000000,
+     40000000,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/120356-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-067705:2",
+     "Passive Fire Protection Works - Lot 2",
+     "PLATFORM HOUSING LIMITED",
+     "Axis CLC Solutions Limited",
+     21000000,
+     40000000,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/120356-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-067705:1",
+     "Passive Fire Protection Works - Lot 2",
+     "PLATFORM HOUSING LIMITED",
+     "SURESERVE COMPLIANCE FIRE LIMITED",
+     23000000,
+     40000000,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/120356-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-0667b1:1",
+     "Hard Facilities Management (FM) Services",
+     "Royal Berkshire Fire Authority",
+     "LORNE STEWART PLC",
+     4500000,
+     null,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/119083-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-059a31:2",
+     "Mould Surveys, Cleans and Remedial Works - Lot 5",
+     "PLATFORM HOUSING LIMITED",
+     "HANKINSON WHITTLE LIMITED",
+     12800000,
+     16000000,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/119020-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-059a31:1",
+     "Mould Surveys, Cleans and Remedial Works - Lot 5",
+     "PLATFORM HOUSING LIMITED",
+     "QUALITY SERVICES TODAY LIMITED",
+     14400000,
+     16000000,
+     "2026-12-14",
+     "https://www.find-tender.service.gov.uk/Notice/119020-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-0778c2:1",
+     "NSDC-1722 Property Safety and Compliance Check Service and Maintenance Contract for Newar…",
+     "Newark And Sherwood District Council",
+     "DENTON NICKELS (UK) LIMITED",
+     4997823,
+     7400000,
+     "2026-12-11",
+     "https://www.find-tender.service.gov.uk/Notice/117783-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-0675c3:1",
+     "The Provision of Police Operations & Specialised Support (POSS) - Stage 2 ITT",
+     "Mayor's Office for Policing and Crime",
+     "Mitie Limited",
+     37858873,
+     40800000,
+     "2026-12-11",
+     "https://www.find-tender.service.gov.uk/Notice/118985-2026",
+     "term contract"
+    ],
+    [
+     "fts:ocds-h6vhtk-05d33f:1",
+     "Fire Door Entry Surveys & Remedial Works",
+     "Trent and Dove Housing",
+     "Global HSE Solutions Limited",
+     400000,
+     333333,
+     "2026-12-09",
+     "https://www.find-tender.service.gov.uk/Notice/116881-2026",
+     "term contract"
+    ]
+   ],
+   "used_n": 355,
+   "apart": [],
+   "apart_n": 0
+  },
+  "fields": [
+   "id",
+   "title",
+   "buyer",
+   "winner",
+   "value",
+   "estimate",
+   "date",
+   "url",
+   "tag"
+  ]
+ }
+}

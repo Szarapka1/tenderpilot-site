@@ -1,0 +1,790 @@
+{
+ "uri": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages/118229-2026?limit=100&updatedTo=2026-12-21T06:09:26",
+ "version": "1.1",
+ "extensions": [
+  "https://standard.open-contracting.org/profiles/eu/latest/en/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_amendment_rationale_classifications_extension/master/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_budget_breakdown_extension/master/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_contract_completion_extension/master/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_documentation_extension/master/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_pagination_extension/master/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_suitability_extension/master/extension.json",
+  "https://raw.githubusercontent.com/portaledcahn/ocds_Links_extension/main/extension.json",
+  "https://raw.githubusercontent.com/cabinetoffice/ocds_uk_extension/main/extension.json",
+  "https://raw.githubusercontent.com/open-contracting-extensions/ocds_performance_failures_extension/master/extension.json"
+ ],
+ "publishedDate": "2026-12-14T15:18:21Z",
+ "publisher": {
+  "name": "Cabinet Office",
+  "scheme": "GB-GOR",
+  "uid": "D2",
+  "uri": "https://www.gov.uk/government/organisations/cabinet-office"
+ },
+ "license": "http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+ "publicationPolicy": "https://www.gov.uk/government/publications/open-contracting",
+ "releases": [
+  {
+   "buyerID": [],
+   "id": "118229-2026",
+   "tag": [
+    "tenderUpdate"
+   ],
+   "date": "2026-12-14T15:18:21Z",
+   "initiationType": "tender",
+   "ocid": "ocds-h6vhtk-051508",
+   "parties": [
+    {
+     "name": "Leicestershire County Council",
+     "id": "GB-PPON-PNHT-9235-VXDV",
+     "identifier": {
+      "scheme": "GB-PPON",
+      "id": "PNHT-9235-VXDV"
+     },
+     "address": {
+      "streetAddress": "1 Example Street",
+      "locality": "Leicester",
+      "postalCode": "LE3 8RA",
+      "country": "GB",
+      "countryName": "United Kingdom",
+      "region": "UKF22"
+     },
+     "contactPoint": {
+      "name": "Pat Example",
+      "email": "pat.example@example.invalid",
+      "telephone": "07700 900123"
+     },
+     "roles": [
+      "buyer"
+     ],
+     "details": {
+      "url": "https://www.sourceeastmidlands.org/",
+      "classifications": [
+       {
+        "scheme": "UK_CA_TYPE",
+        "id": "publicAuthoritySubCentralGovernment",
+        "description": "Public authority - sub-central government"
+       }
+      ]
+     }
+    }
+   ],
+   "buyer": {
+    "id": "GB-PPON-PNHT-9235-VXDV",
+    "name": "Leicestershire County Council"
+   },
+   "tender": {
+    "id": "DN773774",
+    "legalBasis": {
+     "id": "2023/54",
+     "scheme": "UKPGA",
+     "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+    },
+    "title": "Reactive Repairs and Maintenance Framework",
+    "description": "The Council is conducting this procurement through a condensed multi-stage Competitive Flexible Procedure to establish a closed framework for Reactive Repairs and Maintenance and Planned Repairs and Maintenance services. The framework will appoint multiple Contractors across 8 Lots. The procurement will be delivered through a series of stages, with Contractors required to successfully meet the requirements of each stage in order to progress. Contractors that do not achieve the minimum required standard at any stage will not be invited to participate in subsequent stages.\nLot 1 - General small building works & repairs\nLot 2 - Electrical works & repairs\nLot 3 - Mechanical reactive repairs including heating, gas, plumbing, pumps, controls and associated plant.\nLot 4 - Roofing works & repairs\nLot 5 - Air Conditioning Reactive Repairs & Minor Works\nLot 6 - Drainage works & repair\nLot 7 - Intruder Alarm & security system installation & service, Fire alarm and emergency lighting\nLot 8 - Heating installation, servicing & maintenance",
+    "status": "active",
+    "items": [
+     {
+      "id": "1",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50800000",
+        "description": "Miscellaneous repair and maintenance services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45000000",
+        "description": "Construction work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "1"
+     },
+     {
+      "id": "2",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50711000",
+        "description": "Repair and maintenance services of electrical building installations"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45310000",
+        "description": "Electrical installation work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "2"
+     },
+     {
+      "id": "3",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50720000",
+        "description": "Repair and maintenance services of central heating"
+       },
+       {
+        "scheme": "CPV",
+        "id": "50511000",
+        "description": "Repair and maintenance services of pumps"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45330000",
+        "description": "Plumbing and sanitary works"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "3"
+     },
+     {
+      "id": "4",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "45260000",
+        "description": "Roof works and other special trade construction works"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "4"
+     },
+     {
+      "id": "5",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50730000",
+        "description": "Repair and maintenance services of cooler groups"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45331000",
+        "description": "Heating, ventilation and air-conditioning installation work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "5"
+     },
+     {
+      "id": "6",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "90490000",
+        "description": "Sewer survey and sewage treatment consultancy services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "90470000",
+        "description": "Sewer cleaning services"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45232452",
+        "description": "Drainage works"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45232410",
+        "description": "Sewerage work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "6"
+     },
+     {
+      "id": "7",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50711000",
+        "description": "Repair and maintenance services of electrical building installations"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45312200",
+        "description": "Burglar-alarm system installation work"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45312100",
+        "description": "Fire-alarm system installation work"
+       },
+       {
+        "scheme": "CPV",
+        "id": "31625200",
+        "description": "Fire-alarm systems"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "7"
+     },
+     {
+      "id": "8",
+      "additionalClassifications": [
+       {
+        "scheme": "CPV",
+        "id": "50720000",
+        "description": "Repair and maintenance services of central heating"
+       },
+       {
+        "scheme": "CPV",
+        "id": "50712000",
+        "description": "Repair and maintenance services of mechanical building installations"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45333000",
+        "description": "Gas-fitting installation work"
+       },
+       {
+        "scheme": "CPV",
+        "id": "45331100",
+        "description": "Central-heating installation work"
+       }
+      ],
+      "deliveryAddresses": [
+       {
+        "region": "UKG",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       },
+       {
+        "region": "UKF",
+        "country": "GB",
+        "countryName": "United Kingdom"
+       }
+      ],
+      "relatedLot": "8"
+     }
+    ],
+    "value": {
+     "amountGross": 21420000.0,
+     "amount": 17850000.0,
+     "currency": "GBP"
+    },
+    "procurementMethod": "open",
+    "procurementMethodDetails": "Competitive flexible procedure",
+    "procedure": {
+     "features": "The Council will evaluate Tender Submissions through a five-stage sequential assessment process. Contractors must successfully satisfy the requirements of each stage before progressing to the next. Submissions that fail to meet mandatory requirements, minimum standards or applicable pass/fail criteria may be excluded from further evaluation.\nStage 1 - Compliance Assessment (Pass/Fail)\nThe Council will assess submissions for compliance with the ITT, including mandatory documentation, submission requirements, Central Digital Platform (CDP) registration and applicable exclusion grounds under the Procurement Act 2023. Non-compliant submissions may be excluded.\nStage 2 - Conditions of Participation (Pass/Fail)\nContractors will be assessed against the mandatory Conditions of Participation, including financial standing, technical capability, relevant experience, resources, insurance and regulatory compliance. Contractors must pass all mandatory requirements to progress.\nStage 3 - Quality Evaluation (60%)\nCompliant submissions will be evaluated against six published Method Statement questions, including Social Value, using the specified scoring methodology. A final moderated score of 0 or 1 on any individual question may result in exclusion from further evaluation.\nStage 4 - Price Evaluation (40%)\nPricing will be assessed independently for each Lot, comprising:\nAll-inclusive Hourly Labour Rates: 30%\nDefined/Completed Job Pricing: 10%\nPricing submissions must meet all mandatory requirements. The lowest compliant evaluated price will receive maximum marks, with other submissions scored proportionately using the published formula.\nStage 5 - Final Scoring and Award\nThe Council will combine the Quality (60%) and Price (40%) scores to determine the overall evaluation score for each compliant Tender Submission.\nAdditional Provisions\nThe Council may seek clarification or verification where permitted under the Procurement Act 2023, provided this does not compromise transparency, fairness or equal treatment. The Council will document assessment decisions and reasons for exclusion. Only submissions meeting the requirements of all applicable stages will be considered for award."
+    },
+    "mainProcurementCategory": "works",
+    "aboveThreshold": true,
+    "techniques": {
+     "hasFrameworkAgreement": true,
+     "frameworkAgreement": {
+      "method": "withAndWithoutReopeningCompetition",
+      "type": "closed",
+      "description": "Prices will be determined using the Commercial Pricing Schedule for each Lot, with 30% allocated to evaluated hourly labour rates and 10% to defined/completed-job pricing. Evaluated prices will be calculated using published quantities, with the lowest compliant evaluated price receiving maximum marks and other compliant prices scored proportionately."
+     }
+    },
+    "submissionMethodDetails": "https://app.panacea-software.com/sourceeastmidlands/eRFX-Suppliers/OpenReq.aspx?requirementId=7838ad8e-2d9e-4567-8bb9-d9c8f7e3c6d8",
+    "submissionTerms": {
+     "electronicSubmissionPolicy": "allowed",
+     "languages": [
+      "en"
+     ]
+    },
+    "tenderPeriod": {
+     "endDate": "2027-02-12T10:00:00Z"
+    },
+    "enquiryPeriod": {
+     "endDate": "2027-01-19T17:00:00Z"
+    },
+    "awardPeriod": {
+     "endDate": "2027-03-31T23:59:59+01:00"
+    },
+    "lots": [
+     {
+      "id": "1",
+      "title": "General small building works & repairs",
+      "description": "Provision of reactive general building repairs, maintenance and minor works, including  but not limited to carpentry, joinery, plastering, masonry, flooring and associated building fabric repairs across the Council's property estate.",
+      "status": "active",
+      "value": {
+       "amountGross": 6000000.0,
+       "amount": 5000000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "2",
+      "title": "Electrical Works & Repairs",
+      "description": "Provision of reactive electrical repairs, fault finding,  testing and minor installation works to electrical systems and associated infrastructure across the Council's property estate.",
+      "status": "active",
+      "value": {
+       "amountGross": 3000000.0,
+       "amount": 2500000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "3",
+      "title": "Mechanical reactive repairs including heating, gas, plumbing, pumps, controls and associated plant",
+      "description": "Provision of reactive mechanical repairs, maintenance and minor works, including heating, gas, plumbing, pumps, controls and associated mechanical plant and equipment.",
+      "status": "active",
+      "value": {
+       "amountGross": 3000000.0,
+       "amount": 2500000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "4",
+      "title": "Roofing works & repairs",
+      "description": "Provision of reactive roofing repairs, maintenance and minor works, including roof coverings, flashings, guttering, rainwater goods and associated roof structures.",
+      "status": "active",
+      "value": {
+       "amountGross": 1200000.0,
+       "amount": 1000000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "5",
+      "title": "Air Conditioning Repairs & Minor Works",
+      "description": "Provision of reactive repairs, servicing, maintenance and minor installation works to air conditioning systems and associated equipment.",
+      "status": "active",
+      "value": {
+       "amountGross": 600000.0,
+       "amount": 500000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "6",
+      "title": "Drainage works & repairs",
+      "description": "Provision of reactive drainage repairs, maintenance and associated works, including blockage clearance, drain cleaning, inspections, investigations and repairs to drainage systems",
+      "status": "active",
+      "value": {
+       "amountGross": 420000.0,
+       "amount": 350000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "7",
+      "title": "Security, Fire Alarm & Emergency Lighting Systems",
+      "description": "Provision of planned servicing, inspection, testing, maintenance, repairs and installation works to intruder alarms, security systems, fire alarm systems and emergency lighting across the Council's property estate.",
+      "status": "active",
+      "value": {
+       "amountGross": 4200000.0,
+       "amount": 3500000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     },
+     {
+      "id": "8",
+      "title": "Heating installation, servicing and maintenance, including ASHP and gas",
+      "description": "Provision of planned installation, servicing, inspection, testing, maintenance and repairs to heating systems, including gas-fired heating, air source heat pumps (ASHPs) and associated plant, controls and equipment.",
+      "status": "active",
+      "value": {
+       "amountGross": 3000000.0,
+       "amount": 2500000.0,
+       "currency": "GBP"
+      },
+      "awardCriteria": {
+       "criteria": [
+        {
+         "type": "quality",
+         "name": "Quality",
+         "numbers": [
+          {
+           "number": 60,
+           "weight": "percentageExact"
+          }
+         ]
+        },
+        {
+         "type": "price",
+         "name": "Price",
+         "numbers": [
+          {
+           "number": 40,
+           "weight": "percentageExact"
+          }
+         ]
+        }
+       ]
+      },
+      "suitability": {
+       "sme": true
+      },
+      "contractPeriod": {
+       "startDate": "2027-07-01T00:00:00+01:00",
+       "endDate": "2029-06-30T23:59:59+01:00",
+       "maxExtentDate": "2031-06-30T23:59:59+01:00"
+      },
+      "hasRenewal": true,
+      "renewal": {
+       "description": "The Framework Agreement shall commence on the Commencement Date and continue for an initial term of twenty-four (24) months, with the option for the Council to extend the Framework Agreement for up to a further twenty-four (24) months in annual increments.\nThe initial term of each Call-Off Contract shall be twenty-four (24) months. Subject to the provisions of the Framework Agreement and the relevant Call-Off Contract, the Council may, at its sole discretion, extend a Call-Off Contract for up to a further twenty-four (24) months in annual increments.\nThe exercise of any extension option shall be at the sole discretion of the Council and shall be subject to the Supplier demonstrating satisfactory performance throughout the contract term, including compliance with contractual obligations, agreed service levels, quality standards, Key Performance Indicators (KPIs), statutory requirements, and the continued delivery of value for money.\nThe Council reserves the right not to exercise any extension option where in the Council's reasonable opinion:\n•\tthe Framework Agreement or Call-Off Contract no longer aligns with the Council's strategic objectives, policies or service requirements;\n•\tthe Framework Agreement or Call-Off Contract no longer represents value for money;\n•\tthe Supplier, an Associated Person, or any Subcontractor is subject to a mandatory or discretionary exclusion ground, or is included on the debarment list maintained in accordance with the Procurement Act 2023;\n•\tthe Supplier no longer satisfies the contractual requirements relating to insurance, qualifications, accreditations, technical capability, financial standing, or any other mandatory requirements of the Framework Agreement or Call-Off Contract; or\n•\tthe Supplier has failed to meet contractual obligations, performance standards, quality requirements, service levels, or Key Performance Indicators (KPIs).\nFor the avoidance of doubt, the extension provisions applicable to the Framework Agreement and individual Call-Off Contracts shall operate independently. The expiry or termination of the Framework Agreement shall not, of itself, affect the continuation of any Call-Off Contract lawfully awarded during the term of the Framework Agreement, which may continue for its agreed duration, including any permitted extension periods, subject to the terms of the relevant Call-Off Contract and applicable law.\nThe Council shall be under no obligation to exercise any extension option and any decision to extend shall not create any entitlement or expectation on the part of the Supplier."
+      }
+     }
+    ],
+    "documents": [
+     {
+      "id": "conflictOfInterest",
+      "documentType": "conflictOfInterest",
+      "description": "Not published"
+     },
+     {
+      "id": "118229-2026",
+      "documentType": "tenderNotice",
+      "noticeType": "UK4",
+      "description": "Tender notice on Find a Tender",
+      "url": "https://www.find-tender.service.gov.uk/Notice/118229-2026",
+      "datePublished": "2026-12-14T15:18:21Z",
+      "format": "text/html"
+     }
+    ],
+    "hasRecurrence": true,
+    "recurrence": {
+     "dates": [
+      {
+       "startDate": "2031-06-30T23:59:59+01:00"
+      }
+     ]
+    },
+    "riskDetails": "The Council has identified the following potential risks associated with the Framework Agreement, listed in no particular order of priority:\n- **Mobilisation and Service Continuity:** Ensuring uninterrupted reactive repairs and maintenance services (Lots 1-6) and the seamless transfer of monitored fire and security systems from incumbent providers (Lots 7-8).\n- **Financial and Supply Chain Risks:** Potential increases in costs, supply chain disruption and variations in demand, which may result in expenditure exceeding or falling below the estimated framework value. No minimum volume or value of work is guaranteed.\n- **Legislative and Regulatory Changes:** Changes in legislation or regulatory requirements that may necessitate amendments to the specification or contractual provisions.\n- **Local Government Reorganisation (LGR):** Potential changes to the Council's structure, responsibilities and service requirements that may affect the framework's scope, value, usage or duration.\n- **Council Policies and Strategic Priorities:** Changes to Council policies, priorities or strategic objectives that may affect service requirements and contractual arrangements.\n- **Council Operational Processes:** Changes to administrative and operational procedures, including payment arrangements, data protection, safeguarding, health and safety and Contractor training requirements.\n- **Specification and Service Delivery:** Unforeseen requirements to improve service delivery, safeguarding arrangements or technical specifications during the framework term.\n- **Framework Operation:** Operational issues identified following implementation that may require adjustments to framework procedures, specifications or contractual arrangements.\n**Management of Contract Risks and Modifications**\nWhere any of the identified risks materialise, the Council may seek to modify the Framework Agreement, including its specification, terms and conditions, scope, value, usage or duration, where permitted under Schedule 8 of the Procurement Act 2023 and other applicable statutory provisions.\nAny modifications will be proportionate to the circumstances, limited to what is necessary to address the identified risk and subject to the applicable legal requirements. The Council will engage with affected Contractors before implementing modifications, where appropriate.",
+    "amendments": [
+     {
+      "description": "Closing date and clarification date amended to allow bidders additional time",
+      "id": "118229-2026"
+     }
+    ]
+   },
+   "language": "en"
+  }
+ ]
+}

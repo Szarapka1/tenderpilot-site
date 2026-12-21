@@ -65,7 +65,7 @@ class SourceOnEveryNotice(unittest.TestCase):
         try:
             for d in ("state/notices", "app/js", "tools"):
                 os.makedirs(os.path.join(tmp, d))
-            for f in ("export_data.py", "bid_cards.py"):
+            for f in ("export_data.py", "bid_cards.py", "analysis.py"):
                 shutil.copy(os.path.join(TOOLS, f), os.path.join(tmp, "tools"))
             shutil.copy(os.path.join(os.path.dirname(TOOLS), "app", "js", "core.js"), os.path.join(tmp, "app", "js"))
             State(os.path.join(tmp, "state")).save_notices(store)

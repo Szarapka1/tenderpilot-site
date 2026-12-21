@@ -1,0 +1,788 @@
+"""Batch L (21 Dec 2026): the shared tender analysis job, tools/analysis.py, against a stand-in AI lane and stand-in
+sources (nothing is sent anywhere). Run from the repository root with SERVICE_DIR set to the unpacked service code;
+node must be on the PATH (the number check is the advisor's own, app/js/advisor.js, run by tools/numbers_check.js).
+
+The real Find a Tender notice 118229-2026 (UK4, 8 lots, a framework; tools/test_data/analysis/, its officer's contact
+point replaced by a stand-in) and the service's recorded UK4 104923-2026 are the notices read."""
+from __future__ import annotations
+
+import copy
+import gzip
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import tempfile
+import threading
+import time
+import unittest
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(TOOLS)
+SERVICE = os.environ.get("SERVICE_DIR") or os.path.join(ROOT, "service")
+HAS_SERVICE = os.path.isfile(os.path.join(SERVICE, "bidscaffold", "ingest.py"))
+FX = os.path.join(TOOLS, "test_data", "analysis")
+NOW = "2026-12-21T06:00:00Z"
+ON_ENV = {"NUDGE_AI_KEY": "test-key-not-real", "NUDGE_AI_ACCOUNT": "tester@example.test", "NUDGE_AI_URL": "https://lane.example.test"}
+ON = {"analysis_enabled": True, "analysis_per_run": 60, "analysis_lane_share": 0.67}
+
+
+def load_module():
+    spec = importlib.util.spec_from_file_location("analysis_under_test", os.path.join(TOOLS, "analysis.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+A = load_module()
+
+
+def fx(name):
+    with open(os.path.join(FX, name), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def card_name(tid):
+    return hashlib.sha1(tid.encode("utf-8")).hexdigest()[:12]
+
+
+# ── the notices ──
+def t1():
+    """Real: Leicestershire's Reactive Repairs and Maintenance Framework (FTS 118229-2026), its row and its card."""
+    rel = fx("fts-118229-2026-uk4.json")["releases"][0]
+    both = fx("fts-118229-2026-row-and-card.json")
+    return both["row"], rel, both["card"]
+
+
+def t2():
+    """Real: Stonewater's Stoke Road, Henlade (FTS 104923-2026, from the service's recorded notices), with a 'go' card."""
+    with open(os.path.join(SERVICE, "tests", "real", "fts-104923-2026-uk4.json"), encoding="utf-8") as fh:
+        rel = json.load(fh)["releases"][0]
+    rel["tender"]["tenderPeriod"]["endDate"] = "2027-01-20T17:00:00+00:00"
+    row = {"key": "fts:tender:ocds-h6vhtk-07b368", "id": "fts:104923-2026", "ocid": "ocds-h6vhtk-07b368", "source": "fts", "stage": "tender",
+           "status": "active", "title": "Stoke Road, Henlade", "buyer": "Stonewater Limited", "cpvs": ["45000000"], "trades": ["building"],
+           "deadline": "2027-01-20T17:00:00Z", "published": "2026-11-04T20:41:48Z", "release_date": "2026-11-04T20:41:48Z", "value": 10300000.0,
+           "lots": 1, "url": "https://www.find-tender.service.gov.uk/Notice/104923-2026", "description": "This procurement exercise is to support the delivery of 39 mixed-tenure homes"}
+    card = {"id": row["key"], "verdict": "go", "tier": "range", "confidence": "medium", "n": 14, "shape": "job", "class": "works",
+            "say": {"price": "Similar awards point to {stat:range_low} to {stat:range_high}.", "reasons": ["{stat:n} similar awards in the region."]},
+            "ledger": [{"id": "n", "v": 14, "unit": "count", "label": "comparable awards"},
+                       {"id": "range_low", "v": 8900000, "unit": "gbp", "label": "low"}, {"id": "range_high", "v": 11800000, "unit": "gbp", "label": "high"}],
+            "fields": ["id", "title", "buyer", "winner", "value", "estimate", "date", "url", "tag"],
+            "evidence": {"used": [["fts:a1", "New homes at Taunton", "Somerset Homes", "A1 Build Ltd", 9650000, 10000000, "2026-05-02", "https://www.find-tender.service.gov.uk/Notice/1-2026", "same work"],
+                                  ["fts:a2", "Affordable housing scheme", "Stonewater Limited", "Barrett Builders Ltd", 7420000, None, "2025-11-12", "https://www.find-tender.service.gov.uk/Notice/2-2026", "same work"]],
+                         "apart": []}}
+    return row, rel, card
+
+
+def t3():
+    """Stand-in: a Contracts Finder notice whose text carries a private person's mobile number and a contact point."""
+    rel = {"ocid": "ocds-b5fd17-00000000-test-cf", "id": "cf-rel-1", "date": "2026-12-18T10:00:00Z", "tag": ["tender"],
+           "parties": [{"id": "x", "name": "Somewhere Council", "roles": ["buyer"], "address": {"streetAddress": "9 Private Road", "postalCode": "AB1 2CD"},
+                        "contactPoint": {"name": "Sam Resident", "email": "sam.resident@example.invalid", "telephone": "07700 900456"}}],
+           "buyer": {"name": "Somewhere Council"},
+           "tender": {"title": "Level access shower adaptation", "description": "Adaptation at the home of the resident; call 07700 900456 to arrange access.",
+                      "value": {"amount": 18000, "currency": "GBP"}, "tenderPeriod": {"endDate": "2027-01-08T12:00:00Z"},
+                      "items": [{"id": "1", "deliveryAddresses": [{"streetAddress": "9 Private Road", "locality": "Townville", "postalCode": "AB1 2CD", "countryName": "United Kingdom"}]}],
+                      "documents": [{"id": "1", "documentType": "tenderNotice", "url": "https://www.contractsfinder.service.gov.uk/Notice/x"},
+                                    {"id": "2", "documentType": "biddingDocuments", "url": "https://www.contractsfinder.service.gov.uk/Notice/Attachment/x"}]}}
+    row = {"key": "cf:tender:ocds-b5fd17-00000000-test-cf", "id": "cf:x", "ocid": rel["ocid"], "source": "cf", "stage": "tender", "status": "active",
+           "title": "Level access shower adaptation", "buyer": "Somewhere Council", "cpvs": ["45330000"], "trades": ["plumbing"],
+           "deadline": "2027-01-08T12:00:00Z", "published": "2026-12-18T10:00:00Z", "release_date": "2026-12-18T10:00:00Z", "value": 18000.0, "lots": 0,
+           "url": "https://www.contractsfinder.service.gov.uk/Notice/x", "description": "(Not kept: the notice's text gives a private person's contact details. See the notice itself.)"}
+    return row, rel, None
+
+
+def extra_rows(n, published_base="2026-12-0", deadline="2027-02-01T12:00:00Z"):
+    """n more Find a Tender notices made from t1's release (for the cap, the order and the share)."""
+    out = []
+    for i in range(n):
+        row, rel, card = copy.deepcopy(t1())
+        ocid = "ocds-test-%03d" % i
+        row.update(key="fts:tender:" + ocid, ocid=ocid, id="fts:%d-2026" % i, published="2026-12-%02dT10:00:00Z" % (1 + i % 28), deadline=deadline,
+                   release_date="2026-12-%02dT10:00:00Z" % (1 + i % 28))
+        rel = dict(rel, ocid=ocid)
+        card = dict(card, id=row["key"])
+        out.append((row, rel, card))
+    return out
+
+
+# ── the stand-ins ──
+class FakeFetcher:
+    def __init__(self, notices, fail=()):
+        self.by = {row["ocid"]: rel for row, rel, _c in notices}
+        self.fail, self.calls = set(fail), []
+
+    def release(self, row):
+        self.calls.append(row["key"])
+        if row["ocid"] in self.fail or row["ocid"] not in self.by:
+            raise LookupError("stand-in source: not answering")
+        return copy.deepcopy(self.by[row["ocid"]])
+
+
+def good_answer(body):
+    """A careful answer: every number copied from what it was given, the suggestion at the card's limit."""
+    d = body["data"]
+    days = next(s for s in d["signals"] if s["ref"] in ("s:days_left", "s:no_closing_date"))
+    why = [{"text": "Timing: it " + days["text"] + ".", "refs": [days["ref"]]},
+           {"text": "Bidly's rules card reads it as " + str(d["card"].get("verdict") or "not yet carded") + ".", "refs": ["card"]},
+           {"text": "The notice sets out the scope and how bids are scored.", "refs": ["notice"]}]
+    if d["comparable"]:
+        e = d["comparable"][0]
+        why.append({"text": "A similar award: " + e["title"] + ".", "refs": [e["ref"]]})
+    return {"summary": "Work for " + d["notice"]["buyer"] + ": " + d["notice"]["title"] + ".",
+            "requirements": ["Meet the conditions of participation set out in the notice.", "Register on the buyer's e-tendering portal."],
+            "suggestion": d["card"]["max_suggestion"], "why": why}
+
+
+class FakeLane:
+    """The lane's HTTP contract, played back: POST /v1/jobs -> 202 id; GET /v1/jobs/<id> -> queued once, then done."""
+
+    def __init__(self, answer=good_answer, post=None, poll=None, delay=0.0):
+        self.answer, self.post_script, self.poll_script, self.delay = answer, list(post or []), list(poll or []), delay
+        self.bodies, self.calls, self.jobs = [], [], {}
+        self.lock = threading.Lock()
+        self.now = self.peak = 0
+        self.headers = []
+
+    def __call__(self, method, url, headers, body=None):
+        with self.lock:
+            self.calls.append((method, url))
+            self.headers.append(dict(headers))
+        if method == "POST":
+            with self.lock:
+                self.bodies.append(body)
+                step = self.post_script.pop(0) if self.post_script else None
+            if step is not None:
+                return step
+            jid = "job-%d" % len(self.bodies)
+            with self.lock:
+                self.jobs[jid] = {"body": body, "polls": 0}
+            return 202, {"ok": True, "id": jid, "status": "queued", "poll": "/v1/jobs/" + jid + "?wait=25"}
+        jid = url.split("/v1/jobs/")[1].split("?")[0]
+        with self.lock:
+            self.now += 1
+            self.peak = max(self.peak, self.now)
+            step = self.poll_script.pop(0) if self.poll_script else None
+        try:
+            if self.delay:
+                time.sleep(self.delay)
+            if step is not None:
+                return step
+            j = self.jobs[jid]
+            j["polls"] += 1
+            if j["polls"] == 1:
+                return 200, {"ok": True, "id": jid, "status": "working"}
+            ans = self.answer(j["body"])
+            if ans is None:
+                return 502, {"ok": False, "code": "failed", "status": "failed"}
+            return 200, {"ok": True, "id": jid, "status": "done", "format": "json", "json": ans, "model": "claude-sonnet-test",
+                         "latency_ms": 1200, "usage": {"input_tokens": 9000, "output_tokens": 700}}
+        finally:
+            with self.lock:
+                self.now -= 1
+
+
+@unittest.skipUnless(HAS_SERVICE, "set SERVICE_DIR to the unpacked service code")
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="bidly-analysis-")
+        self.state = os.path.join(self.tmp, "state")
+        self.data = os.path.join(self.tmp, "data")
+        os.makedirs(os.path.join(self.state, "notices"))
+        os.makedirs(os.path.join(self.data, "bid-cards"))
+        self.sleeps = []
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def world(self, notices, awards=()):
+        with gzip.open(os.path.join(self.state, "notices", "tenders.json.gz"), "wt", encoding="utf-8") as fh:
+            json.dump({"v": 1, "notices": [r for r, _rel, _c in notices]}, fh)
+        with gzip.open(os.path.join(self.state, "notices", "awards-2026-01.json.gz"), "wt", encoding="utf-8") as fh:
+            json.dump({"v": 1, "notices": list(awards)}, fh)
+        with open(os.path.join(self.data, "tenders.json"), "w", encoding="utf-8") as fh:
+            json.dump([{"id": r["key"], "regions": ["South West"]} for r, _rel, _c in notices], fh)
+        for r, _rel, c in notices:
+            if c:
+                with open(os.path.join(self.data, "bid-cards", card_name(r["key"]) + ".json"), "w", encoding="utf-8") as fh:
+                    json.dump(c, fh)
+
+    def go(self, notices, lane=None, cfg=None, env=None, fetcher=None, dry_run=False, minutes=50, clock=time.monotonic):
+        cfg = dict(ON, **(cfg or {}))
+        env = ON_ENV if env is None else env
+        fetcher = fetcher or FakeFetcher(notices)
+        lane_obj = None
+        if lane is not None:
+            per_flight, per_min = A.lane_share(cfg["analysis_lane_share"])
+            lane_obj = A.Lane(env.get("NUDGE_AI_URL", ""), env.get("NUDGE_AI_KEY", ""), env.get("NUDGE_AI_ACCOUNT", ""),
+                              A.Limiter(per_min), http=lane, sleep=self.sleeps.append)
+        logs = []
+        rep = A.run(self.state, self.data, cfg, env, now=NOW, lane=lane_obj, fetcher=fetcher, dry_run=dry_run, max_minutes=minutes,
+                    clock=clock, log=logs.append)
+        self.logs = logs
+        return rep
+
+    def stored(self):
+        return A.Store(os.path.join(self.state, "analysis")).items
+
+
+class TheSwitch(Base):
+    def test_shipped_config_is_off_with_the_defaults(self):
+        with open(os.path.join(ROOT, "app", "config.json"), encoding="utf-8") as fh:
+            c = json.load(fh)
+        self.assertIs(c["analysis_enabled"], False, "the job ships OFF")
+        self.assertEqual((c["analysis_per_run"], c["analysis_lane_share"]), (60, 0.67))
+        s = A.settings(os.path.join(ROOT, "app", "config.json"))
+        self.assertEqual(s, {"analysis_enabled": False, "analysis_per_run": 60, "analysis_lane_share": 0.67})
+
+    def test_odd_settings_fall_back(self):
+        p = os.path.join(self.tmp, "c.json")
+        for raw, want in [({"analysis_enabled": "true"}, False), ({"analysis_enabled": 1}, False), ({"analysis_enabled": True}, True)]:
+            open(p, "w").write(json.dumps(raw))
+            self.assertEqual(A.settings(p)["analysis_enabled"], want, raw)
+        open(p, "w").write(json.dumps({"analysis_per_run": 10000, "analysis_lane_share": 3}))
+        self.assertEqual((A.settings(p)["analysis_per_run"], A.settings(p)["analysis_lane_share"]), (60, 0.67))
+
+    def test_gate_needs_the_setting_and_all_three_secrets(self):
+        self.assertFalse(A.gate({"analysis_enabled": False}, ON_ENV)[0])
+        for k in ON_ENV:
+            env = dict(ON_ENV, **{k: ""})
+            on, why = A.gate(ON, env)
+            self.assertFalse(on)
+            self.assertIn(k, why)
+        self.assertFalse(A.gate(ON, dict(ON_ENV, NUDGE_AI_URL="http://lane.example.test"))[0])
+        self.assertEqual(A.gate(ON, ON_ENV), (True, "on"))
+
+    def test_off_reads_nothing_and_calls_nothing(self):
+        n = [t1()]
+        self.world(n)
+        lane, f = FakeLane(), FakeFetcher(n)
+        rep = self.go(n, lane=lane, cfg={"analysis_enabled": False}, fetcher=f)
+        self.assertEqual((rep["read"], lane.calls, f.calls), (0, [], []))
+        self.assertFalse(os.path.exists(os.path.join(self.state, "analysis")))
+        rep = self.go(n, lane=lane, env={}, fetcher=f)
+        self.assertEqual((rep["read"], lane.calls, f.calls), (0, [], []))
+
+    def test_share_of_the_lane(self):
+        self.assertEqual(A.lane_share(0.67), (2, 40))
+        self.assertEqual(A.lane_share(1), (3, 60))
+        self.assertEqual(A.lane_share(0.1), (1, 6))
+
+
+class TheRead(Base):
+    def test_one_read_is_stored_with_code_facts_and_checked_words(self):
+        n = [t1()]
+        self.world(n)
+        lane = FakeLane()
+        rep = self.go(n, lane=lane)
+        self.assertEqual((rep["read"], rep["stored"], rep["failed"]), (1, 1, 0), self.logs)
+        e = self.stored()[n[0][0]["key"]]
+        f = e["facts"]
+        self.assertEqual(f["buyer"], "Leicestershire County Council")
+        self.assertEqual(f["value"]["amount"], 17850000.0)
+        self.assertEqual(f["closing"], "2027-02-12T10:00:00Z")
+        self.assertEqual(f["lots"]["n"], 8)
+        self.assertEqual(f["contract"]["months"], 24)
+        self.assertEqual(f["contract"]["max_end"][:10], "2031-06-30")
+        self.assertIn({"name": "Quality", "type": "quality", "weight": 60}, f["award_criteria"])
+        self.assertIn({"name": "Price", "type": "price", "weight": 40}, f["award_criteria"])
+        self.assertTrue(f["framework"])
+        self.assertEqual(f["read_from"], "notice text only")
+        self.assertIn(f["documents"], ("no", "unknown"))
+        self.assertEqual(e["read"]["basis"], "similar-award signals")
+        self.assertEqual(e["read"]["suggestion"], "maybe", "a framework card says maybe at most")
+        self.assertTrue(3 <= len(e["read"]["why"]) <= 5)
+        self.assertEqual(e["h"], A.text_hash(A.notice_text(n[0][1], n[0][0], A.Scrub())))
+
+    def test_the_request_follows_the_lane_contract(self):
+        n = [t2()]
+        self.world(n)
+        lane = FakeLane()
+        self.go(n, lane=lane)
+        b = lane.bodies[0]
+        self.assertEqual(set(b), {"account", "input", "format", "schema", "functions", "client_id", "data"})
+        self.assertEqual((b["format"], b["functions"], b["account"]), ("json", [], "tester@example.test"))
+        self.assertEqual(b["schema"], A.SCHEMA)
+        self.assertLessEqual(len(b["input"]), 200000)
+        self.assertLessEqual(len(json.dumps(b["data"])), 600000)
+        self.assertLessEqual(len(json.dumps(b["schema"])), 8000)
+        self.assertEqual(lane.calls[0], ("POST", "https://lane.example.test/v1/jobs"))
+        self.assertTrue(all(h.get("x-ai-key") == "test-key-not-real" and "Origin" not in h for h in lane.headers))
+        self.assertTrue(any(m == "GET" and "/v1/jobs/job-1?wait=25" in u for m, u in lane.calls))
+
+    def test_go_card_allows_bid_and_the_incumbent_is_cited(self):
+        aw = [{"stage": "award", "buyer": "Stonewater Limited", "suppliers": [{"name": "Henlade Homes Ltd"}], "title": "Phase one homes",
+               "cpvs": ["45000000"], "award_value": 6100000, "date_signed": "2021-05-01T00:00:00Z", "url": "https://www.find-tender.service.gov.uk/Notice/9-2021"}]
+        n = [t2()]
+        self.world(n, aw)
+        def ans(body):
+            a = good_answer(body)
+            a["suggestion"] = "bid"
+            a["why"][0] = {"text": "Henlade Homes Ltd won earlier similar work for this buyer.", "refs": ["i1"]}
+            return a
+        lane = FakeLane(answer=ans)
+        rep = self.go(n, lane=lane)
+        self.assertEqual(rep["stored"], 1, rep)
+        e = self.stored()[n[0][0]["key"]]
+        self.assertEqual(e["read"]["suggestion"], "bid")
+        self.assertEqual(e["evidence"]["i1"]["winner"], "Henlade Homes Ltd")
+        self.assertEqual(lane.bodies[0]["data"]["incumbents"][0]["ref"], "i1")
+
+    def test_nothing_personal_is_sent_or_kept(self):
+        n = [t1(), t3()]
+        self.world(n)
+        lane = FakeLane()
+        self.go(n, lane=lane)
+        sent = json.dumps(lane.bodies)
+        for bad in ("Pat Example", "pat.example", "example.invalid", "07700", "Sam Resident", "Private Road", "1 Example Street", "AB1 2CD", "contactPoint"):
+            self.assertNotIn(bad, sent, bad)
+        cf = next(b for b in lane.bodies if b["data"]["notice"]["title"].startswith("Level access"))
+        self.assertTrue(cf["data"]["notice"]["description"].startswith("(Not kept"), "a text with a mobile number is withheld whole")
+        self.assertIn("Townville, AB1", json.dumps(cf["data"]["notice"]["location"]))
+        kept = json.dumps(self.stored())
+        for bad in ("example.invalid", "07700", "Sam Resident", "Private Road"):
+            self.assertNotIn(bad, kept, bad)
+        self.assertEqual(self.stored()[n[1][0]["key"]]["facts"]["documents"], "yes", "a bidding document linked in the data")
+
+    def test_documents_status(self):
+        S = A.Scrub()
+        self.assertEqual(A.documents_status({"documents": [{"type": "biddingDocuments", "link": True}]}), "yes")
+        self.assertEqual(A.documents_status({"documents": [{"type": "tenderNotice", "link": True}], "description": "Register on the e-tendering portal"}), "unknown")
+        self.assertEqual(A.documents_status({"documents": [{"type": "tenderNotice", "link": True}], "description": "Repairs to a roof."}), "no")
+        self.assertEqual(A.notice_text({"tender": {"title": "x"}}, {"source": "fts"}, S).get("documents", []), [])
+
+
+class TheChecks(Base):
+    def one(self, answer, notices=None):
+        n = notices or [t1()]
+        self.world(n)
+        lane = FakeLane(answer=answer)
+        rep = self.go(n, lane=lane)
+        return rep, lane
+
+    def refused(self, mutate, code):
+        def ans(body):
+            a = good_answer(body)
+            mutate(a, body)
+            return a
+        rep, lane = self.one(ans)
+        self.assertEqual(rep["stored"], 0, code)
+        self.assertEqual(len(lane.bodies), 2, "one retry, then nothing")
+        self.assertIn(code, lane.bodies[1]["input"], "the retry carries the checker's codes")
+        self.assertEqual(self.stored(), {})
+        self.assertTrue(rep["failures"] and code in rep["failures"][0], rep["failures"])
+
+    def test_an_invented_number_is_refused(self):
+        self.refused(lambda a, b: a["why"].__setitem__(0, {"text": "Similar jobs went for about £3.37m.", "refs": ["card"]}), "number")
+
+    def test_a_number_in_words_is_refused(self):
+        self.refused(lambda a, b: a.__setitem__("summary", "Repairs for the council worth several million pounds."), "number_words")
+
+    def test_win_probability_is_refused(self):
+        self.refused(lambda a, b: a["why"].__setitem__(1, {"text": "You have a good chance of winning this one.", "refs": ["card"]}), "win_probability")
+
+    def test_contact_details_and_links_are_refused(self):
+        self.refused(lambda a, b: a["requirements"].append("Ask questions at bids@example.test"), "contact_or_link")
+
+    def test_markup_is_refused(self):
+        self.refused(lambda a, b: a.__setitem__("summary", "Repairs <b>framework</b> for the council estate."), "markup")
+
+    def test_an_unknown_ref_is_refused(self):
+        self.refused(lambda a, b: a["why"][0].__setitem__("refs", ["e99"]), "ref_unknown")
+
+    def test_a_raised_suggestion_is_refused(self):
+        self.refused(lambda a, b: a.__setitem__("suggestion", "bid"), "suggestion_raised")
+
+    def test_a_framework_never_says_bid_even_on_a_go_card(self):
+        row, rel, card = t1()
+        card = dict(card, verdict="go")
+        def ans(body):
+            self.assertEqual(body["data"]["card"]["max_suggestion"], "maybe")
+            return dict(good_answer(body), suggestion="bid")
+        rep, lane = self.one(ans, [(row, rel, card)])
+        self.assertEqual((rep["stored"], len(lane.bodies)), (0, 2))
+        self.assertIn("suggestion_raised", lane.bodies[1]["input"])
+
+    def test_a_bad_shape_is_refused(self):
+        self.refused(lambda a, b: a.__setitem__("why", a["why"][:2]), "shape")
+
+    def test_a_number_from_the_notice_is_allowed_in_its_own_forms(self):
+        def ans(body):
+            a = good_answer(body)
+            a["why"][2] = {"text": "Quality is 60% and price 40%; the estimate is £17.85m over 8 lots.", "refs": ["notice"]}
+            a["requirements"].append("Price on the Commercial Pricing Schedule (30% labour rates, 10% job pricing).")
+            return a
+        rep, lane = self.one(ans)
+        self.assertEqual((rep["stored"], len(lane.bodies)), (1, 1), rep["failures"])
+
+    def test_the_retry_fixes_it(self):
+        state = {"n": 0}
+        def ans(body):
+            state["n"] += 1
+            a = good_answer(body)
+            if state["n"] == 1:
+                a["summary"] = "Repairs framework for about 9000 council homes."
+            return a
+        rep, lane = self.one(ans)
+        self.assertEqual((rep["stored"], len(lane.bodies)), (1, 2))
+        self.assertNotEqual(lane.bodies[0]["client_id"], lane.bodies[1]["client_id"])
+
+    def test_the_number_check_is_the_advisors_own(self):
+        src = open(os.path.join(TOOLS, "numbers_check.js"), encoding="utf-8").read()
+        self.assertIn("require(path.join(__dirname, '..', 'app', 'js', 'advisor.js'))", src)
+        self.assertIn("A.checkNumbers(", src)
+        adv = open(os.path.join(ROOT, "app", "js", "advisor.js"), encoding="utf-8").read()
+        self.assertIn("literalNumbers(bare, by, err).forEach", adv, "Our read uses the same rule")
+        self.assertEqual(adv, open(os.path.join(ROOT, "supabase", "functions", "_shared", "advisor.js"), encoding="utf-8").read())
+        errs = A.numbers_check([{"where": "x", "text": "39 homes, £10.3m, 70%"}, {"where": "y", "text": "40 homes"}],
+                               {"notice": {"description": "39 mixed-tenure homes", "value": {"amount": 10300000.0}}, "facts": {"value": {"amount": 10300000.0}},
+                                "comparable": [], "incumbents": [], "x": "price 70"}, [])
+        self.assertEqual([(e["where"], e["code"]) for e in errs], [("y", "number")])
+
+    def test_no_checker_means_no_answer(self):
+        old = A.CHECKER
+        try:
+            A.CHECKER = os.path.join(self.tmp, "missing.js")
+            errs = A.numbers_check([{"where": "x", "text": "nothing"}], {}, [])
+        finally:
+            A.CHECKER = old
+        self.assertTrue(errs and errs[0]["code"] == "checker_unavailable")
+
+
+class TheLane(Base):
+    def keep_old(self, lane, code=None):
+        shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)   # each case from a clean store
+        n = [t1()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        before = json.dumps(self.stored(), sort_keys=True)
+        row, rel, card = n[0]
+        rel = copy.deepcopy(rel)
+        rel["tender"]["description"] += " Changed."
+        row = dict(row, release_date="2026-12-20T10:00:00Z")
+        n2 = [(row, rel, card)]
+        self.world(n2)
+        rep = self.go(n2, lane=lane)
+        self.assertEqual(rep["stored"], 0)
+        self.assertEqual(json.dumps(self.stored(), sort_keys=True), before, "the old analysis stays")
+        if code:
+            self.assertIn(code, rep["stop"])
+        return rep
+
+    def test_lane_off_stops_the_run_and_keeps_the_old_read(self):
+        for code in ("lane_off", "paused", "home_offline", "plan_limit"):
+            lane = FakeLane(post=[(503, {"ok": False, "code": code})])
+            self.keep_old(lane, code)
+            self.assertEqual(len(lane.calls), 1, code)
+
+    def test_bad_key_and_not_allowed_stop(self):
+        for st, code in ((401, "bad_key"), (403, "not_allowed")):
+            self.keep_old(FakeLane(post=[(st, {"ok": False, "code": code})]), code)
+
+    def test_cloudflare_page_failed_job_and_timeout_store_nothing(self):
+        for poll in ([(200, {"ok": True, "status": "working"}), (502, None)],
+                     [(502, {"ok": False, "status": "failed", "code": "failed"})],
+                     [(504, {"ok": False, "status": "failed", "code": "timeout"})],
+                     [(200, {"ok": True, "status": "needs", "needs": [{"name": "x"}]})],
+                     [(200, {"ok": True, "status": "done", "format": "text", "text": "hi"})],
+                     [(200, {"ok": True, "status": "done", "format": "text", "text": "hi", "json": {"summary": "x"}})],
+                     [(200, {"ok": False, "status": "done", "format": "json", "json": {}})]):
+            self.keep_old(FakeLane(poll=list(poll)))
+
+    def test_busy_backs_off_then_reads(self):
+        n = [t1()]
+        self.world(n)
+        lane = FakeLane(post=[(429, {"ok": False, "code": "rate_limited"}), (503, {"ok": False, "code": "busy"})])
+        rep = self.go(n, lane=lane)
+        self.assertEqual(rep["stored"], 1)
+        self.assertEqual(self.sleeps[:2], [15, 30], "backs off 15 s, then 30 s")
+
+    def test_busy_too_long_stops(self):
+        n = [t1()]
+        self.world(n)
+        lane = FakeLane(post=[(429, {"ok": False, "code": "rate_limited"})] * (A.BUSY_TRIES + 1))
+        rep = self.go(n, lane=lane)
+        self.assertEqual(rep["stored"], 0)
+        self.assertIn("busy", rep["stop"])
+
+    def test_concurrency_never_above_the_share(self):
+        n = extra_rows(8)
+        self.world(n)
+        lane = FakeLane(delay=0.05)
+        rep = self.go(n, lane=lane)
+        self.assertEqual(rep["stored"], 8, rep["failures"])
+        self.assertLessEqual(lane.peak, 2)
+        self.assertGreaterEqual(lane.peak, 1)
+
+    def test_requests_a_minute_never_above_the_share(self):
+        t = {"now": 0.0}
+        lim = A.Limiter(3, clock=lambda: t["now"], sleep=lambda s: t.__setitem__("now", t["now"] + s))
+        stamps = []
+        for _ in range(10):
+            lim.take()
+            stamps.append(t["now"])
+        for i in range(len(stamps)):
+            self.assertLessEqual(sum(1 for s in stamps if stamps[i] <= s < stamps[i] + 60), 3)
+        self.assertGreaterEqual(stamps[-1], 180)
+
+
+class TheQueue(Base):
+    def test_cap_per_run(self):
+        n = extra_rows(7)
+        self.world(n)
+        lane = FakeLane()
+        rep = self.go(n, lane=lane, cfg={"analysis_per_run": 3})
+        self.assertEqual((rep["read"], rep["stored"], len(lane.bodies)), (3, 3, 3))
+        rep = self.go(n, lane=lane, cfg={"analysis_per_run": 3})
+        self.assertEqual(rep["stored"], 3)
+        self.assertEqual(len(self.stored()), 6, "the next run takes the next ones")
+
+    def test_newest_and_soonest_closing_first(self):
+        rows = [{"key": "k%d" % i, "stage": "tender", "published": "2026-12-%02dT00:00:00Z" % (i + 1),
+                 "deadline": "2027-%02d-01T00:00:00Z" % (i + 1) if i % 2 else "2026-12-%02dT12:00:00Z" % (22 + i)} for i in range(8)]
+        order = [r["key"] for r in A.queue_order(A.candidates(rows, NOW), NOW)]
+        self.assertEqual(order[:4], ["k0", "k7", "k2", "k6"], order)
+        self.assertEqual(sorted(order), sorted(r["key"] for r in rows))
+
+    def test_closing_too_soon_closed_and_samples_are_left_out(self):
+        rows = [{"key": "a", "stage": "tender", "deadline": "2026-12-21T10:00:00Z"}, {"key": "b", "stage": "tender", "deadline": "2026-12-20T10:00:00Z"},
+                {"key": "c", "stage": "tender", "deadline": "2027-01-01T00:00:00Z", "sample": True}, {"key": "d", "stage": "award", "deadline": "2027-01-01T00:00:00Z"},
+                {"key": "e", "stage": "tender", "deadline": ""}, {"key": "f", "stage": "tender", "deadline": "2027-01-01T00:00:00Z"}]
+        self.assertEqual([r["key"] for r in A.candidates(rows, NOW)], ["e", "f"])
+
+    def test_read_once_and_again_only_when_the_text_changes(self):
+        n = [t1()]
+        self.world(n)
+        lane, f = FakeLane(), FakeFetcher(n)
+        self.go(n, lane=lane, fetcher=f)
+        h1 = self.stored()[n[0][0]["key"]]["h"]
+        self.assertEqual(A.pending(self.state, NOW), 0)
+        rep = self.go(n, lane=lane, fetcher=f)
+        self.assertEqual((rep["read"], len(lane.bodies), len(f.calls)), (0, 1, 1), "unchanged: not even fetched")
+        row, rel, card = n[0]
+        n2 = [(dict(row, release_date="2026-12-19T00:00:00Z"), rel, card)]
+        self.world(n2)
+        self.assertEqual(A.pending(self.state, NOW), 1)
+        rep = self.go(n2, lane=lane, fetcher=FakeFetcher(n2))
+        self.assertEqual((rep["unchanged"], rep["read"], len(lane.bodies)), (1, 0, 1), "same text: fetched, not read")
+        self.assertEqual(A.pending(self.state, NOW), 0)
+        rel2 = copy.deepcopy(rel)
+        rel2["tender"]["lots"][0]["description"] += " Now includes out-of-hours call-outs."
+        n3 = [(dict(row, release_date="2026-12-20T00:00:00Z"), rel2, card)]
+        self.world(n3)
+        rep = self.go(n3, lane=lane, fetcher=FakeFetcher(n3))
+        self.assertEqual((rep["read"], rep["stored"], len(lane.bodies)), (1, 1, 2))
+        self.assertNotEqual(self.stored()[row["key"]]["h"], h1)
+
+    def test_a_failed_reread_is_tried_again_next_run(self):
+        n = [t1()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        row, rel, card = n[0]
+        rel2 = copy.deepcopy(rel)
+        rel2["tender"]["title"] += " (amended)"
+        n2 = [(dict(row, release_date="2026-12-20T00:00:00Z"), rel2, card)]
+        self.world(n2)
+        self.go(n2, lane=FakeLane(post=[(503, {"ok": False, "code": "home_offline"})]), fetcher=FakeFetcher(n2))
+        self.assertEqual(A.pending(self.state, NOW), 1, "the change is still waiting")
+        rep = self.go(n2, lane=FakeLane(), fetcher=FakeFetcher(n2))
+        self.assertEqual(rep["stored"], 1)
+
+    def test_gives_up_on_a_text_after_three_failed_runs(self):
+        n = [t1()]
+        self.world(n)
+        bad = lambda body: dict(good_answer(body), summary="About 12345 homes to repair across the county.")  # noqa: E731
+        for _ in range(A.GIVE_UP_AFTER):
+            rep = self.go(n, lane=FakeLane(answer=bad))
+            self.assertEqual(rep["read"], 1)
+        lane = FakeLane(answer=bad)
+        rep = self.go(n, lane=lane)
+        self.assertEqual((rep["read"], lane.calls), (0, []))
+        row, rel, card = n[0]
+        n2 = [(dict(row, release_date="2026-12-20T00:00:00Z"), rel, card)]
+        self.world(n2)
+        rep = self.go(n2, lane=lane)
+        self.assertEqual((rep["read"], rep["skipped_gave_up"], lane.calls), (0, 1, []), "the row changed, the text did not: still waiting")
+
+    def test_a_job_that_keeps_failing_goes_last_then_waits_for_a_new_text(self):
+        n = extra_rows(3)
+        self.world(n)
+        failing = A.card_file(n[0][0]["key"])
+        lane = FakeLane(answer=lambda body: None if failing in body["client_id"] else good_answer(body))
+        rep = self.go(n, lane=lane, cfg={"analysis_per_run": 3})
+        self.assertEqual((rep["stored"], rep["failed"]), (2, 1))
+        for _ in range(A.GIVE_UP_AFTER - 1):
+            lane = FakeLane(answer=lambda body: None)
+            rep = self.go(n, lane=lane)
+            self.assertEqual(rep["read"], 1, "only the failing one is left, and it is tried")
+        lane = FakeLane()
+        rep = self.go(n, lane=lane)
+        self.assertEqual((rep["read"], lane.calls), (0, []), "after three failed runs it waits for the notice to change")
+
+    def test_the_lane_being_away_never_counts_against_a_notice(self):
+        n = [t1()]
+        self.world(n)
+        for post, poll in (([(503, {"ok": False, "code": "home_offline"})], None), (None, [(0, None)]), (None, [(502, None)]),
+                           (None, [(504, {"ok": False, "code": "timeout"})]), ([(503, {"ok": False, "code": "paused"})], None)):
+            self.go(n, lane=FakeLane(post=post, poll=poll))
+        self.assertEqual(A.Store(os.path.join(self.state, "analysis")).queue[n[0][0]["key"]].get("fails"), None)
+        rep = self.go(n, lane=FakeLane())
+        self.assertEqual(rep["stored"], 1)
+
+    def test_a_notice_that_failed_before_goes_to_the_back(self):
+        n = extra_rows(4)
+        self.world(n)
+        st = A.Store(os.path.join(self.state, "analysis"))
+        first = A.queue_order(A.candidates(A.load_rows(self.state), NOW), NOW)[0]["key"]
+        st.queue[first] = {"fails": 1, "fail_h": "x"}
+        st.save(NOW)
+        lane = FakeLane()
+        self.go(n, lane=lane, cfg={"analysis_per_run": 1})
+        self.assertNotIn(A.card_file(first), lane.bodies[0]["client_id"])
+
+    def test_fetch_failures_store_nothing_and_stop_after_five(self):
+        n = extra_rows(8)
+        self.world(n)
+        lane = FakeLane()
+        rep = self.go(n, lane=lane, fetcher=FakeFetcher(n, fail={r["ocid"] for r, _x, _c in n}))
+        self.assertEqual((rep["fetch_failed"], rep["read"], lane.calls), (A.FETCH_FAILS_IN_A_ROW, 0, []))
+        self.assertIn("fetches failed", rep["stop"])
+
+    def test_closed_notices_leave_the_store(self):
+        n = [t1(), t2()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        self.assertEqual(len(self.stored()), 2)
+        self.world([n[1]])
+        rep = self.go([n[1]], lane=FakeLane())
+        self.assertEqual((rep["pruned"], list(self.stored())), (1, [n[1][0]["key"]]))
+
+    def test_dry_run_calls_no_lane_and_changes_nothing(self):
+        n = extra_rows(3)
+        self.world(n)
+        rep = self.go(n, lane=None, cfg={"analysis_enabled": False}, env={}, dry_run=True)
+        self.assertEqual((rep["read"], rep["stored"]), (3, 0))
+        self.assertFalse(os.path.exists(os.path.join(self.state, "analysis")), "a dry run writes nothing")
+
+    def test_time_limit(self):
+        n = extra_rows(4)
+        self.world(n)
+        t = {"now": 0.0}
+        def clock():
+            t["now"] += 400
+            return t["now"]
+        rep = self.go(n, lane=FakeLane(), minutes=10, clock=clock)
+        self.assertIn("time", rep["stop"])
+        self.assertLess(rep["read"], 4)
+
+
+class TheStoreAndPublishing(Base):
+    def test_shards_are_small_and_keyed_by_id_and_hash(self):
+        n = extra_rows(6) + [t2()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        folder = os.path.join(self.state, "analysis")
+        shards = [f for f in os.listdir(folder) if re.fullmatch(r"[0-9a-f]{2}\.json", f)]
+        self.assertTrue(shards)
+        for f in shards:
+            items = json.load(open(os.path.join(folder, f)))["items"]
+            for tid, e in items.items():
+                self.assertEqual(f[:2], A.shard(tid))
+                self.assertEqual(e["id"], tid)
+                self.assertRegex(e["h"], r"^[0-9a-f]{16}$")
+        ix = json.load(open(os.path.join(folder, "index.json")))
+        self.assertEqual(ix["n"], 7)
+        self.assertEqual(ix["basis"], "similar-award signals")
+
+    def test_publish_only_open_notices_and_hold_back_anything_private(self):
+        n = [t1(), t2()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        st = A.Store(os.path.join(self.state, "analysis"))
+        e = st.items[n[1][0]["key"]]
+        e["read"]["requirements"].append("write to someone@example.test")
+        st.put(e)
+        st.save(NOW)
+        out = os.path.join(self.tmp, "site")
+        rep = A.publish(os.path.join(self.state, "analysis"), out, [n[0][0]["key"], n[1][0]["key"], "other"])
+        self.assertEqual((rep["n"], rep["held"]), (1, [n[1][0]["key"]]))
+        files = os.listdir(os.path.join(out, "analysis"))
+        self.assertIn("index.json", files)
+        self.assertNotIn("_queue.json", files)
+        pub = "".join(open(os.path.join(out, "analysis", f)).read() for f in files)
+        self.assertNotIn("example.test", pub)
+        rep = A.publish(os.path.join(self.state, "analysis"), out, [n[0][0]["key"]])
+        self.assertEqual(rep["n"], 1)
+        self.assertEqual(A.publish(os.path.join(self.state, "analysis"), out, [])["n"], 0, "a closed notice is not published")
+        self.assertEqual(A.publish(os.path.join(self.tmp, "none"), out, [])["n"], 0)
+        self.assertEqual(os.listdir(os.path.join(out, "analysis")), ["index.json"], "nothing read yet: an empty index, no 404")
+        self.assertEqual(json.load(open(os.path.join(out, "analysis", "index.json")))["n"], 0)
+
+    def test_the_state_check_passes(self):
+        n = [t1(), t3()]
+        self.world(n)
+        self.go(n, lane=FakeLane())
+        import sys
+        if SERVICE not in sys.path:
+            sys.path.insert(0, SERVICE)
+        from bidscaffold.state import find_emails_in_tree
+        self.assertEqual(find_emails_in_tree(os.path.join(self.state, "analysis")), [])
+
+
+class TheFetcher(Base):
+    def test_find_a_tender_record_package(self):
+        row, rel, _c = t1()
+        seen = []
+        f = A.Fetcher(get=lambda u: seen.append(u) or {"records": [{"compiledRelease": rel}]})
+        self.assertEqual(f.release(row)["tender"]["title"], rel["tender"]["title"])
+        self.assertEqual(seen, ["https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-051508"])
+        with self.assertRaises(LookupError):
+            A.Fetcher(get=lambda u: {"records": []}).release(row)
+
+    def test_contracts_finder_search_around_its_time(self):
+        row, rel, _c = t3()
+        other = dict(rel, ocid="ocds-other")
+        older = dict(rel, date="2026-12-01T00:00:00Z", tender=dict(rel["tender"], title="old"))
+        seen = []
+        f = A.Fetcher(get=lambda u: seen.append(u) or {"releases": [other, older, rel], "links": {}})
+        self.assertEqual(f.release(row)["tender"]["title"], "Level access shower adaptation")
+        self.assertIn("publishedFrom=2026-12-18T09%3A58%3A00Z", seen[0])
+        self.assertIn("contractsfinder.service.gov.uk/Published/Notices/OCDS/Search", seen[0])
+
+    def test_scotland_month_lists(self):
+        rel = {"ocid": "ocds-r6ebe6-1", "tender": {"title": "Scottish roof"}}
+        row = {"source": "pcs", "ocid": "ocds-r6ebe6-1", "published": "2026-11-04T00:00:00Z", "key": "pcs:tender:ocds-r6ebe6-1"}
+        seen = []
+        def pg(src, url):
+            seen.append(url)
+            return {"releases": [rel]} if "noticeType=5" in url else {"releases": []}
+        self.assertEqual(A.Fetcher(get=None, portal_get=pg).release(row)["tender"]["title"], "Scottish roof")
+        self.assertTrue(all("dateFrom=11-2026" in u for u in seen))
+        self.assertTrue(all("noticeType=1&" not in u and "noticeType=3&" not in u for u in seen), "tender types only")
+
+
+class TheFiles(unittest.TestCase):
+    def test_the_workflow_runs_only_when_on_and_holds_no_key(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "analysis.yml"), encoding="utf-8").read()
+        self.assertIn("python3 -P tools/analysis.py gate", wf)
+        self.assertIn("if [ -f tools/analysis.py ]", wf, "uploaded before batch L is deployed, it stays off")
+        self.assertEqual(wf.count("${{ secrets.NUDGE_AI_KEY }}"), 2, "the key only reaches the gate and the read step")
+        self.assertIn("group: analysis", wf)
+        self.assertIn("git add state/analysis", wf)
+        self.assertIn("check-state state", wf)
+        self.assertIn("git pull --rebase", wf)
+        self.assertRegex(wf, r"if: steps\.gate\.outputs\.go == 'true'")
+        self.assertIn("env.DRY != 'true'", wf)
+        for f in ("tools/analysis.py", "tools/numbers_check.js", ".github/workflows/analysis.yml", "app/config.json"):
+            src = open(os.path.join(ROOT, f), encoding="utf-8").read()
+            self.assertNotRegex(src, r"(?i)nudge-ai-lane|workers\.dev|szarapka|hayley|@gmail\.com(?<!info\.earlyburd@gmail\.com)|sk-ant|x-ai-key: [A-Za-z0-9]", f)
+
+    def test_published_by_the_daily_export(self):
+        src = open(os.path.join(TOOLS, "export_data.py"), encoding="utf-8").read()
+        self.assertIn('analysis_module().publish(os.path.join(STATE, "analysis"), OUT, [t["id"] for t in out_tenders], updated)', src)
+
+
+if __name__ == "__main__":
+    unittest.main()

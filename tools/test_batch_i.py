@@ -29,7 +29,8 @@ POSTAL = re.compile(r"\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b")   # a Canadian postal code a
 STREET = re.compile(r"\d+\s+\w+\s+(?:street|st|avenue|ave|road|rd|way|drive|dr|blvd|boulevard|lane|ln|place|pl)\b|suite|unit\s*\d|#\s*\d|p\.?o\.? box", re.I)
 KEYS = {"site", "signup_url", "contact", "address", "supabase_url", "supabase_key", "ai_enabled", "ai_gateway_url",
         "ai_allowlist", "ai_advisor_url",
-        "payments", "pro_price", "free_limits"}   # batch J added the plan settings (tools/test_batch_j.py)
+        "payments", "pro_price", "free_limits",   # batch J added the plan settings (tools/test_batch_j.py)
+        "analysis_enabled", "analysis_per_run", "analysis_lane_share"}   # batch L: the shared analysis job (tools/test_analysis.py)
 
 
 def app_config():

@@ -197,6 +197,15 @@ def bid_module():
     return m
 
 
+def analysis_module():
+    """tools/analysis.py, loaded by path as bid_module() loads bid_cards.py."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("analysis", os.path.join(os.path.dirname(os.path.abspath(__file__)), "analysis.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def service_taxonomy() -> dict:
     """The service's trades (CPV prefixes and keywords) for "the same work"; {} when the service code is not at hand
     (then only CPV codes and trade tags are compared, and the file says so)."""
@@ -552,6 +561,8 @@ def main(backtest_to: str = "") -> None:
     B = bid_module()
     tax = B.taxonomy(TRADES)
     write_cards(*B.build(inner_t, inner, today, abroad, tax, coverage, updated))
+    # batch L: the shared tender analysis (tools/analysis.py keeps it in state/analysis/), published for these notices only
+    analysis_module().publish(os.path.join(STATE, "analysis"), OUT, [t["id"] for t in out_tenders], updated)
 
 
 def main_cpv(n: dict) -> str:
