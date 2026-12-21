@@ -1,0 +1,128 @@
+name: deploy-batch-i
+# Bidly batch I (20 Dec 2026): the postal address. Shane gave the postal code V6B 1C5. The ONE setting, app/config.json
+# "address", becomes "Vancouver, BC V6B 1C5, Canada", so the postal address reads "earlyburd Corp, Vancouver, BC V6B 1C5, Canada" on Privacy,
+# Terms, Help and Contact, in every email's footer (the alert email, the service's own confirmation email) and in the
+# relay's confirmation email (relay/code.txt, built by the daily run from the same file). No street. Nothing else changes:
+# no page code, no service code (service.tgz.b64.txt is untouched, still v14), no build version, and sending is not
+# touched (alert emails stay off). The tests that asserted the old place now assert the new one; tools/test_batch_i.py
+# and 5 "batch I" unit checks are new.
+# Upload bidly-batch-i.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-i.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch I's (sha256) and every file it writes is exactly as it is live
+# (a file batch I adds must not exist yet).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-i.tgz.b64.txt || { echo "::error::upload bidly-batch-i.tgz.b64.txt to the repository root"; exit 1; }
+          echo "ebae7e783452b612bdb4e2ff1a826570ee89696d261211e0a552721bcc60a6ba  bidly-batch-i.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-i.tgz.b64.txt is not batch I's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bi && mkdir -p /tmp/bi
+          base64 -d bidly-batch-i.tgz.b64.txt | tar xz -C /tmp/bi
+          (cd /tmp/bi && sha256sum -c --quiet -) <<'SUMS'
+          c5841e2d155e6e495e2c0f298cf2e0cabe00b5f8e2567754585d3a90f8c5fd0c  repo/app/config.json
+          a1185381ecb95053dd49ce06ddb738dc76311a5a0c05852902d1db70f3da64be  repo/app/tests/e2e.js
+          40cec9546570cd82feb8b9094cd27c6242058e832fe77fa5f3ed4ed094fa722b  repo/app/tests/unit.test.js
+          c7b8e2857d4cf49506caff56c82d955a2c368588a553b19fbc5fe81e683a5db5  repo/tools/test_batch_e.py
+          9ffe841c276d4c57fd2959c919d94bc8971f2b209ff76005dc3d3e26b78009f5  repo/tools/test_batch_i.py
+          0d07504d2159d0fe4333e010ea9ca94697a554688cb36127edb7da5506df46ee  repo/tools/test_brand.py
+          SUMS
+          test "$(cd /tmp/bi/repo && find . -type f | wc -l)" = "6" || { echo "::error::the archive does not hold exactly 6 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/config.json 0782469d7a5e9b5a1e4e926bfcd7e0b8175b7bdf59baccfdbf0ec17dc8829c39
+          app/tests/e2e.js 54e9db9e5d3b3f7230fc2017a550f1af06b4ce5a49397e7bf0823ef1d9d6fc1e
+          app/tests/unit.test.js 57d0445e1a0927724d78f14503217ccfbc3fc9665bf90921abb5679689a63740
+          tools/test_batch_e.py aab063b94f96d40392a656d31c0195f6891dd6f4baba209e914564762e7d214f
+          tools/test_batch_i.py -
+          tools/test_brand.py 3e2d6fac22b15739961b6505b57c868f4673b6073d7d80b11be901906a0182e9
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/config.json c5841e2d155e6e495e2c0f298cf2e0cabe00b5f8e2567754585d3a90f8c5fd0c
+          app/tests/e2e.js a1185381ecb95053dd49ce06ddb738dc76311a5a0c05852902d1db70f3da64be
+          app/tests/unit.test.js 40cec9546570cd82feb8b9094cd27c6242058e832fe77fa5f3ed4ed094fa722b
+          tools/test_batch_e.py c7b8e2857d4cf49506caff56c82d955a2c368588a553b19fbc5fe81e683a5db5
+          tools/test_batch_i.py 9ffe841c276d4c57fd2959c919d94bc8971f2b209ff76005dc3d3e26b78009f5
+          tools/test_brand.py 0d07504d2159d0fe4333e010ea9ca94697a554688cb36127edb7da5506df46ee
+          NEW
+          python3 - <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if now == NEW:
+              sys.exit("::error::batch I is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch I was built (rebuild I on what is live): " + ", ".join(bad))
+          print("live files are as batch I expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          TAG=rollback-before-batch-i-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bi/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bi/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          test "$(grep -c '^PASS batch I:' /tmp/unit.txt)" = "5" || { echo "::error::the 5 batch I unit checks did not all pass"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          # the service, run in the repository root as service.yml runs it, reads the new place (OPERATOR_PLACE is not set there)
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; from bidscaffold import relaycode; s = load(); l = s.email_operator_line(); print("emails will say: Sent by", l); assert l == sys.argv[1], l; assert relaycode.conf(s)["place"] == sys.argv[1].split(", ", 1)[1]; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          test "$(grep -rlE 'V6B ?1C5' --exclude-dir=data /tmp/check/site)" = "/tmp/check/site/config.json" || { echo "::error::the postal code must be written in config.json only"; exit 1; }
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["address"] == "Vancouver, BC V6B 1C5, Canada", c["address"]
+          d = "/tmp/check/site/data/awards"
+          ix = json.load(open(d + "/index.json"))
+          assert len(os.listdir(d + "/text")) == ix["text_files"] == 64
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261220-4"' in html, "build version (unchanged by batch I)"
+          print("published: AI off, contact set, address", c["address"], "; awards:", ix["n"], "; build 20261220-4")
+          PY
+          git rm -q bidly-batch-i.tgz.b64.txt
+          git add -- app/config.json app/tests/e2e.js app/tests/unit.test.js tools/test_batch_e.py tools/test_batch_i.py tools/test_brand.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch I: the postal address. app/config.json address is Vancouver, BC V6B 1C5, Canada (the postal code Shane gave; no street), so Privacy, Terms, Help, Contact and every email footer (alerts, confirmations, the relay's confirmation) read earlyburd Corp, Vancouver, BC V6B 1C5, Canada; tests that asserted the old place updated; alert emails stay off"
+          git push
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
