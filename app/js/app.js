@@ -11,7 +11,7 @@
   var BS = window.BS, esc = BS.esc, U = BS.ui;
   /* The one build version (index.html data-version); also on every file address there, so a new build is fetched fresh. */
   BS.VERSION = document.documentElement.getAttribute('data-version') || '';
-  var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null, booted = false, depth = 0;
+  var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null, booted = false, depth = 0, settling = false, replacing = false;
   BS.routes = [];
   var CONSENT_FREE = /^\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;
 
@@ -47,7 +47,10 @@
       : def.bare ? '' : '<div class="tools"><a class="icon-btn" href="#/more" aria-label="Settings and more">' + I('user') + '</a></div>';
     return '<header class="top"><button type="button" class="skip" id="skip">Skip to content</button><a class="brand" href="#/welcome" aria-label="Bidly: about Bidly (welcome page)">' + LOGO + '<span>Bidly</span></a>' + tools + '</header>';
   }
-  function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved.</span><a class="link y" href="?example=0#/">Use real data</a></div>' : ''; }
+  /* Batch M2: "Use real data" opens the real open tenders of the trades picked in the example (no profile is made for a
+     visitor who has not chosen one: a new visitor is never dropped into someone else's trade and area). */
+  function realLink() { var tr = BS.example.prefs().trades.filter(function (x) { return /^[a-z-]+$/.test(x); }); return '?example=0#/find?t=0&a=0' + (tr.length ? '&tr=' + tr.join(',') : ''); }   // trade slugs only: nothing to escape
+  function exBanner() { return BS.ex ? '<div class="exbar" role="note">' + I('info', 'ico-s') + '<span><b>Example:</b> made-up tenders, nothing is saved. Awards and prices are real.</span><a class="link y" href="' + realLink() + '" id="userealdata">Use real data</a></div>' : ''; }
   var ASK = '<div class="askdock"><button type="button" class="askfab" id="askfab" aria-haspopup="dialog" aria-controls="asksheet">' + I('chat') + '<span>Ask Nudge</span></button></div>';
 
   // ── drawing a page ──
@@ -80,7 +83,7 @@
       clearTimeout(slow); busy(false);
       if (token !== current) return;
       var body = def.view(ctx);
-      if (body == null) return;
+      if (body == null) { settle(); return; }
       var pane = split ? paneFor(split, ctx, body) : null;
       document.title = (def.title ? (typeof def.title === 'function' ? def.title(ctx) : def.title) + ' \u00b7 ' : '') + 'Bidly';
       document.body.className = 'r-' + (def.cls || 'page') + (def.bare ? ' bare' : ' has-nav') + (BS.ex ? ' ex' : '') + (split ? ' split-on' : '');
@@ -100,10 +103,12 @@
         if (pane.def.mount && pane.ctx) pane.def.mount(pd, pane.ctx);
         if (pane.path) main.querySelectorAll('.pane-list a[href="#' + pane.path + '"]').forEach(function (a) { var c = a.closest('article, .trow, .inforow, li') || a; c.classList.add('is-sel'); });
       }
-      // Going back returns to where the visitor was in the list; a new page starts at the top.
-      if (back && scrolls[location.hash] != null) window.scrollTo(0, scrolls[location.hash]); else if (!keep) window.scrollTo(0, 0);
+      // Going back returns to where the visitor was in the list; a new page starts at the top. Batch M2: the place is
+      // never past the end of the page drawn now, and scrolling done while the page changed is not kept as its place.
+      if (back && scrolls[location.hash] != null) window.scrollTo(0, BS.backScroll(scrolls[location.hash], document.documentElement.scrollHeight, window.innerHeight)); else if (!keep) window.scrollTo(0, 0);
+      settle();
     }).catch(function (e) {
-      clearTimeout(slow); busy(false);
+      clearTimeout(slow); busy(false); settle();
       var off = navigator.onLine === false;
       app.innerHTML = header({}) + '<main id="main"><div class="empty" role="alert" id="loaderr"><b>' + (off ? 'You are offline.' : 'Bidly could not load this page.') + '</b><br>' +
         esc(off ? 'Bidly needs an internet connection to load tenders. Connect, then try again.' : e.message + '. Check your connection, then try again.') +
@@ -117,10 +122,17 @@
   function stamp() {
     var st = history.state && history.state.bidly;
     if (st) { depth = st; return; }
+    if (replacing) { replacing = false; try { history.replaceState({ bidly: depth || 1 }, '', location.href); } catch (e) { /* not writable */ } return; }   // the same depth: it replaced this entry
     depth += 1;
     try { history.replaceState({ bidly: depth }, '', location.href); } catch (e) { /* history not writable: Back follows the link */ }
   }
   BS.canGoBack = function () { var st = history.state && history.state.bidly; return !!st && st > 1; };
+  /* Batch M2: a tab inside one page (a buyer's or a company's Overview, Tenders, Awards, Costs) replaces this history
+     entry instead of adding one, so Back leaves the page in one press (the phone check needed two from a buyer). */
+  BS.replaceTo = function (hash) { replacing = true; location.replace(hash.charAt(0) === '#' ? hash : '#' + hash); };
+  /* Where Back puts the page: the place it was left, never past the end of the page drawn now. */
+  BS.backScroll = function (y, docH, viewH) { return Math.max(0, Math.min(+y || 0, (docH || 0) - (viewH || 0))); };
+  function settle() { setTimeout(function () { settling = false; }, 0); }
   /* Draw the same screen again, keeping the scroll position (after a save, a filter or a status change). */
   BS.redraw = function () { var y = window.scrollY; keepOnce = true; render(); setTimeout(function () { window.scrollTo(0, y); }, 0); };
   BS.isWide = function () { return window.matchMedia ? window.matchMedia('(min-width: 1024px)').matches : window.innerWidth >= 1024; };
@@ -180,6 +192,8 @@
     if (e.target.closest('#skip')) { var m = document.querySelector('main h1') || document.querySelector('main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus(); } return; }
     var lk = e.target.closest('button[data-lock]'); if (lk) { U.lock(lk.getAttribute('data-lock')); return; }
     if (e.target.closest('[data-back]') && BS.canGoBack()) { e.preventDefault(); history.back(); return; }
+    var rp = e.target.closest('a[data-replace]');
+    if (rp && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); BS.replaceTo(rp.getAttribute('href')); return; }
     var g = e.target.closest('[data-go]');
     if (g && !e.target.closest('a,button,input,select,label')) BS.go(g.getAttribute('data-go'));
   }
@@ -200,12 +214,15 @@
     document.addEventListener('click', shared);
     var wasWide = BS.isWide();   // crossing the desktop width redraws, so the split panes appear or go
     window.addEventListener('resize', function () { var w = BS.isWide(); if (w !== wasWide) { wasWide = w; BS.redraw(); } });
-    window.addEventListener('popstate', function () { wentBack = true; });
+    window.addEventListener('popstate', function () { wentBack = true; settling = true; });
+    /* Batch M2: Bidly puts the page back itself (above); the browser's own restoring, done on the old page before the new
+       one is drawn, could leave a list scrolled to a place that is not there (a blank screen on Back, phone check). */
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* old browser */ }
     window.addEventListener('offline', offline); window.addEventListener('online', offline); offline();
-    window.addEventListener('scroll', function () { scrolls[location.hash] = window.scrollY; }, { passive: true });
+    window.addEventListener('scroll', function () { if (!settling) scrolls[location.hash] = window.scrollY; }, { passive: true });
     /* Batch M: nothing is drawn before the account is read (config.json, then the session): a tap in that first moment
        drew the screen signed out ("Sign up free" to a member). The first render below draws wherever the address is by then. */
-    window.addEventListener('hashchange', function () { if (!booted || /^#\/?(access_token|error)/.test(location.hash)) return; render(); });
+    window.addEventListener('hashchange', function () { if (!booted || /^#\/?(access_token|error)/.test(location.hash)) return; settling = true; render(); });
     /* A page the browser restores from its back-forward cache shows what it showed when it was left (perhaps the sign-up
        page from before the member signed in with Google): it is drawn again for whoever is signed in now. */
     window.addEventListener('pageshow', function (e) { if (e.persisted && booted) render(); });

@@ -452,6 +452,97 @@ def company_key(name: str) -> str:
     return k or "~" + re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(name or "")).strip().casefold())
 
 
+# Batch M2 (21 Dec 2026): one company under more spellings than company_key folds (the phone check found AmcoGiffen under
+# six profiles). company_groups works over every spelling in the data at once:
+# - spaces do not split a name: "AMCO GIFFEN" and "AmcoGiffen" are one company;
+# - "X t/a Y", "X (t/a Y)", "X trading as Y": one company, under X and under Y;
+# - "X (Y)" joins X only when X and Y are already one company by the rules above (a notice said "X t/a Y" somewhere), so a
+#   place or a division in brackets ("(Scotland)", "(North East)") never joins anything;
+# - a list of lots in brackets ("(a1 a2 a3)", "(Lot 1, Lot 2)", "(2, 3, 4)") and a trailing "Head Office" are not part of
+#   the name (a company number in brackets is: company_key keeps different numbers apart);
+# - COMPANY_SLIPS: a misspelling in a notice that no rule can see, named here one by one.
+COMPANY_SLIPS = {"mcogiffen": "amcogiffen"}   # "MCO-Giffen" (one award row, 21 Dec 2026): AmcoGiffen with its first letter lost
+TRADING_AS = re.compile(r"^(.*?)\s*(?:[,-]\s*)?(?:\(\s*(?:t\s*[/?]\s*a|trading as)\.?\s+(.+?)\s*\)|\s(?:t\s*[/?]\s*a|trading as)\.?\s+(.+))\s*$", re.I)
+_LOT = r"(?:lots?\s*)?[a-z]?\d{1,3}r?(?![\da-z])"   # "a1", "b12", "3", "2R", "Lot 1": never a company number (6 to 8 digits)
+LOT_LIST = re.compile(r"\s*\(\s*" + _LOT + r"(?:\s*(?:,|&|/|\band\b)?\s*" + _LOT + r")*\s*\)\s*$", re.I)
+HEAD_OFFICE = re.compile(r"[\s,-]+head office\s*$", re.I)
+BRACKETED = re.compile(r"^(.*\S)\s*\(([^()]+)\)\s*$")
+
+
+def company_groups(names) -> dict:
+    """Every name -> its company's key: the first, in sort order, of the compact company_keys the rules above join (so it
+    never depends on the order the names came in)."""
+    compact = lambda n: company_key(n).replace(" ", "")
+    parent: dict = {}
+
+    def find(k):
+        parent.setdefault(k, k)
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    def slip(k):
+        return COMPANY_SLIPS.get(k, k)
+
+    base, bracket = {}, {}
+    for n in dict.fromkeys(names):
+        b = HEAD_OFFICE.sub("", LOT_LIST.sub("", str(n or "").strip())) or str(n or "").strip()
+        m = TRADING_AS.match(b)
+        if m and compact(m.group(1)):
+            k, y = slip(compact(m.group(1))), m.group(2) or m.group(3)
+            find(k)
+            if compact(y):
+                union(k, slip(compact(y)))
+        else:
+            k = slip(compact(b))
+            find(k)
+            m = BRACKETED.match(b)
+            if m and compact(m.group(1)) and compact(m.group(2)) and not re.fullmatch(r"[\d\s]+", m.group(2)):
+                bracket[n] = (slip(compact(m.group(1))), slip(compact(m.group(2))))
+        base[n] = k
+        union(k, slip(compact(str(n or ""))))   # never split what company_key joins (batch M3): its key, without spaces, is in the group too
+    # "X (Y)": X and Y one company already (by a t/a or a spelling) -> the name is that company
+    for n, (x, y) in bracket.items():
+        if x in parent and y in parent and find(x) == find(y):
+            union(base[n], x)
+    return {n: find(k) for n, k in base.items()}
+
+
+def buyer_key(name: str) -> str:
+    """A buyer's id: its name as a slug, without a leading "The" ("The Highland Council" and "Highland Council" are one
+    buyer; "Theatre Royal" keeps its first word)."""
+    return slug(re.sub(r"^\s*the\s+", "", str(name or ""), flags=re.I))
+
+
+def buyer_names(names) -> dict:
+    """buyer_key -> the spelling most rows use (then the longer, then the first in sort order)."""
+    c = collections.Counter(n for n in names if n)
+    best: dict = {}
+    for n, k in c.items():
+        key = buyer_key(n)
+        if key not in best or (k, len(n), [-ord(x) for x in n]) > best[key][0]:
+            best[key] = ((k, len(n), [-ord(x) for x in n]), n)
+    return {k: v[1] for k, v in best.items()}
+
+
+def tender_trades(n: dict) -> list:
+    """A stored tender's trades (batch M2): what ingest gave it, less the two slips service v17 fixed (an NHS Foundation
+    Trust is not Groundworks; a lift job is not Electrical), by the service's own trades.without_v16_slips. With an older
+    service the stored trades are kept as they are."""
+    try:
+        from bidscaffold import trades as trades_mod
+    except ImportError:
+        return list(n.get("trades") or [])
+    fix = getattr(trades_mod, "without_v16_slips", None)
+    return fix(n) if fix else list(n.get("trades") or [])
+
+
 def title_key(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(title or "").lower()).strip()
 
@@ -537,10 +628,11 @@ def tidy_awards(rows: list[dict], today: str) -> tuple:
 
 def name_companies(rows: list[dict]) -> int:
     """One supplier id and name per company over every row: names with one company_key are one company ('WSP UK Limited',
-    'WSP UK Ltd' and 'Wsp Uk Ltd.'). Its name is the spelling most rows use (then the longer). Sets each row's suppliers
+    'WSP UK Ltd' and 'Wsp Uk Ltd.'), and so are the spellings company_groups joins (batch M2). Its name is the spelling most rows use (then the longer). Sets each row's suppliers
     and supplier_ids; returns how many spellings were folded into another. Companies House numbers in the notices are
     NOT used: on the real data of 21 Dec 2026 one number stood for AECOM and Mott MacDonald, another for Kier and Wates."""
-    spell = collections.Counter((company_key(n), n) for a in rows for n in a["suppliers"])
+    group = company_groups(sorted({n for a in rows for n in a["suppliers"]}))   # batch M2: AmcoGiffen's spellings and the like
+    spell = collections.Counter((group[n], n) for a in rows for n in a["suppliers"])
     best: dict = {}
     for (k, n), c in spell.items():
         if k not in best or (c, len(n), n) > best[k]:
@@ -553,7 +645,7 @@ def name_companies(rows: list[dict]) -> int:
             sid, j = (slug(n) or "supplier") + "-" + str(j), j + 1
         ids[k] = sid
     for a in rows:
-        keys = list(dict.fromkeys(company_key(n) for n in a["suppliers"]))   # one company named twice in a row: once
+        keys = list(dict.fromkeys(group[n] for n in a["suppliers"]))   # one company named twice in a row: once
         a["suppliers"], a["supplier_ids"] = [names[k] for k in keys], [ids[k] for k in keys]
     return len(spell) - len(names)
 
@@ -616,9 +708,15 @@ def export_awards(awards: list[dict], today: str) -> tuple:
     from bidscaffold import trades as trades_mod
     rule = getattr(trades_mod, "AWARD_RULE", None)
     retagged = collections.Counter()
+    fixable, fix = getattr(trades_mod, "FIXABLE_RULES", ()), getattr(trades_mod, "without_v16_slips", None)
     for n in awards:
         if rule and n.get("trades_rule") == rule:
             retagged["kept_from_ingest"] += 1
+            continue
+        if fix and n.get("trades_rule") in fixable:   # batch M2: v16's ingest trades, kept less v17's two corrections
+            new = fix(n)
+            retagged["kept_from_ingest_corrected" if new != (n.get("trades") or []) else "kept_from_ingest"] += 1
+            n["trades"] = new
             continue
         new = classify(n)
         retagged["changed" if new != (n.get("trades") or []) else "same"] += 1
@@ -630,7 +728,7 @@ def export_awards(awards: list[dict], today: str) -> tuple:
         suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
         value, small = award_value(a)
         row = {
-            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": slug(a.get("buyer") or ""),
+            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": buyer_key(a.get("buyer") or ""),
             "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
             # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
             "counted": bool(value) and not awards_mod.is_framework(a) and not awards_mod.value_excluded(a, caps),
@@ -705,8 +803,12 @@ def main(backtest_to: str = "") -> None:
     # ── buyers and suppliers, from the awards and the open tenders ──
     buyers: dict[str, dict] = {}
 
+    # batch M2: one buyer per buyer_key ("The Highland Council" = "Highland Council"), named as most rows name it
+    bname = buyer_names([a["buyer"] for a in current] + [n.get("buyer") or "" for n in tenders])
+
     def buyer(name: str) -> dict:
-        return buyers.setdefault(slug(name), {"id": slug(name), "name": name, "kind": buyer_kind(name), "awards": 0, "total": 0.0, "counted": 0,
+        k = buyer_key(name)
+        return buyers.setdefault(k, {"id": k, "name": bname.get(k, name), "kind": buyer_kind(bname.get(k, name)), "awards": 0, "total": 0.0, "counted": 0,
                                               "open_tenders": 0, "trades": collections.Counter(), "trade_value": collections.Counter(),
                                               "regions": collections.Counter(), "by_year": collections.Counter()})
 
@@ -733,8 +835,8 @@ def main(backtest_to: str = "") -> None:
             buyer(n["buyer"])["open_tenders"] += 1
         b = briefs.get(n["key"])
         out_tenders.append({
-            "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": slug(n.get("buyer") or ""),
-            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": regions_of(n), "trades": n.get("trades") or [],
+            "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": buyer_key(n.get("buyer") or ""),
+            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": regions_of(n), "trades": tender_trades(n),
             "value": n.get("value") or None, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
             "first_seen": (n.get("first_seen") or "")[:10], "url": n.get("url") or "", "method": n.get("procurement_method") or "",
             "description": text(n.get("description"), 1400), "sme": n.get("sme_suitable"), "lots": n.get("lots") or 0,

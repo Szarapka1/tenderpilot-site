@@ -24,7 +24,8 @@
    Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
    money worked out here, not by the app.
-   Batch M3: the data-trust checks (M3 ...) read the award and supplier files served and check the screens against them. */
+   Batch M3: the data-trust checks (M3 ...) read the award and supplier files served and check the screens against them.
+   Batch M2: the phone-check defects after M3 and tester 4's first visit (M2 ...), on the data served. */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -289,7 +290,7 @@ srv.listen(0, '127.0.0.1', async () => {
     // tender signed out
     await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
     let tdx = await text(pg, 'main');
-    ok('signed out: tender shows facts and Nudge\u2019s summary from the notice', /UHI North,West and Hebrides wants roofing and repairs work in Scotland/.test(tdx) && /Where/i.test(tdx) && /Value/i.test(tdx));
+    ok('signed out: tender shows facts and Nudge\u2019s summary from the notice', /UHI North,West and Hebrides wants roofing and repairs work in Scotland/.test(tdx) && /Where/i.test(tdx) && /Value|Ceiling/i.test(tdx));   // batch M2: a framework's figure is its "Ceiling"
     ok('signed out: Can I bid? is locked with a reason', /Sign up free to see if you can bid/.test(tdx) && !(await pg.$('#canbid')) && !/Next step:/.test(tdx));
     await pg.click('[data-panel=explain]'); await W(pg);
     ok('signed out: Explain requirements still works (plain code)', /How the buyer chooses/.test(await text(pg, '#p-explain')));
@@ -634,7 +635,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('example mode (public): banner, example tenders, a briefing, no account needed', /Example:/.test(exh) && /\(example\)/.test(exh) && /Nudge’s briefing/.test(exh));
     ok('example mode shows no real notice', !/UHI|Colchester|Southwark|Fixture/.test(exh));
     await go(pg, '#/bids', 500);
-    ok('example mode has example saved bids', /\(example\)/.test(await text(pg, 'main')));
+    ok('example mode starts with nothing saved (batch M2: no "2 saved" made for a visitor)', !/\(example\)/.test(await text(pg, 'main')));
     await go(pg, '#/t/ex%3A3', 500);
     ok('example tender: a verdict at the top (no similar-award signals for an example: Maybe), and Can I bid? says the value is not published', (await text(pg, '#verdict .vlabel')) === 'Maybe' && /no value/.test(await text(pg, '#canbid')));
     ok('example mode writes nothing to the device', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session)/.test(k)).length)) === 0);
@@ -1550,12 +1551,13 @@ srv.listen(0, '127.0.0.1', async () => {
     ({ ctx, pg, st } = await newPage(390, 844));
     await pg.goto(BASE + '#/plan'); await W(pg, 1200);
     let main = await text(pg, 'main');
-    ok(J + 'Plan, signed out: "Sign in to see your plan"; Pro at CAD 12.99 a month; Pro\u2019s button says "Not on sale yet", switched off, the reason beside it', /Sign in to see your plan/.test(main) && /CAD 12\.99 a month, not on sale yet/.test(main) &&
+    ok(J + 'Plan, signed out: "Sign in to see your plan"; Pro at CAD 12.99 a month; Pro\u2019s button says "Not on sale yet", switched off, the reason beside it', /Sign in to see your plan/.test(main) && /CAD 12\.99 a month, billed in Canadian dollars, not on sale yet/.test(main) &&
       (await pg.$eval('#upgrade', b => [b.tagName, b.disabled, b.innerText.trim()].join('|')).catch(() => '')) === 'BUTTON|true|Not on sale yet' && /Pro is not on sale yet\. Nothing is charged and no card is asked for\./.test(main) && !/to be confirmed/i.test(main), main.slice(0, 400));
     const cmp = await pg.$$eval('#compare tbody tr', rs => rs.map(r => [r.className, r.querySelector('th').firstChild.textContent, ...[...r.querySelectorAll('td')].map(td => td.className === 'y' ? 'Y' : td.className === 'n' ? 'N' : td.className === 'soon' ? 'SOON' : td.innerText.trim())]));
     const cr = n => (cmp.find(r => r[1].indexOf(n) === 0) || []).slice(2).join();
-    ok(J + 'Plan: the comparison table on screen: three rows Coming soon on Pro (Today\u2019s shortlist, Follow rivals, Re-tender radar), Free ticks Labour rates, the Map, used equipment and (batch M) Nudge\u2019s verdict on every tender; the price band is Pro; 12 months of awards', cmp.filter(r => r[0] === 'soon').map(r => r[1]).join('|') === 'Today\u2019s shortlist|Follow rivals|Re-tender radar' &&
-      cmp.filter(r => r[0] === 'soon').every(r => r[2] === 'N' && r[3] === 'SOON') && cr('Labour rates') === 'Y,Y' && cr('Map of open work') === 'Y,Y' && cr('Used equipment') === 'Y,Y' && cr('Nudge\u2019s verdict') === 'Y,Y' && cr('Price band') === 'N,Y' && cr('Past awards') === 'Last 12 months,Whole record', JSON.stringify(cmp));
+    // batch M2: what is not built is not a row; the three are named once under the table
+    ok(J + 'Plan: the comparison table on screen: no Coming soon row (batch M2: Today\u2019s shortlist, Follow rivals and Re-tender radar named once under it), Free ticks Labour rates, the Map, used equipment and (batch M) Nudge\u2019s verdict on every tender; the price band is Pro; 12 months of awards', !cmp.some(r => r[0] === 'soon' || r.indexOf('SOON') >= 0) &&
+      /Coming soon \(not built yet, and not part of what Pro gives today\): Today\u2019s shortlist, Follow rivals and Re-tender radar/.test(await text(pg, '#soonnote')) && cr('Labour rates') === 'Y,Y' && cr('Map of open work') === 'Y,Y' && cr('Used equipment') === 'Y,Y' && cr('Nudge\u2019s verdict') === 'Y,Y' && cr('Price band') === 'N,Y' && cr('Past awards') === 'Last 12 months,Whole record', JSON.stringify(cmp));
     await shot(pg, 'J1-plan-signed-out-390x844');
     await pg.screenshot({ path: path.join(OUT, 'J1-plan-signed-out-full-390.png'), fullPage: true });
     await pg.click('#upgrade', { force: true }).catch(() => {}); await W(pg, 400);
@@ -1911,7 +1913,7 @@ srv.listen(0, '127.0.0.1', async () => {
     // 5. the map and labour and used equipment, signed out
     await go(pg, '#/find/map', 2500);
     const note = await text(pg, '#mtotal');
-    ok(M + 'map: the note beside the totals says the region numbers add up to more and how many are open in all', /^The region numbers add up to [\d,]+ because a tender that names several regions is counted in each; [\d,]+ open tenders? in all\./.test(note), note);
+    ok(M + 'map: the note beside the totals says the region numbers add up to more and how many are open in all', /^The region numbers add up to [\d,]+ because a tender that names several regions is counted in each; [\d,]+ open tenders? (?:ha(?:ve|s) a trade tag, of [\d,]+ open in all|in all)\./.test(note), note);   // batch M2: it says what it counts
     await shot(pg, 'M3-map-signed-out-390x844');
     await go(pg, '#/costs/labour', 2000);
     ok(M + 'labour: "No charge-out rates here" and the cards say "ONS employee pay (median)"', /No charge-out rates here\./.test(await text(pg, '#l-nocharge')) && /ONS employee pay \(median\)/.test(await text(pg, 'main')));
@@ -1929,6 +1931,119 @@ srv.listen(0, '127.0.0.1', async () => {
     const items = await pg.$$eval('#sheet .sitem b.clip', bs => bs.map(b => b.innerText));
     ok(M + 'map, signed in: the list holds no notice without the member\u2019s trade (no "Mobile Device Repair", no "Gearbox Removal")', !items.some(t => /Mobile Device Repair|Gearbox Removal/i.test(t)), items.slice(0, 5).join(' | '));
     await shot(pg, 'M3-map-signed-in-roofing-scotland-390x844');
+    await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch M2 (21 Dec 2026): the phone-check defects after M3 and tester 4's first visit, on the data served. 390 x 844. ──
+  {
+    const M = 'M2 ', errBefore = errors.length;
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'meta.json'), 'utf8'));
+    const sups = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'suppliers.json'), 'utf8')), buyers = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8'));
+    let { ctx, pg } = await newPage(390, 844, { touch: true });
+    // 1. #/find?q= searches
+    await pg.goto(BASE + '#/find?q=framework'); await W(pg, 1500);
+    const qc = await text(pg, '#count'), qbox = await pg.$eval('#fq', e => e.value);
+    const qn = +(qc.match(/^([\d,]+) open tender/) || [0, '0'])[1].replace(/,/g, '');
+    ok(M + '#/find?q=framework: the box says "framework" and the list is narrowed to it', qbox === 'framework' && /Nudge (read this as|searched the words)/.test(await text(pg, '#readas')) && qn > 0 && qn < data.filter(t => Date.parse(t.deadline) > Date.now()).length, qbox + ' / ' + qc);
+    // 2. the map's note says what it counts, and its "open in all" is Find work's
+    await go(pg, '#/find?t=0&a=0', 1200);
+    const allOpen = +((await text(pg, '#count')).match(/^([\d,]+) open tender/) || [0, '0'])[1].replace(/,/g, '');
+    await go(pg, '#/find/map', 2000);
+    const n1 = await text(pg, '#mtotal');
+    ok(M + 'map, signed out: "... N open tenders have a trade tag, of ' + allOpen + ' open in all." (the same number as Find work)', new RegExp('; [\\d,]+ open tenders? ha(?:ve|s) a trade tag, of ' + allOpen.toLocaleString('en-GB') + ' open in all\\.').test(n1), n1);
+    // 3. Past awards: "roof" matches whole words or their start, never inside a word
+    await go(pg, '#/awards', 3500);
+    await pg.fill('#q', 'roof'); await pg.click('#asgo'); await W(pg, 2500);
+    const titles = await pg.$$eval('main .acard h3', e => e.map(x => x.innerText));
+    ok(M + 'Past awards "roof": results, none matched only inside a word ("Mammal proof", "waterproof")', titles.length > 0 && !titles.some(t => /proof/i.test(t) && !/(^|[^a-z0-9])roof/i.test(t)), titles.filter(t => /proof/i.test(t)).slice(0, 3).join(' | '));
+    // 4. Back from a buyer's page in one press, after using its tabs
+    await go(pg, '#/buyers', 2500);
+    await pg.locator('main a[href^="#/buyer/"]').first().tap(); await W(pg, 1500);
+    await pg.locator('.ptabs a', { hasText: 'Tenders' }).tap(); await W(pg, 800);
+    await pg.locator('.ptabs a', { hasText: 'Awards' }).tap(); await W(pg, 800);
+    const onBuyer = pg.url();
+    await pg.goBack(); await W(pg, 1500);
+    ok(M + 'buyer page: after tapping two of its tabs, one Back returns to Buyers', /#\/buyers$/.test(pg.url()) && /#\/buyer\//.test(onBuyer), onBuyer.replace(BASE, '') + ' -> ' + pg.url().replace(BASE, ''));
+    // 5. Back to a long trade list puts it back where it was, never on a blank screen
+    await go(pg, '#/find?t=0&a=0&tr=roofing', 1500);
+    await pg.evaluate(() => window.scrollTo(0, 2400)); await W(pg, 500);
+    const y0 = await pg.evaluate(() => window.scrollY);
+    const target = pg.locator('main article.scard h3 a').nth(6); await target.scrollIntoViewIfNeeded(); await target.tap(); await W(pg, 1500);
+    await pg.goBack(); await W(pg, 1800);
+    const back = await pg.evaluate(() => { const r = document.querySelector('main').getBoundingClientRect(), mid = document.elementFromPoint(195, 420);
+      return { url: location.hash, y: window.scrollY, h: document.documentElement.scrollHeight, inMain: !!(mid && mid.closest('main')), cards: document.querySelectorAll('main article.scard').length, bottom: r.bottom }; });
+    ok(M + 'Back to #/find?...tr=roofing: the list is drawn, scrolled near where it was, and the middle of the screen is a card, not blank', /tr=roofing/.test(back.url) && back.cards > 6 && back.inMain && back.y > 0 && back.y <= back.h - 844 + 1 && back.bottom > 420, JSON.stringify(back) + ' y0 ' + y0);
+    await shot(pg, 'M2-back-to-roofing-list-390x844');
+    // 6. framework cards: one flag wording and "Ceiling" on every one
+    await go(pg, '#/find?t=0&a=0&n=2000', 4000);
+    const fw = await pg.$$eval('main article.scard', as => as.map(a => ({ tag: (a.querySelector('.fwtag') || {}).innerText || '', dt: Array.from(a.querySelectorAll('dt')).map(d => d.innerText.trim().toLowerCase()).join(','), title: a.querySelector('h3').innerText })));
+    const flagged = fw.filter(x => x.tag), badTag = flagged.filter(x => !/^Framework, (jobs up to £[\d.,]+[km]? each|per-job value not published)$/.test(x.tag)), badDt = fw.filter(x => !!x.tag !== /ceiling/.test(x.dt));
+    ok(M + 'Find work: every framework card says "Framework, jobs up to £X each" or "Framework, per-job value not published", and only they say "Ceiling" (' + flagged.length + ' of ' + fw.length + ')', flagged.length > 0 && !badTag.length && !badDt.length, badTag.concat(badDt).slice(0, 3).map(x => x.title + ': ' + x.tag + ' / ' + x.dt).join(' | '));
+    const sps = fw.find(x => /SPS-11034/.test(x.title));
+    if (sps) ok(M + 'SPS-11034 Roof Edge Protection is one job, not a framework: no framework flag, its figure is a "Value"', !sps.tag && /value/.test(sps.dt), JSON.stringify(sps));
+    // 7. the tagger's two slips are gone from Find work's trade chips
+    const tl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+    const tagged = (re, tr) => tl.filter(t => re.test(t.title) && t.trades.indexOf(tr) >= 0).map(t => t.title);
+    ok(M + 'tenders.json: "Water Systems Authorising Engineer" and "Verification of Critical Plant" are not Groundworks; "Lift Refurbishment Milngavie" is not Electrical (it is Lifts)',
+      !tagged(/Water Systems Authorising Engineer|Verification of Critical Plant/, 'groundworks').length && !tagged(/Lift Refurbishment Milngavie/, 'electrical').length, tagged(/Water Systems Authorising Engineer|Verification of Critical Plant/, 'groundworks').concat(tagged(/Lift Refurbishment Milngavie/, 'electrical')).join(' | '));
+    // 8. one buyer for "The X" and "X"; AmcoGiffen one company
+    const bkeys = {}; buyers.forEach(b => { const k = b.id.replace(/^the-/, ''); (bkeys[k] = bkeys[k] || []).push(b.name); });
+    const twice = Object.keys(bkeys).filter(k => bkeys[k].length > 1);
+    ok(M + 'buyers.json: no buyer listed twice with and without a leading "The" (Highland Council once)', !twice.length && buyers.filter(b => /^(the )?highland council$/i.test(b.name)).length <= 1, twice.slice(0, 3).map(k => bkeys[k].join(' / ')).join(' | '));
+    const amco = sups.filter(s => /giffen/i.test(s.name));
+    ok(M + 'suppliers.json: AmcoGiffen is one company (every spelling with "Giffen" in it)', amco.length === 1, amco.map(s => s.name).join(' | '));
+    // 9. a word on a notice page opens its meaning on a tap
+    const openT = tl.find(t => /^Open procedure$/.test(t.method) && Date.parse(t.deadline) > Date.now() && t.cpv);
+    if (openT) {
+      await go(pg, '#/t/' + encodeURIComponent(openT.id), 1500);
+      await pg.locator('#nwords details[data-gloss="open"] summary').tap(); await W(pg, 300);
+      ok(M + 'notice page: tapping "Open procedure" shows its one-line meaning; the CPV code has one too', /Any firm can send a full bid/.test(await text(pg, '#nwords details[data-gloss="open"] .gtext')) && (await pg.$$('#nwords details[data-gloss="cpv"]')).length === 1);
+      await shot(pg, 'M2-notice-gloss-390x844');
+    }
+    // 10. Help: the sources from meta.json; the welcome page: the price, Nudge, alert emails
+    await go(pg, '#/help', 800);
+    const names = meta.sources.map(x => x[0]), named = names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    const helpAll = await pg.evaluate(() => document.querySelector('main').textContent);   // the answers are folded (<details>)
+    ok(M + 'Help names every source in meta.json (' + names.length + '), never "the two official"', helpAll.indexOf(named) > 0 && !/the two official/.test(helpAll), named);
+    await go(pg, '#/welcome', 1200);
+    const wl = await text(pg, '#sppriceline');
+    ok(M + 'welcome page: "Free to use. Pro is planned at CAD 12.99 a month, billed in Canadian dollars; it is not on sale yet. See the plans", with a link to Plan; no £ price', /^Free to use\. Pro is planned at CAD 12\.99 a month, billed in Canadian dollars; it is not on sale yet\. See the plans\.$/.test(wl) && (await pg.$$('#sppriceline a[href="#/plan"]')).length === 1 && !/£/.test(wl), wl);
+    ok(M + 'welcome page: Nudge explained once; "No alert emails yet"', /^Nudge is Bidly’s helper: plain rules, no AI/.test(await text(pg, '#nudgeis')) && /^No alert emails yet/.test(await text(pg, '#noalerts')));
+    await shot(pg, 'M2-welcome-price-390x844');
+    // 11. example mode: the visitor picks a trade (Groundworks), sees made-up tenders of it and real awards, then real data
+    await pg.locator('#seeexample').tap(); await W(pg, 1500);
+    ok(M + 'example: opens on "What work do you do?" with Groundworks to pick, and no profile or saved bids made for the visitor', /What work do you do\?/i.test(await text(pg, 'main')) && (await pg.$$('[data-t="groundworks"]')).length === 1);
+    await pg.locator('[data-t="groundworks"]').tap(); await pg.locator('#next').tap(); await W(pg, 900);
+    await pg.locator('[data-a="Wales"]').tap(); await pg.locator('#next').tap(); await W(pg, 900);
+    await pg.locator('#go').tap(); await W(pg, 2500);
+    const exHome = await text(pg, 'main');
+    await pg.locator('#ov-won').scrollIntoViewIfNeeded(); await W(pg, 3500);
+    const won = await text(pg, '#ov-won');
+    ok(M + 'example Home: Groundworks in Wales, nothing saved, made-up tenders of that trade, and real recent awards (never "Example mode has no award notices")', /Groundworks/.test(exHome) && /Wales/.test(exHome) && /\b0\s+saved/.test(exHome) && !/Example mode has no award notices/.test(exHome + won) && (await pg.$$('#wonlist li')).length > 0, won.slice(0, 200));
+    await go(pg, '#/find', 1500);
+    const exCards = await pg.$$eval('main article.scard h3', e => e.map(x => x.innerText));
+    ok(M + 'example Find work: the made-up tenders are Groundworks & concrete, each labelled (example)', exCards.length > 0 && exCards.every(t => /Groundworks & concrete \(example\)$/.test(t)), exCards.join(' | '));
+    await shot(pg, 'M2-example-groundworks-390x844');
+    ok(M + 'example mode wrote nothing to the device (its picks are in this tab only)', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session|seen|setup)/.test(k)).length)) === 0);
+    await pg.locator('#userealdata').tap(); await W(pg, 3000);
+    const realCards = await pg.$$eval('main article.scard h3', e => e.map(x => x.innerText));
+    ok(M + '"Use real data": real open Groundworks tenders, no made-up one, no profile made (' + realCards.length + ' cards)', /example=0#\/find\?t=0&a=0&tr=groundworks$/.test(pg.url()) && realCards.length > 0 && !realCards.some(t => /\(example\)/.test(t)) && !/Example:/.test(await text(pg, '#app')) &&
+      (await pg.evaluate(() => localStorage.getItem('bs:prefs'))) === null, pg.url().replace(BASE, ''));
+    await ctx.close();
+    // 12. signed in: the map's note names the member's trades; Plan and Settings
+    ({ ctx, pg } = await newPage(390, 844, { plan: { plan_key: 'free', status: 'none', entitled: false, has_customer: false } }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/find/map', 2500);
+    const n2 = await text(pg, '#mtotal');
+    ok(M + 'map, signed in (roofing): "... N open tenders are in your trades (Roofing), of ' + allOpen + ' open in all."', new RegExp('; [\\d,]+ open tenders? (?:are|is) in your trades \\(Roofing\\), of ' + allOpen.toLocaleString('en-GB') + ' open in all\\.').test(n2), n2);
+    await shot(pg, 'M2-map-note-signed-in-390x844');
+    await go(pg, '#/plan', 2000);
+    const pt = await text(pg, 'main');
+    ok(M + 'Plan (Free): "Everything in the Free column is yours now"; "Coming soon" said once, under the table; the price "billed in Canadian dollars"', /Everything in the Free column is yours now/.test(pt) && (pt.match(/Coming soon/g) || []).length === 1 && /billed in Canadian dollars/.test(pt) && !/£\s?\d+\.\d\d/.test(pt));
+    await shot(pg, 'M2-plan-390x844');
+    await go(pg, '#/settings', 1200);
+    ok(M + 'Settings: how to get a copy of your data (email, within one month)', /A copy of your data: there is no download button yet\. Email .+ and we answer within one month\./.test(await text(pg, '#getdata')));
     await ctx.close();
     ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }

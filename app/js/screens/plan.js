@@ -8,8 +8,8 @@
   var BS = window.BS, U = BS.ui, B = BS.billing, esc = BS.esc;
   var NEXT = encodeURIComponent('#/plan');
 
-  /* Free and Pro, row by row. Free's numbers come from config.json free_limits. SOON: not built yet (said so, never ticked). */
-  var Y = {}, N = {}, SOON = {};
+  /* Free and Pro, row by row: only what is built. Free's numbers come from config.json free_limits. */
+  var Y = {}, N = {};
   function rows() {
     var L = B.limits();
     return [   // what Pro changes first, then what both have, then what is not built yet
@@ -24,24 +24,23 @@
       ['Intelligence, companies and buyers', '', Y, Y],
       ['Labour rates and materials prices', '', Y, Y],
       ['Map of open work', '', Y, Y],
-      ['Used equipment from earlyburd', '', Y, Y],
-      ['Today\u2019s shortlist', '', N, SOON],
-      ['Follow rivals', '', N, SOON],
-      ['Re-tender radar', 'Contracts coming up again', N, SOON]
+      ['Used equipment from earlyburd', '', Y, Y]
     ];
   }
+  /* Batch M2: what is planned but not built is not a row of the table (the table shows only what exists); it is named
+     once, under it. */
+  var SOON_LIST = ['Today\u2019s shortlist', 'Follow rivals', 'Re-tender radar (contracts coming up again)'];
   function cell(v) {
     if (v === Y) return '<td class="y">' + I('check') + '<span class="sr">Included</span></td>';
     if (v === N) return '<td class="n"><span aria-hidden="true">\u2014</span><span class="sr">Not included</span></td>';
-    if (v === SOON) return '<td class="soon"><span class="tag outline">Coming soon</span><span class="sr">: not built yet</span></td>';
     return '<td class="t">' + esc(v) + '</td>';
   }
   function compare() {
     var pt = B.priceLabel();
     return '<div class="card pcmpw"><table class="pcmp" id="compare"><caption class="sr">Free and Pro compared</caption><thead><tr><th scope="col">What you get</th><th scope="col">Free<span>No charge</span></th>' +
       '<th scope="col" class="pro">Pro<span>' + (pt ? esc(pt) : 'Price not set') + '</span></th></tr></thead><tbody>' +
-      rows().map(function (r) { return '<tr' + (r[3] === SOON ? ' class="soon"' : '') + '><th scope="row">' + esc(r[0]) + (r[1] ? '<span>' + esc(r[1]) + '</span>' : '') + '</th>' + cell(r[2]) + cell(r[3]) + '</tr>'; }).join('') +
-      '</tbody></table><p class="tiny muted" id="soonnote">Coming soon: not built yet, and not part of what Pro gives today.</p></div>';
+      rows().map(function (r) { return '<tr><th scope="row">' + esc(r[0]) + (r[1] ? '<span>' + esc(r[1]) + '</span>' : '') + '</th>' + cell(r[2]) + cell(r[3]) + '</tr>'; }).join('') +
+      '</tbody></table><p class="tiny muted" id="soonnote"><b>Coming soon</b> (not built yet, and not part of what Pro gives today): ' + esc(SOON_LIST.slice(0, -1).join(', ') + ' and ' + SOON_LIST[SOON_LIST.length - 1]) + '.</p></div>';
   }
 
   /* The member's plan, from their own row (B.cached), in words. */
@@ -54,7 +53,7 @@
     if (s.entitled && s.status === 'past_due') return '<p id="pstat"><b>Pro plan.</b> Your last payment didn\u2019t go through. Pro features stay on while Stripe retries. Update your card to keep them.</p>' + btn('manage', 'Update card');
     if (s.entitled) return '<p id="pstat"><b>Pro plan</b>' + (end ? ' \u00b7 ' + (s.cancel_at_period_end ? 'ends on ' : 'renews on ') + esc(end) : '') + '</p>' + btn('manage', 'Manage billing');
     if (s.has_customer) return '<p id="pstat"><b>Free plan.</b> Your Pro plan has ended.</p>' + btn('manage', 'Manage billing (receipts)');
-    return '<p id="pstat">' + (q.checkout === 'cancelled' ? 'No payment was taken. ' : '') + '<b>You are on Free.</b> Everything ticked under Free is yours now.</p>';
+    return '<p id="pstat">' + (q.checkout === 'cancelled' ? 'No payment was taken. ' : '') + '<b>You are on Free.</b> Everything in the Free column is yours now.</p>';
   }
   /* Pro's button: "Not on sale yet" while payments are off; Upgrade when they are on; nothing for a Pro member. */
   function upHtml() {
@@ -79,7 +78,7 @@
         '<p class="lede body">Two plans. Free has no time limit: it is how to try Bidly, so Pro has no free trial.</p>' +
         '<section class="card planstate" id="planstate" aria-live="polite">' + stateHtml(ctx.query) + '</section>' +
         compare() +
-        '<section class="card plan pro" id="pro-plan"><div class="row"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
+        '<section class="card plan pro" id="pro-plan"><div class="row"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + ', ' + esc(B.billedIn()) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
         '<p class="small muted pplus">Everything in Free, plus the price band and similar awards on every tender, the whole award record, saved bid briefs and estimates, and following buyers.</p><div id="upbox">' + upHtml() + '</div></section>' +
         '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>' + (on ? 'Payments are taken by Stripe, on Stripe\u2019s own pages. Bidly never sees your card number. ' : 'No payment details are taken anywhere in Bidly. ') +
         'We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +

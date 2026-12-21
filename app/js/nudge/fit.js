@@ -106,8 +106,9 @@
   N.VBASIS = 'Nudge\u2019s verdict, from similar-award signals and the notice. Not a chance of winning.';
   var VRANK = N.VRANK = { go: 0, maybe: 1, 'no-go': 2 };
   var CLASS = { consultancy: 'consultancy, design or surveys', land: 'a land or property purchase', supplies: 'supplies (goods, not work)', services: 'a service, not building work' };
-  /* A framework in a few words: "Framework, jobs up to £15k each" (the per-job cap the notice states), else "Framework". */
-  N.frameworkTag = function (s) { return s && s.cap ? 'Framework, jobs up to ' + BS.moneyShort(s.cap) + ' each' : 'Framework'; };
+  /* A framework in a few words: "Framework, jobs up to £15k each" (the per-job cap the notice states). */
+  /* Batch M2: every framework flag says the same two things: "Framework", and the per-job figure or that none is published. */
+  N.frameworkTag = function (s) { return s && s.cap ? 'Framework, jobs up to ' + BS.moneyShort(s.cap) + ' each' : 'Framework, per-job value not published'; };
   /* The card's reason code (tools/bid_cards.py REASONS) in words. Figures only from the short card; never the price band. */
   N.cardWhy = function (s) {
     var n = s.n || 0;

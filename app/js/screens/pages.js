@@ -13,12 +13,16 @@
 
   function page(path, title, body, needs) { BS.route(path, { title: title, needs: needs || [], tab: 'more', cls: 'textpage', view: function () { return BS.back('/more', 'More') + '<h1>' + esc(title) + '</h1><div style="height:12px"></div>' + (typeof body === 'function' ? body() : body); } }); }
   var qa = function (q, a) { return '<details class="card qa"><summary><b>' + q + '</b></summary><p>' + a + '</p></details>'; };
+  /* Batch M2: the words the notices use, in one line each (BS.GLOSS, the same lines a tap shows on a notice page). */
+  function glossList() { return ['cpv', 'calloff', 'open', 'framework'].map(function (k) { return '<b>' + esc(BS.GLOSS[k][0]) + ':</b> ' + esc(BS.GLOSS[k][1]); }).join('<br>'); }
   page('/help', 'Help', function () {
-    return qa('Where do the tenders come from?', 'From the two official UK notice services, Find a Tender and Contracts Finder. Every tender and award links to its source notice.') +
+    // batch M2: the sources named from data/meta.json (BS.sourceNames), the one list every page takes them from
+    return qa('Where do the tenders come from?', 'From the ' + esc(BS.sourceCount()) + ' official UK notice services Bidly reads: ' + esc(BS.sourceNames()) + '. Every tender and award links to its source notice.') +
+      qa('What do CPV, framework call-off and open procedure mean?', glossList()) +
       qa('Why does a value show as a dash?', 'The buyer did not publish it. We never fill in a figure the notice does not give.') +
       qa('What are Bid, Maybe, Skip and the price band?', 'Bidly\u2019s rules (no AI) compare a tender with published awards for the same work: the same CPV class, or a trade the award\u2019s own code or title confirms. They start with the same region, size and buyer, and widen one step at a time (region, then country, then the whole UK) until there are at least 8. Land purchases, consultancy, surveys and supplies are never compared with building work, and framework ceilings, term contracts and awards for several lots are set apart. A price range shows only from at least 8 truly similar awards and the buyer\u2019s estimate: the estimate times how similar awards compared with their own estimates, as the range where 8 in 10 of them fell (tested on past awards). With fewer awards, no estimate, or awards that vary too much, it says so and shows no range. A framework or call-off is never \u201cBid\u201d: its value is a ceiling, not one job. Every tender shows Nudge\u2019s verdict (Bid, Maybe or Skip) and one line of why, free for everyone, the same on its card, its page, its bid brief and Home. It comes from similar-award signals and the notice (and, signed in, your trade, area and job size), never a chance of winning. Pro adds the price band, how confident it is, the awards behind it, who wins this kind of work, the likely incumbent and what public data cannot see.') +
       qa('Where are my saved tenders kept?', 'On this device, in this browser. When you sign in they are also kept in your account, so they follow you.') +
-      qa('Does Bidly email me alerts or reminders?', 'Not yet. Bidly does not send alert or reminder emails. Your matches show on Home and in Find work. A reminder you set on a tender (Set reminder) is kept on this phone and shown on Home; for an alert on your phone, add it to your calendar from the same panel. If you joined the older email list, every email from it has a link to stop them at once.') +
+      qa('Does Bidly email me alerts or reminders?', esc(BS.NO_ALERTS) + ' Bidly does not send reminder emails either. Your matches show on Home and in Find work. A reminder you set on a tender (Set reminder) is kept on this phone and shown on Home; for an alert on your phone, add it to your calendar from the same panel. If you joined the older email list, every email from it has a link to stop them at once.') +
       (BS.ai && BS.ai.advisorOn && BS.ai.advisorOn() ? qa('Is \u201cOur read\u201d written by AI?', AI_LINE) : '') +
       '<p class="center" style="margin-top:14px"><a class="btn" href="mailto:' + esc(BS.contact()) + '?subject=Bidly%20help">' + I('mail') + 'Email support</a></p>' +
       '<p class="center small" id="helpmail">Or write to us at ' + mail() + '. ' + esc(BS.operatorLine()) + '.</p>';
@@ -104,7 +108,7 @@
   });
   page('/sources', 'Where the data comes from', function () {
     var m = BS.data.meta;
-    return '<section class="card"><p style="margin-top:0">Tenders and awards are taken from the official UK public notice services. Each one links back to its own notice.</p><div class="list flat">' +
+    return '<section class="card"><p style="margin-top:0" id="srcline">Tenders and awards are taken from ' + esc(BS.sourceNames()) + ', official UK public notice services. Each one links back to its own notice.</p><div class="list flat">' +
       m.sources.map(function (s) { return '<a href="' + BS.href(s[1]) + '" target="_blank" rel="noopener"><span class="grow"><b>' + esc(s[0]) + '</b></span>' + I('ext', 'chev') + '</a>'; }).join('') +
       '<a href="https://www.ons.gov.uk/" target="_blank" rel="noopener"><span class="grow"><b>Office for National Statistics</b><span class="sub">Construction output price indices, earnings by trade</span></span>' + I('ext', 'chev') + '</a>' +
       (BS.data.materials ? '<a href="' + BS.href(BS.data.materials.url) + '" target="_blank" rel="noopener"><span class="grow"><b>Department for Business and Trade</b><span class="sub">' + esc(BS.data.materials.release) + '</span></span>' + I('ext', 'chev') + '</a>' : '') + '</div>' +

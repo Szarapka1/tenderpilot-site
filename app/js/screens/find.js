@@ -32,8 +32,9 @@
   var SIZES = [['s', 'Up to \u00a350k', '', '50000'], ['m', '\u00a350k to \u00a3250k', '50000', '250000'], ['l', '\u00a3250k to \u00a31m', '250000', '1000000'], ['x', 'Over \u00a31m', '1000000', '']];
   function sizeOf(q) { return SIZES.filter(function (z) { return z[0] === q.z; })[0] || null; }
 
+  /* Batch M2: a link may carry the search as q= (as #/find?q=framework) or ask= (what the search box writes): both search. */
   BS.route('/find', { cls: 'find', tab: 'find', title: 'Find work', needs: ['bid-cards'], view: function (ctx) {
-    var q = ctx.query, open = unlocked(), p = open ? BS.prefs() : { trades: [], areas: [], min: '', max: '', home: '', reach: '' }, ask = (q.ask || '').trim(), parsed = ask ? N.parseAsk(ask, BS.data.meta) : null;
+    var q = ctx.query, open = unlocked(), p = open ? BS.prefs() : { trades: [], areas: [], min: '', max: '', home: '', reach: '' }, ask = (q.ask || q.q || '').trim(), parsed = ask ? N.parseAsk(ask, BS.data.meta) : null;
     var useAsk = parsed && N.isSearch(parsed), words = ask && !useAsk ? ask : '';
     if (useAsk && parsed.f.mine && !open) { parsed.unknown.push('\u201cmy area\u201d and \u201cmy trades\u201d need a free account'); parsed.f.mine = false; }
     var slugs = tradeSlugs(), pk = picked(q, slugs), chose = pk.all || pk.list.length > 0;

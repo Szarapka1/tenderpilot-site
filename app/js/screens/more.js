@@ -22,7 +22,7 @@
         : row('user', 'Sign up free', 'Save tenders, reminders and Nudge\u2019s picks', '#/signup', false, 'tosignup') + row('logout', 'Sign in', 'I already have an account', '#/signin', false, 'tosignin')) + '</div>' +
       '<h2 class="s-h2">Bidly tools</h2><div class="mlist" id="tools">' + TOOLS.map(function (x) { return row(x[0], x[1], x[2], x[3]); }).join('') + '</div>' +
       '<h2 class="s-h2">Used equipment</h2>' + BS.usedBonus() +
-      '<div class="mlist">' + (BS.ex ? row('refresh', 'Back to real data', 'Leave the example', '?example=0#/') : row('layers', 'See an example', 'Tap through with made-up tenders', '?example=1#/')) +
+      '<div class="mlist">' + (BS.ex ? row('refresh', 'Back to real data', 'Leave the example', '?example=0#/') : row('layers', 'See an example', 'Pick a trade, then tap through made-up tenders', '?example=1#/start?s=1')) +
       row('help', 'Help', '', '#/help') + row('mail', 'Contact', '', '#/contact') + row('doc', 'Where the data comes from', '', '#/sources') +
       row('shield', 'Privacy Notice', '', '#/privacy') + row('doclines', 'Terms', '', '#/terms') + '</div>';
   }, mount: function (el) {
@@ -37,7 +37,9 @@
     return '<h2 class="s-h2">Your agreement and emails</h2><div class="card legal" id="agreement">' +
       '<p class="small" style="margin-top:0" id="agreed">' + (c && c.at ? 'You agreed to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a> on ' + esc(BS.date(String(c.at).slice(0, 10))) + '.' : 'You have not agreed to the Terms and Privacy Notice yet.') + '</p>' +
       '<label class="cbig tick" for="ok-news"><input type="checkbox" id="ok-news"' + (m ? ' checked' : '') + (c ? '' : ' disabled') + '><span>Email me news about Bidly, and tender alerts once Bidly sends them. I can stop them at any time.</span></label>' +
-      '<p class="small muted" style="margin-bottom:0">Bidly sends no news or alert emails yet. Questions about your data: <a class="link y" href="mailto:' + esc(BS.contact()) + '">' + esc(BS.contact()) + '</a>.</p></div>';
+      '<p class="small muted">Bidly sends no news or alert emails yet. Questions about your data: <a class="link y" href="mailto:' + esc(BS.contact()) + '">' + esc(BS.contact()) + '</a>.</p>' +
+      // batch M2: how to get a copy of your data, said where the account is (the same promise as the Privacy Notice's)
+      '<p class="small" style="margin-bottom:0" id="getdata"><b>A copy of your data:</b> there is no download button yet. Email <a class="link y" href="mailto:' + esc(BS.contact()) + '?subject=' + encodeURIComponent('A copy of my Bidly data') + '">' + esc(BS.contact()) + '</a> from this address and we answer within one month.</p></div>';
   }
   /* Batch J: a Pro plan that Stripe would still charge (entitled, or past due) */
   function paying() { var s = BS.billing.cached(); return !!(s && (s.entitled || s.status === 'past_due')); }

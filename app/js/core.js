@@ -222,7 +222,7 @@
   };
   /* The visitor's trades, area and usual job size. In example mode: the example's own profile. */
   BS.prefs = function () {
-    var p = BS.ex ? BS.example.prefs : BS.get('prefs', {}) || {};
+    var p = BS.ex ? BS.example.prefs() : BS.get('prefs', {}) || {};   // batch M2: an example's own picks, none to start with
     return {
       trades: (p.trades || []).slice(), areas: (p.areas || []).slice(), min: p.min || '', max: p.max || '',
       home: p.home || (p.areas && p.areas[0]) || '', reach: p.reach || (p.areas && p.areas.length > 1 ? 'near' : 'region')
@@ -255,7 +255,7 @@
     if (raw.consent && !p.consent) p = Object.assign({}, p, { consent: raw.consent });
     BS.set('prefs', p);
   };
-  BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.get('saved', {}) || {}; };
+  BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.get('saved', {}) || {}; };   // an example starts with nothing saved
   BS.isSaved = function (id) { var s = BS.saved()[id]; return !!s && !s.archived; };
   BS.toggleSaved = function (id) {
     var s = BS.saved();
@@ -374,6 +374,47 @@
     var ext = BS.isExt(href);
     return '<a class="inforow' + (opts.cls ? ' ' + opts.cls : '') + '" href="' + BS.href(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + '>' + I(opts.icon || 'info') + '<span class="grow"><b' + (opts.u ? ' class="u"' : '') + '>' + esc(label) + '</b>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span>' + (opts.nochev ? '' : I('chev', 'chev')) + '</a>';
   };
+  // ── batch M2 (21 Dec 2026) ──
+  /* Search words matched the way a person reads them: every word typed must be the start of a word in the text
+     ("roof" finds "Roofing" and "Re-roof", never "Mammal proof"). Case and accents aside; & is "and". */
+  function words(x) { return String(x == null ? '' : x).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(Boolean); }
+  BS.searchWords = words;
+  BS.wordsMatch = function (text, q) {
+    var want = words(q); if (!want.length) return true;
+    var have = words(text);
+    return want.every(function (w) { return have.some(function (h) { return h.lastIndexOf(w, 0) === 0; }); });
+  };
+  /* Where the notices come from, in words, from data/meta.json "sources" (written by the export from the sources the
+     service actually reads): the one place every page that names them takes them from. */
+  BS.sourceNames = function () {
+    var s = ((BS.data.meta || {}).sources || []).map(function (x) { return x[0]; }).filter(Boolean);
+    return s.length < 2 ? s[0] || 'official UK notice services' : s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1];
+  };
+  BS.sourceCount = function () { var n = ((BS.data.meta || {}).sources || []).length; return ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n); };
+  /* Alert emails are off until the owner says go: one sentence, the same everywhere it is said. */
+  BS.NO_ALERTS = 'No alert emails yet: Bidly sends none, and there is no start date. When that changes, it will say so here first.';
+  /* What Nudge is, said once where a visitor first meets the name. */
+  BS.NUDGE_IS = 'Nudge is Bidly\u2019s helper: plain rules, no AI, that read the published notices and past awards and say which tenders fit you, and why.';
+  /* One-line meanings for words in the notices, opened with a tap (a <details>: no script, works with a keyboard and a
+     screen reader). */
+  BS.GLOSS = {
+    cpv: ['CPV code', 'The EU\u2019s Common Procurement Vocabulary: a number for the kind of work, goods or service. Buyers pick one; Bidly uses it to match trades.'],
+    calloff: ['Framework call-off', 'Work given out only to firms already on a framework or purchasing system (approved earlier). A firm not on it cannot bid for this one.'],
+    open: ['Open procedure', 'Any firm can send a full bid by the closing date; there is no shortlist stage first.'],
+    framework: ['Framework', 'An agreement that sets up approved suppliers for a period. The value is a ceiling for all the work that may follow, not one job.']
+  };
+  BS.gloss = function (key, label) {
+    var g = BS.GLOSS[key]; if (!g) return esc(label || '');
+    return '<details class="gloss" data-gloss="' + key + '"><summary>' + esc(label || g[0]) + '<span class="gq" aria-hidden="true">?</span><span class="sr"> (what this means)</span></summary><span class="gtext">' + esc(g[1]) + '</span></details>';
+  };
+  /* The gloss that fits a procedure's name, if any. */
+  BS.methodGloss = function (method) {
+    var m = String(method || '');
+    if (/call[- ]?off|framework/i.test(m)) return BS.gloss('calloff', m);
+    if (/^open\b|open procedure/i.test(m)) return BS.gloss('open', m);
+    return esc(m);
+  };
+
   /* How long is left to bid, in the words a person would use. */
   BS.left = function (t) {
     if (!t.deadline) return { text: BS.NO_CLOSING, cls: 'none' };

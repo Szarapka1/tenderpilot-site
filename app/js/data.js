@@ -128,7 +128,7 @@
   BS.load = function (name) {
     if (BS.data[name]) return Promise.resolve(BS.data[name]);
     if (!loading[name]) {
-      var get = name === 'tenders' && BS.ex ? Promise.resolve(BS.example.tenders.map(function (t) { return Object.assign({}, t); })) :
+      var get = name === 'tenders' && BS.ex ? Promise.resolve(BS.example.tendersFor(BS.prefs())) :   // batch M2: of the trade and area the visitor picked
         name === 'awards' ? fetchJson('data/awards/index.json').then(function (ix) {   // batch G: the index, then its list files together
           BS.data.awardsIndex = ix;
           return Promise.all((ix.files || []).map(function (f) { return fetchJson('data/awards/' + f.name + '.json'); }));

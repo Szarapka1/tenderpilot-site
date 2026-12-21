@@ -89,6 +89,19 @@
     return named.length ? named.join(', ') : 'No region named';
   }
   function valueText(t) { return t.value ? BS.moneyShort(t.value) : 'Not published'; }
+  /* Batch M2: a framework's figure is the ceiling for all the work that may follow, not one job's value: its card and
+     notice page call it "Ceiling" (as the award pages do since batch M3), and its flag gives the per-job figure the
+     notice states or says it is not published. */
+  U.valueLabel = function (t) { return verdict(t).framework ? 'Ceiling' : 'Value'; };
+  /* Batch M2: the notice's own words a builder may not know (the procedure, the CPV code, a framework), each with a
+     one-line meaning on a tap. */
+  U.noticeWords = function (t) {
+    var bits = [];
+    if (t.method) bits.push('<span class="gw"><span class="gk">Procedure</span>' + BS.methodGloss(t.method) + '</span>');
+    if (t.cpv) bits.push('<span class="gw"><span class="gk">Work code</span>' + BS.gloss('cpv', 'CPV ' + t.cpv) + '</span>');
+    if (verdict(t).framework) bits.push('<span class="gw"><span class="gk">Kind</span>' + BS.gloss('framework', 'Framework') + '</span>');
+    return bits.length ? '<div class="nwords" id="nwords" aria-label="Words in this notice">' + bits.join('') + '</div>' : '';
+  };
   function urgent(t) { var d = N.days(t); return d != null && BS.isOpen(t) && d <= 3; }
 
   /* A tender as a card: Nudge's verdict and why (for everyone: signed out it reads the notice and the awards alone), the
@@ -100,7 +113,7 @@
       '<p class="vwhy">' + esc(v.why) + '</p>' +
       '<h3><a href="' + tlink(t) + '" title="' + esc(t.title) + '">' + esc(hd.name) + '</a></h3>' + (v.tag ? '<p class="fwflag"><span class="tag outline fwtag">' + esc(v.tag) + '</span></p>' : '') +
       '<p class="nsum">' + nmark() + '<span>' + esc(dot(hd.sum)) + '</span></p>' +
-      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' + (opts.note || '') +
+      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>' + (v.framework ? 'Ceiling' : 'Value') + '</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' + (opts.note || '') +
       '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
   };
   /* Card heading and one-line summary: the notice's name (never a sentence), then the buyer and trade. */
@@ -192,7 +205,7 @@
     return '<p class="small" id="sbinc"><b>Likely incumbent:</b> ' + esc(x.winner) + ' won <a class="link" href="' + BS.href(x.url) + '"' + (BS.isExt(x.url) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(N.clip(x.title || 'the same work', 80)) + '</a> for this buyer on ' + esc(BS.date(x.date)) + '.</p>';
   };
   U.suggestHtml = function (r, t) {
-    if (r.state === 'example') return sbHead() + '<p class="small" id="sbbasis">Example mode has no award notices. Use real data to see the price band.</p>';
+    if (r.state === 'example') return sbHead() + '<p class="small" id="sbbasis">This tender is made up, so it has no price band. Home shows real awards and prices for the trade you picked.</p>';
     if (r.state === 'no-data') return sbHead() + '<p class="small" id="sbbasis">The bid figures could not load. Check your connection.</p>';
     if (r.state === 'none') return sbHead() + '<p class="small" id="sbbasis">Bidly has no bid card for this tender yet. It is made each day from published notices.</p>';
     var d = r.card, L = d.ledger, say = d.say, open = unlocked();

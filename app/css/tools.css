@@ -317,7 +317,6 @@ table.est td.t { font-weight: 700; font-size: 13px; white-space: nowrap; }
 .pcmp td.y svg { width: 18px; height: 18px; color: var(--accent); stroke-width: 2.6; }
 .pcmp td.n { color: var(--dim); }
 .pcmp td .tag { padding: 3px 5px; font-size: 10.5px; white-space: normal; }
-.pcmp tr.soon th { color: var(--muted); }
 .pcmp tbody tr:last-child th, .pcmp tbody tr:last-child td { border-bottom: 0; }
 #soonnote { margin: 6px 0 0; }
 .plan.pro { padding: 14px; border: 2px solid var(--accent); background: var(--card-2); border-radius: 10px; }

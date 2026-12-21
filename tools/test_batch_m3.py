@@ -20,6 +20,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -43,7 +44,8 @@ X = module("export_data")
 def v16():
     try:
         with open(os.path.join(SERVICE, "VERSION.txt"), encoding="utf-8") as fh:
-            return fh.read().startswith("Bidly service v16")
+            m = re.match(r"Bidly service v(\d+)", fh.read(40))   # v16 or later (batch M2's v17 keeps the v16 award rule)
+            return bool(m) and int(m.group(1)) >= 16
     except OSError:
         return False
 

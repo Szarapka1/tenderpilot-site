@@ -15,7 +15,7 @@
     var html = '<a class="back" href="#/find" data-back>' + I('chevl') + '<span>Back</span></a>' +
       '<div class="sc-top">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') + '</div>' +
       '<h1 class="t-title">' + esc(t.title) + '</h1><p class="muted">' + esc(t.buyer || 'Buyer not published') + '</p>' +
-      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : BS.NO_CLOSING) + '</dd></div></dl>' + U.verdictBlock(t);
+      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>' + U.valueLabel(t) + '</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : BS.NO_CLOSING) + '</dd></div></dl>' + U.verdictBlock(t) + U.noticeWords(t);
     // Nudge card
     html += '<section class="ncard" aria-labelledby="nsay"><div class="bhead">' + nmark() + '<h2 id="nsay">Nudge says</h2></div><p class="nline" id="nsummary">' + esc(N.summary(t)) + '</p>' +
       '<h3 class="s-h3">Can I bid?</h3>' + (open ? '<div id="canbid"><ul class="crows">' + c.rows.map(function (r) {
@@ -98,7 +98,7 @@
   /* Who won similar jobs: the SAME awards the price band used (the card's evidence), so the two never disagree. Only
      awards naming a winner and a value are listed; how many were left out for having neither is said. */
   function wonPanel(t, pn) {
-    if (BS.ex) { pn.innerHTML = '<p class="small">Example mode has no award notices. Use real data to see who won similar jobs.</p>'; return; }
+    if (BS.ex) { pn.innerHTML = '<p class="small">This tender is made up, so it has no similar awards. Home shows real awards and prices for the trade you picked.</p>'; return; }
     U.cardFor(t).then(function (r) {
       if (r.state === 'no-data') { pn.innerHTML = '<p>The award notices could not load. Check your connection.</p>'; return; }
       if (r.card && !BS.billing.isPro()) { pn.innerHTML = lockHtml('suggest'); return; }   // the same awards as the price band: Pro's layer

@@ -59,11 +59,18 @@
     var area = p.home && p.areas.indexOf(p.home) >= 0 ? p.home : p.areas[0] || '';
     return { trade: trade, trades: trades, region: q.r || (BS.data.meta.regions.indexOf(area) >= 0 ? area : '') };
   };
-  /* The line beside the totals: the region numbers add up to more than the open tenders, and why. */
-  BS.mapTotalNote = function (sum, open, untagged) {
-    var n = function (x) { return x.toLocaleString('en-GB'); };
-    return 'The region numbers add up to ' + n(sum) + ' because a tender that names several regions is counted in each; ' + n(open) + ' open tender' + (open === 1 ? '' : 's') + ' in all.' +
-      (untagged ? ' ' + n(untagged) + ' open notice' + (untagged === 1 ? '' : 's') + ' with no trade tag (for example training or IT) ' + (untagged === 1 ? 'is' : 'are') + ' left out.' : '');
+  /* The line beside the totals: the region numbers add up to more than the open tenders, and why. Batch M2: it names
+     what the count is of (the phone check read "63 open tenders in all", the roofing count, against 623 open in all):
+     scope is { trade: 'mine' | 'all' | a trade slug, trades: [...] } (BS.mapScope); all = every open UK tender. */
+  BS.mapTotalNote = function (sum, open, untagged, scope, all) {
+    var n = function (x) { return x.toLocaleString('en-GB'); }, pl = function (x, one, many) { return n(x) + ' ' + (x === 1 ? one : many); };
+    var sc = scope || { trade: 'all', trades: [] }, names = (sc.trades || []).map(BS.tradeName).join(', ');
+    var what = sc.trade === 'mine' ? (open === 1 ? ' is' : ' are') + ' in your trades' + (names ? ' (' + names + ')' : '')
+      : sc.trade !== 'all' ? (open === 1 ? ' is ' : ' are ') + names + ' work'
+      : (open === 1 ? ' has' : ' have') + ' a trade tag';
+    var tail = all != null && all !== open ? pl(open, 'open tender', 'open tenders') + what + ', of ' + n(all) + ' open in all.' : pl(open, 'open tender', 'open tenders') + ' in all.';
+    return 'The region numbers add up to ' + n(sum) + ' because a tender that names several regions is counted in each; ' + tail +
+      (untagged ? ' ' + pl(untagged, 'open notice', 'open notices') + ' with no trade tag (for example training or IT) ' + (untagged === 1 ? 'is' : 'are') + ' left out.' : '');
   };
   BS.route('/find/map', {
     title: 'Tender map', tab: 'more', needs: ['regions'], cls: 'tmap', wide: true,
@@ -87,7 +94,7 @@
         (abroad.length ? '<p class="tiny muted" style="margin:4px 0 0">The notice text names a place or post abroad. These are left out of the UK map, the UK counts and the price guides.</p>' + abroad.map(function (t) { return item(t, BS.OUTSIDE + ' (' + t.overseas + ')'); }).join('')
           : '<p class="tiny muted" style="margin:4px 0 0">None open today.</p>') + '</section>';
       return head + '<div class="mapgrid"><div><div class="mapbox">' + drawMap(counts, region, trade) + NOTE + '</div>' +
-        '<p class="small" id="mtotal" style="margin:8px 0 0">' + esc(BS.mapTotalNote(sum, rows.length, untagged)) + '</p>' +
+        '<p class="small" id="mtotal" style="margin:8px 0 0">' + esc(BS.mapTotalNote(sum, rows.length, sc.trade === 'all' ? untagged : 0, sc, BS.ui.openList().length)) + '</p>' +
         '<p class="tiny dim" style="margin:6px 0 0">' + esc(BS.data.regions.credit) + '</p></div><div>' +
         '<section class="sheet" id="sheet"><i class="handle"></i><div class="row shead"><b class="grow">Selected region: ' + esc(BS.regionLabel(region)) + '</b><span class="tiny muted">' + here.length + ' open tender' + (here.length === 1 ? '' : 's') + '</span></div>' +
         (here.length ? here.slice(0, 12).map(function (t) { return item(t, region); }).join('') + (here.length > 12 ? '<p class="tiny muted" style="margin:8px 0 0">Showing 12 of ' + here.length + '. <a class="link" href="#/find">Open the list</a> for all of them.</p>' : '')

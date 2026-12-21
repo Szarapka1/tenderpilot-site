@@ -112,7 +112,6 @@
     var won = el.querySelector('#ov-won'), pr = el.querySelector('#ov-price');
     if (!won || !pr) return;
     var put = function (box, html) { var h = box.querySelector('.ovt'); box.innerHTML = (h ? h.outerHTML : '') + html; box.classList.remove('wait'); };
-    if (BS.ex) { put(won, '<p class="small">Example mode has no award notices. Use real data to see who won.</p>'); put(pr, '<p class="small">Example mode has no award notices, so there is no price graph.</p>'); return; }
     var started = false, load = function () { if (!started) { started = true; awards(); } };
     U.whenSeen(won, load, U.IDLE_LOAD_MS); U.whenSeen(pr, load, U.IDLE_LOAD_MS);   // on screen, or ~2 s after Home opens
     function awards() { BS.need(['awards-summary']).then(function () {

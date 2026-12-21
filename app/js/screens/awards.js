@@ -25,7 +25,7 @@
     var band = (f.value || '').split('-'), free = BS.billing.awardSince();   // batch J: Free searches the last months only (config.json)
     var rows = BS.data.awards.filter(function (a) {
       if (free && !(a.date >= free)) return false;
-      if (q && (a.title + ' ' + a.buyer + ' ' + a.suppliers.join(' ')).toLowerCase().indexOf(q) < 0) return false;
+      if (q && !BS.wordsMatch(a.title + ' ' + a.buyer + ' ' + a.suppliers.join(' '), q)) return false;   // batch M2: whole words or their start
       if (f.trade && a.trades.indexOf(f.trade) < 0) return false;
       if (f.area && !BS.awardInRegion(a, f.area)) return false;
       if (f.kind && BS.buyerKind(a.buyer_id) !== f.kind) return false;

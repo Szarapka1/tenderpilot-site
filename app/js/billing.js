@@ -33,7 +33,11 @@
   B.priceText = function () { var p = B.price(); return p ? p.currency + ' ' + p.amount.toFixed(2) + ' a ' + p.interval : ''; };
   /* The price where Pro is offered (the Plan page, every Pro gate): while payments are off it says so in the same breath
      (the price, then ", not on sale yet"), so a price in Canadian dollars is never read as something on offer (batch M). */
-  B.priceLabel = function () { var t = B.priceText(); return t && !B.on() ? t + ', not on sale yet' : t; };
+  /* Batch M2: the currency in words beside the code, so a UK builder is not left to guess what "CAD" is. No price in
+     another currency is shown: Bidly has no exchange rate source (a rate and its date would be needed first). */
+  var MONEY_NAME = { CAD: 'Canadian dollars', GBP: 'pounds sterling', USD: 'US dollars', EUR: 'euros' };
+  B.billedIn = function () { var p = B.price(); return p ? 'billed in ' + (MONEY_NAME[p.currency] || p.currency) : ''; };
+  B.priceLabel = function () { var t = B.priceText(); return t ? t + ', ' + B.billedIn() + (B.on() ? '' : ', not on sale yet') : t; };
   function whole(n) { return typeof n === 'number' && n > 0 && Math.floor(n) === n ? n : null; }
   /* config.json free_limits. A missing limit is no limit (the gate is soft either way). */
   B.limits = function () { var l = cfg().free_limits || {}; return { months: whole(l.award_history_months) }; };
