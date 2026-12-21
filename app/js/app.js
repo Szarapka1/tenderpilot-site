@@ -77,6 +77,7 @@
     if (!keep && U.closeSheets) U.closeSheets();   // a new screen closes the Ask and sign-up sheets
     // batch G: early(ctx) names files the screen will want once drawn; they are asked for now, beside its needs, not waited for
     if (def.early) def.early(ctx).forEach(function (n) { BS.load(n).catch(function () { /* the screen says so when it asks */ }); });
+    BS.billing.refresh();   // batch J: the member's plan, read at most once a minute (js/billing.js); a change draws the screen again
     BS.need(['meta', 'tenders'].concat(def.needs || [], split && split.needs || [])).then(function () {
       clearTimeout(slow); busy(false);
       if (token !== current) return;

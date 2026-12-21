@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bidly: page not found</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kY/OhRAuyQtgA3FhK0/Dk4NFhwVNfO2X1cIvHH35X1o='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sTROjfL9T8QupzQVrzLniBFzFdChlOnA8RUZKPY4U20='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <script>
 /* GitHub Pages serves this file for any address that does not exist. Bidly is one app at the root, so an old address
@@ -14,7 +14,7 @@
    An address that already carries an app screen (#/...) keeps it; a plain #fragment cannot be kept on a mapped page.
    The Content-Security-Policy above allows this one script by its sha256 hash: change a character and update the hash
    (tests/unit.test.js works it out and fails if they differ). */
-var OLD = { privacy: '#/privacy', terms: '#/terms', cookies: '#/privacy', status: '#/sources', pricing: '#/pricing', join: '#/signup?from=alerts',
+var OLD = { privacy: '#/privacy', terms: '#/terms', cookies: '#/privacy', status: '#/sources', pricing: '#/plan', join: '#/signup?from=alerts',
   feeds: '#/find', 'latest-alert': '#/', 'this-week': '#/find', tenders: '#/find', awards: '#/awards', buyers: '#/buyers', pipeline: '#/find', jobs: '#/find' };
 var first = (location.pathname.split('/')[1] || '').toLowerCase().replace(/\.html?$/, '');
 var screen = /^#\//.test(location.hash) ? location.hash : Object.prototype.hasOwnProperty.call(OLD, first) ? OLD[first] : location.hash;

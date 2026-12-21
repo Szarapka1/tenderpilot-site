@@ -100,6 +100,7 @@
     if (BS.ex) { pn.innerHTML = '<p class="small">Example mode has no award notices. Use real data to see who won similar jobs.</p>'; return; }
     U.cardFor(t).then(function (r) {
       if (r.state === 'no-data') { pn.innerHTML = '<p>The award notices could not load. Check your connection.</p>'; return; }
+      if (r.card && !BS.billing.suggestUse(t.id).ok) { pn.innerHTML = lockHtml('suggest'); return; }   // batch J: the same awards as the suggested bid, so the same Free limit
       var d = r.card, rows = d ? d.evidence.used : [], f = {};
       (d ? d.fields : []).forEach(function (k, i) { f[k] = i; });
       var named = rows.filter(function (a) { return a[f.winner] && a[f.value]; }), dropped = rows.length - named.length, fw = d && d.tier === 'framework';

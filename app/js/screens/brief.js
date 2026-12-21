@@ -135,8 +135,8 @@
       });
       var k = el.querySelector('#keep'); if (!k) return;
       k.addEventListener('click', function () {
-        if (!BS.ex && !BS.ui.signedIn()) { BS.ui.lock('save'); return; }
         var list = BS.get('briefs', []) || [], id = ctx.params.id, i = list.indexOf(id);
+        if (i < 0 && !BS.billing.isPro()) { BS.ui.lock('brief'); return; }   // batch J: saving a brief is Pro (taking one off never is)
         if (i >= 0) list.splice(i, 1); else { list.push(id); if (!BS.isSaved(id)) BS.toggleSaved(id); }
         BS.set('briefs', list); BS.toast(i >= 0 ? 'Brief removed' : 'Brief saved with the tender'); BS.redraw();
       });

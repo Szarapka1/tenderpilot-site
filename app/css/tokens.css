@@ -81,7 +81,7 @@
   /* Blueprint grid lines */
   --grid: rgba(160,200,235,.045); --grid-2: rgba(160,200,235,.07); --grid-4: rgba(160,200,235,.10); --grid-5: rgba(160,200,235,.12); --grid-clear: rgba(160,200,235,.0);
   /* White tints */
-  --btn-line: rgba(255,255,255,.85); --hover: rgba(255,255,255,.06); --fact: rgba(255,255,255,.04); --white-45: rgba(255,255,255,.45); --knob: #dfe6ee;
+  --btn-line: rgba(255,255,255,.85); --hover: rgba(255,255,255,.06); --fact: rgba(255,255,255,.04); --white-45: rgba(255,255,255,.45);
   /* Shadows */
   --shadow: rgba(0,0,0,.5); --shadow-2: rgba(0,0,0,.35); --shadow-3: rgba(0,0,0,.45); --shadow-4: rgba(0,0,0,.18); --shadow-clear: rgba(0,0,0,0); --ink-faint: rgba(11,27,46,.05);
   /* Neutral badges and provenance ("inferred") */

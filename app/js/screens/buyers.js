@@ -97,6 +97,7 @@
       var b = el.querySelector('#follow'); if (!b) return;
       b.addEventListener('click', function () {
         var f = BS.get('follow', []) || [], i = f.indexOf(ctx.params.id);
+        if (i < 0 && !BS.billing.isPro()) { BS.ui.lock('follow'); return; }   // batch J: following a buyer is Pro (unfollowing never is)
         if (i >= 0) f.splice(i, 1); else f.push(ctx.params.id);
         BS.set('follow', f); BS.toast(i >= 0 ? 'No longer following' : 'Following. They show first in Buyers.'); BS.redraw();
       });

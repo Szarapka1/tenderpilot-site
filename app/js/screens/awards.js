@@ -21,8 +21,9 @@
   // ── award history ──
   function awardRows(f) {
     var q = (f.q || '').trim().toLowerCase(), since = f.date ? new Date(Date.now() - (+f.date) * 864e5).toISOString().slice(0, 10) : '';
-    var band = (f.value || '').split('-');
+    var band = (f.value || '').split('-'), free = BS.billing.awardSince();   // batch J: Free searches the last months only (config.json)
     var rows = BS.data.awards.filter(function (a) {
+      if (free && !(a.date >= free)) return false;
       if (q && (a.title + ' ' + a.buyer + ' ' + a.suppliers.join(' ')).toLowerCase().indexOf(q) < 0) return false;
       if (f.trade && a.trades.indexOf(f.trade) < 0) return false;
       if (f.area && !BS.inRegion(a, f.area)) return false;
@@ -50,7 +51,7 @@
     title: 'Award history', needs: ['awards', 'buyers'], cls: 'awards',
     wide: true, split: { allow: [AWARD_RE], needs: ['awards'], empty: 'No award matches these filters.', first: function (ctx) { var r = BS.page(awardRows(BS.awardFilters()), ctx, 25).rows[0]; return r ? '/award/' + BS.id(r.id) : ''; } },
     view: function (ctx) {
-      var f = BS.awardFilters(), rows = awardRows(f), pg = BS.page(rows, ctx, 25);
+      var f = BS.awardFilters(), rows = awardRows(f), pg = BS.page(rows, ctx, 25), since = BS.billing.awardSince();
       var o = BS.options;
       var out = BS.head('Award history', BS.dataTag({ cls: 'outline' })) + '<p class="lede">Past public contract award notices for construction and trade work, as published.</p>' +
         '<form id="as" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards (e.g. school, roof, scaffold)" value="' + esc(f.q || '') + '" aria-label="Search awards"></div></form>' +
@@ -60,11 +61,12 @@
         fsel('Contract value', 'data-f="value"', o([['1-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m']], f.value, 'Any value'), f.value, 1) + '</div>' +
         '<div class="row asort"><select class="field slim caret sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Latest first'], ['oldest', 'Sort: Oldest first'], ['value', 'Sort: Highest value']], f.sort) + '</select><button class="link right" type="button" id="clear">Clear filters</button></div>' +
         '<p class="tiny muted" id="histnote">' + esc(BS.historyNote(BS.data.awards)) + '</p>' +
-        (f.auto ? '<p class="tiny muted" id="autof">Showing your trade and area from your profile. Clear filters to see every award.</p>' : '');
+        (f.auto ? '<p class="tiny muted" id="autof">Showing your trade and area from your profile. Clear filters to see every award.</p>' : '') +
+        (since ? '<p class="small" id="freehist">Free plan: awards from ' + esc(BS.date(since)) + ' on (the last ' + BS.billing.limits().months + ' months). <a class="link y" href="#/plan">Pro</a> searches the whole record.</p>' : '');
       return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
         (rows.length ? pg.rows.map(function (a) {
           return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: valueText(a), date: BS.awardDate(a), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
-        }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>');
+        }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>') + (since ? BS.ui.lockHtml('awards') : '');
     },
     mount: function (el) {
       function keep() { var f = BS.awardFilters(); delete f.auto; f.q = el.querySelector('#q').value; el.querySelectorAll('[data-f]').forEach(function (s) { f[s.getAttribute('data-f')] = s.value; }); BS.set('awardFilters', f); BS.refilter('/awards'); }

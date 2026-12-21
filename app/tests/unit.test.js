@@ -18,7 +18,9 @@
    8. Batch E: the sign-up tick-boxes and the agreement kept in the account (js/account.js), the first-use screen, the
       contact address and the one address setting on every page that names them, and the AI advisor wired in but off.
    9. Batch H: one accent (the yellow-amber) from css/tokens.css on every page: no colour value anywhere else (CSS, JS, HTML),
-      no old token, every screen's stylesheet uses the accent, the shared frame and the charts paint it, AA contrast. */
+      no old token, every screen's stylesheet uses the accent, the shared frame and the charts paint it, AA contrast.
+   10. Batch J: Free and Pro (js/billing.js, js/screens/plan.js): the settings in config.json, the member's own plan row, the
+      Plan page's states, Upgrade only while payments is on, Free's limits, the Pro gates, Stripe in Privacy and Terms. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -552,7 +554,7 @@ const before = () => fetches;
     ok('every in-app link (' + links.length + ') opens a route (' + routes.length + ' routes, one router)', !dead.length, dead.join());
     ok('one router: only js/app.js defines BS.route and listens for hashchange', (js.match(/BS\.route = /g) || []).length === 1 && (js.match(/addEventListener\('hashchange'/g) || []).length === 1);
     const more = read('js/screens/more.js'), toolLinks = (more.match(/'#\/[a-z/]+'/g) || []).map(x => x.slice(2, -1));
-    ok('More links every tool route: ' + toolLinks.join(' '), ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/find/map', '/costs/used', '/pricing', '/help', '/privacy', '/terms', '/contact', '/sources', '/settings'].every(t => toolLinks.includes(t)));
+    ok('More links every tool route: ' + toolLinks.join(' '), ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/find/map', '/costs/used', '/plan', '/help', '/privacy', '/terms', '/contact', '/sources', '/settings'].every(t => toolLinks.includes(t)));
     // sitemap: the one address (screens are #/ fragments, which are not separate pages to a search engine)
     const sm = read('sitemap.xml');
     ok('sitemap lists the one address and nothing under /simple/ or /next/', /<loc>https:\/\/bidly\.guru\/<\/loc>/.test(sm) && !/simple|next/.test(sm));
@@ -561,7 +563,7 @@ const before = () => fetches;
     const run = (pathName, search, hash) => { let to = null; new Function('location', code)({ pathname: pathName, search, hash, replace: u => { to = u; } }); return to; };
     ok('404.html sends /simple/#/t/<id> to /#/t/<id>, /next/?example=1#/find to /?example=1#/find, and /simple/ to /', run('/simple/', '', '#/t/abc') === '/#/t/abc' && run('/next/', '?example=1', '#/find') === '/?example=1#/find' && run('/simple/', '', '') === '/');
     // batch C3 (C2 fix list item 12): the old site's pages open the app screens that replaced them, keeping ?query and an app #/ screen
-    const OLD404 = { '/privacy/': '/#/privacy', '/terms/': '/#/terms', '/cookies/': '/#/privacy', '/status/': '/#/sources', '/pricing/': '/#/pricing', '/join/': '/#/signup?from=alerts', '/feeds/': '/#/find', '/latest-alert/': '/#/',
+    const OLD404 = { '/privacy/': '/#/privacy', '/terms/': '/#/terms', '/cookies/': '/#/privacy', '/status/': '/#/sources', '/pricing/': '/#/plan', '/join/': '/#/signup?from=alerts', '/feeds/': '/#/find', '/latest-alert/': '/#/',
       '/this-week/': '/#/find', '/tenders/': '/#/find', '/awards/': '/#/awards', '/buyers/': '/#/buyers', '/pipeline/': '/#/find', '/jobs/': '/#/find', '/nowhere/': '/#/not-found?p=%2Fnowhere', '/privacy': '/#/privacy', '/terms/index.html': '/#/terms', '/Tenders/some-old-id': '/#/find' };
     const bad404 = Object.keys(OLD404).filter(p => run(p, '', '') !== OLD404[p]);
     ok('404.html maps every old address to its app screen (14 + unknown, no slash, index.html, a deeper path)', !bad404.length, bad404.map(p => p + ' -> ' + run(p, '', '')).join(', '));
@@ -631,7 +633,8 @@ const before = () => fetches;
     const auth = read('js/screens/auth.js');
     ok('sign-up (batch E): a tick-box for the Terms and Privacy Notice, linking both, and a separate one for news and alert emails; neither ticked for the visitor', /I agree to the <a class="link y" href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice<\/a>\./.test(auth) && (auth.match(/type="checkbox"/g) || []).length === 2 && !/type="checkbox"[^>]*checked/.test(auth) && /Optional: email me news about Bidly/.test(auth));
     ok('the emailed sign-in link never makes an account (create_user false)', /create_user: false/.test(read('js/account.js')) && !/create_user: true/.test(js));
-    ok('no disabled do-nothing button on Pricing (Pro is plain text)', !/id="pro"/.test(pages) && /Pro is not available yet/.test(pages));
+    // batch J (Shane, 20 Dec): Pro's button says "Not on sale yet" while payments are off, with the reason beside it (it replaces batch A's "no switched-off button")
+    ok('Plan: while payments are off Pro\u2019s button says "Not on sale yet", switched off, with the reason beside it; no Pricing page left', /id="upgrade" disabled aria-disabled="true">Not on sale yet<\/button><p class="small muted" id="upwhy">Pro is not on sale yet\. Nothing is charged and no card is asked for\.<\/p>/.test(read('js/screens/plan.js')) && !/'\/pricing'/.test(pages));
     // tools/assemble.py (lives beside app/ in the repository): publishes the app's own 404.html, checks the real file names
     const ASM = path.join(APP, '..', 'tools', 'assemble.py');
     ok('tools/assemble.py is beside app/', fs.existsSync(ASM));
@@ -809,6 +812,7 @@ const before = () => fetches;
     global.IntersectionObserver = function (cb) { ioLast = this; this.cb = cb; this.off = false; this.observe = () => {}; this.disconnect = () => { this.off = true; }; };
     window.IntersectionObserver = global.IntersectionObserver;
     const toasts = []; BS.toast = t => toasts.push(t);
+    require(path.join(APP, 'js', 'billing.js'));   // batch J: ui.js draws the Pro gate from it
     require(path.join(APP, 'js', 'ui.js'));
     const U = BS.ui;
 
@@ -870,7 +874,7 @@ const before = () => fetches;
     // screens run here: BS.route is a stand-in that keeps each screen's definition
     const R = {}; BS.route = (p, d) => { R[p] = d; }; BS.id = encodeURIComponent;   // js/app.js's two, as it defines them
     const page = (f) => require(path.join(APP, 'js', 'screens', f + '.js'));
-    ['used', 'intel', 'pages', 'find', 'more'].forEach(page);
+    ['used', 'intel', 'pages', 'plan', 'find', 'more'].forEach(page);
     let signed = false; BS.auth = { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test' };
 
     // 4. Intelligence in the profile's area: notices naming no region (UK-wide) are left out; no nameless winner or buyer rows
@@ -893,10 +897,13 @@ const before = () => fetches;
     ok('Intelligence with no area set: all UK construction awards, UK-wide notices included', /Hampshire County Council/.test(iv2) && !/Notices with no region/.test(iv2));
     store['bs:prefs'] = JSON.stringify(P());
 
-    // 5. Plans and pricing: no "Create free account" for a signed-in visitor
-    signed = false; const pOut = R['/pricing'].view({ params: {}, query: {} });
-    signed = true; const pIn = R['/pricing'].view({ params: {}, query: {} });
-    ok('Plans and pricing: "Create free account" signed out only; signed in it says you are on Free; no payment screen', /Create free account/.test(pOut) && !/Create free account/.test(pIn) && /You are on Free/.test(pIn) && !/checkout|card number|Pay now|Buy now/i.test(pIn + pOut));
+    // 5. the Plan page (batch J, was Plans and pricing): sign-up offered signed out only; signed in, Free, it says you are on Free; no payment screen
+    BS.auth.session = () => ({ user: { id: 'u-test' } }); BS.config = JSON.parse(read('config.json'));
+    store['bs:plan'] = JSON.stringify({ uid: 'u-test', at: Date.now(), s: { status: 'none', entitled: false, has_customer: false } });
+    signed = false; const pOut = R['/plan'].view({ params: {}, query: {} });
+    signed = true; const pIn = R['/plan'].view({ params: {}, query: {} });
+    ok('Plan: "Sign up free" signed out only; signed in on Free it says so; no payment screen', /Sign up free/.test(pOut) && !/Sign up free/.test(pIn) && /You are on Free/.test(pIn) && !/checkout\.stripe|card number:|Pay now|Buy now/i.test(pIn + pOut));
+    delete store['bs:plan'];
 
     // 6. the closing filter says it is on: on its chip and in the count
     BS.data.tenders = [T({ id: 'soon1', title: 'Roof repairs soon', deadline: at(5), url: 'https://www.find-tender.service.gov.uk/Notice/s1' }), T({ id: 'later1', title: 'Roof repairs later', deadline: at(40), url: 'https://www.find-tender.service.gov.uk/Notice/l1' })];
@@ -1232,6 +1239,191 @@ const before = () => fetches;
     ok(G + 'tools/assemble.py needs data/awards/index.json and refuses the old data/awards.json', /"data\/awards\/index\.json"/.test(fs.readFileSync(path.join(APP, '..', 'tools', 'assemble.py'), 'utf8')) && /data\/awards\.json is the old full award file/.test(fs.readFileSync(path.join(APP, '..', 'tools', 'assemble.py'), 'utf8')));
 
     BS.auth = realAuth; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore; BS.data.tenders = [];
+  }
+
+  // ── batch J (20 Dec 2026): two plans, Free and Pro (Shane, 8:29 PM: Pro CAD 12.99 a month, no trial). The price, Free's
+  //    limits and whether Pro is on sale are config.json settings; the plan is the member's own row (bidly_my_billing);
+  //    Upgrade calls create-checkout only while payments is on; gating is in the browser (soft) ──
+  {
+    const J = 'batch J: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8'), cfg = JSON.parse(read('config.json'));
+    const R = {}; BS.route = (p, d) => { R[p] = d; };
+    const fresh = f => { const m = path.join(APP, 'js', f + '.js'); delete require.cache[require.resolve(m)]; require(m); };
+    const realAuth = BS.auth, realCfg = BS.config, realLock = BS.ui.lock, realToast = BS.toast, realRedraw = BS.redraw, prefsBefore = store['bs:prefs'];
+    BS.config = JSON.parse(JSON.stringify(cfg));
+    fresh('billing'); fresh('account');
+    const B = BS.billing, A = BS.auth;
+    ['plan', 'pages', 'awards', 'buyers', 'brief', 'costs', 'more'].forEach(f => fresh('screens/' + f));
+    let signed = true, locked = [], toasts = [], redraws = 0;
+    const SESSION = { access_token: 'tok-j', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u-j', email: 'tester@example.test' } };
+    const signIn = () => { store['bs:session'] = JSON.stringify(SESSION); signed = true; };
+    const signOut = () => { delete store['bs:session']; signed = false; };
+    const realSignedIn = A.signedIn; A.signedIn = () => signed && realSignedIn(); A.needsConsent = () => false;
+    BS.ui.lock = why => locked.push(why); BS.toast = t => toasts.push(t); BS.redraw = () => redraws++;
+    const plan = (s, uid) => { store['bs:plan'] = JSON.stringify({ uid: uid || 'u-j', at: Date.now(), s: Object.assign({ plan_key: null, status: 'none', entitled: false, current_period_end: null, cancel_at_period_end: false, has_customer: false }, s || {}) }); };
+    const asFree = () => plan(), asPro = () => plan({ plan_key: 'pro', status: 'active', entitled: true, current_period_end: '2027-01-20T00:00:00Z', has_customer: true });
+    const view = (p, q) => R[p].view({ params: {}, query: q || {} });
+    try {
+      // 1. the settings
+      ok(J + 'config.json: payments off, pro_price { 12.99, CAD, month }, free_limits { 12 months of awards, 3 suggested bids a month }; AI still off', cfg.payments === 'off' && JSON.stringify(cfg.pro_price) === '{"amount":12.99,"currency":"CAD","interval":"month"}' &&
+        JSON.stringify(cfg.free_limits) === '{"award_history_months":12,"bid_suggestions_per_month":3}' && cfg.ai_enabled === false, JSON.stringify([cfg.payments, cfg.pro_price, cfg.free_limits]));
+      const shipped = allFiles().filter(f => /\.(js|css|html)$/.test(f)).map(f => [path.relative(APP, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')]);
+      ok(J + 'the price is written only in config.json: no 12.99, CAD amount or Free limit number in any app file', !shipped.some(([, t]) => /12\.99|CAD ?\d|\$ ?\d+\.\d\d/.test(t)) && !/award_history_months: \d|bid_suggestions_per_month: \d/.test(shipped.map(x => x[1]).join('\n')), shipped.filter(([, t]) => /12\.99|CAD ?\d/.test(t)).map(x => x[0]).join());
+      ok(J + 'no Stripe script or request in the app: Stripe is only a full-page visit to checkout.stripe.com or billing.stripe.com, from js/billing.js', !shipped.some(([f, t]) => f !== 'js/billing.js' && /stripe\.com/.test(t)) && !/js\.stripe\.com|stripe\.js/i.test(shipped.map(x => x[1]).join('\n')) && !/stripe/.test(/connect-src[^;]*/.exec(read('index.html'))[0]));
+      // 2. payments: off unless test or live
+      const pay = v => { BS.config.payments = v; return B.payments(); };
+      ok(J + 'payments is off unless config.json says test or live (missing, "on", "yes", true, "LIVE now" are off)', [undefined, '', 'on', 'yes', true, 'LIVE now', 'off'].every(v => pay(v) === 'off') && pay('test') === 'test' && pay('live') === 'live' && pay('Live') === 'live');
+      BS.config.payments = 'off';
+      ok(J + 'the price reads "CAD 12.99 a month" from config.json, and nothing when it is missing or not a price', B.priceText() === 'CAD 12.99 a month' &&
+        [null, { amount: 0, currency: 'CAD', interval: 'month' }, { amount: '12.99', currency: 'CAD', interval: 'month' }, { amount: 12.99, currency: 'cad', interval: 'month' }, { amount: 12.99, currency: 'CAD', interval: 'week' }].every(p => { BS.config.pro_price = p; return B.priceText() === '' && B.price() === null; }) && (BS.config.pro_price = cfg.pro_price, true));
+      BS.config.pro_price = null;
+      ok(J + 'no price set: the Plan page says "Price not set" (never a made-up figure)', /id="proprice">Price not set/.test(view('/plan')));
+      BS.config.pro_price = cfg.pro_price;
+      // 3. the plan, from the member's own row
+      signIn(); asFree();
+      ok(J + 'Free: the member\u2019s row says not entitled, so not Pro; entitled true is Pro; another member\u2019s row on this phone is never used; signed out is never Pro', !B.isPro() && (asPro(), B.isPro()) && (plan({ entitled: true }, 'someone-else'), !B.isPro()) && (asPro(), signOut(), !B.isPro()) && (signIn(), true));
+      let seen = [];
+      gateway = (url, o) => { seen.push({ url, o }); const r = gateway.answer(url, o); return Promise.resolve({ ok: r[0] < 300, status: r[0], text: () => Promise.resolve(JSON.stringify(r[1])) }); };
+      gateway.answer = () => [200, { plan_key: 'pro', status: 'active', entitled: true, current_period_end: '2027-01-20T00:00:00Z', cancel_at_period_end: false, has_customer: true }];
+      asFree(); redraws = 0;
+      let st = await B.refresh(true);
+      ok(J + 'the plan is read with one POST to /rest/v1/rpc/bidly_my_billing (the member\u2019s token, an empty body); Pro turning on draws the screen again', seen.length === 1 && seen[0].url === BS.config.supabase_url + '/rest/v1/rpc/bidly_my_billing' && seen[0].o.method === 'POST' && seen[0].o.headers.Authorization === 'Bearer tok-j' && seen[0].o.body === '{}' && st.entitled && B.isPro() && redraws === 1, JSON.stringify(seen.map(x => x.url)));
+      seen = []; st = await B.refresh();
+      ok(J + 'read at most once a minute (app.js asks on every screen), unless forced', seen.length === 0 && B.isPro() && /BS\.billing\.refresh\(\);/.test(read('js/app.js')));
+      gateway.answer = () => [500, { message: 'down' }]; st = await B.refresh(true);
+      ok(J + 'a failed read keeps the last plan read (it never turns a paying member to Free because of a network error)', B.isPro() && B.failed === true);
+      gateway.answer = () => [200, { status: 'canceled', entitled: false, has_customer: true }]; await B.refresh(true);
+      ok(J + 'an ended subscription reads as Free', !B.isPro() && B.cached().has_customer === true);
+      // 4. the Plan page with payments off (as shipped)
+      asFree(); BS.config.payments = 'off'; seen = [];
+      let pv = view('/plan');
+      ok(J + 'Plan, payments off: the price shows (CAD 12.99 a month), Pro\u2019s button says "Not on sale yet" and is switched off, the reason is beside it; never "pricing to be confirmed"', /id="proprice"><b>CAD 12\.99<\/b> a month/.test(pv) && /<button type="button" class="btn big block" id="upgrade" disabled aria-disabled="true">Not on sale yet<\/button>/.test(pv) && /id="notsale">Not on sale yet/.test(pv) && !/to be confirmed|TBC|coming price/i.test(pv) && !/Upgrade to Pro/.test(pv), pv.slice(0, 300));
+      let r = await B.upgrade();
+      ok(J + 'Upgrade with payments off: nothing is called, it answers off', r.state === 'off' && seen.length === 0 && (await B.manage()).state === 'off' && seen.length === 0);
+      // the comparison table: one row per feature, a Free cell and a Pro cell
+      const rowsOf = h => (h.split('<tbody>')[1].split('</tbody>')[0].match(/<tr[\s\S]*?<\/tr>/g) || []).map(r => ({ soon: /^<tr class="soon"/.test(r), name: (/<th scope="row">([^<]*)/.exec(r) || [])[1], cells: (r.match(/<td class="[a-z]+">[\s\S]*?<\/td>/g) || []).map(c => /class="y"/.test(c) ? 'Y' : /class="n"/.test(c) ? 'N' : /class="soon"/.test(c) ? 'SOON' : c.replace(/<[^>]+>/g, '')) }));
+      const tr = rowsOf(pv), row = n => tr.find(r => r.name === n) || { cells: [] };
+      const coming = tr.filter(r => r.soon);
+      ok(J + 'the comparison: exactly three rows are Coming soon (Today\u2019s shortlist, Follow rivals, Re-tender radar), not in Free, never ticked in Pro; what is built is ticked', coming.map(r => r.name).join('|') === 'Today\u2019s shortlist|Follow rivals|Re-tender radar' && coming.every(r => r.cells.join() === 'N,SOON') &&
+        tr.filter(r => !r.soon).every(r => r.cells[1] !== 'SOON') && row('Save bid briefs').cells.join() === 'N,Y' && row('Follow buyers').cells.join() === 'N,Y' && /Coming soon: not built yet, and not part of what Pro gives today\./.test(pv), JSON.stringify(tr));
+      ok(J + 'Free: search, notices, Labour rates, the Map and used equipment ticked; the suggested bid on 3 tenders a month and awards for the last 12 months (numbers from config.json); Pro every tender and the whole record', ['Search open tenders', 'Labour rates and materials prices', 'Map of open work'].every(n => row(n).cells.join() === 'Y,Y') && /every notice page/.test(pv) &&
+        tr.some(r => /^Used equipment from early/.test(r.name) && r.cells.join() === 'Y,Y') && row('Suggested bid').cells.join() === '3 tenders a month,Every tender' && row('Past awards search').cells.join() === 'Last 12 months,Whole record' && row('Estimator').cells.join() === 'Kept on this device,Saved to your account', JSON.stringify(tr.slice(0, 9)));
+      ok(J + 'the table heads say Free (No charge) and Pro (CAD 12.99 a month)', /<th scope="col">Free<span>No charge<\/span><\/th><th scope="col" class="pro">Pro<span>CAD 12\.99 a month<\/span>/.test(pv));
+      BS.config.free_limits = { award_history_months: 6, bid_suggestions_per_month: 5 };
+      ok(J + 'Free\u2019s numbers follow the one setting (6 months, 5 a month)', /Last 6 months/.test(view('/plan')) && /5 tenders a month/.test(view('/plan')));
+      BS.config.free_limits = cfg.free_limits;
+      ok(J + 'no free trial: the page says Free is how to try Bidly and offers no trial', /Pro has no free trial/.test(pv) && !/day trial|trial period|try Pro free/i.test(pv));
+      // 5. every state of the member's plan, in words
+      const stat = (q) => { const h = view('/plan', q); return h.split('id="planstate"')[1].split('</section>')[0]; };
+      signOut();
+      ok(J + 'signed out: "Sign in to see your plan", with Sign up free and Sign in coming back to the Plan page', /Sign in to see your plan/.test(stat()) && /href="#\/signup\?next=%23%2Fplan"/.test(stat()) && /href="#\/signin\?next=%23%2Fplan"/.test(stat()));
+      signIn(); delete store['bs:plan']; B.failed = false;
+      ok(J + 'not read yet: "Checking your plan…"; a failed read says Free works as usual', /Checking your plan/.test(stat()) && (B.failed = true, /could not check your plan just now\. Free works as usual/.test(stat())) && (B.failed = false, true));
+      BS.config.payments = 'test';
+      asFree(); ok(J + 'Free: "You are on Free"; back from Stripe cancelled: "No payment was taken."', /You are on Free/.test(stat()) && /No payment was taken\./.test(stat({ checkout: 'cancelled' })));
+      ok(J + 'back from Stripe paid but the row not yet entitled: "Payment received. Updating your plan…", never Pro', /Payment received\. Updating your plan/.test(stat({ checkout: 'done' })) && !/Pro plan/.test(stat({ checkout: 'done' })));
+      asPro(); ok(J + 'Pro: "Pro plan · renews on 20 Jan 2027" with Manage billing; checkout=done shows Pro only because the row says so', /<b>Pro plan<\/b> · renews on 20 Jan 2027/.test(stat()) && /id="manage" data-manage>Manage billing/.test(stat()) && /Pro plan/.test(stat({ checkout: 'done' })) && !/id="upgrade"/.test(view('/plan')));
+      plan({ status: 'active', entitled: true, current_period_end: '2027-01-20T00:00:00Z', cancel_at_period_end: true, has_customer: true });
+      ok(J + 'Pro cancelled at the period end: "ends on 20 Jan 2027"', /ends on 20 Jan 2027/.test(stat()));
+      plan({ status: 'past_due', entitled: true, has_customer: true });
+      ok(J + 'past due: Pro stays on while Stripe retries, with Update card', /didn\u2019t go through\. Pro features stay on while Stripe retries/.test(stat()) && />Update card</.test(stat()));
+      plan({ status: 'canceled', entitled: false, has_customer: true });
+      ok(J + 'ended: "Free plan. Your Pro plan has ended." with Manage billing for receipts, and Upgrade again', /Your Pro plan has ended/.test(stat()) && /Manage billing \(receipts\)/.test(stat()) && /id="upgrade">Upgrade to Pro/.test(view('/plan')));
+      BS.config.payments = 'off'; asPro();
+      ok(J + 'payments off: no Manage billing button (nothing would answer it)', !/data-manage/.test(view('/plan')));
+      // 6. Upgrade and Manage billing, payments on (test): only {"plan":"pro"}, only to Stripe's own pages
+      BS.config.payments = 'test'; asFree(); seen = []; const went = []; const realGo = B.go; B.go = u => went.push(u);
+      gateway.answer = () => [200, { url: 'https://checkout.stripe.com/c/pay/cs_test_1' }];
+      r = await B.upgrade();
+      ok(J + 'Upgrade: one POST to /functions/v1/create-checkout with the member\u2019s token and the body {"plan":"pro"} only; then to Stripe Checkout', seen.length === 1 && seen[0].url === BS.config.supabase_url + '/functions/v1/create-checkout' && seen[0].o.method === 'POST' && seen[0].o.headers.Authorization === 'Bearer tok-j' && seen[0].o.body === '{"plan":"pro"}' && r.state === 'away' && went.join() === 'https://checkout.stripe.com/c/pay/cs_test_1', JSON.stringify(seen.map(s => s.o.body)));
+      went.length = 0;
+      const refuse = ['https://evil.example/checkout.stripe.com/', 'http://checkout.stripe.com/x', 'https://checkout.stripe.com.evil.example/x', 'javascript:alert(1)', 'https://billing.stripe.com/p/1'];
+      const bad = [];
+      for (const u of refuse) { gateway.answer = () => [200, { url: u }]; r = await B.upgrade(); if (r.state !== 'error') bad.push(u); }
+      ok(J + 'Upgrade never leaves for an address that is not Stripe Checkout (another host, http, a look-alike, javascript:, the portal)', !bad.length && !went.length, bad.join());
+      gateway.answer = () => [200, { url: 'https://billing.stripe.com/p/session/1' }]; seen = [];
+      r = await B.manage();
+      ok(J + 'Manage billing: POST /functions/v1/create-portal with {} and on to billing.stripe.com only', seen[0].url === BS.config.supabase_url + '/functions/v1/create-portal' && seen[0].o.body === '{}' && went.join() === 'https://billing.stripe.com/p/session/1' && (gateway.answer = () => [200, { url: 'https://checkout.stripe.com/x' }], (await B.manage()).state === 'error'));
+      const say = async (code, body) => { gateway.answer = () => [code, body]; return (await B.upgrade()).state; };
+      const states = [await say(503, { error: 'no_prices_yet', message: 'no prices yet' }), await say(503, { error: 'payments_off' }), await say(403, { error: 'not_available_for_this_account' }), await say(409, { error: 'already_subscribed' }), await say(401, { error: 'not_signed_in' }), await say(502, { error: 'stripe_unavailable' }), await say(500, {})];
+      ok(J + 'the function\u2019s answers in words: no prices yet and payments off are "off" (Not on sale yet), not on the list is "closed", already Pro, sign in again, anything else Stripe can\u2019t be reached', states.join() === 'off,off,closed,already,signin,error,error', states.join());
+      signOut(); seen = [];
+      ok(J + 'signed out, Upgrade asks to sign in and calls nothing; the page offers "Sign in to upgrade"', (await B.upgrade()).state === 'signin' && !seen.length && /id="upgrade" href="#\/signin\?next=%23%2Fplan">Sign in to upgrade/.test(view('/plan')));
+      signIn(); B.go = realGo; BS.config.payments = 'off';
+      const planSrc = read('js/screens/plan.js');
+      ok(J + 'a second tap while it is opening Stripe is ignored; the button is ready again on return (pageshow) or after 15 s', /if \(b\.getAttribute\('aria-busy'\) === 'true'\) return;/.test(planSrc) && /'pageshow'/.test(planSrc) && B.BUSY_MS === 15000 && /Opening Stripe\\u2026/.test(planSrc));
+      // 7. Free's limits: suggested bids
+      asFree(); delete store['bs:suggest_uses'];
+      const u = ['t1', 't2', 't3', 't4'].map(B.suggestUse);
+      ok(J + 'Free: a suggested bid for 3 different tenders a month; the 4th is refused; the same tender again is not counted twice', u[0].ok && u[1].ok && u[2].ok && !u[3].ok && u[2].used === 3 && B.suggestUse('t1').ok && JSON.parse(store['bs:suggest_uses']).ids.length === 3);
+      store['bs:suggest_uses'] = JSON.stringify({ m: '2000-01', ids: ['a', 'b', 'c'] });
+      ok(J + 'a new month starts again', B.suggestUse('t9').ok && JSON.parse(store['bs:suggest_uses']).ids.join() === 't9');
+      store['bs:suggest_uses'] = JSON.stringify({ m: BS.today().slice(0, 7), ids: ['a', 'b', 'c'] });
+      asPro(); ok(J + 'Pro: every tender', B.suggestUse('t5').ok && B.suggestUse('t6').ok && JSON.parse(store['bs:suggest_uses']).ids.length === 3);
+      asFree();
+      const CDJ = { id: 't7', v: 1, today: BS.today(), tier: 'range', verdict: 'go', confidence: 'medium', confidence_why: [], rung: '1', range: [88000, 186000], mid: 128000, n: 9, core: ['roofing'], est: 120000, say: { price: '', reasons: ['x'], proves: [], suggests: [], cannot: [], check: [], change: [] }, ledger: [], evidence: { used: [], used_n: 0, apart: [], apart_n: 0 }, fields: [] };
+      const realCardFor = BS.ui.cardFor; BS.ui.cardFor = () => Promise.resolve({ state: 'ok', index: { today: BS.today(), coverage: {} }, card: CDJ });
+      const sbox = () => ({ innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, querySelector: () => null });
+      let bx = sbox(); const fr = await BS.ui.fillSuggest(bx, T({ id: 't7' }));
+      ok(J + 'over the limit, the tender\u2019s Suggested bid is the Pro gate ("Part of Pro", what Pro adds, the price, Upgrade to the Plan page): no verdict, no range', /Part of Pro/.test(bx.innerHTML) && /data-progate="suggest"/.test(bx.innerHTML) && /href="#\/plan"[^>]*>Upgrade</.test(bx.innerHTML) && /Pro: CAD 12\.99 a month\. Not on sale yet\./.test(bx.innerHTML) && !/sbverdict|sbrange/.test(bx.innerHTML) && fr.state === 'pro' && bx.attrs['data-state'] === 'pro', bx.innerHTML.slice(0, 300));
+      store['bs:suggest_uses'] = JSON.stringify({ m: BS.today().slice(0, 7), ids: ['a'] });
+      bx = sbox(); await BS.ui.fillSuggest(bx, T({ id: 't7' }));
+      ok(J + 'within the limit the card shows in full, with "Free plan: suggested bid 2 of 3 this month"', /id="sbverdict"/.test(bx.innerHTML) && /id="sbrange"/.test(bx.innerHTML) && /Free plan: suggested bid 2 of 3 this month/.test(bx.innerHTML));
+      asPro(); bx = sbox(); store['bs:suggest_uses'] = JSON.stringify({ m: BS.today().slice(0, 7), ids: ['a', 'b', 'c'] }); await BS.ui.fillSuggest(bx, T({ id: 't8' }));
+      ok(J + 'Pro: the full card on any tender, with no Free count', /id="sbverdict"/.test(bx.innerHTML) && !/sbfree|Part of Pro/.test(bx.innerHTML));
+      BS.ui.cardFor = realCardFor; asFree();
+      ok(J + 'Who won similar jobs (the same awards as the card) keeps to the same Free limit', /if \(r\.card && !BS\.billing\.suggestUse\(t\.id\)\.ok\) \{ pn\.innerHTML = lockHtml\('suggest'\); return; \}/.test(read('js/screens/tender.js')));
+      // 8. Free's limits: award history
+      const today = BS.today(), ago = m => { const d = new Date(today + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - m); return d.toISOString().slice(0, 10); };
+      ok(J + 'Free searches awards from 12 months ago on; Pro the whole record', B.awardSince() === ago(12) && (asPro(), B.awardSince() === null) && (asFree(), true));
+      const AJ = (id, date) => ({ id, title: 'Award ' + id, buyer: 'B', buyer_id: 'b', regions: ['Scotland'], trades: ['roofing'], value: 100000, counted: true, framework: false, date, suppliers: ['F'], supplier_ids: ['f'], url: 'https://www.find-tender.service.gov.uk/Notice/' + id });
+      BS.data.awards = [AJ('new1', ago(1)), AJ('new2', ago(11)), AJ('old1', ago(13)), AJ('old2', '2019-05-01')]; BS.data.buyers = [];
+      store['bs:awardFilters'] = JSON.stringify({});
+      let av = view('/awards');
+      ok(J + 'Free: the Awards list holds the last 12 months only (2 of 4), says so with a link to Pro, and ends with the Pro gate', /Award new1/.test(av) && /Award new2/.test(av) && !/Award old1|Award old2/.test(av) && /2 awards</.test(av) && /id="freehist">Free plan: awards from .* on \(the last 12 months\)/.test(av) && /data-progate="awards"/.test(av), (av.match(/id="freehist"[^<]*/) || [''])[0]);
+      asPro(); av = view('/awards');
+      ok(J + 'Pro: every award (4), no Free line, no gate', /4 awards</.test(av) && /Award old2/.test(av) && !/freehist|data-progate/.test(av));
+      asFree(); delete store['bs:awardFilters']; BS.data.awards = [];
+      // 9. saving a bid brief and following a buyer
+      const clicker = () => { const o = { h: null, querySelector: () => ({ addEventListener: (k, f) => { o.h = f; } }) }; return o; };
+      BS.data.tenders = []; locked = []; store['bs:briefs'] = JSON.stringify([]);
+      let ck = clicker(); R['/t/:id/brief'].mount(ck, { params: { id: 'tb1' }, query: {} }); ck.h();
+      ok(J + 'Free: Save brief opens the Pro gate and saves nothing', locked.join() === 'brief' && JSON.parse(store['bs:briefs']).length === 0);
+      store['bs:briefs'] = JSON.stringify(['tb1']); locked = []; ck.h();
+      ok(J + 'Free: a brief saved before can still be taken off', !locked.length && JSON.parse(store['bs:briefs']).length === 0);
+      asPro(); locked = []; ck.h();
+      ok(J + 'Pro: Save brief saves it (with the tender)', !locked.length && JSON.parse(store['bs:briefs']).join() === 'tb1');
+      asFree(); store['bs:follow'] = JSON.stringify([]); locked = [];
+      ck = clicker(); R['/buyer/:id'].mount(ck, { params: { id: 'fife' }, query: {} }); ck.h();
+      ok(J + 'Free: Follow buyer opens the Pro gate and follows no one; unfollowing still works; Pro follows', locked.join() === 'follow' && JSON.parse(store['bs:follow']).length === 0 &&
+        (store['bs:follow'] = JSON.stringify(['fife']), ck.h(), JSON.parse(store['bs:follow']).length === 0) && (asPro(), ck.h(), JSON.parse(store['bs:follow']).join() === 'fife'));
+      asFree(); delete store['bs:follow']; delete store['bs:briefs']; delete store['bs:saved'];
+      // 10. the estimate: in the account on Pro only
+      seen = []; gateway.answer = () => [201, {}]; store['bs:estimate'] = JSON.stringify({ project: 'Roof', items: [] });
+      A.changed('estimate'); await new Promise(res => setTimeout(res, 700));
+      const sentKeys = () => seen.filter(s => /user_state/.test(s.url)).map(s => JSON.parse(s.o.body).key).sort().join();
+      const freeSent = sentKeys(); asPro(); seen = []; A.changed('estimate'); await new Promise(res => setTimeout(res, 700));
+      ok(J + 'the estimate is sent to the account on Pro only; on Free it stays on this device', freeSent === '' && sentKeys() === 'estimate', freeSent + ' / ' + sentKeys());
+      asFree(); seen = []; gateway.answer = () => [200, [{ key: 'estimate', value: { project: 'Old from the account' } }, { key: 'labour', value: { rates: {} } }]];
+      await A.pull();
+      ok(J + 'Free: an estimate kept in the account earlier is not pulled over the one on this device', JSON.parse(store['bs:estimate']).project === 'Roof');
+      delete store['bs:estimate']; delete store['bs:labour'];
+      const ev = view('/costs/estimate');
+      ok(J + 'the estimator says where the estimate is kept: Free "Kept on this device only" with a link to Pro; Pro "Saved to your account"', /id="estkept">Kept on this device only\. <a class="link y" href="#\/plan">Pro<\/a>/.test(ev) && (asPro(), /id="estkept">Saved to your account/.test(view('/costs/estimate'))) && (asFree(), true));
+      delete store['bs:estimate'];
+      // 11. the gate, the links, Settings
+      ok(J + 'the Pro gate with payments on drops "Not on sale yet" and keeps the price', (BS.config.payments = 'test', /Pro: CAD 12\.99 a month<\/p>/.test(BS.ui.lockHtml('brief'))) && (BS.config.payments = 'off', /Not on sale yet/.test(BS.ui.lockHtml('brief'))));
+      const jsAll = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
+      ok(J + 'More > Plan (#/plan) and Settings > Plan; no #/pricing screen or link left; Stripe comes back to #/plan', /\['star', 'Plan', 'Free and Pro', '#\/plan'\]/.test(read('js/screens/more.js')) && /id="toplan"/.test(view('/settings')) && !/#\/pricing|'\/pricing'/.test(jsAll) && !!R['/plan'] && !R['/pricing']);
+      ok(J + 'Settings: a member Stripe would still charge is told to cancel in Manage billing before deleting the account', (asPro(), /id="delpay"/.test(view('/settings'))) && (asFree(), !/id="delpay"/.test(view('/settings'))));
+      // 12. Privacy and Terms name Stripe and the plans (wording for Shane to read)
+      const priv = view('/privacy'), terms = view('/terms');
+      ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
+      ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
+      ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261220-5', /js\/account\.js\?v=20261220-5"><\/script>\n<script defer src="js\/billing\.js\?v=20261220-5"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261220-5/.test(read('index.html')));
+    } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
+    gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
+    delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

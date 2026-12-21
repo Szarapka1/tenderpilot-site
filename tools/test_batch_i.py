@@ -28,7 +28,8 @@ LINE = "earlyburd Corp, " + PLACE
 POSTAL = re.compile(r"\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b")   # a Canadian postal code as written (capitals; colours like #f3f5f7 are not)
 STREET = re.compile(r"\d+\s+\w+\s+(?:street|st|avenue|ave|road|rd|way|drive|dr|blvd|boulevard|lane|ln|place|pl)\b|suite|unit\s*\d|#\s*\d|p\.?o\.? box", re.I)
 KEYS = {"site", "signup_url", "contact", "address", "supabase_url", "supabase_key", "ai_enabled", "ai_gateway_url",
-        "ai_allowlist", "ai_advisor_url"}
+        "ai_allowlist", "ai_advisor_url",
+        "payments", "pro_price", "free_limits"}   # batch J added the plan settings (tools/test_batch_j.py)
 
 
 def app_config():

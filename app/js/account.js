@@ -6,6 +6,9 @@
   'use strict';
   var BS = window.BS;
   var SYNCED = ['prefs', 'saved', 'briefs', 'follow', 'watch', 'labour', 'estimate', 'compare'];
+  /* Batch J: the estimate is kept in the account on Pro only; on Free it stays on this device (js/billing.js). */
+  var PRO_SYNCED = ['estimate'];
+  function syncs(name) { return SYNCED.indexOf(name) >= 0 && (PRO_SYNCED.indexOf(name) < 0 || !!(BS.billing && BS.billing.isPro())); }
   var A = BS.auth = {};
   var timers = {}, quiet = false;
 
@@ -22,7 +25,7 @@
     return fetch(base() + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'omit' }).then(function (r) {
       return r.text().then(function (t) {
         var data = null; try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
-        if (!r.ok) { var err = new Error((data && (data.msg || data.message || data.error_description || data.error)) || ('Request failed (' + r.status + ')')); err.status = r.status; err.code = data && (data.error_code || data.code); throw err; }
+        if (!r.ok) { var err = new Error((data && (data.msg || data.message || data.error_description || data.error)) || ('Request failed (' + r.status + ')')); err.status = r.status; err.code = data && (data.error_code || data.code); err.data = data; throw err; }
         return data;
       });
     });
@@ -170,9 +173,13 @@
 
   A.deleteAccount = function () { return A.token().then(function (t) { return call('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }, t); }).then(drop); };
 
+  /* Batch J: the member's own plan (a database call) and the billing functions, with a token that is still good. */
+  A.rpc = function (name, body) { return A.token().then(function (t) { return call('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, t); }); };
+  A.fn = function (name, body) { return A.token().then(function (t) { return call('/functions/v1/' + name, { method: 'POST', body: body || {} }, t); }); };
+
   // ── keeping things across devices ──
   function push(name) {
-    if (!A.signedIn() || SYNCED.indexOf(name) < 0) return Promise.resolve();
+    if (!A.signedIn() || !syncs(name)) return Promise.resolve();
     var value = BS.get(name, null), s = A.session();
     if (value == null || !s.user) return Promise.resolve();
     return A.token().then(function (t) {
@@ -181,7 +188,7 @@
   }
   /* Called by BS.set after every change. Waits a moment so a run of taps is one save. */
   A.changed = function (name) {
-    if (quiet || SYNCED.indexOf(name) < 0 || !A.signedIn()) return;
+    if (quiet || !syncs(name) || !A.signedIn()) return;
     clearTimeout(timers[name]); timers[name] = setTimeout(function () { push(name); }, 600);
   };
   /* What the account holds wins; anything only this device holds is sent up, so nothing set before joining is lost. */
@@ -190,9 +197,9 @@
     return A.token().then(function (t) { return call('/rest/v1/user_state?select=key,value', {}, t); }).then(function (rows) {
       var have = {};
       quiet = true;
-      (rows || []).forEach(function (r) { if (SYNCED.indexOf(r.key) >= 0) { have[r.key] = 1; BS.set(r.key, r.value); } });
+      (rows || []).forEach(function (r) { if (syncs(r.key)) { have[r.key] = 1; BS.set(r.key, r.value); } });
       quiet = false;
-      return Promise.all(SYNCED.filter(function (k) { return !have[k]; }).map(push));
+      return Promise.all(SYNCED.filter(function (k) { return syncs(k) && !have[k]; }).map(push));
     }).catch(function () { quiet = false; });
   };
 

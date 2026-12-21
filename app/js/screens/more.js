@@ -10,7 +10,7 @@
     ['building', 'Companies', 'Firms that win public work', '#/companies'], ['bank', 'Buyers', 'Councils, NHS, schools and housing', '#/buyers'],
     ['people', 'Labour rates', 'Typical pay by trade', '#/costs/labour'], ['coins', 'Materials prices', 'Official price trends', '#/costs'],
     ['calc', 'Estimator', 'Price a job line by line', '#/costs/estimate'], ['map', 'Map', 'Open work by region', '#/find/map'],
-    ['wrench', 'Used equipment', 'Search earlyburd\u2019s listings', '#/costs/used'], ['star', 'Plans and pricing', 'What is free', '#/pricing']
+    ['wrench', 'Used equipment', 'Search earlyburd\u2019s listings', '#/costs/used'], ['star', 'Plan', 'Free and Pro', '#/plan']
   ];
   BS.route('/more', { cls: 'menu', tab: 'more', title: 'More', view: function () {
     var inn = signedIn(), email = BS.auth && BS.auth.email ? BS.auth.email() : BS.get('email', '');
@@ -39,6 +39,8 @@
       '<label class="cbig tick" for="ok-news"><input type="checkbox" id="ok-news"' + (m ? ' checked' : '') + (c ? '' : ' disabled') + '><span>Email me news about Bidly, and tender alerts once Bidly sends them. I can stop them at any time.</span></label>' +
       '<p class="small muted" style="margin-bottom:0">Bidly sends no news or alert emails yet. Questions about your data: <a class="link y" href="mailto:' + esc(BS.contact()) + '">' + esc(BS.contact()) + '</a>.</p></div>';
   }
+  /* Batch J: a Pro plan that Stripe would still charge (entitled, or past due) */
+  function paying() { var s = BS.billing.cached(); return !!(s && (s.entitled || s.status === 'past_due')); }
   // ── Settings (More > Settings; batch C2, was "Account"): who is signed in, sign out, delete the account ──
   BS.route('/settings', { cls: 'settings', tab: 'more', title: 'Settings', view: function () {
     if (!signedIn()) return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Settings</h1>' + lockHtml('settings', '#/settings');
@@ -46,9 +48,11 @@
     return '<a class="back" href="#/more">' + I('chevl') + '<span>More</span></a><h1 class="s-h1">Settings</h1>' +
       '<div class="mlist"><div class="mrow static"><span class="pi">' + I('user') + '</span><span class="pt"><b>Signed in</b><span id="acc-email">' + esc(email) + '</span></span></div>' +
       '<a class="mrow" href="#/start?s=1"><span class="pi">' + I('gear') + '</span><span class="pt"><b>My trade, area and job size</b><span>' + esc(BS.hasProfile() ? BS.profileLine() : 'Not set yet') + '</span></span>' + I('chev', 'chev') + '</a>' +
+      '<a class="mrow" href="#/plan" id="toplan"><span class="pi">' + I('star') + '</span><span class="pt"><b>Plan</b><span>' + (BS.billing.isPro() ? 'Pro' : 'Free') + '</span></span>' + I('chev', 'chev') + '</a>' +
       '<button type="button" class="mrow" id="signout"><span class="pi">' + I('logout') + '</span><span class="pt"><b>Sign out</b><span>Your account stays. Sign in again any time.</span></span></button></div>' +
       '<p class="small muted" id="aiuse"></p>' + agreement() +
       '<h2 class="s-h2">Delete my account</h2><p class="small">This deletes your Bidly account and everything kept in it (trades, saved bids, settings), and clears this phone. It cannot be undone.</p>' +
+      (paying() ? '<p class="small" id="delpay"><b>Cancel your plan in <a class="link y" href="#/plan">Plan &gt; Manage billing</a> first,</b> so you are not charged again. Deleting the account does not cancel it.</p>' : '') +
       '<button type="button" class="btn big block danger" id="delacc">' + I('x') + '<span>Delete my account</span></button><p class="err" id="delerr" role="alert"></p>';
   }, mount: function (el) {
     if (!signedIn()) return;

@@ -39,7 +39,9 @@
     settings: ['Sign up or sign in first', 'Your settings appear here once you are signed in.']
   };
   function here() { return location.hash && location.hash.length > 1 ? location.hash : '#/'; }
+  /* Batch J: a Pro feature (BS.billing's gates: suggest, brief, follow, awards) shows the Pro gate with Upgrade instead. */
   function lockHtml(why, next, inSheet) {
+    if (BS.billing.isGate(why)) return BS.billing.gateHtml(why, inSheet);
     var l = LOCKS[why] || LOCKS.ask, n = encodeURIComponent(next || here());
     if (!(BS.auth && BS.auth.ready())) return '<div class="lock" data-lockbox="' + esc(why) + '"><span class="lki" aria-hidden="true">' + I('user') + '</span><h2 class="s-h3">' + esc(l[0]) + '</h2><p class="small muted">Accounts are not available just now. Try again later.</p></div>';
     return '<div class="lock" data-lockbox="' + esc(why) + '"><span class="lki" aria-hidden="true">' + I('user') + '</span>' +
@@ -202,6 +204,7 @@
       '. Award notices give the whole contract only, so the ' + esc(N.lowTrade(share.trades[0])) + ' share cannot be read from public data.' + (d.tier === 'range' ? ' Enter a rough share to see what it might come to:' : '') + '</p>' +
       (d.tier === 'range' ? '<label class="sbshin"><span class="small">Your share</span><input class="field slim" id="sbsharepc" type="number" inputmode="decimal" min="1" max="100" step="1" placeholder="e.g. 30"><span class="small">%</span></label><p class="small" id="sbshareout" aria-live="polite"></p>' : '') + '</div>';
     else if (share.kind === 'main') html += '<p class="small muted" id="sbshare">The price is for ' + esc(N.list(share.trades.map(N.lowTrade))) + ' work: the tender\u2019s main code is your trade\u2019s.</p>';
+    if (r.use && r.use.limit) html += '<p class="tiny muted" id="sbfree">Free plan: suggested bid ' + r.use.used + ' of ' + r.use.limit + ' this month. <a class="link y" href="#/plan">Pro</a> shows one on every tender.</p>';
     var stale = N.staleDays(r.index);
     if (stale) html += '<p class="sbwarn" id="sbstale">' + I('info', 'ico-s') + '<span>Data last refreshed ' + esc(BS.date(String(r.index.updated || r.index.today).slice(0, 10))) + ' (' + stale + ' days ago): new notices since then are not in it.</span></p>';
     var cov = (N.coverageNote(r.index) + ' Compared with awards from January 2025 on only: older notices are too few to rely on.').trim();
@@ -231,6 +234,10 @@
   U.fillSuggest = function (box, t) {
     if (!box) return Promise.resolve();
     return U.cardFor(t).then(function (r) {
+      if (r.card) {   // batch J: Free sees a suggested bid for a few different tenders a month (config.json free_limits)
+        r.use = BS.billing.suggestUse(t.id);
+        if (!r.use.ok) { box.innerHTML = sbHead() + lockHtml('suggest'); box.setAttribute('data-state', 'pro'); return { state: 'pro' }; }
+      }
       box.innerHTML = U.suggestHtml(r, t); box.setAttribute('data-state', r.card ? r.card.tier : r.state);
       if (!r.card) return r;
       var d = r.card, btn = box.querySelector('[data-sbawards]'), how = box.querySelector('[data-sbhow]'), pc = box.querySelector('#sbsharepc');

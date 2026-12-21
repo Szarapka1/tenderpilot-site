@@ -1,30 +1,15 @@
-/* Plans and pricing, Help, Privacy Notice, Contact, Terms and Where the data comes from (all reached from More).
+/* Help, Privacy Notice, Contact, Terms and Where the data comes from (all reached from More; the Plan page is plan.js).
    The Privacy Notice and Terms describe only what the code does (checked by tests/unit.test.js and tests/e2e.js): what is
    kept on the device and in the account, who handles it, deletion from Settings, no download button, no marketing email,
    no AI while config.json has ai_enabled false. Change them together with the code they describe.
    Batch E: the operator's place is config.json "address" (BS.operatorLine), the contact is config.json "contact"
    (BS.contact), shown in full on Help, Contact, Privacy, Terms and Settings; the date at the top is BS.LEGAL, which is also
-   the version a member agrees to with the sign-up tick-box. */
+   the version a member agrees to with the sign-up tick-box.
+   Batch J: Privacy and Terms name Stripe as the payment processor and the two plans; the price comes from config.json
+   pro_price (BS.billing.priceText), and "not on sale yet" shows while config.json payments is off. */
 (function () {
   'use strict';
   var BS = window.BS, esc = BS.esc;
-
-  BS.route('/pricing', {
-    title: 'Plans & billing', tab: 'more', cls: 'pricing', wide: true,
-    view: function () {
-      var li = function (on, a, b) { return '<li class="' + on + '">' + (on === 'soon' ? '<span class="clk">' + I('clock') + '</span>' : I('check')) + '<span><b>' + a + '</b>' + (b ? '<span class="sub">' + b + '</span>' : '') + '</span></li>'; };
-      return BS.head('Plans & billing', '<span class="tag outline">Not on sale</span>') + '<p class="lede body">Free: everything you see in Bidly today. Paid plans are not on sale, and nothing is charged.</p>' +
-        '<div class="plans"><section class="card plan"><h2>Free</h2><p class="small muted" style="margin:4px 0 8px">£0. What works today:</p><ul>' +
-        li('ck-y', 'Find work', '(open UK public-sector tenders, with an eligibility check)') + li('ck-y', 'Bid briefs and guide prices', '(where enough published awards exist)') + li('ck-y', 'Intelligence', '(past awards, winners and buyers)') +
-        li('ck-y', 'Costs', '(official materials indices, ONS employee pay, your own estimate)') + li('ck-y', 'My bids', '(track tenders and set your own status)') + li('soon', 'Email alerts — not available yet') + '</ul>' +
-        (BS.ui.signedIn() ? '<p class="small" id="onfree"><b>You are on Free.</b> Everything ticked above is yours now.</p>' : '<a class="btn y block" href="#/signup" id="createfree">Create free account</a>') + '</section>' +
-        '<section class="card plan pro off" id="pro-plan"><h2>Pro</h2><p class="small muted" style="margin:4px 0 8px">Not available yet. No price is set and there is no waiting list.</p><ul>' +
-        li('soon', 'Tender questions — planned', '(typed questions about a tender)') + li('soon', 'Email alerts — planned') + '</ul>' +
-        '<p class="small" id="pro-why" style="margin:6px 0 0"><b>Pro is not available yet.</b> There is nothing to buy or join, and nothing is charged.</p></section></div>' +
-        '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>No payment details are taken anywhere in Bidly. Features are provided on a best-efforts basis. We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +
-        BS.infoRow('#/sources', 'Where the data comes from', '', { icon: 'doc' });
-    }
-  });
 
   function page(path, title, body, needs) { BS.route(path, { title: title, needs: needs || [], tab: 'more', cls: 'textpage', view: function () { return BS.back('/more', 'More') + '<h1>' + esc(title) + '</h1><div style="height:12px"></div>' + (typeof body === 'function' ? body() : body); } }); }
   var qa = function (q, a) { return '<details class="card qa"><summary><b>' + q + '</b></summary><p>' + a + '</p></details>'; };
@@ -54,8 +39,8 @@
         '<b>Your email address,</b> if you make an account: to make the account, sign you in and send the emails you ask for.',
         '<b>Your password,</b> if you sign up with one: our account service (Supabase) keeps only a scrambled form of it (a hash). We never see it.',
         '<b>If you sign in with Google,</b> Google gives our account service your email address and the basic profile Google shares (such as your name, picture link and a Google account number). Bidly uses only your email address.',
-        '<b>What you set in Bidly,</b> when signed in: your trades, area and job size; the tenders you save and the status you give them; saved bid briefs; buyers you follow; your materials watchlist; your labour rates; your estimate; awards you compare. They are kept in your account so they follow you to other devices. Only you can read them.',
-        '<b>Your plan</b> (Free: paid plans are not on sale) and the date your account was made.',
+        '<b>What you set in Bidly,</b> when signed in: your trades, area and job size; the tenders you save and the status you give them; saved bid briefs; buyers you follow; your materials watchlist; your labour rates; your estimate (on Pro; on Free it stays on this device); awards you compare. They are kept in your account so they follow you to other devices. Only you can read them.',
+        '<b>Your plan</b> (Free or Pro) and the date your account was made. If you buy Pro, we also keep the Stripe customer and subscription numbers Stripe gives us, the subscription\u2019s status and when it renews or ends. We never receive your card number.',
         '<b>Your agreement:</b> when you tick the box to agree to the Terms and this notice, we keep which version you agreed to and when, and whether you also ticked the separate box for news and alert emails (and when). It is kept with your settings in your account.'
       ]) + '<p class="small">Why: to give you the account and features you ask for (a contract with you, under UK GDPR), to keep Bidly secure and working (our legitimate interests), and to show what you agreed to (our legal obligations).</p>') +
       sec('Nudge', '<p>Nudge works out its answers in your browser, with plain code, from Bidly\u2019s published data. What you type to Nudge is not sent to us or to any AI service. If we switch on an AI assistant, we will change this notice first and say so in the app.</p>' + (BS.ai && BS.ai.advisorOn && BS.ai.advisorOn() ? '<p id="airead">' + AI_LINE + '</p>' : '')) +
@@ -64,15 +49,17 @@
         'your sign-in session (so you stay signed in) and your email address;',
         'the boxes you ticked on the sign-up page, until your account is made (then they are kept in your account);',
         'your choices and saved items listed above, your reminders and bid checklist ticks (these two stay on this device only), the filters you last used, and whether you have seen the welcome page;',
+        'your plan as Bidly last read it, and which tenders you have seen a suggested bid for this month (Free has a monthly number);',
         'until you close the tab: example mode and your conversation with Nudge.'
       ]) + '<p class="small">They are needed for the features you use, so Bidly asks no cookie question. Signing out removes the session; the rest stays on this device until you delete your account or clear this site\u2019s data in your browser.</p>') +
       sec('Who else handles your data', dots([
         '<b>Supabase</b> runs our account service: it stores the account data above and sends the account emails.',
         '<b>GitHub Pages</b> (GitHub, part of Microsoft) hosts the website. Like any web host, it receives your IP address and browser details when you open a page.',
         '<b>Google,</b> only if you choose \u201cContinue with Google\u201d.',
+        '<b>Stripe</b> is our payment processor for Pro. If you buy Pro, you enter your card on Stripe\u2019s own pages: Stripe receives your email address and payment details and tells us only whether your plan is paid and when it renews or ends.' + (BS.billing.on() ? '' : ' Pro is not on sale yet, so nothing goes to Stripe today.'),
         '<b>earlyburd</b> (www.earlyburd.com), another site: a used-equipment search opens earlyburd with only your search words. The earlyburd logos in Bidly are served from bidly.guru, so showing them sends earlyburd nothing.'
       ]) + '<p class="small">Bidly\u2019s fonts come from bidly.guru itself, not from Google Fonts. We do not sell your data or share it for advertising.</p>') +
-      sec('Where your data goes', '<p>We are based in Canada. Supabase, GitHub and Google may process data in the United States or elsewhere. Where UK law requires it, these transfers rely on UK adequacy regulations (Canada has one) or on the providers\u2019 standard data protection contract terms.</p>') +
+      sec('Where your data goes', '<p>We are based in Canada. Supabase, GitHub, Google and Stripe may process data in the United States or elsewhere. Where UK law requires it, these transfers rely on UK adequacy regulations (Canada has one) or on the providers\u2019 standard data protection contract terms.</p>') +
       sec('How long we keep it', '<p>We keep your account data until you delete your account. You can do that at any time: <a class="link y" href="#/settings">More &gt; Settings &gt; Delete my account</a>. It removes your account and everything kept with it from our account database straight away, and clears Bidly\u2019s data from this browser. Copies in our providers\u2019 backups or logs, if any, go when those expire.</p>' +
         '<p class="small">Accounts made on the earlier version of Bidly (before 19 December 2026) were kept in a separate database that this version does not use. If you had one, email us and we will tell you what we hold and what we can delete.</p>') +
       sec('Your rights', '<p>You can ask us for a copy of your data, to correct it, to delete it, to restrict or object to how we use it, or to have it in a form you can take elsewhere. There is no download button in the app: email ' + mail() + ' and we will answer within one month. Most of it you can also see and change in Bidly.</p>' +
@@ -89,7 +76,7 @@
       sec('Who we are', '<p>Bidly (bidly.guru) is run by ' + esc(BS.operatorLine()) + '. Contact us at ' + mail() + '. How we use personal data is in the <a class="link y" href="#/privacy">Privacy Notice</a>.</p>') +
       sec('What Bidly is', dots([
         'Bidly shows UK public procurement notices, past contract award notices and official statistics, with tools to sort, compare and track them.',
-        'It is free. Paid plans are not on sale and nothing is charged.',
+        'Bidly has two plans: Free, and Pro' + (BS.billing.priceText() ? ' at ' + esc(BS.billing.priceText()) : '') + '. What each includes is on the <a class="link y" href="#/plan">Plan</a> page. Features marked Coming soon are not built yet and are not part of Pro until they are.' + (BS.billing.on() ? '' : ' Pro is not on sale yet and nothing is charged.'),
         'Public sector information is used under the Open Government Licence v3.0. Each tender and award links to its source notice, and the source is the authority.'
       ])) +
       sec('Check before you bid', dots([
@@ -104,6 +91,12 @@
         'Use an email address you control and keep your password to yourself. One account is for one person.',
         'We only email you what you ask for.',
         'You can delete your account at any time from More &gt; Settings.'
+      ])) +
+      sec('Paying for Pro', dots([
+        'Payments are processed by Stripe. You pay on Stripe\u2019s own pages; Bidly never sees your card number.',
+        'Pro renews each ' + (BS.billing.price() ? esc(BS.billing.price().interval) : 'billing period') + ' until you cancel. You can cancel at any time from More &gt; Plan &gt; Manage billing; Pro stays on until the end of the period you have paid for.',
+        'There is no free trial: the Free plan is how to try Bidly.',
+        'If a payment fails, Stripe tries again for a while and Pro stays on meanwhile. The Free plan never stops working because of a payment.'
       ])) +
       sec('Fair use', '<p>Do not use Bidly to break the law, try to get into anyone else\u2019s account, or attack or overload the service. We may suspend an account that does.</p>') +
       sec('If something goes wrong', '<p>Bidly is provided as it is. We try to keep it working and accurate but cannot promise it always will be, and we may change, pause or stop features. As far as the law allows, we are not responsible for losses from relying on Bidly, such as a lost bid, profit or business. Nothing in these terms limits a liability the law does not allow us to limit, or your rights under consumer law.</p>') +

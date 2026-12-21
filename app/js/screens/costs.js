@@ -179,6 +179,11 @@
     var overhead = base * num(e.overhead) / 100, contingency = (base + overhead) * num(e.contingency) / 100;
     return { materials: materials, labour: labour, overhead: overhead, contingency: contingency, total: base + overhead + contingency };
   };
+  /* Batch J: where the estimate is kept. Pro, signed in: in the account, on every device. Otherwise: on this device only. */
+  function keptWhere() {
+    return BS.billing.isPro() && BS.ui.signedIn() ? '<p class="tiny muted center" id="estkept">Saved to your account: it follows you to every device you sign in on.</p>'
+      : '<p class="tiny muted center" id="estkept">Kept on this device only. <a class="link y" href="#/plan">Pro</a> saves your estimate to your account, on every device.</p>';
+  }
   BS.route('/costs/estimate', {
     title: 'Bid cost estimate', tab: 'more', nav: 'pill', tools: ['search', 'user'], cls: 'estimate', wide: true,
     view: function (ctx) {
@@ -204,7 +209,7 @@
         (done ? '<table class="kv2 small brk"><tr><th>Materials</th><td>' + BS.money(tot.materials) + '</td></tr><tr><th>Labour</th><td>' + BS.money(tot.labour) + '</td></tr><tr><th>Overhead (' + num(e.overhead) + '% of materials and labour)</th><td>' + BS.money(tot.overhead) + '</td></tr><tr><th>Contingency (' + num(e.contingency) + '% of all the above)</th><td>' + BS.money(tot.contingency) + '</td></tr>' +
           (dur ? '<tr><th id="perline">Per ' + dur.unit + ' over ' + esc(dur.words) + '</th><td>' + BS.money(tot.total / dur.n) + '</td></tr>' : '') + '</table>' : '') +
         '<p class="err" id="err" role="alert"></p><button class="btn y big block calcb" type="submit">' + I('calc') + 'Calculate estimate</button>' +
-        '<p class="center foot"><i>Planning estimate, not a quote.</i></p>' + ('<p class="tiny muted center">Search earlyburd opens earlyburd and sends only the item name. ' + BS.USED_NOT_UK + ' Buying used can lower the cost, but check condition and safety standards yourself.</p>') + ('<p class="center"><button type="button" class="link small" id="reset">Start a new estimate</button></p>') + '</aside></form>';
+        '<p class="center foot"><i>Planning estimate, not a quote.</i></p>' + keptWhere() + ('<p class="tiny muted center">Search earlyburd opens earlyburd and sends only the item name. ' + BS.USED_NOT_UK + ' Buying used can lower the cost, but check condition and safety standards yourself.</p>') + ('<p class="center"><button type="button" class="link small" id="reset">Start a new estimate</button></p>') + '</aside></form>';
     },
     mount: function (el) {
       var $ = function (s) { return el.querySelector(s); };
@@ -230,7 +235,7 @@
         var e = read();
         if (!e.project.trim()) { $('#err').textContent = 'Give the project a name first.'; $('#project').focus(); return; }
         if (BS.estimateTotals(e).total <= 0) { $('#err').textContent = 'Enter at least one quantity with a unit cost, or labour hours with a rate.'; return; }
-        e.done = true; BS.set('estimate', e); BS.toast('Estimate calculated and saved'); BS.redraw();
+        e.done = true; BS.set('estimate', e); BS.toast(BS.billing.isPro() && BS.ui.signedIn() ? 'Estimate calculated and saved to your account' : 'Estimate calculated. Kept on this device'); BS.redraw();
       });
     }
   });

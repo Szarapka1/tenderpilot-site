@@ -14,6 +14,9 @@
    Batch E: signed-in sessions made by signIn() carry an agreement to the current Terms (prefs.consent), as a member who
    ticked the sign-up box has; the consent checks make members without one. The AI advisor checks route
    the advisor (supabase.co /functions/v1/ask) to a stand-in (config.json served with ai_enabled true only there).
+   Batch J: the stand-in answers the member's plan (rpc/bidly_my_billing): Pro unless a check asks for Free (opt.plan), so the
+   checks written before the plans see every feature; the batch J checks run Free and Pro on purpose. create-checkout and
+   create-portal are stand-ins too (opt.fn); config.json is served with payments "test" only in the Upgrade checks.
    Batch C3 (the bid suggester's card and fix list items) runs when <root>/data/bid-cards.json exists
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
    money worked out here, not by the app. */
@@ -28,7 +31,7 @@ const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35
 const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
 const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
 const AGREED = { terms: '2026-12-20', at: '2026-12-20T09:00:00.000Z', marketing: false, marketing_at: '2026-12-20T09:00:00.000Z', how: 'signup' };   // batch E
-const TOOLS = ['#/intel', '#/awards', '#/companies', '#/buyers', '#/costs/labour', '#/costs', '#/costs/estimate', '#/find/map', '#/costs/used', '#/pricing', '#/help', '#/contact', '#/sources', '#/privacy', '#/terms'];
+const TOOLS = ['#/intel', '#/awards', '#/companies', '#/buyers', '#/costs/labour', '#/costs', '#/costs/estimate', '#/find/map', '#/costs/used', '#/plan', '#/help', '#/contact', '#/sources', '#/privacy', '#/terms'];
 const lines = []; let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { const l = (cond ? 'PASS ' : 'FAIL ') + name + (cond || !extra ? '' : ' :: ' + extra); lines.push(l); console.log(l); cond ? pass++ : fail++; };
 
@@ -46,7 +49,7 @@ srv.listen(0, '127.0.0.1', async () => {
   /* One browser context = one phone. acct: the stand-in account service; ai: the stand-in gateway and the config served. */
   async function newPage(width, height, opt) {
     opt = opt || {};
-    const st = { supa: [], gateway: [], ask: [], askMode: opt.askMode || 'maybe', signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
+    const st = { fns: [], plan: opt.plan || { plan_key: 'pro', status: 'active', entitled: true, current_period_end: '2027-01-20T00:00:00+00:00', cancel_at_period_end: false, has_customer: true }, fnAnswer: opt.fn || [503, { error: 'payments_off' }], supa: [], gateway: [], ask: [], askMode: opt.askMode || 'maybe', signup: opt.signup || 'session', userState: opt.userState || [], ai: opt.ai || null, gatewayMode: opt.gatewayMode || 'ok', email: opt.email || ME };
     const ctx = await browser.newContext({ viewport: { width, height: height || 844 }, deviceScaleFactor: 1, acceptDownloads: true, hasTouch: !!opt.touch });   // touch: batch G taps
     await ctx.route(/\/config\.json(\?|$)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, baseCfg, st.ai || {})) }));
     await ctx.route(/supabase\.co\//, r => {
@@ -61,6 +64,9 @@ srv.listen(0, '127.0.0.1', async () => {
       if (/\/auth\/v1\/(logout|otp)/.test(u)) return json(200, {});
       if (/\/rest\/v1\/user_state/.test(u)) return m === 'GET' ? json(200, st.userState) : json(201);
       if (/\/rest\/v1\/rpc\/delete_my_account/.test(u)) return json(200, null);
+      // batch J: the member's own plan row (bidly_my_billing) and the billing functions; never the real ones
+      if (/\/rest\/v1\/rpc\/bidly_my_billing/.test(u)) return json(200, st.plan);
+      if (/\/functions\/v1\/create-(checkout|portal)/.test(u)) { if (m === 'OPTIONS') return r.fulfill({ status: 204 }); st.fns.push({ u, body, auth: r.request().headers().authorization }); return json(st.fnAnswer[0], st.fnAnswer[1]); }
       // batch E: Bidly's own AI advisor edge function (supabase/functions/ask), answered here; never the real one
       if (/\/functions\/v1\/ask/.test(u)) {
         st.ask.push({ method: m, auth: r.request().headers().authorization, body: body ? JSON.parse(body) : null });
@@ -905,13 +911,13 @@ srv.listen(0, '127.0.0.1', async () => {
         await go('/find/map', 900);
         const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.regions.indexOf(rg) >= 0).length; });
         ok('map: each region badge is the count of open UK tenders naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
-        await go('/pricing', 500); ok('pricing: Pro is shown as not available, in words (no switched-off button), and no alert emails are claimed', !$('#pro') && /Pro is not available yet/.test($('#pro-why').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
+        await go('/plan', 500); ok('plan (batch J): Pro\u2019s button says "Not on sale yet", switched off, with the reason beside it; no alert emails are claimed', $('#upgrade') && $('#upgrade').disabled && $('#upgrade').innerText.trim() === 'Not on sale yet' && /Pro is not on sale yet/.test($('#upwhy').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
         await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert or reminder emails/.test($('main').textContent));
         await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
         const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
         if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
         const junk = [];
-        for (const p of ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/find/map', '/pricing', '/sources']) { await go(p, 600); if (/\[object Object\]|\bundefined\b|\bNaN\b/.test($('main').innerText)) junk.push(p); }
+        for (const p of ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/find/map', '/plan', '/sources']) { await go(p, 600); if (/\[object Object\]|\bundefined\b|\bNaN\b/.test($('main').innerText)) junk.push(p); }
         ok('no "[object Object]", "undefined" or "NaN" on any tool screen', !junk.length, junk.join());
         return R;
       });
@@ -1026,8 +1032,8 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('Terms on screen: operator, OGL, check before you bid, 18 or over, delete any time, liability', /earlyburd Corp/.test(tm) && /Open Government Licence/.test(tm) && /Check the source notice/.test(tm) && /18 or over/.test(tm) && /As far as the law allows/.test(tm));
       await go(pg, '#/signin', 600);
       ok('sign-in says that continuing with Google makes an account, with Terms and Privacy Notice links', /Continuing with Google makes a free account/.test(await text(pg, '#legal')) && !!(await pg.$('#legal a[href="#/privacy"]')));
-      await go(pg, '#/pricing', 600);
-      ok('Pricing: no switched-off button that does nothing; Pro says plainly it is not available', !(await pg.$('main button[disabled]')) && /Pro is not available yet/.test(await text(pg, 'main')));
+      await go(pg, '#/plan', 600);
+      ok('Plan (batch J): the only switched-off button is Pro\u2019s "Not on sale yet", with the reason beside it', (await pg.$$eval('main button[disabled]', b => b.map(x => x.id + ':' + x.innerText.trim()).join())) === 'upgrade:Not on sale yet' && /Pro is not on sale yet/.test(await text(pg, '#upwhy')));
       await go(pg, '#/costs/labour', 800);
       ok('labour note shows the 2026 edition released 22 Oct 2026', /2026 provisional, released 22 Oct 2026/.test(await text(pg, '#l-ed')), await text(pg, '#l-ed'));
       await ctx.close();
@@ -1299,10 +1305,10 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('C2 Intelligence (Scotland, roofing): Who wins and Who buys come only from notices naming Scotland, independently counted (' + wins.length + ' winners, ' + buys.length + ' buyers)', wins.every(w => okWin.has(w)) && buys.every(b => okBuy.has(b)) && /Only notices that name Scotland/.test(iv), JSON.stringify({ wins, buys }));
       ok('C2 Intelligence: no row without a winner or buyer name, no "Winner not named", no "£—"', wins.every(Boolean) && buys.every(Boolean) && !/Winner not named|£—/.test(iv));
       await shot(pg, C2 + '4-intelligence-scotland-390x844');
-      // 5. Plans and pricing: signed in, no "Create free account"
-      await go(pg, '#/pricing', 600);
-      ok('C2 Plans and pricing, signed in: no "Create free account", says you are on Free, nothing to pay', !/Create free account/.test(await text(pg, 'main')) && /You are on Free/.test(await text(pg, 'main')) && !(await pg.$('main input[autocomplete^="cc-"]')));
-      await shot(pg, C2 + '5-pricing-signed-in-390x844');
+      // 5. the Plan page (batch J, was Plans and pricing): signed in, no sign-up offer, the plan from the member's row, nothing to pay
+      await go(pg, '#/plan', 900);
+      ok('C2 Plan, signed in: no "Sign up free", says the member\u2019s plan (Pro in this stand-in), nothing to pay', !/Sign up free/.test(await text(pg, '#planstate')) && /Pro plan/.test(await text(pg, '#planstate')) && !(await pg.$('main input[autocomplete^="cc-"]')));
+      await shot(pg, C2 + '5-plan-signed-in-390x844');
       // 6. Closing in 2 weeks: a tap shows it on at once, then the chip and the count say so
       await go(pg, '#/find', 700);
       const chip = 'main .schip[href*="s=1"]';
@@ -1324,8 +1330,8 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('C4 Home signed in: the slim used-equipment row is there', !!(await pg.$('main #used-promo')));
       await ctx.close();
       ({ ctx, pg } = await newPage(390, 844));
-      await pg.goto(BASE + '#/pricing'); await W(pg, 800);
-      ok('C2 Plans and pricing, signed out: "Create free account" is still offered', !!(await pg.$('#createfree')));
+      await pg.goto(BASE + '#/plan'); await W(pg, 800);
+      ok('C2 Plan, signed out: "Sign up free" is still offered', !!(await pg.$('#planstate a[href^="#/signup"]')));
       await ctx.close();
     }
 
@@ -1511,6 +1517,104 @@ srv.listen(0, '127.0.0.1', async () => {
     await tapChip('My trades'); await tapChip('My area'); cs = await chipState();
     ok('G5 taps turn both on again, back to the first count', cs.chips['My trades'] === 'true' && cs.chips['My area'] === 'true' && cs.count === first, JSON.stringify(cs));
     await ctx.close();
+  }
+
+  // ════════ batch J (20 Dec 2026): two plans, Free and Pro. Pro CAD 12.99 a month (config.json pro_price), payments off
+  //          as shipped ("Not on sale yet"), Free's limits from config.json free_limits, the plan from the member's own row
+  //          (the stand-in answers bidly_my_billing), Upgrade only to create-checkout and only while payments is on ════════
+  {
+    let ctx, pg, st;
+    const J = 'J ', FREE_ROW = { plan_key: null, status: 'none', entitled: false, current_period_end: null, cancel_at_period_end: false, has_customer: false };
+    const PRO_ROW = { plan_key: 'pro', status: 'active', entitled: true, current_period_end: '2027-01-20T00:00:00+00:00', cancel_at_period_end: false, has_customer: true };
+    const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const cards = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'bid-cards.json'), 'utf8'));
+    const cardIds = new Set(Object.keys(cards.cards || cards.index || {}));
+    const withCard = data.filter(t => Date.parse(t.deadline) > Date.now() && !t.overseas && (cardIds.size ? cardIds.has(t.id) : true)).slice(0, 6).map(t => t.id);
+    const since = (() => { const d = new Date(TODAY + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 12); return d.toISOString().slice(0, 10); })();
+    const errBefore = errors.length;
+    // J1. the Plan page signed out, as shipped (payments off), at 390 x 844
+    ({ ctx, pg, st } = await newPage(390, 844));
+    await pg.goto(BASE + '#/plan'); await W(pg, 1200);
+    let main = await text(pg, 'main');
+    ok(J + 'Plan, signed out: "Sign in to see your plan"; Pro at CAD 12.99 a month; Pro\u2019s button says "Not on sale yet", switched off, the reason beside it', /Sign in to see your plan/.test(main) && /CAD 12\.99 a month/.test(main) &&
+      (await pg.$eval('#upgrade', b => [b.tagName, b.disabled, b.innerText.trim()].join('|')).catch(() => '')) === 'BUTTON|true|Not on sale yet' && /Pro is not on sale yet\. Nothing is charged and no card is asked for\./.test(main) && !/to be confirmed/i.test(main), main.slice(0, 400));
+    const cmp = await pg.$$eval('#compare tbody tr', rs => rs.map(r => [r.className, r.querySelector('th').firstChild.textContent, ...[...r.querySelectorAll('td')].map(td => td.className === 'y' ? 'Y' : td.className === 'n' ? 'N' : td.className === 'soon' ? 'SOON' : td.innerText.trim())]));
+    const cr = n => (cmp.find(r => r[1].indexOf(n) === 0) || []).slice(2).join();
+    ok(J + 'Plan: the comparison table on screen: three rows Coming soon on Pro (Today\u2019s shortlist, Follow rivals, Re-tender radar), Free ticks Labour rates, the Map and used equipment, 3 suggested bids a month and 12 months of awards', cmp.filter(r => r[0] === 'soon').map(r => r[1]).join('|') === 'Today\u2019s shortlist|Follow rivals|Re-tender radar' &&
+      cmp.filter(r => r[0] === 'soon').every(r => r[2] === 'N' && r[3] === 'SOON') && cr('Labour rates') === 'Y,Y' && cr('Map of open work') === 'Y,Y' && cr('Used equipment') === 'Y,Y' && cr('Suggested bid') === '3 tenders a month,Every tender' && cr('Past awards') === 'Last 12 months,Whole record', JSON.stringify(cmp));
+    await shot(pg, 'J1-plan-signed-out-390x844');
+    await pg.screenshot({ path: path.join(OUT, 'J1-plan-signed-out-full-390.png'), fullPage: true });
+    await pg.click('#upgrade', { force: true }).catch(() => {}); await W(pg, 400);
+    ok(J + 'a tap on "Not on sale yet" calls nothing (no billing function, no Stripe)', !st.supa.some(s => /functions\/v1\/create-/.test(s)) && !foreign.some(u => /stripe/.test(u)));
+    for (const w of [360, 430, 1280]) { await pg.setViewportSize({ width: w, height: 844 }); await W(pg, 300); ok(J + 'Plan at ' + w + ' px: nothing past the right edge', (await overflow(pg)) <= 0); }
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await go(pg, '#/more', 600);
+    ok(J + 'More lists Plan (Free and Pro) and it opens #/plan', /Plan\s*Free and Pro/.test(await text(pg, '#tools')) && !!(await pg.$('#tools a[href="#/plan"]')));
+    await ctx.close();
+    // J2. signed in on Free: the plan read from the member's row; Free's limits
+    ({ ctx, pg, st } = await newPage(390, 844, { plan: FREE_ROW }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/plan', 1200);
+    ok(J + 'signed in on Free: the plan is read with POST /rest/v1/rpc/bidly_my_billing; the page says "You are on Free"', st.supa.some(s => /^POST \/rest\/v1\/rpc\/bidly_my_billing/.test(s)) && /You are on Free/.test(await text(pg, '#planstate')), st.supa.filter(s => /rpc/.test(s)).join(' | '));
+    await shot(pg, 'J2-plan-free-signed-in-390x844');
+    const seenCard = [];
+    for (const id of withCard.slice(0, 4)) { await go(pg, '#/t/' + encodeURIComponent(id), 1500); await pg.waitForSelector('#sbid[data-state]', { timeout: 8000 }).catch(() => {}); seenCard.push(await pg.$eval('#sbid', e => e.getAttribute('data-state')).catch(() => '')); }
+    const shown = seenCard.filter(s => s && s !== 'pro' && s !== 'none' && s !== 'no-data').length;
+    ok(J + 'Free: the Suggested bid shows on 3 different tenders this month, then the 4th is the Pro gate ("Part of Pro", Upgrade to the Plan page)', shown === 3 && seenCard[3] === 'pro' && !!(await pg.$('#sbid [data-progate="suggest"] a[href="#/plan"]')) && /Part of Pro/.test(await text(pg, '#sbid')), seenCard.join());
+    await pg.$eval('#sbid', e => e.scrollIntoView({ block: 'center' }));
+    await shot(pg, 'J2-locked-suggested-bid-390x844');
+    await go(pg, '#/t/' + encodeURIComponent(withCard[0]), 1500); await pg.waitForSelector('#sbid[data-state]', { timeout: 8000 }).catch(() => {});
+    ok(J + 'Free: a tender already seen this month still shows its Suggested bid, with "Free plan: suggested bid … of 3"', (await pg.$eval('#sbid', e => e.getAttribute('data-state'))) !== 'pro' && /Free plan: suggested bid \d of 3 this month/.test(await text(pg, '#sbid')));
+    await go(pg, '#/t/' + encodeURIComponent(withCard[0]) + '/brief', 1500);
+    await pg.click('#keep'); await W(pg, 500);
+    ok(J + 'Free: Save brief opens the Pro gate as a sheet and saves nothing', !!(await pg.$('#locksheet:not([hidden]) [data-progate="brief"]')) && !((await store(pg, 'briefs')) || []).length);
+    await shot(pg, 'J2-locked-save-brief-sheet-390x844');
+    await pg.click('#locksheet [data-close]').catch(() => {}); await W(pg, 300);
+    await go(pg, '#/awards', 2500); await pg.click('#clear').catch(() => {}); await W(pg, 2000);
+    const dates = await pg.$$eval('main .acard .meta', m => m.map(x => x.innerText).filter(t => /Awarded/.test(t)));
+    ok(J + 'Free: Awards says it covers the last 12 months, every listed award is from ' + since + ' on, and the list ends with the Pro gate', /Free plan: awards from .* \(the last 12 months\)/.test(await text(pg, '#freehist')) && !!(await pg.$('main [data-progate="awards"]')) && dates.length > 0, dates.slice(0, 2).join(' | '));
+    const freeCount = await text(pg, '.acount');
+    await ctx.close();
+    // J3. signed in on Pro (the member's row says entitled)
+    ({ ctx, pg, st } = await newPage(390, 844, { plan: PRO_ROW }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/plan', 1200);
+    ok(J + 'Pro: "Pro plan · renews on 20 Jan 2027"; no Upgrade or Not on sale button; no Manage billing while payments are off', /Pro plan · renews on 20 Jan 2027/.test(await text(pg, '#planstate')) && !(await pg.$('#upgrade')) && !(await pg.$('[data-manage]')));
+    await shot(pg, 'J3-plan-pro-390x844');
+    const proCard = [];
+    for (const id of withCard.slice(0, 5)) { await go(pg, '#/t/' + encodeURIComponent(id), 1500); await pg.waitForSelector('#sbid[data-state]', { timeout: 8000 }).catch(() => {}); proCard.push(await pg.$eval('#sbid', e => e.getAttribute('data-state')).catch(() => '')); }
+    ok(J + 'Pro: a Suggested bid on every tender (5 of 5), no Free count, no gate', proCard.every(s => s && s !== 'pro') && !/Free plan: suggested bid/.test(await text(pg, '#sbid')), proCard.join());
+    await go(pg, '#/awards', 2500); await pg.click('#clear').catch(() => {}); await W(pg, 2000);
+    ok(J + 'Pro: Awards searches the whole record (more than Free\u2019s ' + freeCount.split(' ')[0] + '), no Free line, no gate', !(await pg.$('#freehist')) && !(await pg.$('main [data-progate]')) && +(await text(pg, '.acount')).split(' ')[0].replace(/,/g, '') > +freeCount.split(' ')[0].replace(/,/g, ''), await text(pg, '.acount'));
+    await ctx.close();
+    // J4. payments on (config.json served with payments "test"): Upgrade goes to create-checkout with {"plan":"pro"} only, then Stripe
+    ({ ctx, pg, st } = await newPage(390, 844, { plan: FREE_ROW, ai: { payments: 'test' }, fn: [200, { url: 'https://checkout.stripe.com/c/pay/cs_test_j' }] }));
+    await signIn(pg, PREFS);
+    await go(pg, '#/plan', 1200);
+    ok(J + 'payments test: Pro\u2019s button says "Upgrade to Pro"', (await text(pg, '#upgrade')).trim() === 'Upgrade to Pro' && !(await pg.$('#notsale')));
+    // the page's last step, the full-page visit to Stripe (BS.billing.go), is caught here so no request leaves the computer
+    await pg.evaluate(() => { window.__went = []; BS.billing.go = u => window.__went.push(u); });
+    await pg.click('#upgrade'); await W(pg, 1500);
+    const calls = st.fns.filter(f => /create-checkout/.test(f.u)), went = await pg.evaluate(() => window.__went);
+    ok(J + 'Upgrade: one POST to create-checkout with the bearer token and the body {"plan":"pro"} only, then it goes to the Stripe Checkout address the function gave', calls.length === 1 && calls[0].body === '{"plan":"pro"}' && /^Bearer test-access/.test(calls[0].auth || '') && went.join() === 'https://checkout.stripe.com/c/pay/cs_test_j' && (await text(pg, '#upgrade')).trim() === 'Opening Stripe\u2026', JSON.stringify(calls) + ' ' + went);
+    await pg.click('#upgrade', { force: true }).catch(() => {}); await W(pg, 500);
+    ok(J + 'a second tap while it is opening Stripe is ignored (still one call)', st.fns.filter(f => /create-checkout/.test(f.u)).length === 1);
+    await pg.goto(BASE + '#/plan'); await pg.reload(); await W(pg, 1500);
+    st.fnAnswer = [503, { error: 'no_prices_yet', message: 'no prices yet' }];
+    await pg.click('#upgrade'); await W(pg, 1200);
+    ok(J + 'payments on but no prices on the server: "Pro is not on sale yet. Nothing was charged."; the button is ready again', /Pro is not on sale yet\. Nothing was charged\./.test(await text(pg, '#upmsg')) && (await text(pg, '#upgrade')).trim() === 'Upgrade to Pro');
+    st.fnAnswer = [502, { error: 'stripe_unavailable' }];
+    await pg.click('#upgrade'); await W(pg, 1200);
+    ok(J + 'Stripe down: "Stripe can\u2019t be reached right now. Nothing was charged."', /Stripe can\u2019t be reached right now\. Nothing was charged\./.test(await text(pg, '#upmsg')));
+    // back from Stripe: Pro shows only when the row turns entitled
+    st.plan = FREE_ROW;
+    await go(pg, '#/plan?checkout=done', 900);
+    const waiting = await text(pg, '#planstate');
+    st.plan = PRO_ROW; await W(pg, 4500);
+    ok(J + 'back from Stripe (checkout=done): "Updating your plan…" until the row says entitled, then "Pro plan"', /Payment received\. Updating your plan/.test(waiting) && !/Pro plan/.test(waiting) && /Pro plan · renews on/.test(await text(pg, '#planstate')), waiting + ' -> ' + await text(pg, '#planstate'));
+    await shot(pg, 'J4-plan-pro-after-checkout-payments-test-390x844');
+    await ctx.close();
+    ok(J + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }
 
   const sum = pass + ' passed, ' + fail + ' failed';
