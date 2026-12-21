@@ -1,0 +1,154 @@
+name: deploy-batch-k
+# Bidly batch K (20 Dec 2026): trade quick-selects on Find work (Shane, 10:40 PM: "on the find work there should be quick
+# selects to filter by trade"). One row of trade chips under the search box: All, then one chip per trade category the data
+# has (meta.json trades), Shane's named ones first; one tap toggles a chip, several can be picked (a tender in any of them),
+# All clears them. Each chip shows how many open tenders it would list under the area, typed size, words and closing filters
+# now on. The picked trades are kept in the address (tr=), like the other filters. One trade filter at a time: picking a chip
+# turns My trades off, turning My trades on clears the chips. One trade test (N.inTrades) for the list, the chips, My trades
+# and Home. Build 20261220-6. No service change; alert emails, AI and payments stay off.
+# Upload bidly-batch-k.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-k.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch K's (sha256) and every file it writes is exactly as it is live.
+# The daily service run can move main while this runs: the final push pulls with rebase and tries again (3 times), and
+# checks batch K's files are still batch K's after each rebase.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-k.tgz.b64.txt || { echo "::error::upload bidly-batch-k.tgz.b64.txt to the repository root"; exit 1; }
+          echo "c24de8b0187297379f497fe9859ac6fc18d796cf8f410a252d4ca08a06135771  bidly-batch-k.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-k.tgz.b64.txt is not batch K's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bk && mkdir -p /tmp/bk
+          base64 -d bidly-batch-k.tgz.b64.txt | tar xz -C /tmp/bk
+          (cd /tmp/bk && sha256sum -c --quiet -) <<'SUMS'
+          85a95fa044dce391eb3e50ddebb4d929299ffbc2677280df049956045437fed7  repo/app/css/screens/find.css
+          54d6ad0710148a0ee7de88a379919e937d07ae0b8165f9ddedd2bfb6aadbc41e  repo/app/index.html
+          689addff6c62bb49601ef8a278aa57b0ba5f862bc4ce552736d31d9e9398af3f  repo/app/js/nudge/ask.js
+          1599d2ff41c340dca101231bd022c026890ad503f9de06a8d3ae197fba3b0226  repo/app/js/nudge/fit.js
+          8f81cada1b8992283ed74a91ddb762de2d4d8541f5e8e8b9d95fb626b46f2635  repo/app/js/screens/find.js
+          fc49e0d50f9f8e531345f70de511309332adc76078678cf5a9521a9d67be85d5  repo/app/tests/e2e.js
+          bbe44e3df782cf6540e4ffffb2d5d83a7e9acf55f10d5c4ceeb40904531abf9d  repo/app/tests/unit.test.js
+          SUMS
+          test "$(cd /tmp/bk/repo && find . -type f | wc -l)" = "7" || { echo "::error::the archive does not hold exactly 7 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/css/screens/find.css 069d3c54c9680cd7e8eb2220fbbb57439914a367b670c9a28d92a2846798bc71
+          app/index.html 052ae87f44ea59e16f69ee447bc9007c17374a20021e53f85bfb4c8d66f65c53
+          app/js/nudge/ask.js 13c8a0c243bf675177d2ada5f0194c41cb83052d6dd252592041cbd8e7c3d96d
+          app/js/nudge/fit.js 5be7d7f941e527d3b583784f7a2bd9a1202439a2cdb9613a7572aa288c54954f
+          app/js/screens/find.js eb944d324d789d58b366206912a54e7dae406649ffca25f405196da9de5711c7
+          app/tests/e2e.js 56a2778908bb2558c0ff7f564f0832e8f504b729f9e66ea7fb9c6337cb9f9a33
+          app/tests/unit.test.js b8d4dfbf79cf23c7b13af658f633a3c79e43cd4c8eb6d0392823382aad88408f
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/css/screens/find.css 85a95fa044dce391eb3e50ddebb4d929299ffbc2677280df049956045437fed7
+          app/index.html 54d6ad0710148a0ee7de88a379919e937d07ae0b8165f9ddedd2bfb6aadbc41e
+          app/js/nudge/ask.js 689addff6c62bb49601ef8a278aa57b0ba5f862bc4ce552736d31d9e9398af3f
+          app/js/nudge/fit.js 1599d2ff41c340dca101231bd022c026890ad503f9de06a8d3ae197fba3b0226
+          app/js/screens/find.js 8f81cada1b8992283ed74a91ddb762de2d4d8541f5e8e8b9d95fb626b46f2635
+          app/tests/e2e.js fc49e0d50f9f8e531345f70de511309332adc76078678cf5a9521a9d67be85d5
+          app/tests/unit.test.js bbe44e3df782cf6540e4ffffb2d5d83a7e9acf55f10d5c4ceeb40904531abf9d
+          NEW
+          cat > /tmp/same.py <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch K's files must still be batch K's
+              bad = [k for k in NEW if now[k] != NEW[k]]
+              if bad:
+                  sys.exit("::error::main changed batch K's files while it ran: " + ", ".join(bad))
+              print("batch K's files are intact after the rebase")
+              sys.exit(0)
+          if now == NEW:
+              sys.exit("::error::batch K is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch K was built (rebuild K on what is live): " + ", ".join(bad))
+          print("live files are as batch K expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          python3 /tmp/same.py before
+          TAG=rollback-before-batch-k-2026-12-20
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bk/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bk/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          grep -q '^Bidly service v15 (batch J' "$RUNNER_TEMP/svc/VERSION.txt" || { echo "::error::service.tgz.b64.txt is not v15 (batch K does not change the service)"; exit 1; }
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          test "$(grep -c '^PASS batch K:' /tmp/unit.txt)" = "45" || { echo "::error::the 45 batch K unit checks did not all pass"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" > /tmp/tools.txt 2>&1 || { tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          # the service, run in the repository root as service.yml runs it, still reads config.json as before, and sends nothing
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; s = load(); l = s.email_operator_line(); print("emails would say: Sent by", l); assert l == sys.argv[1], l; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          test "$(grep -rlE '12\.99' --exclude-dir=data /tmp/check/site)" = "/tmp/check/site/config.json" || { echo "::error::the Pro price must be written in config.json only"; exit 1; }
+          if grep -rlE 'price_1|prod_[A-Za-z0-9]{6}|[rs]k_(live|test)_|whsec_' --exclude-dir=data /tmp/check/site; then echo "::error::a Stripe id or key is in the published app"; exit 1; fi
+          grep -q 'id="tchips"' /tmp/check/site/js/screens/find.js || { echo "::error::the published Find work has no trade chips"; exit 1; }
+          grep -q 'N.inTrades = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::the published fit.js has no N.inTrades"; exit 1; }
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["address"] == "Vancouver, BC V6B 1C5, Canada", c["address"]
+          assert c["payments"] == "off", c["payments"]
+          m = json.load(open("/tmp/check/site/data/meta.json"))
+          slugs = [t[0] for t in m["trades"]]
+          assert len(slugs) >= 20 and "roofing" in slugs, slugs
+          d = "/tmp/check/site/data/awards"
+          ix = json.load(open(d + "/index.json"))
+          assert len(os.listdir(d + "/text")) == ix["text_files"] == 64
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261220-6"' in html and "js/screens/find.js?v=20261220-6" in html and "css/screens/find.css?v=20261220-6" in html, "build 20261220-6"
+          print("published: trade chips from", len(slugs), "data categories; payments off; AI off; awards:", ix["n"], "; build 20261220-6")
+          PY
+          git rm -q bidly-batch-k.tgz.b64.txt
+          git add -- app/css/screens/find.css app/index.html app/js/nudge/ask.js app/js/nudge/fit.js app/js/screens/find.js app/tests/e2e.js app/tests/unit.test.js
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch K: trade quick-selects on Find work. One row of trade chips under the search box (All, then the data's trade categories, Shane's named ones first), multi-select, All clears them; each chip counts the open tenders it would list under the area, size, words and closing filters now on; picked trades kept in the address (tr=); picking a chip turns My trades off and My trades on clears the chips; one trade test (N.inTrades) for the list, the chips, My trades and Home; build 20261220-6; alert emails, AI and payments stay off"
+          # the daily service run can move main while this ran (batch I's first push failed so): pull with rebase and try again
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch K does not rebase cleanly onto it"; exit 1; }
+            python3 /tmp/same.py after
+          done
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
