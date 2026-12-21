@@ -1,0 +1,273 @@
+name: deploy-batch-m
+# Bidly batch M (21 Dec 2026): fixes from Shane's live test. ONE verdict (Bid, Maybe or Skip, and one line of why) on every
+# tender, free for everyone, the same on the Find work card, at the top of the notice page, in the bid brief, on Home and in
+# My bids (one function, N.verdict, from the notice and the similar-award signals in data/bid-cards.json; labelled
+# "similar-award signals", never a chance of winning); the monthly allowance is gone (Pro keeps the price band, the awards
+# behind it, who wins, the likely incumbent). tools/bid_cards.py: a reason code on every card, the framework's per-job cap,
+# awards naming other work (solar PV, demolition, FM...) and size outliers never similar, a framework's comparables are
+# single jobs, the likely incumbent; frameworks never First pick. UK time everywhere; a region filter takes only notices
+# naming the region; a job-size row on Find work; typed words narrow; skeletons in place of "Loading"; the signed-in state
+# kept through a first tap and Back; "No closing date published"; titles wrap; the Pro price says "not on sale yet". Build
+# 20261221-1. Built on batch K: it refuses unless batch K is live. No service change; alert emails, AI and payments stay off.
+# Upload bidly-batch-m.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-m.yml, then run it
+# once. It stops, changing nothing, unless the archive is batch M's (sha256) and every file it writes is exactly as it is live
+# (batch K's). The daily service run can move main while this runs: the final push pulls with rebase and tries again (3
+# times), and checks batch M's files are still batch M's after each rebase.
+# Rollback: only batch M's own 30 files, never a whole folder, so a batch that lands after M (batch L's app/config.json
+# and app/js/advisor.js) is never undone; then commit, push and run service.yml:
+#   git checkout rollback-before-batch-m-2026-12-21 -- \
+#     app/css/base.css \
+#     app/css/screens/overview.css \
+#     app/css/screens/tender.css \
+#     app/index.html \
+#     app/js/app.js \
+#     app/js/billing.js \
+#     app/js/core.js \
+#     app/js/data.js \
+#     app/js/nudge/ask.js \
+#     app/js/nudge/fit.js \
+#     app/js/nudge/market.js \
+#     app/js/nudge/text.js \
+#     app/js/reader.js \
+#     app/js/screens/awards.js \
+#     app/js/screens/bids.js \
+#     app/js/screens/brief.js \
+#     app/js/screens/buyers.js \
+#     app/js/screens/chat.js \
+#     app/js/screens/find.js \
+#     app/js/screens/map.js \
+#     app/js/screens/overview.js \
+#     app/js/screens/pages.js \
+#     app/js/screens/plan.js \
+#     app/js/screens/splash.js \
+#     app/js/screens/tender.js \
+#     app/js/ui.js \
+#     app/tests/e2e.js \
+#     app/tests/unit.test.js \
+#     tools/bid_cards.py \
+#     tools/test_bid_cards.py
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-m.tgz.b64.txt || { echo "::error::upload bidly-batch-m.tgz.b64.txt to the repository root"; exit 1; }
+          echo "73d934502a28010342a8792455736952fe6336b8f567cf3fdc9fb63c5c6aba13  bidly-batch-m.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-m.tgz.b64.txt is not batch M's archive"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bm && mkdir -p /tmp/bm
+          base64 -d bidly-batch-m.tgz.b64.txt | tar xz -C /tmp/bm
+          (cd /tmp/bm && sha256sum -c --quiet -) <<'SUMS'
+          7f7e67eb415f4fdcc6d95f6560e1ecb92eae9aebb04ed5afcd9f2142e640844a  repo/app/css/base.css
+          ec8190f91501251b2ad11e545d71816f7a808b179df7a7c05ed23400e45aa86a  repo/app/css/screens/overview.css
+          3d2129bb846b900d127faa9f7fe03c485eab27637a4181e37fb3732a1ff5700f  repo/app/css/screens/tender.css
+          6dda8822c1b86d89f4f6551e09f0a002c63b29562c96ab2504a90ac9273ebeb2  repo/app/index.html
+          fa49055bad2db1939c9b77b769bbb88480923066854af351e4b1f4d18818c6ff  repo/app/js/app.js
+          a75875f8b9cbdc5cb6fbba860ba20dd7a940b310b78eb335a7718a4cdc2a699a  repo/app/js/billing.js
+          b8ba2816bc49331ec75e2e2a94a33a8bbbee1dcb28590d6c1f357c0cb8fbd0de  repo/app/js/core.js
+          3aeeea9acc6e4046bfb1a42f5e7c3271a900438d71b7ba8001a56463565c78f6  repo/app/js/data.js
+          da6dd5303640c34c772bad1ec8a755a568a51d4bb376e6574e6b3548f08a7b7c  repo/app/js/nudge/ask.js
+          92fb5a53065efb53853bbcf6f0cf22cd13a6c29182639562ef4274100ed2ddac  repo/app/js/nudge/fit.js
+          f2152907d89e79968df640adeefab9df13544cf3a186b00976da14459d575a4f  repo/app/js/nudge/market.js
+          8f4164cbf5b38dd426426accb74121799419097bb4eed4aec806636beb941186  repo/app/js/nudge/text.js
+          7e7dd62dc8cd4eb8d8602c21f65b9ab7fb7534b24486cbe8f9f89a2cb34010e2  repo/app/js/reader.js
+          6aca1e3ed6c66552c9e675f8319fa87a78b44a37133f555685efd24fd96933bc  repo/app/js/screens/awards.js
+          ca6e9b60dd9a683ae66d9d2cc00f6d232d2221407b92e4722cc3c0233fa55c52  repo/app/js/screens/bids.js
+          eaa917ee590900b816950b55e483539c64590e85f9e6eeb77846fb53a1dade52  repo/app/js/screens/brief.js
+          cb25ed2a4b0248abf15c6ccfe3b6c1831ad0c51f993b5db2ab991018e608d44d  repo/app/js/screens/buyers.js
+          8c10296638873fdff7dde0e0e3e20d9bbe40673d940d76dedd88a9cf5ea47635  repo/app/js/screens/chat.js
+          713375d3078ad2bd04fc17b3df7e0b6fe2a4413963e67e8eb54cdb1e41f8b9db  repo/app/js/screens/find.js
+          c4266acfb1bc6c4e188415f6b227a6cef8398c4368819a28cc56f27eeaff0cbd  repo/app/js/screens/map.js
+          b4e60fdfe39d43c99c8620a799ab1a8a42c00ed36568fb9044eee6c34f438fc5  repo/app/js/screens/overview.js
+          00ff84121bcdc90f667f599a1cd5314f6fd9c133fa6f997ac308e0817b5a07ab  repo/app/js/screens/pages.js
+          045420a600a4cd9b1941c4122e24f9cb463effbc0382d800bb1ee12400051916  repo/app/js/screens/plan.js
+          7696b439c7a3d9b356274ec573f5f81267a746ef38b1ece8d2f77130bde08f1d  repo/app/js/screens/splash.js
+          75a7e88f5219e85706fd7604355ff14425efc8e6724ce146be0ca37d4ab5f55c  repo/app/js/screens/tender.js
+          ecbf6fc179219dd12e834514c4eef16cef3d0f9b3c38848e18ef92e1be40b6f5  repo/app/js/ui.js
+          43556dd2119ccc4b5c66a4ff80a676b7241cef681699da54c52c3b6bb780f921  repo/app/tests/e2e.js
+          611127be4e064f07c63aa2fbb75512773ec3e14d126bc5de48c1ca06ad3309df  repo/app/tests/unit.test.js
+          49853fde4f48f8d651890b5fe8a840b02f91c6aa49535195b42e9141840da5dd  repo/tools/bid_cards.py
+          73602fe6aa0ff92cf3ed99858ccf45891fa104b5f8585970a1000134321e440a  repo/tools/test_bid_cards.py
+          SUMS
+          test "$(cd /tmp/bm/repo && find . -type f | wc -l)" = "30" || { echo "::error::the archive does not hold exactly 30 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/css/base.css ace8499d06eae9adbb98a2579da041cd5fe17004a68f99f5b8bb6b98d9a16282
+          app/css/screens/overview.css b139018058a1480dd37dc2f2b699a10b153829b15c5095e9743a819cbb6b4579
+          app/css/screens/tender.css d7843442f8efc99f8e6ba35b54688c2c3fe76cfb2e9a69adafd6d40fa8dd9306
+          app/index.html 54d6ad0710148a0ee7de88a379919e937d07ae0b8165f9ddedd2bfb6aadbc41e
+          app/js/app.js 5d9cfae7888f6ed2ec03c2e6d577eb40c96b37f8c2a92f2d48a2e7dddab8afe4
+          app/js/billing.js a9870ecd884a6aed53bec890b38ab8674b1c5453a52b7bce00599d53eab35755
+          app/js/core.js 33a463b731a38caa2553e5973d9780f485c167c7da315055aec1e4303b5b577c
+          app/js/data.js 821dc6b39b53af7cd041f867056fdcccb631d2f9e4e74fc2aa6fc71276cbf148
+          app/js/nudge/ask.js 689addff6c62bb49601ef8a278aa57b0ba5f862bc4ce552736d31d9e9398af3f
+          app/js/nudge/fit.js 1599d2ff41c340dca101231bd022c026890ad503f9de06a8d3ae197fba3b0226
+          app/js/nudge/market.js 2fd4a6b96f6c67b19d9d8830132e53d49ad7d1f0b6922006c111c6208fe1e4a9
+          app/js/nudge/text.js 2cdc9f6d00d04d76dec539efc81fa9c831e53cf6f561f6e5baade883444a3394
+          app/js/reader.js ee9204985aea830a7de4b7b36bf907ef8c4cfcbfdfb3c8e5fa20fded553be554
+          app/js/screens/awards.js 52469c95bc3cc099e94f44b3438e7b4569003011bb7c72492a80db5dd94b4e67
+          app/js/screens/bids.js fddd0e0e55922a18f4c91d41302f5afcc07a6eb3651f148d484377f3b74f8d8a
+          app/js/screens/brief.js dc103ebb23bd5a84f764354f5d5d1589198416ffea608eb9688b70fd5f17bac8
+          app/js/screens/buyers.js ff5e85aae205d446fad764678fba3a3e22ee59347dc16b848656b3c4a01ca8e2
+          app/js/screens/chat.js ca92cf4eb76d61f02b76f4cd7d87a1d433e1534c35bd9b607a091bb67e8d6134
+          app/js/screens/find.js 8f81cada1b8992283ed74a91ddb762de2d4d8541f5e8e8b9d95fb626b46f2635
+          app/js/screens/map.js e64feee2b452388aca22794d7dc56acc84faff4b2b553af1316337fa1a1c5712
+          app/js/screens/overview.js 53b87ff44d7e09eba150239f522c5ebdd0e488a69ecf05e59b62edf79ee7ccb5
+          app/js/screens/pages.js 16f8d57993a456a272b614b265ad62ff0a6af990777b16ac14aaa791ab0dcc84
+          app/js/screens/plan.js ed5a6e4d7472ecc05a3df2687892332cc3e06b2549b544a2beafe2ccd87e6087
+          app/js/screens/splash.js eafe414688757ff37140a6e34f3702a94b5d85730c2dd45d75dac5b07eee9a4b
+          app/js/screens/tender.js b148beb0ac7118d681a8adc0205b1ebab012fb515c1e159c4ababfa60bee8ba1
+          app/js/ui.js 0e2522777dfe5b9ea8b122849e3ff85009ee6981c35ddc1723c32f6e35a9c5ec
+          app/tests/e2e.js fc49e0d50f9f8e531345f70de511309332adc76078678cf5a9521a9d67be85d5
+          app/tests/unit.test.js bbe44e3df782cf6540e4ffffb2d5d83a7e9acf55f10d5c4ceeb40904531abf9d
+          tools/bid_cards.py 482effbb23723e141319bfc0867fb86560b1f144cc22870d3b92e5120d3677ef
+          tools/test_bid_cards.py 2964e487b5aefa1bc1a06fb1ad130c83b14434e3bd792754cfb070904fc1eb84
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/css/base.css 7f7e67eb415f4fdcc6d95f6560e1ecb92eae9aebb04ed5afcd9f2142e640844a
+          app/css/screens/overview.css ec8190f91501251b2ad11e545d71816f7a808b179df7a7c05ed23400e45aa86a
+          app/css/screens/tender.css 3d2129bb846b900d127faa9f7fe03c485eab27637a4181e37fb3732a1ff5700f
+          app/index.html 6dda8822c1b86d89f4f6551e09f0a002c63b29562c96ab2504a90ac9273ebeb2
+          app/js/app.js fa49055bad2db1939c9b77b769bbb88480923066854af351e4b1f4d18818c6ff
+          app/js/billing.js a75875f8b9cbdc5cb6fbba860ba20dd7a940b310b78eb335a7718a4cdc2a699a
+          app/js/core.js b8ba2816bc49331ec75e2e2a94a33a8bbbee1dcb28590d6c1f357c0cb8fbd0de
+          app/js/data.js 3aeeea9acc6e4046bfb1a42f5e7c3271a900438d71b7ba8001a56463565c78f6
+          app/js/nudge/ask.js da6dd5303640c34c772bad1ec8a755a568a51d4bb376e6574e6b3548f08a7b7c
+          app/js/nudge/fit.js 92fb5a53065efb53853bbcf6f0cf22cd13a6c29182639562ef4274100ed2ddac
+          app/js/nudge/market.js f2152907d89e79968df640adeefab9df13544cf3a186b00976da14459d575a4f
+          app/js/nudge/text.js 8f4164cbf5b38dd426426accb74121799419097bb4eed4aec806636beb941186
+          app/js/reader.js 7e7dd62dc8cd4eb8d8602c21f65b9ab7fb7534b24486cbe8f9f89a2cb34010e2
+          app/js/screens/awards.js 6aca1e3ed6c66552c9e675f8319fa87a78b44a37133f555685efd24fd96933bc
+          app/js/screens/bids.js ca6e9b60dd9a683ae66d9d2cc00f6d232d2221407b92e4722cc3c0233fa55c52
+          app/js/screens/brief.js eaa917ee590900b816950b55e483539c64590e85f9e6eeb77846fb53a1dade52
+          app/js/screens/buyers.js cb25ed2a4b0248abf15c6ccfe3b6c1831ad0c51f993b5db2ab991018e608d44d
+          app/js/screens/chat.js 8c10296638873fdff7dde0e0e3e20d9bbe40673d940d76dedd88a9cf5ea47635
+          app/js/screens/find.js 713375d3078ad2bd04fc17b3df7e0b6fe2a4413963e67e8eb54cdb1e41f8b9db
+          app/js/screens/map.js c4266acfb1bc6c4e188415f6b227a6cef8398c4368819a28cc56f27eeaff0cbd
+          app/js/screens/overview.js b4e60fdfe39d43c99c8620a799ab1a8a42c00ed36568fb9044eee6c34f438fc5
+          app/js/screens/pages.js 00ff84121bcdc90f667f599a1cd5314f6fd9c133fa6f997ac308e0817b5a07ab
+          app/js/screens/plan.js 045420a600a4cd9b1941c4122e24f9cb463effbc0382d800bb1ee12400051916
+          app/js/screens/splash.js 7696b439c7a3d9b356274ec573f5f81267a746ef38b1ece8d2f77130bde08f1d
+          app/js/screens/tender.js 75a7e88f5219e85706fd7604355ff14425efc8e6724ce146be0ca37d4ab5f55c
+          app/js/ui.js ecbf6fc179219dd12e834514c4eef16cef3d0f9b3c38848e18ef92e1be40b6f5
+          app/tests/e2e.js 43556dd2119ccc4b5c66a4ff80a676b7241cef681699da54c52c3b6bb780f921
+          app/tests/unit.test.js 611127be4e064f07c63aa2fbb75512773ec3e14d126bc5de48c1ca06ad3309df
+          tools/bid_cards.py 49853fde4f48f8d651890b5fe8a840b02f91c6aa49535195b42e9141840da5dd
+          tools/test_bid_cards.py 73602fe6aa0ff92cf3ed99858ccf45891fa104b5f8585970a1000134321e440a
+          NEW
+          cat > /tmp/same.py <<'PY'
+          import hashlib, os, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          now = {k: sha(k) for k in PRE}
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch M's files must still be batch M's
+              bad = [k for k in NEW if now[k] != NEW[k]]
+              if bad:
+                  sys.exit("::error::main changed batch M's files while it ran: " + ", ".join(bad))
+              print("batch M's files are intact after the rebase")
+              sys.exit(0)
+          if now == NEW:
+              sys.exit("::error::batch M is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch M was built, on batch K (deploy batch K first, or rebuild M on what is live): " + ", ".join(bad))
+          print("live files are as batch M expects (batch K live):", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new)")
+          PY
+          python3 /tmp/same.py before
+          TAG=rollback-before-batch-m-2026-12-21
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bm/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bm/repo/$f" "$f"; done
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          grep -q '^Bidly service v15 (batch J' "$RUNNER_TEMP/svc/VERSION.txt" || { echo "::error::service.tgz.b64.txt is not v15 (batch M does not change the service)"; exit 1; }
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          test "$(grep -c '^PASS batch M: ' /tmp/unit.txt)" = "46" || { echo "::error::the 46 batch M unit checks did not all pass"; exit 1; }
+          test "$(grep -c '^PASS batch K:' /tmp/unit.txt)" -ge 40 || { echo "::error::batch K's unit checks are missing"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" -v > /tmp/tools.txt 2>&1 || { grep -E '^(FAIL|ERROR)' /tmp/tools.txt; tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          # the suite passed as a whole (above); here: the batch M bid card tests all ran, and the real-state one was not skipped
+          test "$(grep -c '(test_bid_cards\.BatchM\.' /tmp/tools.txt)" = "6" || { echo "::error::the 6 batch M bid card tests did not all run"; grep BatchM /tmp/tools.txt; exit 1; }
+          grep -q '(test_bid_cards\.RealState\.test_m_no_similar_award_names_other_work_and_frameworks_compare_jobs)' /tmp/tools.txt || { echo "::error::the real-state batch M bid card test did not run"; exit 1; }
+          if grep -A2 'RealState\.test_m_no_similar' /tmp/tools.txt | grep -q skipped; then echo "::error::the real-state batch M bid card test was skipped"; exit 1; fi
+          # the service, run in the repository root as service.yml runs it, still reads config.json as before, and sends nothing
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; s = load(); l = s.email_operator_line(); print("emails would say: Sent by", l); assert l == sys.argv[1], l; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          test "$(grep -rlE '12\.99' --exclude-dir=data /tmp/check/site)" = "/tmp/check/site/config.json" || { echo "::error::the Pro price must be written in config.json only"; exit 1; }
+          if grep -rlE 'price_1|prod_[A-Za-z0-9]{6}|[rs]k_(live|test)_|whsec_' --exclude-dir=data /tmp/check/site; then echo "::error::a Stripe id or key is in the published app"; exit 1; fi
+          grep -q 'id="tchips"' /tmp/check/site/js/screens/find.js || { echo "::error::the published Find work has no trade chips"; exit 1; }
+          grep -q 'N.inTrades = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::the published fit.js has no N.inTrades"; exit 1; }
+          grep -q 'N.verdict = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::the published fit.js has no N.verdict"; exit 1; }
+          grep -q 'id="zchips"' /tmp/check/site/js/screens/find.js || { echo "::error::the published Find work has no job-size row"; exit 1; }
+          if grep -rlE 'Worth a bid|Probably skip|look like a fit' --exclude-dir=data --exclude=advisor.js /tmp/check/site/js; then echo "::error::an old verdict word is in the published app"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import json, os
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["address"] == "Vancouver, BC V6B 1C5, Canada", c["address"]
+          assert c["payments"] == "off", c["payments"]
+          m = json.load(open("/tmp/check/site/data/meta.json"))
+          slugs = [t[0] for t in m["trades"]]
+          assert len(slugs) >= 20 and "roofing" in slugs, slugs
+          d = "/tmp/check/site/data/awards"
+          ix = json.load(open(d + "/index.json"))
+          assert len(os.listdir(d + "/text")) == ix["text_files"] == 64
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261221-1"' in html and "js/screens/find.js?v=20261221-1" in html and "css/screens/find.css?v=20261221-1" in html, "build 20261221-1"
+          assert 'href="data/bid-cards.json" as="fetch"' in html, "bid-cards.json preloaded"
+          bc = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          reasons = {"clear-price", "go", "framework", "not-works", "tight-budget", "spread", "no-ratio", "few-awards", "closed", "abroad"}
+          bad = [k for k, c in bc["cards"].items() if c.get("why") not in reasons or (c["shape"] == "framework" and c["verdict"] == "go") or "cap" not in c or "ng" not in c]
+          assert not bad, bad[:5]
+          print("published: trade chips from", len(slugs), "data categories; job-size row; one verdict (N.verdict) on", len(bc["cards"]), "cards, each with its reason; payments off; AI off; awards:", ix["n"], "; build 20261221-1")
+          PY
+          git rm -q bidly-batch-m.tgz.b64.txt
+          git add -- app/css/base.css app/css/screens/overview.css app/css/screens/tender.css app/index.html app/js/app.js app/js/billing.js app/js/core.js app/js/data.js app/js/nudge/ask.js app/js/nudge/fit.js app/js/nudge/market.js app/js/nudge/text.js app/js/reader.js app/js/screens/awards.js app/js/screens/bids.js app/js/screens/brief.js app/js/screens/buyers.js app/js/screens/chat.js app/js/screens/find.js app/js/screens/map.js app/js/screens/overview.js app/js/screens/pages.js app/js/screens/plan.js app/js/screens/splash.js app/js/screens/tender.js app/js/ui.js app/tests/e2e.js app/tests/unit.test.js tools/bid_cards.py tools/test_bid_cards.py
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          git commit -m "Bidly batch M: one verdict (Bid, Maybe or Skip and why) on every tender, free for everyone, the same on the Find work card, the notice page, the bid brief, Home and My bids (N.verdict, similar-award signals); no monthly allowance (Pro keeps the price band, awards, who wins, incumbent); bid cards: reason codes, framework job cap, other named work and size outliers not similar, frameworks compared with single jobs, likely incumbent; frameworks never First pick; UK time; region filters take only notices naming the region; job-size row; typed words narrow; skeletons; signed-in state kept through a first tap and Back; No closing date published; titles wrap; Pro price not on sale yet; build 20261221-1; alert emails, AI and payments stay off"
+          # the daily service run can move main while this ran (batch I's first push failed so): pull with rebase and try again
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch M does not rebase cleanly onto it"; exit 1; }
+            python3 /tmp/same.py after
+          done
+          echo "rollback, if ever needed (batch M's own files only): git checkout rollback-before-batch-m-2026-12-21 -- app/css/base.css app/css/screens/overview.css app/css/screens/tender.css app/index.html app/js/app.js app/js/billing.js app/js/core.js app/js/data.js app/js/nudge/ask.js app/js/nudge/fit.js app/js/nudge/market.js app/js/nudge/text.js app/js/reader.js app/js/screens/awards.js app/js/screens/bids.js app/js/screens/brief.js app/js/screens/buyers.js app/js/screens/chat.js app/js/screens/find.js app/js/screens/map.js app/js/screens/overview.js app/js/screens/pages.js app/js/screens/plan.js app/js/screens/splash.js app/js/screens/tender.js app/js/ui.js app/tests/e2e.js app/tests/unit.test.js tools/bid_cards.py tools/test_bid_cards.py"
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
