@@ -25,7 +25,8 @@
    (out/bidly-batch-c3-fixture-cards.py.txt writes it from real rows); its expected figures are read from those files and the
    money worked out here, not by the app.
    Batch M3: the data-trust checks (M3 ...) read the award and supplier files served and check the screens against them.
-   Batch M2: the phone-check defects after M3 and tester 4's first visit (M2 ...), on the data served. */
+   Batch M2: the phone-check defects after M3 and tester 4's first visit (M2 ...), on the data served.
+   Batch N: verdicts from the published facts for nobody, a roofer and a groundworker, and the persona re-test's defects (N ...). */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -441,7 +442,8 @@ srv.listen(0, '127.0.0.1', async () => {
       const ep = expectPrice(awardsRaw, PREFS), bp = await barsOn(pg, '#ov-price');
       ok('signed in: price graph bars = the independent computation for roofing / Scotland (widened as it says), nothing invented', ep.enough ? sameBars(bp, ep) : bp.length === 0, JSON.stringify(bp) + ' vs ' + JSON.stringify(ep));
       ok('signed in: price graph says which scope it shows', /Roofing in Scotland|Scotland, all trades|Roofing, all of the UK|All UK construction awards/.test(await text(pg, '#ov-price')));
-      const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+      // batch N: an award is in a region only when its notice names it, among no more than 3
+      const inR = (a, r) => (a.regions || []).includes(r) && a.regions.filter(x => x !== 'UK-wide').length <= 3;
       const pick = [[['roofing'], ['Scotland']], [[], ['Scotland']], [['roofing'], []], [[], []]].map(([T, R]) => awardsRaw.filter(a => !a.overseas && !a.foreign && a.date && a.date <= TODAY && a.suppliers && a.suppliers[0] && (!T.length || (a.trades || []).some(x => T.includes(x))) && (!R.length || R.some(r => inR(a, r)))).sort((a, b) => b.date.localeCompare(a.date))).find(l => l.length >= 3) || [];
       const shown = await pg.$$eval('#wonlist li b', b => b.map(x => x.innerText));
       ok('signed in: Recently won = the 3 newest published awards with a named winner in the narrowest scope that has 3 (independent)', shown.length === 3 && shown.slice().sort().join('|') === pick.slice(0, 3).map(a => a.suppliers[0]).sort().join('|'), shown.join('|') + ' vs ' + pick.slice(0, 3).map(a => a.suppliers[0]).join('|'));
@@ -2045,6 +2047,67 @@ srv.listen(0, '127.0.0.1', async () => {
     await go(pg, '#/settings', 1200);
     ok(M + 'Settings: how to get a copy of your data (email, within one month)', /A copy of your data: there is no download button yet\. Email .+ and we answer within one month\./.test(await text(pg, '#getdata')));
     await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch N (21 Dec 2026): verdicts from the published facts, and the persona re-test's defects, on the data served. 390 x 844. ──
+  {
+    const M = 'N ', errBefore = errors.length, tl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
+    const cardsOn = pg => pg.$$eval('main article.scard[data-verdict]', as => as.map(a => ({ v: a.querySelector('.vlabel').innerText.trim(), why: a.querySelector('.vwhy').innerText.trim(), title: a.querySelector('h3').innerText, id: decodeURIComponent(a.querySelector('h3 a').getAttribute('href').slice(4)) })));
+    const spread = c => ['Bid', 'Maybe', 'Skip'].map(l => l + ' ' + c.filter(x => x.v === l).length).join(', ');
+    // 1. nothing set up
+    let { ctx, pg } = await newPage(390, 844, { touch: true });
+    await pg.goto(BASE + '#/find?t=0&a=0&n=2000'); await W(pg, 4000);
+    let c = await cardsOn(pg);
+    const lastMaybe = c.map(x => x.v).lastIndexOf('Maybe'), firstSkip = c.map(x => x.v).indexOf('Skip');
+    ok(M + 'nothing set up (' + spread(c) + '): no Bid, every Maybe says the trades and area decide it, and no Skip comes before a Maybe', c.length > 100 && !c.some(x => x.v === 'Bid') && c.filter(x => x.v === 'Maybe').every(x => /Your trades and area decide the rest/.test(x.why)) && (firstSkip < 0 || firstSkip > lastMaybe));
+    const twice = c.filter(x => { const w = x.why.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean), g = {}; for (let i = 0; i + 3 <= w.length; i++) { const k = w.slice(i, i + 3).join(' '); if (g[k]) return true; g[k] = 1; } return false; });
+    ok(M + 'no reason on any of the ' + c.length + ' cards repeats a phrase of three words', !twice.length, twice.slice(0, 2).map(x => x.why).join(' | '));
+    await go(pg, '#/find', 1500); await shot(pg, 'N1-find-signed-out-390x844');
+    const m1 = c.find(x => x.v === 'Maybe');
+    await go(pg, '#/t/' + encodeURIComponent(m1.id), 1500);
+    ok(M + 'a notice, nothing set up: what decides it, with the way to set it', /^Four things decide it: your trade, where the work is, the job size and the days left\./.test(await text(pg, '#decides')) && /does not predict who will win/.test(await text(pg, '#verdict')));
+    await shot(pg, 'N2-notice-signed-out-390x844');
+    await go(pg, '#/map', 2500);
+    ok(M + '#/map opens the map', /Selected region/.test(await text(pg, '#sheet')));
+    await go(pg, '#/welcome', 1200);
+    ok(M + 'welcome page: three short steps, not three taps', /Three short steps/.test(await text(pg, 'main')) && !/three taps/i.test(await text(pg, 'main')));
+    await go(pg, '#/plan', 1500);
+    ok(M + 'Plan: why the price is in Canadian dollars', /^Why Canadian dollars\? Bidly is run from Canada/.test(await text(pg, '#whycad')));
+    await ctx.close();
+    // 2. two members: a Yorkshire roofer up to £50k, a South West groundworker
+    const YH = 'Yorkshire and the Humber', PEOPLE = [
+      { who: 'Yorkshire roofer, up to £50k', prefs: { trades: ['roofing'], areas: [YH], home: YH, reach: 'region', min: '', max: '50000' }, chip: 'Up to £50k', name: 'yorkshire-roofer' },
+      { who: 'South West groundworker', prefs: { trades: ['groundworks'], areas: ['South West'], home: 'South West', reach: 'region', min: '', max: '' }, chip: 'Any size', name: 'south-west-groundworker' }];
+    const sum = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'awards-summary.json'), 'utf8'));
+    const regionsOf = id => { const r = sum.rows.find(x => x[6] === id); return r ? r[4].map(i => sum.regions[i]) : []; };
+    for (const x of PEOPLE) {
+      const prefs = x.prefs, who = x.who;
+      ({ ctx, pg } = await newPage(390, 844));
+      await signIn(pg, prefs);
+      await go(pg, '#/find?t=0&a=0&n=2000', 4000);
+      c = await cardsOn(pg);
+      const bids = c.filter(y => y.v === 'Bid').map(y => tl.find(t => t.id === y.id));
+      const fits = t => !!t && t.trades.includes(prefs.trades[0]) && t.regions.includes(prefs.home) && t.regions.length <= 3 && !!t.value && (!prefs.max || t.value <= +prefs.max) && (Date.parse(t.deadline) - Date.now()) / 864e5 > 2;
+      ok(M + who + ' (all open: ' + spread(c) + '): every Bid is in the trade and area, publishes a value inside the size and closes 3 or more days off', bids.every(fits), bids.filter(t => !fits(t)).map(t => t && t.title).join(' | '));
+      ok(M + who + ': every verdict gives a reason, and the wrongly tagged notices of the live check are no Bid', c.every(y => y.why.length > 10) && !c.some(y => y.v === 'Bid' && /Laboratory Services|Street Cleansing|Cleaning & Clearance/.test(y.title)));
+      await go(pg, '#/find', 1500);
+      const on = await pg.$$eval('#zchips a[aria-pressed="true"]', as => as.map(a => a.innerText.trim()));
+      ok(M + who + ': the size row says "' + x.chip + '"', on.join() === x.chip, on.join());
+      await shot(pg, 'N3-find-' + x.name + '-390x844');
+      await go(pg, '#/', 2500); await pg.locator('#ov-won').scrollIntoViewIfNeeded(); await W(pg, 3500);
+      const won = await text(pg, '#ov-won'), hrefs = await pg.$$eval('#wonlist a[href^="#/award/"]', as => as.map(a => a.getAttribute('href')));
+      const ids = hrefs.map(h => decodeURIComponent(h.slice('#/award/'.length)));
+      ok(M + who + ': every "Recently won" award names the member\u2019s region, or the tile says there is none', ids.length > 0 && (/None in /.test(won) || ids.every(id => regionsOf(id).includes(prefs.home) && regionsOf(id).length <= 3)), ids.map(id => regionsOf(id).join('+')).join(' | '));
+      await shot(pg, 'N4-recently-won-' + x.name + '-390x844');
+      if (prefs.max) {
+        const b = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8')).find(y => y.awards > 30);
+        await go(pg, '#/buyer/' + encodeURIComponent(b.id) + '?v=overview', 3000); const ov = await text(pg, 'main'); await shot(pg, 'N5-buyer-overview-390x844');
+        await go(pg, '#/buyer/' + encodeURIComponent(b.id) + '?v=awards', 1500); const aw = await text(pg, 'main'); await shot(pg, 'N6-buyer-awards-390x844');
+        ok(M + 'a buyer\u2019s Overview and Awards tabs differ: the trend and trade mix on one, the record and 25 awards on the other', /Award trend/i.test(ov) && !/Award record/i.test(ov) && /Award record/i.test(aw) && !/Award trend/i.test(aw) && (await pg.$$('#awardall tbody tr')).length === 25);
+      }
+      await ctx.close();
+    }
     ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }
 

@@ -31,6 +31,14 @@
      the search. A size leaves out tenders that publish no value (said in the count line). */
   var SIZES = [['s', 'Up to \u00a350k', '', '50000'], ['m', '\u00a350k to \u00a3250k', '50000', '250000'], ['l', '\u00a3250k to \u00a31m', '250000', '1000000'], ['x', 'Over \u00a31m', '1000000', '']];
   function sizeOf(q) { return SIZES.filter(function (z) { return z[0] === q.z; })[0] || null; }
+  /* Batch N: the size chosen in set-up is the chip that is on when Find work opens (the row said "Any size" to a member who
+     had picked "Up to \u00a350k"). It hides nothing, so the count is still Home's: a tender whose value is outside it is a Skip and
+     comes last, and the line under the count says so. In the address: nothing or z=mine is the set-up's size, z=any is Any
+     size, z=s, m, l, x a size picked here, which does leave the others out. */
+  function mySize(p) {
+    if (!p.min && !p.max) return null;
+    return SIZES.filter(function (z) { return String(z[2]) === String(p.min || '') && String(z[3]) === String(p.max || ''); })[0] || ['own', (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size'), p.min, p.max];
+  }
 
   /* Batch M2: a link may carry the search as q= (as #/find?q=framework) or ask= (what the search box writes): both search. */
   BS.route('/find', { cls: 'find', tab: 'find', title: 'Find work', needs: ['bid-cards'], view: function (ctx) {
@@ -47,27 +55,28 @@
     if (useT || chose) f.trades = pk.list;   // My trades or the chips stand in for a trade typed in the search
     if (useA) f.regions = [];
     if (soon) f.days = 14;
-    var size = sizeOf(q);
+    var size = sizeOf(q), own = open ? mySize(p) : null, plain = !ask && q.t == null && q.a == null && q.tr == null;
+    var useS = !!own && !size && (q.z === 'mine' || (q.z == null && plain));
     if (size) { f.min = size[2]; f.max = size[3]; }
     var found = N.mine(N.filter(all(), f, p), p, { trades: useT, areas: useA }), far = '9999';
     // batch K: each chip's number is the list with that trade alone picked (every other filter as it is now); All's, no trade
     var base = N.mine(N.filter(all(), Object.assign({}, f, { trades: [] }), p), p, { trades: false, areas: useA }), counts = N.tradeCounts(base, slugs);
     var anyTrade = useT || f.trades.length > 0;
-    var rows = open ? N.rank(found, p) : found.sort(function (a, b) { return (a.deadline || far).localeCompare(b.deadline || far); }).map(function (t) { return { t: t }; });
+    var rows = open ? N.rank(found, p) : found.map(function (t) { var d = N.days(t); return { t: t, last: U.verdict(t).v === 'no-go' ? 2 : d != null && d <= 2 ? 1 : 0 }; }).sort(function (a, b) { return a.last - b.last || (a.t.deadline || far).localeCompare(b.t.deadline || far); });   // batch N: work there is time to bid for first; closing in a day or two next; a Skip never tops the list
     var lim = Math.max(20, +q.n || 20);
-    var qs = function (o) { var x = Object.assign({ ask: ask, t: mineT ? '1' : '0', a: mineA ? '1' : '0', s: soon ? '1' : '0', tr: pk.all ? 'all' : pk.list.join(','), z: size ? size[0] : '' }, o); return '#/find?' + Object.keys(x).filter(function (k) { return x[k] !== ''; }).map(function (k) { return k + '=' + encodeURIComponent(x[k]); }).join('&'); };
+    var qs = function (o) { var x = Object.assign({ ask: ask, t: mineT ? '1' : '0', a: mineA ? '1' : '0', s: soon ? '1' : '0', tr: pk.all ? 'all' : pk.list.join(','), z: size ? size[0] : useS ? 'mine' : own && q.z === 'any' ? 'any' : '' }, o); return '#/find?' + Object.keys(x).filter(function (k) { return x[k] !== ''; }).map(function (k) { return k + '=' + encodeURIComponent(x[k]); }).join('&'); };
     var chip = function (on, label, link, dis) { return '<a class="schip' + (dis ? ' off' : '') + '" role="button" aria-pressed="' + on + '" href="' + link + '">' + (on ? I('check', 'ico-s') : '') + esc(label) + '</a>'; };
     var tchip = function (s) {
       var on = pk.list.indexOf(s) >= 0, next = on ? pk.list.filter(function (x) { return x !== s; }) : slugs.filter(function (x) { return x === s || pk.list.indexOf(x) >= 0; });
       return '<a class="schip tchip' + (!on && !counts[s] ? ' off' : '') + '" role="button" aria-pressed="' + on + '" href="' + qs({ tr: next.length ? next.join(',') : 'all', t: '0' }) + '" title="' + esc(BS.tradeName(s)) + '" data-trade="' + esc(s) + '">' + (on ? I('check', 'ico-s') : '') + esc(BS.shortTrade(s)) + '<span class="n">' + counts[s] + '</span></a>';
     };
     var tradeRow = '<div class="schips tchips" id="tchips" role="group" aria-label="Trades"><a class="schip tchip all" role="button" aria-pressed="' + !anyTrade + '" href="' + qs({ tr: 'all', t: '0' }) + '">All<span class="n">' + base.length + '</span></a>' + slugs.map(tchip).join('') + '</div>';
-    var sizeRow = '<div class="schips tchips zchips" id="zchips" role="group" aria-label="Job size"><a class="schip" role="button" aria-pressed="' + !size + '" href="' + qs({ z: '' }) + '">Any size</a>' +
-      SIZES.map(function (z) { var on = !!size && size[0] === z[0]; return '<a class="schip" role="button" aria-pressed="' + on + '" data-size="' + z[0] + '" href="' + qs({ z: on ? '' : z[0] }) + '">' + (on ? I('check', 'ico-s') : '') + esc(z[1]) + '</a>'; }).join('') + '</div>';
+    var sizeRow = '<div class="schips tchips zchips" id="zchips" role="group" aria-label="Job size"><a class="schip" role="button" aria-pressed="' + (!size && !useS) + '" href="' + qs({ z: own ? 'any' : '' }) + '">Any size</a>' +
+      SIZES.concat(own && own[0] === 'own' ? [own] : []).map(function (z) { var isOwn = own && own[0] === z[0], on = size ? size[0] === z[0] : useS && isOwn; return '<a class="schip" role="button" aria-pressed="' + on + '" data-size="' + z[0] + '" href="' + qs({ z: on ? (own ? 'any' : '') : isOwn ? 'mine' : z[0] }) + '">' + (on ? I('check', 'ico-s') : '') + esc(z[1]) + '</a>'; }).join('') + '</div>';
     var lockChip = function (label) { return '<button type="button" class="schip locked" data-lock="mine">' + I('user', 'ico-s') + esc(label) + '</button>'; };
     var html = '<h1 class="s-h1">Find work</h1>' +
       '<form class="sfind" role="search" id="sfind"><label class="sr" for="fq">Search tenders</label><div class="search">' + I('search') + '<input class="field big" id="fq" name="ask" type="search" maxlength="200" autocomplete="off" placeholder="Search tenders" value="' + esc(ask) + '"></div><button class="btn y big" type="submit">Search</button></form>' + tradeRow + sizeRow +
-      '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1', tr: '' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (ask || soon || chose || size ? '<a class="schip clear" href="#/find?t=0&a=0">Clear</a>' : '') + '</div>';
+      '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1', tr: '' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (ask || soon || chose || size ? '<a class="schip clear" href="#/find?t=0&a=0' + (own ? '&z=any' : '') + '">Clear</a>' : '') + '</div>';
     if (parsed) {
       var bits = N.readAs(parsed);
       html += '<div class="readas" id="readas">' + nmark() + '<div><p><b>' + (useAsk ? 'Nudge read this as:' : 'Nudge searched the words:') + '</b> ' + esc(useAsk ? bits.join(' \u00b7 ') : '\u201c' + ask + '\u201d') + '</p>' +
@@ -83,11 +92,16 @@
     // the filters that are on, in words (batch C2: "Closing in 2 weeks" says it is on here as well as on its chip)
     var on = [mineT ? 'in your trades' : '', pk.list.length ? 'in ' + orWords(pk.list.map(N.lowTrade)) : '', mineA ? 'in your area' : '', size ? size[1].replace(/^Up/, 'up').replace(/^Over/, 'over') : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
     var totalOpen = U.openList().length;   // batch F: say which count this is
-    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first') : '') + '</p>';
+    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first (closing in a day or two, then Skip, come last)') : '') + '</p>';
     /* batch M: an area filter takes only notices that name the area; say how many name no region at all */
     if (useA || f.regions.length) {
       var noReg = N.mine(N.filter(all(), Object.assign({}, f, { regions: [] }), p), p, { trades: useT, areas: false }).filter(BS.noRegion).length;
       if (noReg) html += '<p class="small muted" id="noregion">' + N.plural(noReg, 'more open tender names', 'more open tenders name') + ' no region, so ' + (useA ? 'My area' : 'a region search') + ' leaves ' + (noReg === 1 ? 'it' : 'them') + ' out.' + (useA ? ' <a class="link y" href="' + qs({ a: '0' }) + '">Turn off My area</a>' : '') + '</p>';
+    }
+    if (own && !size && open) {
+      var oname = own[1].replace(/^Up/, 'up').replace(/^Over/, 'over'), nout = rows.filter(function (x) { return N.sizeFit(x.t, N.cardOf(x.t, BS.data['bid-cards']), p) === 'out'; }).length;
+      html += '<p class="small muted" id="mysize">' + (useS ? 'Your job size (' + esc(oname) + ') is on: ' + (nout ? nout + ' outside it ' + (nout === 1 ? 'is a Skip and comes' : 'are Skips and come') + ' last.' : 'none here is outside it.') : 'The verdicts still use your job size (' + esc(oname) + ').') +
+        ' <a class="link y" href="#/start?s=3">Change it</a></p>';
     }
     if (size) {
       var noVal = N.mine(N.filter(all(), Object.assign({}, f, { min: '', max: '' }), p), p, { trades: useT, areas: useA }).filter(function (t) { return !t.value; }).length;

@@ -105,8 +105,8 @@
   /* Work outside the UK. Notices with no UK delivery region fall back to the buyer's address (so MOD work in Cyprus
      shows as the West Midlands) or to "UK-wide" (so British Embassy works abroad look national). Bidly reads the notice
      text for an overseas place or post; a hit moves the item out of every UK region, the map and the price guides. */
-  var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place)\b/i;
-  var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA' };
+  var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place|BATSUB|BATUK|BATUS)\b/i;
+  var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA', batsub: 'Belize', batuk: 'Kenya', batus: 'Canada' };
   BS.OUTSIDE = 'Outside the UK';
   /* found (batch G): for an award from the list files, the place the export found with this same rule on the title,
      description and buyer ('' when none), since the description is no longer in those files. */
@@ -224,7 +224,7 @@
   BS.prefs = function () {
     var p = BS.ex ? BS.example.prefs() : BS.get('prefs', {}) || {};   // batch M2: an example's own picks, none to start with
     return {
-      trades: (p.trades || []).slice(), areas: (p.areas || []).slice(), min: p.min || '', max: p.max || '',
+      trades: (p.trades || []).slice(), areas: (p.areas || []).slice(), min: p.min || '', max: p.max || '', anySize: p.anySize === true && !p.min && !p.max,   // batch N: "Any size" chosen, not just never set
       home: p.home || (p.areas && p.areas[0]) || '', reach: p.reach || (p.areas && p.areas.length > 1 ? 'near' : 'region')
     };
   };
@@ -393,8 +393,17 @@
   BS.sourceCount = function () { var n = ((BS.data.meta || {}).sources || []).length; return ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n); };
   /* Alert emails are off until the owner says go: one sentence, the same everywhere it is said. */
   BS.NO_ALERTS = 'No alert emails yet: Bidly sends none, and there is no start date. When that changes, it will say so here first.';
-  /* What Nudge is, said once where a visitor first meets the name. */
-  BS.NUDGE_IS = 'Nudge is Bidly\u2019s helper: plain rules, no AI, that read the published notices and past awards and say which tenders fit you, and why.';
+  /* What Nudge is, said once where a visitor first meets the name. Batch N: it follows config.json. "No AI" is said only
+     while the shared tender analysis (tools/analysis.py: AI reads the public notices, never anything about a visitor) and
+     the assistant are both off, and only once config.json has loaded; switching one on needs no change here. The verdict is
+     plain rules either way (N.verdict). */
+  BS.analysisOn = function () { return !!(BS.config && BS.config.analysis_enabled === true); };
+  BS.noAI = function () { var c = BS.config; return !!c && c.analysis_enabled !== true && c.ai_enabled !== true && typeof c.site === 'string'; };
+  BS.AI_READS = 'AI (Claude, by Anthropic) reads the public tender notices.';
+  BS.nudgeIs = function () {
+    return 'Nudge is Bidly\u2019s helper: plain rules' + (BS.noAI() ? ', no AI,' : '') + ' that read the published notices and past awards and say which tenders fit you, and why.' +
+      (BS.analysisOn() ? ' ' + BS.AI_READS + ' It does not decide Bid, Maybe or Skip' + (BS.config.ai_enabled === true ? '.' : ', and nothing about you is sent to it.') : '');
+  };
   /* One-line meanings for words in the notices, opened with a tap (a <details>: no script, works with a keyboard and a
      screen reader). */
   BS.GLOSS = {

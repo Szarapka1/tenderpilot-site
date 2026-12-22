@@ -50,6 +50,12 @@ Batch M (21 Dec 2026, Shane's live test):
    - a framework's comparables are SINGLE JOBS of the same work in its area (who really wins this work and what jobs pay);
      framework ceilings and term contracts are listed apart and never counted as similar;
    - the likely incumbent: the firm that last won the same work from the same buyer, when the awards show one.
+Batch N (21 Dec 2026): the app's verdict (N.verdict) is decided by the visitor's trade, area, job size and the time left, not
+by how well a price can be checked, so the card's own verdict here is only the price check's. The short card gained "fits": the
+tender's trades that its title or main CPV code names; when neither names one, the main code is a general works code and it has
+FITS_MOST trades or fewer, those its other CPV codes name. A trade only the description mentions is never a fit (review of N: a roofer got a Bid on "HVPS
+Transformer Relocation", a design firm on "ICT infrastructure Managed Services"). A title that says laboratory testing, cleaning or grounds maintenance is a service even under a building
+work code (SERVICE_TITLE; "Laboratory Services for Utility Core Sample Testing" was filed under 45111250 and got a Bid).
 """
 from __future__ import annotations
 
@@ -82,6 +88,7 @@ ENGLAND = ["North East", "North West", "Yorkshire and the Humber", "East Midland
            "London", "South East", "South West"]
 MAX_REGIONS = 2          # a tender naming more regions is compared across the UK (N.MAX_REGIONS in the app)
 OUTLIER_X = 20.0         # batch M: with no estimate, an award over 20 times above or below its rung's middle is a size outlier
+FITS_MOST = 3            # batch N: with this many trades or fewer, and none in its title or main code, its other codes say which fit
 FRAMEWORK_JOBS_MIN = 3   # batch M: a framework's comparable jobs: the narrowest place (region, country, UK) with at least this many
 AGE_OLD_MONTHS = 18      # "half the similar awards are more than 18 months old": the median award is dated before the day
 AGE_OLD_DAYS = 548       # 18 calendar months before today, in days (548 on 20 or 21 Dec 2026; 546 to 550 by the date): see age_old_days
@@ -130,9 +137,24 @@ CONSULT = re.compile(r"\bconsultan\w*|\bsurvey(?:s|ing|or|ors)?\b|\bassessments?
                      r"\barchitect\w*|\bquantity survey|\bproject manage\w*|\bclerk of works\b|\bprincipal designer\b|\bdesign team\b|"
                      r"\bengineering services\b|\bdue diligence\b|\bmonitoring\b|\bcontract administration\b|\binspections?\b|\bstud(?:y|ies)\b", re.I)
 WORKS_WORDS = re.compile(r"\b(?:repairs?|remedia\w*|works?|install\w*|replac\w*|refurbish\w*|construct\w*|redevelop\w*|upgrad\w*|"
-                         r"re-?roof\w*|demoli\w*|retrofit\w*|fit[- ]?out|resurfac\w*|maintenance)\b", re.I)
-SUPPLY = re.compile(r"\bsupply\b|\bsupplies\b|\bpurchase\b|\bdelivery of\b|\bequipment\b|\bgoods\b|\bmaterials\b|\bfleet\b|\bvehicles?\b|\bfurniture\b", re.I)
+                         r"re-?roof\w*|demoli\w*|retrofit\w*|fit[- ]?out|resurfac\w*|maintenance|scaffold\w*|tree fell\w*|development scheme)\b", re.I)
+SUPPLY = re.compile(r"\bsupply\b|\bsupplies\b|\bpurchase\b|\bdelivery of\b(?!.{0,40}\b(?:schemes?|projects?|programmes?|works?)\b)|\bequipment\b|\bgoods\b|\bmaterials\b|\bfleet\b|\bvehicles?\b|\bfurniture\b", re.I)
 SERVICE_DIVS = {"55", "60", "63", "64", "65", "66", "75", "77", "80", "85", "90", "92", "98"}
+# Batch N: a service whatever its code, unless the rest of the title names building work ("Gutter cleaning and roof repairs").
+SERVICE_TITLE = re.compile(r"\blaborator(?:y|ies)\b(?=.{0,40}\b(?:services?|test))|\b(?:sample|materials?|core) testing\b|"
+                           r"\b(?:street |environmental |window |gutter |deep |void )?clean(?:ing|sing)\b|\bgrounds? maintenance\b|\bgrass[- ]cutting\b|\bmowing\b", re.I)
+# Review of batch N: new homes filed under a site-preparation code ("Design and Construction of 39 Affordable Homes", 45111000)
+# are General building, not the groundworker's job; and codes under 713 that are not design or surveying work.
+NEW_HOMES = re.compile(r"\b(?:construct\w*|build(?:ing)?|erection|new[- ]build|development)\b.{0,60}\b(?:homes|houses|housing|dwellings|apartments|flats|bungalows)\b|"
+                       r"\bhousing development\b|\bnew[- ]build\b", re.I)
+ENABLING = {"groundworks", "demolition"}
+# codes that carry a trade's tag but do not bear it out: energy, telecoms, health and safety and technical services for design;
+# plant maintenance, heating mains, substations and water treatment for civils and drainage ("Gas Detection Plant" servicing)
+NOT_BORNE = {"design-surveying": ("71314", "71316", "71317", "71356"), "civils": ("45251", "45259", "45232141", "4523222", "45232430"), "drainage": ("45232430",),
+             # fire doors and dampers sit under the fencing codes (4534); repair of plant and equipment is not building repairs; archaeology is not groundworks
+             "fencing": ("45343",), "repairs-maintenance": ("50710", "50711", "50712", "50720", "50730", "50800"), "groundworks": ("45112450",)}
+# "refurbishment" of these is not a fit-out ("D60 Crane Refurbishment", "Refurbishment of Eight Wooden Groynes")
+NOT_FIT_OUT = re.compile(r"\b(?:cranes?|groynes?|white goods?|pump(?:ing)? stations?|bridges?|fountains?|play (?:areas?|parks?|grounds?)|playgrounds?|pitch(?:es)?|MUGA|courts? resurfac\w*)\b", re.I)
 CONSULT_DIVS = {"71", "72", "73", "79"}
 WORKS_DIVS = {"45", "50", "51"}
 COUNT_WORDS = {"works": "building work awards", "land": "land or property purchases", "consultancy": "consultancy or survey awards",
@@ -150,6 +172,8 @@ def work_class(title: str, desc: str, cpvs: list) -> str:
     works, consult = bool(WORKS_WORDS.search(t)), bool(CONSULT.search(t))
     if div == "70" or LAND.search(t):
         return "land"
+    if SERVICE_TITLE.search(t) and not WORKS_WORDS.search(SERVICE_TITLE.sub(" ", t)):
+        return "services"
     if div in CONSULT_DIVS:
         return "works" if works and not consult else "consultancy"
     if consult and not works:
@@ -337,10 +361,23 @@ def tender_features(t: dict, tax: dict) -> dict:
         core = [tr for tr in t.get("trades") or [] if tax.get(tr, ((), None))[1] is not None and tax[tr][1].search(t.get("title") or "")]
     if not core and len(t.get("trades") or []) <= 2 and not tax:
         core = list(t.get("trades") or [])
+    tags = t.get("trades") or []
+    borne = lambda tr, c: any(c.startswith(p) for p in tax.get(tr, ((), None))[0]) and not c.startswith(NOT_BORNE.get(tr, ("-",)))   # noqa: E731
+    by_code = {tr for tr in tags if main and borne(tr, main)}
+    by_title = {tr for tr in tags if tax.get(tr, ((), None))[1] is not None and tax[tr][1].search(t.get("title") or "")}
+    if "building" in tags and NEW_HOMES.search(t.get("title") or ""):
+        by_title.add("building")
+        by_code -= ENABLING
+    if NOT_FIT_OUT.search(t.get("title") or "") or (main and main[:2] not in ("45", "50")):
+        by_title.discard("fit-out")
+    named_fits = by_code | by_title
+    if not named_fits and len(tags) <= FITS_MOST and main[:2] == "45" and len(sig(main)) <= 3:   # a general works code: the others say
+        named_fits = {tr for tr in tags if any(borne(tr, c) for c in codes[1:])}
+    fits = [tr for tr in tags if not tax or tr in named_fits]
     facts = notice_facts(t.get("title") or "", t.get("description") or "")
     v = t.get("value") if isinstance(t.get("value"), (int, float)) and t.get("value", 0) > 0 else None
     shape = "framework" if facts["framework"] or facts.get("job_cap") else "term" if facts["term"] else "job"
-    return {"codes": codes, "c5": sig(main)[:5] if len(sig(main)) >= 5 else "", "div": main[:2], "core": core, "regions": named,
+    return {"codes": codes, "c5": sig(main)[:5] if len(sig(main)) >= 5 else "", "div": main[:2], "core": core, "fits": fits, "regions": named,
             "country": country(named), "est": v, "bnorm": norm(t.get("buyer")), "cls": work_class(t.get("title") or "", t.get("description") or "", codes),
             "shape": shape, "facts": facts, "lots": t.get("lots") or 0, "kinds": other_work((t.get("title") or "") + " . " + (t.get("description") or ""))}
 
@@ -527,7 +564,7 @@ class Card:
         self.verdict = "go"
         self.say = {"price": "", "reasons": [], "proves": [], "suggests": [], "cannot": [], "check": [], "change": []}
         self.out = {"id": t.get("id"), "v": 1, "today": today, "tier": "none", "rung": None, "method": None, "range": None, "mid": None,
-                    "n": 0, "confidence": "low", "confidence_why": [], "class": f["cls"], "shape": f["shape"], "core": f["core"], "est": f["est"]}
+                    "n": 0, "confidence": "low", "confidence_why": [], "class": f["cls"], "shape": f["shape"], "core": f["core"], "fits": f["fits"], "est": f["est"]}
         self.used, self.apart = [], []
         self.why = None
 
@@ -814,7 +851,7 @@ def file_name(tid: str) -> str:
 
 def summary(card: dict) -> dict:
     """The short form in bid-cards.json (Home and lists)."""
-    return {k: card[k] for k in ("verdict", "why", "cap", "ng", "confidence", "tier", "rung", "method", "range", "mid", "n", "est", "shape", "class")} | {"f": file_name(card["id"])}
+    return {k: card[k] for k in ("verdict", "why", "cap", "ng", "confidence", "tier", "rung", "method", "range", "mid", "n", "est", "shape", "class", "fits")} | {"f": file_name(card["id"])}
 
 
 def taxonomy(trades) -> dict:

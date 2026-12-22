@@ -120,6 +120,37 @@ def regions_of(n: dict) -> list[str]:
     return got or ["UK-wide"]
 
 
+# Batch N: a town or parish council's notice that lists all nine English regions (the form's "England") names no place, but its
+# buyer does: a local council's own job is in the council's own area, and the notice publishes the council's address region.
+LOCAL_COUNCIL = re.compile(r"\b(?:parish|town|city|borough|district|county)\s+council\b|^london borough of\b", re.I)
+NOT_ONE_PLACE = re.compile(r"\bnational\b|\bframework\b|\bdynamic\b|\bpartner(?:ship)?\b", re.I)
+LISTS_EVERYWHERE = 9
+# Review of batch N: when a notice names no region, the service stores its BUYER's address region (normalize.py), and the stored
+# row does not say so. For a buyer that works across the country that is not where the work is ("Raindale Beck Weir Removal",
+# in North Yorkshire, is stored under the Forestry Commission's Bristol office: South West). Such a row (its one region is the
+# buyer's own, with no sub-region) is marked: the app then asks where the work is, and never says Bid or Skip on its place.
+WIDE_BUYER = re.compile(r"\bministry of\b|\bdefence\b|\bdepartment for (?:transport|work|energy|environment|education)\b|^foreign, commonwealth|\bforestry (?:commission|england)\b|"
+                        r"\b(?:natural|historic|homes|sport) england\b|\benglish heritage\b|\bnational (?:highways|trust|grid)\b|\benvironment agency\b|\bnetwork rail\b|"
+                        r"\btrinity house\b|\bcanal (?:&|and) river\b|\bATOC\b|\brail delivery group\b|\bnuclear\b|\bmining remediation\b|\bcoal authority\b", re.I)
+
+
+def place_is_buyers(n: dict) -> bool:
+    regions = [r for r in n.get("delivery_regions") or [] if r]
+    own = n.get("buyer_region")
+    return bool(own and own != "UK-wide" and regions in ([], [own]) and not n.get("delivery_subregions") and WIDE_BUYER.search(n.get("buyer") or ""))
+
+
+def tender_place(n: dict) -> tuple[list[str], int]:
+    """(a tender's regions, how many the notice listed when the place is read from the buyer instead, else 0). Only for one
+    local council's single-lot job: a framework, a national scheme, several lots or any other buyer keeps the list as it is."""
+    listed = regions_of(n)
+    own = n.get("buyer_region")
+    if (len([r for r in listed if r != "UK-wide"]) >= LISTS_EVERYWHERE and own in listed and (n.get("lots") or 0) <= 1
+            and LOCAL_COUNCIL.search(n.get("buyer") or "") and not NOT_ONE_PLACE.search(n.get("title") or "")):
+        return [own], len(listed)
+    return listed, 0
+
+
 def text(value, most: int) -> str:
     s = re.sub(r"\s+", " ", str(value or "")).strip().lstrip("?").strip()
     return s if len(s) <= most else s[: most - 1].rstrip() + "…"
@@ -159,6 +190,9 @@ def abroad_rule(core_js: str = CORE_JS):
     return re.compile(m.group(1), re.I)
 
 
+AWARD_REGIONS_MOST = 3   # batch N: an award listing more regions than this does not say where the work was (N.AWARD_REGIONS_MOST in the app)
+
+
 def awards_summary(awards: list[dict], today: str, abroad, region_names: list[str], updated: str = "") -> dict:
     """What Home's and the splash's award tiles need (app/js/nudge/market.js: N.recentWins, N.priceScope), small.
 
@@ -175,10 +209,10 @@ def awards_summary(awards: list[dict], today: str, abroad, region_names: list[st
     use = [a for a in awards if day(a) and not abroad.search(" ".join([a.get("title") or "", a.get("description") or "", a.get("buyer") or ""]))
            and (not a.get("currency") or a["currency"] == "GBP")]
     regions = sorted(set(region_names) | {r for a in use for r in a.get("regions") or []})
-    named = [r for r in regions if r != "UK-wide"]   # a UK-wide award is in every region (BS.inRegion)
 
-    def cells(a):
-        rs = named if "UK-wide" in (a.get("regions") or []) else [r for r in a.get("regions") or [] if r != "UK-wide"]
+    def cells(a):   # batch N: an award is in a region only when its notice names it (N.awardNames), never because it names none
+        rs = [r for r in a.get("regions") or [] if r != "UK-wide"]
+        rs = rs if len(rs) <= AWARD_REGIONS_MOST else []
         out = ["uk"] + ["t:" + t for t in a.get("trades") or []] + ["r:" + r for r in rs]
         return out + ["tr:" + t + "|" + r for t in a.get("trades") or [] for r in rs]
 
@@ -532,8 +566,9 @@ def buyer_names(names) -> dict:
 
 
 def tender_trades(n: dict) -> list:
-    """A stored tender's trades (batch M2): what ingest gave it, less the two slips service v17 fixed (an NHS Foundation
-    Trust is not Groundworks; a lift job is not Electrical), by the service's own trades.without_v16_slips. With an older
+    """A stored tender's trades (batch M2): what ingest gave it, less the slips service v17 and v18 fixed (an NHS
+    Foundation Trust is not Groundworks; a lift job is not Electrical; batch N: laboratory testing, cleaning, grounds
+    maintenance and landscaping codes are not Groundworks), by the service's own trades.without_v16_slips. With an older
     service the stored trades are kept as they are."""
     try:
         from bidscaffold import trades as trades_mod
@@ -713,7 +748,7 @@ def export_awards(awards: list[dict], today: str) -> tuple:
         if rule and n.get("trades_rule") == rule:
             retagged["kept_from_ingest"] += 1
             continue
-        if fix and n.get("trades_rule") in fixable:   # batch M2: v16's ingest trades, kept less v17's two corrections
+        if fix and n.get("trades_rule") in fixable:   # batch M2 and N: older ingest trades, kept less the corrections since
             new = fix(n)
             retagged["kept_from_ingest_corrected" if new != (n.get("trades") or []) else "kept_from_ingest"] += 1
             n["trades"] = new
@@ -836,13 +871,17 @@ def main(backtest_to: str = "") -> None:
         b = briefs.get(n["key"])
         out_tenders.append({
             "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": buyer_key(n.get("buyer") or ""),
-            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": regions_of(n), "trades": tender_trades(n),
+            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": tender_place(n)[0], "trades": tender_trades(n),
             "value": n.get("value") or None, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
             "first_seen": (n.get("first_seen") or "")[:10], "url": n.get("url") or "", "method": n.get("procurement_method") or "",
             "description": text(n.get("description"), 1400), "sme": n.get("sme_suitable"), "lots": n.get("lots") or 0,
             "source": n.get("source") or "", "source_name": SOURCE_NAMES.get(n.get("source"), n.get("source") or ""),
             "brief": b or None,
         })
+        if tender_place(n)[1]:
+            out_tenders[-1]["regions_listed"] = tender_place(n)[1]   # the app says the place is read from the buyer
+        if place_is_buyers(n):
+            out_tenders[-1]["place_buyer"] = True   # its one region may only be the buyer's address
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
         inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})

@@ -11,7 +11,7 @@
   var BENEFITS = [['search', 'Find the right work', 'Public construction jobs matched to your trade, area and job size, with the reasons they fit.'],
     ['trophy', 'Understand the competition', 'See who won similar jobs, which buyers they won with and what they were paid.'],
     ['clipboard', 'Price and prepare your bid', 'What the work is worth from past awards, a bid checklist, reminders and an estimator.']];
-  var STEPS = [['Tell us what work you do', 'Your trade, where you work and the size of job you go for. Three taps.'],
+  var STEPS = [['Tell us what work you do', 'Your trade, where you work and the size of job you go for. Three short steps, about a minute.'],
     ['Get matched', 'Nudge picks the open tenders that fit and says why, in plain words.'],
     ['Research and prepare your bid', 'See past winners and prices, then work through the bid checklist before the deadline.']];
   function exampleTender() {
@@ -39,7 +39,7 @@
       return '<div class="sp-ben' + (i === 1 ? '' : ' lt') + '"><span class="pi" aria-hidden="true">' + I(x[0]) + '</span><span class="pt"><b>' + x[1] + '</b><span>' + x[2] + '</span></span></div>'; }).join('') + '</div></section>';
     html += '<section class="sp-sec" aria-labelledby="steph"><h2 class="sp-h2" id="steph">How it works</h2><ol class="sp-steps">' + STEPS.map(function (x, i) {
       return '<li><span class="sp-num" aria-hidden="true">' + (i + 1) + '</span><span><b>' + x[0] + '</b><span class="small muted">' + x[1] + '</span></span></li>'; }).join('') + '</ol>' +
-      '<p class="small sp-nudge" id="nudgeis">' + esc(BS.NUDGE_IS) + '</p></section>';
+      '<p class="small sp-nudge" id="nudgeis">' + esc(BS.nudgeIs()) + '</p></section>';
     html += '<section class="sp-sec" aria-labelledby="realh"><h2 class="sp-h2" id="realh">Real examples from Bidly\u2019s data</h2><p class="small muted">Taken from published notices today. Nothing here is made up.</p><div class="sp-ex">';
     html += '<article class="sp-card lt" id="ex-tender"><p class="sp-k">An open tender</p>' + (t ? '<h3><a href="' + tlink(t) + '">' + esc(cardHead(t).name) + '</a></h3><p class="small">' + esc(t.buyer || 'Buyer not published') + '</p>' +
       '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd>' + esc(closes(t)) + '</dd></div></dl>' +

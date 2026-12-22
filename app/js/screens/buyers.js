@@ -63,7 +63,7 @@
     view: function (ctx) {
       var b = BS.byId('buyers', ctx.params.id);
       if (!b) return BS.back('/buyers', 'Buyers') + '<div class="empty"><b>This buyer is not in the list.</b></div>';
-      var view = ctx.query.v || 'awards', base = '/buyer/' + BS.id(ctx.params.id), follow = BS.get('follow', []) || [], on = follow.indexOf(b.id) >= 0;
+      var view = /^(tenders|awards|costs)$/.test(ctx.query.v || '') ? ctx.query.v : 'overview', base = '/buyer/' + BS.id(ctx.params.id), follow = BS.get('follow', []) || [], on = follow.indexOf(b.id) >= 0;
       var title = function (icon, name, tag, sub) { return '<div class="byhead"><span class="itile round big">' + I(icon) + '</span><div class="grow"><div class="row top-align"><h1 class="grow">' + esc(name) + '</h1>' + tag + '</div><p class="small" style="margin:4px 0 10px">' + sub + '</p>' +
         '<button class="btn ' + (on ? 'line-y' : 'y') + ' s" id="follow" aria-pressed="' + on + '">' + I(on ? 'check' : 'plus') + (on ? 'Following' : 'Follow buyer') + '</button></div></div>'; };
       var tabs = '<div class="seg four ptabs">' + [['overview', 'Overview'], ['tenders', 'Tenders'], ['awards', 'Awards'], ['costs', 'Costs']].map(function (t) { return '<a data-replace href="#' + base + '?v=' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</div>';
@@ -82,16 +82,27 @@
         : '<div class="empty small">' + (b.by_year.length ? 'One year of values so far: ' + BS.moneyShort(b.by_year[0][1]) + ' in ' + b.by_year[0][0] + '.' : 'No award values published.') + '</div>';
       if (b.futureNote) chart += '<p class="tiny muted fut-note" style="margin:4px 0 0">' + esc(b.futureNote) + '</p>';
       var charts = trend(chart, '<span class="tag live">By year</span>') + mix(BS.donut(b.trade_value.slice(0, 4).map(function (t) { return [BS.shortTrade(t[0]), t[1]]; })));
-      var awardTable = awards.length ? recent(awards.slice(0, 8).map(function (a) { return rrow('/award/' + BS.id(a.id), a.title, BS.awardDate(a), winner(a), BS.awardValueText(a, true), a.url); }).join(''), BS.dataTag()) + (awards.length > 8 ? '<p class="tiny muted">Showing the latest 8 of ' + awards.length + '.</p>' : '')
-        : '<section class="card recc"><h3>Recent awards</h3><div class="empty small" style="margin-top:8px">No award notices from this buyer yet.</div></section>';
+      /* Batch N: the Awards tab is the award record itself (how many, how many with a value and a named winner, who wins most,
+         then the list, 25 at a time), and nothing Overview shows. It opened with Overview's links and charts, so on a phone the
+         two tabs looked the same. Overview (now what a buyer opens on) has the links, the charts, the latest 3 and what is open. */
+      var arow = function (a) { return rrow('/award/' + BS.id(a.id), a.title, BS.awardDate(a), winner(a), BS.awardValueText(a, true), a.url); };
+      var none = '<section class="card recc"><h3>Recent awards</h3><div class="empty small" style="margin-top:8px">No award notices from this buyer yet.</div></section>';
+      var latest = awards.length ? recent(awards.slice(0, 3).map(arow).join(''), '<a class="link small" data-replace href="#' + base + '?v=awards">All ' + awards.length + '</a>') : none;
+      var lim = Math.max(25, +ctx.query.n || 25), wins = {}, withV = 0, namedW = 0;
+      awards.forEach(function (a) { if (a.value) withV++; var w = (a.suppliers || [])[0]; if (w) { namedW++; wins[w] = (wins[w] || 0) + 1; } });
+      var topW = Object.keys(wins).sort(function (x, y) { return wins[y] - wins[x] || x.localeCompare(y); }).filter(function (w) { return wins[w] > 1; }).slice(0, 3);
+      var awardTab = !awards.length ? none : '<section class="card" id="awardrec"><h3>Award record</h3><table class="kv2"><tr><th>Award notices</th><td>' + awards.length + '</td></tr><tr><th>With a published value</th><td>' + withV + '</td></tr><tr><th>Naming a winner</th><td>' + namedW + '</td></tr>' +
+        (topW.length ? '<tr><th>Wins most often</th><td>' + topW.map(function (w) { return esc(w) + ' (' + wins[w] + ')'; }).join('<br>') + '</td></tr>' : '') + '</table></section>' +
+        '<section class="card recc" id="awardall"><div class="row"><h3 class="grow">Every award, newest first</h3>' + BS.dataTag() + '</div><table class="rtab"><thead><tr><th>Award (description)</th><th>Supplier</th><th>Value</th><th></th></tr></thead><tbody>' + awards.slice(0, lim).map(arow).join('') + '</tbody></table></section>' +
+        (awards.length > lim ? '<p class="tiny muted">Showing the latest ' + lim + ' of ' + awards.length + '.</p><a class="btn line-y big block more" data-replace href="#' + base + '?v=awards&n=' + (lim + 25) + '">Show more</a>' : '');
       var tenderList = '<section class="card"><h3>Open tenders</h3>' + (open.length ? '<div class="list flat" style="margin-top:8px">' + open.map(function (t) { return '<a href="#/t/' + BS.id(t.id) + '"><span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub">' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline) : BS.NO_CLOSING) + '</span></span><b>' + (t.value ? BS.moneyShort(t.value) : 'See notice') + '</b>' + I('chev', 'chev') + '</a>'; }).join('') + '</div>' : '<div class="empty small" style="margin-top:8px">Nothing open from this buyer today. Follow them to see it here first.</div>') + '</section>';
       var avg = b.counted ? b.total / b.counted : null;
       var costs = '<section class="card"><h3>What this buyer pays</h3><table class="kv2"><tr><th>Awards with a value</th><td>' + b.counted + ' of ' + b.awards + '</td></tr><tr><th>Total awarded</th><td>' + (b.counted ? BS.money(b.total) : 'No published value') + '</td></tr><tr><th>Average award</th><td>' + (avg ? BS.money(avg) : 'No published value') + '</td></tr></table>' +
         '<p class="tiny muted">Framework ceilings and one-off very large awards are left out of the totals.</p></section>';
-      if (view === 'overview') out += linksH + charts + tenderList;
+      if (view === 'overview') out += linksH + charts + latest + tenderList;
       else if (view === 'tenders') out += tenderList;
       else if (view === 'costs') out += costs + charts;
-      else out += linksH + charts + awardTable;
+      else out += awardTab;
       return out;
     },
     mount: function (el, ctx) {

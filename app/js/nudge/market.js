@@ -29,16 +29,25 @@
       return true;
     });
   };
+  /* Batch N: an award belongs to a region only when its notice names it, and not a long list of regions: a notice naming none
+     ("UK-wide" in the data) put a Dumfries award under South West, and one listing all nine English regions put a Sutton one
+     under Yorkshire. tools/export_data.py awards_summary picks its rows with the same rule (AWARD_REGIONS_MOST). */
+  N.AWARD_REGIONS_MOST = 3;
+  N.awardNames = function (a, region) { return !a.overseas && (a.regions || []).filter(function (r) { return r !== 'UK-wide'; }).length <= N.AWARD_REGIONS_MOST && BS.inRegion(a, region); };
   /* The latest published awards with a named winner, newest first. The narrowest scope with at least `want` of them is used;
-     when it widens, .widened says so (the screen says it too). */
+     when it widens, .widened says so (the screen says it too). Batch N: while the visitor's own region has any, the list never
+     leaves it (fewer than `want` are shown); only when it has none are others shown, and .noneIn names the region it has none for. */
   N.recentWins = function (awards, p, want) {
     want = want || 3;
-    var scopes = N.awardScopes(p), pick = null;
+    var scopes = N.awardScopes(p), pick = null, near = null, asked = scopes[0].regions.length > 0;
     for (var i = 0; i < scopes.length; i++) {
-      var list = N.awardsIn(awards, scopes[i]).filter(function (a) { return N.awardDay(a) && (a.suppliers || []).length && a.suppliers[0]; })
+      var sc = scopes[i];
+      if (near && !sc.regions.length) return near;
+      var list = N.awardsIn(awards, sc).filter(function (a) { return N.awardDay(a) && (a.suppliers || []).length && a.suppliers[0] && (!sc.regions.length || sc.regions.some(function (r) { return N.awardNames(a, r); })); })
         .sort(function (a, b) { return N.awardDay(b).localeCompare(N.awardDay(a)); });
-      pick = { scope: scopes[i], list: list.slice(0, want), total: list.length, widened: i > 0 };
+      pick = { scope: sc, list: list.slice(0, want), total: list.length, widened: i > 0, noneIn: asked && !sc.regions.length ? scopes[0].regions : [] };
       if (list.length >= want) break;
+      if (sc.regions.length && list.length) near = pick;
     }
     return pick;
   };

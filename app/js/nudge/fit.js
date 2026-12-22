@@ -49,9 +49,19 @@
     var e = BS.eligibility(t, p), rows = [];
     var NAMES = { 'Still open': 'Still open', 'Area': 'Area', 'Job size': 'Job size', 'Your trade': 'Trade' };
     e.rows.forEach(function (r) { rows.push({ k: NAMES[r.k] || r.k, s: r.s, why: r.why }); });
+    /* Batch N: the checklist agrees with the verdict (N.verdict): a ceiling or a value for several lots is not one job's
+       size, and work that is not building work is a row of its own. */
+    var card = N.cardOf ? N.cardOf(t, BS.data['bid-cards']) : null, sz = N.sizeFit(t, card, p), kind = N.kindFit(t, card, p);
+    if (sz === 'ceiling' || sz === 'lots') rows.forEach(function (r) { if (r.k === 'Job size') { r.s = 'check'; r.why = sz === 'lots' ? BS.money(t.value) + ' covers ' + t.lots + ' lots. Check what one lot is worth.' : BS.money(t.value) + ' is the ceiling for the whole framework, not one job. Check the size of its jobs.'; } });
+    if (N.partOnly(t, card, p)) rows.forEach(function (r) { if (r.k === 'Trade') { r.s = 'no'; r.part = true; r.why = 'It is one contract for ' + list(card.fits.slice(0, 2).map(lowTrade)) + ' work, not split into lots. ' + list(mineOf(t, p).map(BS.shortTrade)) + ' is only a part of it.'; } });
+    if (t.regions_listed) rows.forEach(function (r) { if (r.k === 'Area' && r.s !== 'check') r.why = fromBuyer(t) + ' Your area: ' + p.areas.join(', ') + '.'; });
+    if (placeholder(t)) rows.forEach(function (r) { if (r.k === 'Job size' && (p.min || p.max)) { r.s = 'check'; r.why = 'The notice\u2019s value is a placeholder, not a price. Check the size of the job.'; } });
+    if (t.place_buyer && !t.overseas) rows.forEach(function (r) { if (r.k === 'Area' && p.areas.length) { r.s = 'check'; r.why = PLACE_BUYER(t); } });
+    if (kind !== 'works') rows.push({ k: 'Kind of work', s: kind === 'no' ? 'no' : kind === 'ok' ? 'ok' : 'check', why: 'It reads as ' + CLASS[card['class']] + ', not building work' + (kind === 'ok' ? '. It is your kind of work.' : '.') });
     var m = N.method(t); rows.push({ k: 'How to bid', s: m.s, why: m.why });
     var d = N.days(t);
-    if (d != null && BS.isOpen(t) && d <= 3) rows.push({ k: 'Time to prepare', s: 'check', why: 'It closes ' + N.daysText(d) + ' (' + BS.dateTime(t.deadline) + '). That is very little time to prepare a bid.' });
+    if (d === 0 && BS.isOpen(t)) rows.push({ k: 'Time to prepare', s: 'no', why: N.closesToday(t) });
+    else if (d != null && BS.isOpen(t) && d <= 3) rows.push({ k: 'Time to prepare', s: 'check', why: 'It closes ' + N.daysText(d) + ' (' + BS.dateTime(t.deadline) + '). That is very little time to prepare a bid.' });
     var state = rows.some(function (r) { return r.s === 'no'; }) ? 'no' : rows.every(function (r) { return r.s === 'ok'; }) ? 'ok' : 'check';
     var mine = [];
     mine.push(p.trades.length ? 'your trades (' + p.trades.map(BS.shortTrade).join(', ') + ')' : 'your trades (not set)');
@@ -81,10 +91,11 @@
   };
   N.rowShort = function (t, r) {
     var p = BS.prefs(), named = (t.regions || []).filter(function (x) { return x !== 'UK-wide'; });
-    if (r.k === 'Trade') return r.s === 'ok' ? list(t.trades.filter(function (x) { return p.trades.indexOf(x) >= 0; }).map(lowTrade)) + ' is your trade' : !p.trades.length ? 'trades not set' : !t.trades.length ? 'trade not stated' : 'reads as ' + list(t.trades.map(BS.shortTrade)) + ', not your trade';
-    if (r.k === 'Area') return r.s === 'ok' ? named.join(', ') + ' is in your area' : t.overseas ? 'outside the UK' : !named.length ? 'no region named' : !p.areas.length ? 'area not set' : named.join(', ') + ' is outside your area';
-    if (r.k === 'Job size') return !t.value ? 'value not published' : (!p.min && !p.max) ? 'job size not set' : BS.moneyShort(t.value) + (r.s === 'ok' ? ' is in your range' : ' is outside your range');
+    if (r.k === 'Trade') return r.part ? 'your trade is only a part of it' : r.s === 'ok' ? list(t.trades.filter(function (x) { return p.trades.indexOf(x) >= 0; }).map(lowTrade)) + ' is your trade' : !p.trades.length ? 'trades not set' : !t.trades.length ? 'trade not stated' : 'reads as ' + list(t.trades.map(BS.shortTrade)) + ', not your trade';
+    if (r.k === 'Area') return r.s === 'ok' ? named.join(', ') + ' is in your area' : t.overseas ? 'outside the UK' : !named.length ? 'no region named' : !p.areas.length ? 'area not set' : t.place_buyer ? 'place of work not clear' : named.join(', ') + ' is outside your area';
+    if (r.k === 'Job size') return !t.value || placeholder(t) ? 'value not published' : (!p.min && !p.max) ? 'job size not set' : BS.moneyShort(t.value) + (r.s === 'ok' ? ' is in your range' : ' is outside your range');
     if (r.k === 'How to bid') return N.method(t).short;
+    if (r.k === 'Kind of work') return r.s === 'ok' ? 'your kind of work' : 'not building work';
     if (r.k === 'Time to prepare') return 'closes ' + N.daysText(N.days(t));
     if (r.k === 'Still open') return r.s === 'no' ? 'closed' : '';
     if (r.k === 'Closing date') return 'no closing date published';
@@ -92,20 +103,32 @@
   };
 
 
-  // ── THE verdict (batch M): Bid, Maybe or Skip, and one line of why ──
+  // ── THE verdict (batch M; what decides it: batch N): Bid, Maybe or Skip, and one line of why ──
   /* One function decides the verdict every screen shows (the Find work card, the top of the notice page, the bid brief,
-     Home and My bids), so they can never disagree. It reads the notice, the similar-award signals the daily export worked
-     out for it (its short card in data/bid-cards.json: tools/bid_cards.py holds every award rule: the comparable awards,
-     frameworks, outliers, the verdict on the notice and the awards alone and its reason code) and, for a member, their own
-     trades, area and job size. It only lowers that verdict, never raises it. Free for everyone: Pro adds the price band
-     and the awards behind it, never the verdict. Its basis is "similar-award signals", never a chance of winning.
+     Home and My bids), so they can never disagree.
+     Batch N (21 Dec 2026: 10 of 10 live tenders said Maybe). The verdict used to be the price card's: Bid needed 8 similar
+     awards with their own estimates AND a buyer's estimate, which almost no notice has, so everything was Maybe. How well
+     Bidly can check a PRICE does not say whether a job is right for a firm. Now four published facts decide it, against
+     what the visitor set: the trade, the place, the size and the time left.
+       Skip   a fact rules it out: closed, closes today, abroad, a call-off for firms already on a framework, not building
+              work (and not a trade the visitor picked), another trade, one undivided contract for another trade with the
+              visitor's only a part, another region, outside the job size.
+       Bid    all four fit on published facts, and nothing below is open.
+       Maybe  a fact is missing or needs reading: the reason names it and says what to check (no value, no region, no
+              closing date, a framework, only part of the job, very little time, an estimate that looks low).
+     A missing fact is never taken as a fit. With no trades or area set there is no Bid: the reason says those decide it.
+     The price evidence (tools/bid_cards.py) is a note on a Bid ("14 similar awards to check your price against"), never the
+     verdict, except "the estimate looks low". Free for everyone; no AI here, and never a probability of winning.
      THE SEAM for the shared AI analysis (batch L, data/analysis/): when its read is published, it may replace `why` and
      may only lower `v`, here and nowhere else. */
   N.VERDICT = { go: 'Bid', maybe: 'Maybe', 'no-go': 'Skip' };
-  N.BASIS = 'similar-award signals';
-  N.VBASIS = 'Nudge\u2019s verdict, from similar-award signals and the notice. Not a chance of winning.';
+  N.BASIS = 'from the published notice';
+  N.VBASIS = 'Nudge\u2019s verdict: how the notice\u2019s published facts fit your trade, area, job size and time. It does not predict who will win.';
+  /* What decides it, for a visitor who has set nothing yet (Find work, the notice page). */
+  N.DECIDES = 'Four things decide it: your trade, where the work is, the job size and the days left. Bid means all four fit, Skip means one clearly does not, and Maybe names what the notice leaves out.';
   var VRANK = N.VRANK = { go: 0, maybe: 1, 'no-go': 2 };
-  var CLASS = { consultancy: 'consultancy, design or surveys', land: 'a land or property purchase', supplies: 'supplies (goods, not work)', services: 'a service, not building work' };
+  /* Each completes "It reads as ..., not building work." (batch N: no phrase here says "not building work" itself) */
+  var CLASS = { consultancy: 'consultancy, design or surveys', land: 'a land or property purchase', supplies: 'a supply of goods', services: 'a service' };
   /* A framework in a few words: "Framework, jobs up to £15k each" (the per-job cap the notice states). */
   /* Batch M2: every framework flag says the same two things: "Framework", and the per-job figure or that none is published. */
   N.frameworkTag = function (s) { return s && s.cap ? 'Framework, jobs up to ' + BS.moneyShort(s.cap) + ' each' : 'Framework, per-job value not published'; };
@@ -115,7 +138,7 @@
     switch (s.why) {
       case 'framework': return s.cap ? 'A framework: jobs up to ' + BS.moneyShort(s.cap) + ' each' + (s.ng ? ', with no work guaranteed' : '') + '. Work comes later as orders, not one job to price.'
         : 'A framework or call-off' + (s.ng ? ' with no work guaranteed' : '') + ': work comes later as orders, not one job to price.';
-      case 'not-works': return 'It reads as ' + (CLASS[s['class']] || 'something other than building work') + ', not building work.';
+      case 'not-works': return 'It reads as ' + (CLASS[s['class']] || 'something else') + ', not building work.';
       case 'spread': return 'Similar awards vary too much to say what this job pays.';
       case 'no-ratio': return s.est ? 'Too few similar awards give an estimate to check this one\u2019s price against.' : 'The buyer gives no estimate, so the price cannot be checked against similar awards.';
       case 'tight-budget': return 'The buyer\u2019s estimate looks low next to what similar work was won for: check the scope.';
@@ -128,24 +151,117 @@
     return 'Some of it needs checking in the notice first.';
   };
   function V(v, why, s) { return { v: v, label: N.VERDICT[v], why: why, framework: !!(s && s.shape === 'framework'), tag: s && s.shape === 'framework' ? N.frameworkTag(s) : '' }; }
+  function named(t) { return (t.regions || []).filter(function (x) { return x !== 'UK-wide'; }); }
+  function mineOf(t, p) { return (t.trades || []).filter(function (x) { return p.trades.indexOf(x) >= 0; }); }
+  /* Of the visitor's trades in this tender, those the notice clearly names (the card's "fits": its title or main work
+     code, or, when neither names a trade, its other codes); a trade only its text mentions is not enough for a Bid. A card without the list: the tags as they are. */
+  function sureOf(t, s, p) { var m = mineOf(t, p); return s && s.fits ? m.filter(function (x) { return s.fits.indexOf(x) >= 0; }) : m; }
+  /* 'works' (building work), or for anything else: 'ok' (a trade the visitor picked is that kind of work), 'part' (it touches
+     their trade: check), 'no' (it is not theirs), 'unset' (no trades set, but Bidly has a trade for it). */
+  var TESTS = /\binspect|\btest(?:s|ing)?\b|\bservicing\b|\bcompliance\b|\bEICR/i;
+  N.kindFit = function (t, s, p) {
+    var c = (s && s['class']) || 'works';
+    if (c === 'works' || !CLASS[c]) return 'works';
+    if (!p || !p.trades.length) return c === 'land' || c === 'supplies' || (!(t.trades || []).length && !TESTS.test(t.title || '')) ? 'no' : 'unset';
+    var sure = sureOf(t, s, p), mine = mineOf(t, p), tests = TESTS.test(t.title || ''), design = 'design-surveying';
+    // review of N: a trade tag that the title and codes do not bear out is 'part' (check), never a Bid and never "not yours"
+    if (c === 'consultancy') return sure.indexOf(design) >= 0 ? 'ok' : mine.indexOf(design) >= 0 || (tests && (mine.length || !(t.trades || []).length)) ? 'part' : 'no';
+    if (c === 'services') return sure.length ? 'ok' : mine.length ? 'part' : 'no';
+    return c === 'supplies' && mine.length ? 'part' : 'no';
+  };
+  /* The published value against the job size set: 'ok', 'out', 'none' (no value published), 'unset' (no size set), or
+     'ceiling' / 'lots' (over the size set, but the figure is a framework's ceiling or covers several lots, not one job). */
+  N.sizeFit = function (t, s, p) {
+    if (!t.value || placeholder(t)) return 'none';
+    if (!p || (!p.min && !p.max)) return 'unset';
+    if (p.min && t.value < +p.min) return 'out';
+    if (p.max && t.value > +p.max) return s && s.shape === 'framework' ? 'ceiling' : t.lots > 1 ? 'lots' : 'out';
+    return 'ok';
+  };
+  /* Review of N: buyers type \u00a31 (or 2p) where the form wants a value. It is no size: not a fit, not outside a range. */
+  function placeholder(t) { return !!t.value && t.value < 100; }
+  /* Review of N: the one region given may only be the buyer's address (tools/export_data.py place_is_buyers). */
+  function PLACE_BUYER(t) { return 'The only region given, ' + N.place(t.regions[0]) + ', is where the buyer has its address, and it works across the country: check where the work is.'; }
+  /* One contract, not split into lots, for several trades, whose title or main code names another trade than the visitor's.
+     Review of N: only for a specialist whose trade is far from the one named. A general builder, fit-out or repairs firm can run a
+     job of several trades (it was told to Skip "Construction of 39 Affordable Homes" and "Vacant Property Repairs"), and a trade
+     next to the one named (M&E and heating, civils and groundworks) may be the job itself. And only from £1m: smaller jobs of several
+     trades (a £55k toilet block that is mostly its roof) are bid for by trade firms. Those are Maybe, "check how much". */
+  var GENERAL = ['building', 'fit-out', 'repairs-maintenance'];
+  var KIN = [['civils', 'groundworks', 'drainage', 'landscaping'], ['groundworks', 'demolition'], ['demolition', 'asbestos'], ['landscaping', 'fencing'], ['mechanical', 'electrical', 'm-and-e'],
+    ['electrical', 'm-and-e', 'fire-safety'], ['insulation', 'roofing', 'glazing', 'mechanical', 'electrical', 'm-and-e', 'plastering'], ['joinery', 'glazing'], ['joinery', 'fit-out'], ['plastering', 'painting'], ['roofing', 'scaffolding'], ['bricklaying', 'roofing']];
+  /* The first set of "insulation" is that trade's own (Insulation & retrofit): the others in it are not near each other. */
+  function near(a, b) { return KIN.some(function (k) { return k.indexOf(a) >= 0 && k.indexOf(b) >= 0 && (k[0] !== 'insulation' || a === 'insulation' || b === 'insulation'); }); }
+  N.partOnly = function (t, s, p) {
+    return !!(p && p.trades.length && s && (s.fits || []).length && s.shape !== 'framework' && N.kindFit(t, s, p) === 'works' && t.lots === 1 && t.value >= BIG && (t.trades || []).length > PARTS && mineOf(t, p).length && !sureOf(t, s, p).length &&
+      s.fits.some(function (f) { return f !== 'repairs-maintenance'; }) &&
+      !mineOf(t, p).some(function (m) { return GENERAL.indexOf(m) >= 0 || s.fits.some(function (f) { return near(m, f); }); }));
+  };
+  N.closesToday = function (t) {
+    var l = String(t.deadline || '').length > 15 ? BS.london(t.deadline) : null;
+    return 'It closes today' + (l ? ' at ' + l.time + ' (UK time)' : '') + ': too late to start a bid.';
+  };
+  var PARTS = 3;       // more trades than this in one notice: a trade its title and main work code do not name is only a part
+  var BIG = 1000000;   // with no job size set, a contract from this up is asked about, never a Bid ("Any size" chosen in set-up is an answer)
+  /* A local council's notice that listed every English region: the place is its buyer's (tools/export_data.py tender_place). */
+  function fromBuyer(t) { return 'The notice lists ' + t.regions_listed + ' regions; its buyer, ' + t.buyer + ', is in ' + N.place(t.regions[0]) + '.'; }
+  var MANY = 3;   // a notice listing more regions than this does not say where the work is
   /* t: the tender; s: its short card (N.cardOf) or null; p: the member's profile, or null signed out. */
   N.verdict = function (t, s, p) {
+    var m = N.method(t), d = N.days(t), fw = !!(s && s.shape === 'framework'), reg = named(t), tags = t.trades || [];
+    // facts that rule it out for everyone
     if (!BS.isOpen(t)) return V('no-go', 'It has closed.', s);
     if (t.overseas || (s && s.tier === 'abroad')) return V('no-go', 'The work appears to be outside the UK.', s);
-    if (N.method(t).s === 'no') return V('no-go', 'A call-off from an existing framework: only firms already on it can bid.', s);
-    if (p) {
-      var named = (t.regions || []).filter(function (x) { return x !== 'UK-wide'; });
-      if (p.areas.length && named.length && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(named) + (named.length > 1 ? ' are' : ' is') + ' outside your area.', s);
-      if (t.value && (p.min || p.max) && ((p.min && t.value < +p.min) || (p.max && t.value > +p.max))) return V('no-go', BS.moneyShort(t.value) + ' is outside your job size (' + (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size') + ').', s);
-      if (p.trades.length && (t.trades || []).length && !N.inTrades(t, p.trades)) return V('no-go', 'It reads as ' + list(t.trades.slice(0, 2).map(lowTrade)) + ' work, not one of your trades.', s);
+    if (m.s === 'no') return V('no-go', 'A call-off from an existing framework: only firms already on it can bid.', s);
+    if (d === 0) return V('no-go', N.closesToday(t), s);
+    if (s && s.verdict === 'no-go') return V('no-go', N.cardWhy(s), s);
+    // facts that rule it out for this visitor
+    var kind = N.kindFit(t, s, p), notWork = kind === 'works' ? '' : 'It reads as ' + CLASS[s['class']] + ', not building work';
+    var hasT = !!(p && p.trades.length), uk = !!(p && p.reach === 'uk' && !p.areas.length), hasA = !!(p && p.areas.length), size = N.sizeFit(t, s, p);
+    if (kind === 'no') return V('no-go', notWork + (hasT ? ', and not one of your trades.' : '.'), s);
+    if (hasT && tags.length && !N.inTrades(t, p.trades)) return V('no-go', 'It reads as ' + list(tags.slice(0, 2).map(lowTrade)) + ' work, not one of your trades.', s);
+    if (hasA && reg.length && !t.place_buyer && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(reg) + (reg.length > 1 ? ' are' : ' is') + ' outside your area' + (t.regions_listed ? ' (the buyer\u2019s region: the notice lists ' + t.regions_listed + ')' : '') + '.', s);
+    if (size === 'out') return V('no-go', BS.moneyShort(t.value) + ' is outside your job size (' + (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size') + ').', s);
+    // one contract, not split into lots, for another trade, with the visitor's only a part of it: not a job they can bid for alone
+    if (N.partOnly(t, s, p))
+      return V('no-go', 'One contract for ' + list(s.fits.slice(0, 2).map(lowTrade)) + ' work, not split into lots: ' + list(mineOf(t, p).map(lowTrade)) + ' is only a part of it.', s);
+    // what is missing or needs reading: [the line of why, the same in a few words, say what fits first]
+    var open = [], ask = function (why, few, lead) { open.push({ why: why, few: few, lead: !!lead }); };
+    var mine = hasT ? mineOf(t, p) : [], sure = kind === 'ok' && !sureOf(t, s, p).length ? mine : hasT ? sureOf(t, s, p) : [], others = s && s.fits ? s.fits.filter(function (x) { return mine.indexOf(x) < 0; }) : [];
+    if (m.join) ask('Only firms on the buyer\u2019s purchasing system can bid, and any firm can apply to join it: join the purchasing system first.', 'how to join the purchasing system');
+    if (m.short === 'Single supplier') ask('The buyer may already be talking to one firm (' + t.method + '): check that others can bid.', 'that others can bid');
+    if (!s && !BS.ex) ask('No similar-award signals for this tender yet: judge it on the notice.', 'what it asks for');   // no card: Bidly has not read its kind or shape
+    if (kind === 'part' || kind === 'unset') ask(notWork + ': check it is work you do.', 'the kind of work');
+    if (!tags.length) ask('The notice does not say which trade it needs: read the scope.', 'the trade');
+    else if (hasT && kind === 'works' && !sure.length) ask(others.length ? 'It reads mainly as ' + list(others.slice(0, 2).map(lowTrade)) + ', with ' + list(mine.map(lowTrade)) + ' as a part: check how much of it is yours.' : tags.length > PARTS ? 'It lists many trades and ' + list(mine.map(lowTrade)) + ' is only one of them: check how much of it is yours.' : 'Only its details point to ' + list(mine.map(lowTrade)) + ', not its title or main code: check how much of it is yours.', 'how much of it is ' + list(mine.map(lowTrade)));
+    if (fw) ask(N.cardWhy(Object.assign({}, s, { why: 'framework' })), 'how the framework gives out work');
+    if (hasA && !reg.length) ask('The notice names no region: check where the work is.', 'where the work is', true);
+    else if (hasA && t.place_buyer) ask(PLACE_BUYER(t), 'where the work is', true);
+    else if (hasA && reg.length > MANY && reg.some(function (r) { return !p.areas.some(function (a) { return BS.inRegion({ regions: [r] }, a); }); })) ask('The notice lists ' + reg.length + ' regions, not one place: check where the work is.', 'where the work is', true);
+    if (size === 'none' && !fw) ask(t.value ? 'The notice\u2019s value is a placeholder, not a price: check the size of the job.' : 'The notice gives no value: check the size of the job.', 'the size of the job', true);
+    if (size === 'lots') ask(BS.moneyShort(t.value) + ' covers ' + t.lots + ' lots: check what one lot is worth.', 'what one lot is worth', true);
+    if (size === 'unset' && !fw && p && !p.anySize && t.value >= BIG) ask('It is worth ' + BS.moneyShort(t.value) + ' and you have not set a job size: check it is a size you take on.', 'the size of the job', true);
+    if (d == null) ask('The notice gives no closing date: check it before you start.', 'the closing date', true);
+    else if (d <= 2) ask('It closes ' + N.daysText(d) + ': very little time to prepare a bid.', 'the time left (it closes ' + N.daysText(d) + ')');
+    if (s && s.why === 'tight-budget') ask(N.cardWhy(s), 'the estimate, which looks low');
+    // the trades or area not set: never a Bid; say what is known and that those two decide it
+    var unset = [hasT ? '' : 'trades', hasA || uk ? '' : 'area'].filter(Boolean);
+    var also = function (from) { var x = open.slice(from).map(function (o) { return o.few; }).filter(function (w, i, a) { return a.indexOf(w) === i; }); return x.length ? ' Also check ' + list(x) + '.' : ''; };
+    var ret = function (v) { v.check = open.length ? open[0].few : ''; v.unset = unset; return v; };   // for the next step (N.nextStep)
+    if (unset.length) {
+      var facts = (tags.length ? cap1(list(tags.slice(0, 2).map(lowTrade).concat(tags.length > 2 ? ['other'] : []))) + ' work' : 'Work') + (reg.length === 1 ? ' in ' + N.place(reg[0]) : reg.length ? ' in ' + reg.length + ' regions' : '') + (d != null ? ', closes ' + N.daysText(d) : '') + '.';
+      var soon = open.filter(function (o) { return /^the time left/.test(o.few); })[0];   // closing in a day or two is said first
+      return ret(V('maybe', (soon ? soon.why : open.length ? open[0].why : facts) + ' Your ' + list(unset) + (unset.length > 1 ? ' decide' : ' decides') + ' the rest: set ' + (unset.length > 1 || unset[0] === 'trades' ? 'them' : 'it') + ' for a Bid or Skip.', s));
     }
-    // a dynamic purchasing system: Maybe at best (join it first), never Skip for that alone; a card's own Skip stays Skip
-    if (N.method(t).join && !(s && s.verdict === 'no-go')) return V('maybe', 'Only firms on the buyer\u2019s purchasing system can bid, and any firm can apply to join it: join the purchasing system first.', s);
-    if (!s) return V('maybe', 'No similar-award signals for this tender yet: judge it on the notice.', s);
-    var d = N.days(t);
-    if (s.verdict === 'go' && d != null && d <= 2) return V('maybe', 'It closes ' + N.daysText(d) + ': very little time to prepare a bid.', s);
-    return V(VRANK.hasOwnProperty(s.verdict) ? s.verdict : 'maybe', N.cardWhy(s), s);
+    var fits = ['trade', uk || (reg.length && reg.length <= MANY && !t.place_buyer) || (reg.length && !open.some(function (o) { return o.few === 'where the work is'; })) ? 'area' : '', size === 'ok' ? 'job size' : ''].filter(Boolean);
+    if (!sure.length || (kind !== 'works' && kind !== 'ok')) fits.shift();
+    if (open.length) return ret(V('maybe', (open[0].lead && fits.length ? 'Fits your ' + list(fits) + '. ' : '') + open[0].why + also(1), s));
+    return V('go', 'Fits your ' + list(fits.map(function (x) { return x === 'trade' ? 'trade (' + list(sure.map(lowTrade)) + ')' : x; })) + ', and closes ' + N.daysText(d) + '.' +
+      (m.s === 'ok' ? '' : m.short === 'Shortlist first' ? ' The buyer may shortlist firms first.' : !t.method ? ' Check the notice for how to bid.' : '') +
+      (t.regions_listed ? ' The place is the buyer\u2019s: the notice lists ' + t.regions_listed + ' regions.' : '') +
+      (s && s.tier === 'range' ? ' ' + plural(s.n, 'similar award') + ' to check your price against.' : ' Past awards give no reliable price guide.'), s);
   };
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   /* The verdict with the tender's own short card (data/bid-cards.json, loaded by every screen that shows a verdict). */
   N.verdictOf = function (t, p) { return N.verdict(t, N.cardOf(t, BS.data['bid-cards']), p || null); };
 
@@ -222,10 +338,11 @@
     if (out.soon.length) { var d0 = N.days(out.soon[0].t); head.push(out.soon.length === 1 ? '1 closing ' + N.daysText(d0) : out.soon.length + ' closing within 3 days'); }
     var words = mineWords(p), but = [];
     if (ranked.length === 1) words = words.replace(/^fit /, 'fits ').replace(/^are /, 'is ');
-    ['Job size', 'How to bid'].forEach(function (k) {   // what the others fail on, job size first
-      if (ranked.some(function (x) { return x.c.rows.some(function (r) { return r.k === k && r.s === 'no'; }); })) but.push(k === 'Job size' ? 'within your job size' : 'open to any firm (not a framework call-off)');
+    var BUT = { 'Job size': 'within your job size', 'Trade': 'mainly your trade', 'Kind of work': 'your kind of work', 'How to bid': 'open to any firm (not a framework call-off)', 'Time to prepare': 'open after today' };   // batch N: every reason a match can be a Skip
+    Object.keys(BUT).forEach(function (k) {   // what the others fail on, job size first
+      if (ranked.some(function (x) { return x.c.rows.some(function (r) { return r.k === k && r.s === 'no'; }); })) but.push(BUT[k]);
     });
-    var also = fits.length < ranked.length ? ' ' + (fits.length ? fits.length + ' of them ' : 'None of them ') + (fits.length > 1 ? 'are ' : 'is ') + but.join(' and ') + '.' : '';
+    var also = fits.length < ranked.length ? ' ' + (fits.length ? fits.length + ' of them ' : 'None of them ') + (fits.length > 1 ? 'are ' : 'is ') + (but.length ? list(but) : 'worth a look') + '.' : '';
     out.lines.push(head.join(', ') + '. ' + (ranked.length ? plural(ranked.length, 'open tender') + ' ' + words + ', out of ' + open.length + ' open in all.' + also : 'Nothing open fits your work right now.'));
     if (out.savedSoon.length) out.lines.push(plural(out.savedSoon.length, 'of your saved bids closes', 'of your saved bids close') + ' within 3 days.');
     if (out.due.length) out.lines.push('Reminder: ' + out.due[0].title + ' closes ' + N.daysText(N.days(out.due[0])) + '.');

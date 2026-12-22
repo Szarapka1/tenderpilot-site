@@ -31,7 +31,10 @@
    14. Batch M2: the phone-check defects after M3 and tester 4's first visit: #/find?q=, the map's total says what it counts,
       award search by whole words, Back from a buyer or company in one press, frameworks flagged the same way, one-line
       glosses, the sources named from one list, the welcome page's price and Nudge, the Plan table, getting a copy of your
-      data, no alert emails yet, the price's currency in words, example mode with the visitor's own trade and real awards. */
+      data, no alert emails yet, the price's currency in words, example mode with the visitor's own trade and real awards.
+   15. Batch N: verdicts from the published facts (Bid, Maybe, Skip and why), no reason that repeats itself, Recently won in
+      the visitor's region, a buyer's Awards tab, the set-up's size on Find work, #/map, set-up in steps, why Canadian
+      dollars, and the AI wording that follows config.json. */
 'use strict';
 const path = require('path'), fs = require('fs');
 const store = {};
@@ -341,7 +344,7 @@ const before = () => fetches;
   const cfg = JSON.parse(fs.readFileSync(path.join(APP, 'config.json'), 'utf8'));
   ok('shipped config.json: ai_enabled false, no gateway, empty allowlist', cfg.ai_enabled === false && cfg.ai_gateway_url === '' && Array.isArray(cfg.ai_allowlist) && cfg.ai_allowlist.length === 0);
   const src = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
-  ok('no AI provider address, key or email address in the code', !/anthropic|openai|api\.claude|generativelanguage|sk-[a-z0-9]{8}/i.test(src) && !/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i.test(src.replace(/you@example\.co\.uk/g, '')));
+  ok('no AI provider address, key or email address in the code', !/anthropic|openai|api\.claude|generativelanguage|sk-[a-z0-9]{8}/i.test(src.replace(/BS\.AI_READS = 'AI \(Claude, by Anthropic\) reads the public tender notices\.';/, '')) && !/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i.test(src.replace(/you@example\.co\.uk/g, '')));
 
   // ── the overview's award tiles and price graph (published awards only, nothing invented) ──
   {
@@ -759,9 +762,10 @@ const before = () => fetches;
     ok('wording check (design E): a literal number is refused, placeholders from the ledger pass', N.wordingOk('Won at {stat:range_low}, {stat:n} awards.', L) && !N.wordingOk('Won at £86k.', L) && !N.wordingOk('From 17 awards', L) && !N.wordingOk('{stat:missing}', L));
     const card = (o) => Object.assign({ verdict: 'go', confidence: 'medium', tier: 'range', range: [88000, 186000], mid: 128000, n: 17, core: ['roofing'], est: 130000 }, o || {});
     const VT = T({ id: 'vt' }), vcard = o => Object.assign({ verdict: 'go', why: 'clear-price', n: 17, tier: 'range', shape: 'job', 'class': 'works' }, o || {});
-    ok('verdict (batch M, N.verdict): the profile only lowers it (outside the area or job size, not the trade: Skip), never raises it', N.verdict(VT, vcard(), null).v === 'go' && N.verdict(VT, vcard(), P()).v === 'go' &&
+    // batch N: the card's price check no longer decides it, and signed out (no trade or area known) there is no Bid
+    ok('verdict (batch M, N.verdict; batch N): outside the area or job size, not the trade: Skip; Bid when the published facts fit; signed out never a Bid; a thin price check alone is no Maybe', N.verdict(VT, vcard(), null).v === 'maybe' && N.verdict(VT, vcard(), P()).v === 'go' &&
       N.verdict(T({ regions: ['London'] }), vcard(), P()).v === 'no-go' && N.verdict(T({ value: 900000 }), vcard(), P()).v === 'no-go' && N.verdict(T({ trades: ['electrical'] }), vcard(), P()).v === 'no-go' &&
-      N.verdict(VT, vcard({ verdict: 'maybe', why: 'few-awards', n: 3 }), P()).v === 'maybe' && N.verdict(VT, vcard({ verdict: 'no-go', why: 'abroad' }), P()).v === 'no-go' && N.verdict(T({ regions: ['London'] }), vcard(), null).v === 'go');
+      N.verdict(VT, vcard({ verdict: 'maybe', why: 'few-awards', n: 3, tier: 'few' }), P()).v === 'go' && N.verdict(VT, vcard({ verdict: 'no-go', why: 'abroad' }), P()).v === 'no-go' && N.verdict(T({ regions: ['London'] }), vcard(), null).v === 'maybe');
     ok('verdict words: Bid / Maybe / Skip', N.VERDICT.go === 'Bid' && N.VERDICT.maybe === 'Maybe' && N.VERDICT['no-go'] === 'Skip');
     const realToday = BS.today; BS.today = () => '2026-12-28';
     ok('stale data: the card says when it was last refreshed once the file is older than its stale_days', N.staleDays({ updated: '2026-12-20T00:27:18Z', stale_days: 3 }) === 8 && N.staleDays({ updated: '2026-12-26T00:00:00Z', stale_days: 3 }) === 0 && N.staleDays({}) === 0);
@@ -1421,7 +1425,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261221-4 (batch M2)', /js\/account\.js\?v=20261221-4"><\/script>\n<script defer src="js\/billing\.js\?v=20261221-4"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261221-4/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261221-5 (batch M2)', /js\/account\.js\?v=20261221-5"><\/script>\n<script defer src="js\/billing\.js\?v=20261221-5"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261221-5/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1532,7 +1536,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261221-4, batch M2) on every file address', /data-version="20261221-4"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261221-4/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261221-4/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261221-5, batch M2) on every file address', /data-version="20261221-5"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261221-5/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261221-5/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1564,12 +1568,12 @@ const before = () => fetches;
     try {
       // 1. the one function and its rules
       const V = (id, p) => N.verdictOf(tl.find(t => t.id === id), p === undefined ? P() : p);
-      ok(M + 'Bid when the card says go and nothing in the profile says no, with the card\u2019s reason in words (no price band: that is Pro\u2019s)', V('m1').v === 'go' && V('m1').label === 'Bid' && V('m1').why === 'One job to price, with 14 similar awards to compare it with.' && !/£/.test(V('m1').why));
+      ok(M + 'Bid when the trade, area, job size and time all fit (batch N), with how many similar awards there are to check a price against (no price band: that is Pro\u2019s)', V('m1').v === 'go' && V('m1').label === 'Bid' && V('m1').why === 'Fits your trade (roofing), area and job size, and closes in 20 days. 14 similar awards to check your price against.' && !/£/.test(V('m1').why));
       ok(M + 'a framework: Maybe, "A framework: jobs up to £15k each, with no work guaranteed", flagged "Framework, jobs up to £15k each" (batch M2: with no cap, "Framework, per-job value not published")', V('m2').v === 'maybe' && /^A framework: jobs up to £15k each, with no work guaranteed\./.test(V('m2').why) && V('m2').tag === 'Framework, jobs up to £15k each' && V('m2').framework && N.frameworkTag({}) === 'Framework, per-job value not published');
       ok(M + 'the member\u2019s profile lowers it to Skip, saying why: outside the area, outside the job size, not their trade; a call-off from an existing framework is Skip for everyone',
         V('m4').v === 'no-go' && V('m4').why === 'Wales is outside your area.' && V('m5').v === 'no-go' && V('m5').why === '£900k is outside your job size (£50k to £250k).' && V('m9').v === 'no-go' && /^It reads as electrical work, not one of your trades\.$/.test(V('m9').why) &&
         V('m6').v === 'no-go' && V('m6', null).v === 'no-go' && /only firms already on it can bid/.test(V('m6', null).why));
-      ok(M + 'signed out it reads the notice and the awards alone (the same tenders Bid, not Skip)', V('m4', null).v === 'go' && V('m5', null).v === 'go' && V('m9', null).v === 'go');
+      ok(M + 'signed out it reads the notice alone (batch N: Maybe, saying the trades and area decide it; never a Bid for a visitor it knows nothing about)', ['m4', 'm5', 'm9'].every(id => V(id, null).v === 'maybe' && /Your trades and area decide the rest: set them for a Bid or Skip\.$/.test(V(id, null).why)));
       ok(M + 'closing in 2 days or less: a Bid becomes Maybe, "very little time"; closed: Skip; abroad: Skip', V('m7').v === 'maybe' && /^It closes tomorrow: very little time to prepare a bid\.$/.test(V('m7').why) &&
         N.verdict(T({ deadline: at(-1) }), C('go', 'clear-price'), null).v === 'no-go' && N.verdict(T({ overseas: 'Cyprus' }), C('go', 'clear-price'), null).why === 'The work appears to be outside the UK.');
       ok(M + 'no card (no similar-award signals yet): Maybe and says so, never a blank or a lock', V('m10').v === 'maybe' && /^No similar-award signals for this tender yet/.test(V('m10').why));
@@ -1595,7 +1599,7 @@ const before = () => fetches;
       ok(M + 'every reason code tools/bid_cards.py writes has its own words (REASONS); a figure only from the short card', allWhy.every(w => { const t = N.cardWhy(C(w === 'go' ? 'go' : 'maybe', w, { 'class': 'consultancy', n: 5 })); return t && !/undefined|NaN/.test(t); }) &&
         new Set(allWhy.map(w => N.cardWhy(C('maybe', w, { 'class': 'consultancy', n: 5 })))).size === allWhy.length &&
         (() => { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'bid_cards.py'), 'utf8'); const r = /REASONS = \(([^)]*)\)/.exec(py); return !!r && JSON.stringify(r[1].match(/"[a-z-]+"/g).map(x => x.slice(1, -1)).sort()) === JSON.stringify(allWhy.slice().sort()); })());
-      ok(M + 'labels Bid / Maybe / Skip; its basis is "similar-award signals", never a chance or probability of winning', N.VERDICT.go === 'Bid' && N.VERDICT.maybe === 'Maybe' && N.VERDICT['no-go'] === 'Skip' && N.BASIS === 'similar-award signals' && /Not a chance of winning/.test(N.VBASIS) &&
+      ok(M + 'labels Bid / Maybe / Skip; its basis is the published notice (batch N), never a chance or probability of winning', N.VERDICT.go === 'Bid' && N.VERDICT.maybe === 'Maybe' && N.VERDICT['no-go'] === 'Skip' && N.BASIS === 'from the published notice' && /does not predict who will win/.test(N.VBASIS) && !/chance/i.test(N.VBASIS) &&
         !allJs().some(f => !/advisor\.js$/.test(f) && /win(ning)? (probability|chance)|chance of win(?!ning\.)|% chance/i.test(fs.readFileSync(f, 'utf8').replace(N.VBASIS, ''))));
       // 2. ONE verdict: every screen shows the same label and reason, from the same function
       const onCard = html => { const out = {}; for (const m of html.matchAll(/<article class="scard[^"]*" data-verdict="([^"]+)">[\s\S]*?<span class="vlabel">([^<]+)<\/span>[\s\S]*?<p class="vwhy">([^<]*)<\/p>(?:<h3>)?<a href="#\/t\/([^"]+)"/g)) out[decodeURIComponent(m[4])] = [m[1], m[2], m[3]]; return out; };
@@ -1637,9 +1641,9 @@ const before = () => fetches;
       ok(M + 'First pick is a real job (not the £240k framework, which used to be picked), named, with its verdict; no Skip in the picks', b.pick && b.pick.t.id === 'm1' && b.pick.v.label === 'Bid' && b.fits.every(x => x.v.v !== 'no-go') &&
         /First pick: <a class="link" href="#\/t\/m1">Roof replacement at the school<\/a> \(Bid\), £120k, closes /.test(home), b.pick && b.pick.t.id);
       const only = N.briefing([tl[1], tl[2]], P(), {}), soonJob = N.briefing([tl[1], tl[6]], P(), {});
-      ok(M + 'a framework is picked only when no real job fits: a survey Maybe, or even a job closing tomorrow, is picked before the framework', only.pick && only.pick.t.id === 'm3' && soonJob.pick && soonJob.pick.t.id === 'm7', [only.pick && only.pick.t.id, soonJob.pick && soonJob.pick.t.id].join());
+      ok(M + 'a framework is picked only when no real job fits: even a job closing tomorrow is picked before the framework (batch N: a survey is a Skip for a roofer, so it is never the pick)', only.pick && only.pick.t.id === 'm2' && soonJob.pick && soonJob.pick.t.id === 'm7', [only.pick && only.pick.t.id, soonJob.pick && soonJob.pick.t.id].join());
       const rk = N.rank(tl.filter(t => BS.isOpen(t)), P()).map(x => x.v.v);
-      ok(M + 'ranking: every Bid before every Maybe before every Skip; within Maybe, jobs before frameworks', rk.join() === rk.slice().sort((a, c) => N.VRANK[a] - N.VRANK[c]).join() && (r => r.indexOf('m3') < r.indexOf('m2'))(N.rank(tl.filter(t => BS.isOpen(t)), P()).map(x => x.t.id)));
+      ok(M + 'ranking: every Bid before every Maybe before every Skip; within Maybe, jobs before frameworks', rk.join() === rk.slice().sort((a, c) => N.VRANK[a] - N.VRANK[c]).join() && (r => r.indexOf('m7') < r.indexOf('m2'))(N.rank(tl.filter(t => BS.isOpen(t)), P()).map(x => x.t.id)));
       // 4. UK time everywhere (Shane on 20 Dec in Canada saw "data of 21 Dec", "Closes tomorrow · 21 Dec", "Good evening")
       const at_ = iso => { const n = Date.parse(iso); Date.now = () => n; };
       at_('2026-12-21T01:30:00Z');   // 20 Dec, 17:30 in Vancouver; 21 Dec, 01:30 in the UK
@@ -1816,7 +1820,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261221-4 on every file address in index.html', (read('index.html').match(/\?v=20261221-4"/g) || []).length > 40 && !/\?v=(?!20261221-4")/.test(read('index.html')) && /data-version="20261221-4"/.test(read('index.html')));
+      ok(M + 'build 20261221-5 on every file address in index.html', (read('index.html').match(/\?v=20261221-5"/g) || []).length > 40 && !/\?v=(?!20261221-5")/.test(read('index.html')) && /data-version="20261221-5"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1877,7 +1881,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261221-4' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261221-5' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -1957,11 +1961,140 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261221-4 on every file address in index.html', (read('index.html').match(/\?v=20261221-4"/g) || []).length > 40 && !/\?v=(?!20261221-4")/.test(read('index.html')) && /data-version="20261221-4"/.test(read('index.html')));
+      ok(M + 'build 20261221-5 on every file address in index.html', (read('index.html').match(/\?v=20261221-5"/g) || []).length > 40 && !/\?v=(?!20261221-5")/.test(read('index.html')) && /data-version="20261221-5"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
     BS.data.awards = []; BS.data.tenders = []; BS.data.buyers = [];
+  }
+
+  // ── batch N (21 Dec 2026: 10 of 10 live tenders said Maybe; the persona re-test): verdicts from the published facts
+  //    (trade, place, size, time), one reason that never repeats itself, Recently won in the visitor's region, a buyer's
+  //    Awards tab of its own, the set-up's size on Find work, #/map, true words on set-up, price and AI ──
+  {
+    const E = 'batch N: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8'), R = {};
+    BS.route = (p, d) => { R[p] = d; }; BS.id = encodeURIComponent;
+    const realAuth = BS.auth, realCfg = BS.config, prefsBefore = store['bs:prefs'], realNow = Date.now, locBefore = global.location, metaBefore = BS.data.meta;
+    let signed = true;
+    global.location = { hash: '#/', pathname: '/', search: '', origin: 'https://bidly.guru' };
+    BS.auth = Object.assign({}, realAuth || {}, { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test', needsConsent: () => false });
+    BS.config = JSON.parse(read('config.json'));
+    BS.data.meta = Object.assign({}, metaBefore, { trades: [['roofing', 'Roofing'], ['groundworks', 'Groundworks & concrete'], ['civils', 'Civils & highways'], ['electrical', 'Electrical'], ['landscaping', 'Landscaping & grounds'], ['glazing', 'Windows & glazing'], ['design-surveying', 'Design, surveying & consultancy'], ['repairs-maintenance', 'Repairs & maintenance'], ['fit-out', 'Fit-out & refurbishment']],
+      sources: [['Find a Tender', 'x']], counts: { awards: 1, buyers: 1, suppliers: 1 }, updated: BS.today() });
+    const fresh = f => { const m = path.join(APP, 'js', 'screens', f + '.js'); delete require.cache[require.resolve(m)]; require(m); };
+    const view = (r, params, query) => R[r].view({ params: params || {}, query: query || {}, path: r });
+    try {
+      ['overview', 'find', 'tender', 'splash', 'plan', 'pages', 'buyers', 'map', 'setup'].forEach(fresh);
+      const YH = 'Yorkshire and the Humber', roofer = P({ areas: [YH], home: YH, min: '', max: '50000' }), ground = P({ trades: ['groundworks'], areas: ['South West'], home: 'South West', min: '', max: '' });
+      const C = o => Object.assign({ verdict: 'maybe', why: 'no-ratio', tier: 'median', n: 0, est: null, shape: 'job', 'class': 'works', cap: null, ng: false }, o || {});
+      const J = o => T(Object.assign({ regions: [YH], value: 45000, trades: ['roofing'] }, o || {})), V = (t, c, p) => N.verdict(t, c === undefined ? C() : c, p === undefined ? roofer : p);
+      const is = (v, want, re) => v.v === want && (!re || re.test(v.why));
+      // A3: Bid on published facts, whatever the price check found
+      ok(E + 'Bid when trade, area, job size and time all fit, though no price can be checked (this was "Maybe": the price card decided it)', ['no-ratio', 'few-awards', 'spread'].every(w => is(V(J(), C({ why: w })), 'go', /^Fits your trade \(roofing\), area and job size, and closes in 20 days\. Past awards give no reliable price guide\.$/)), V(J()).why);
+      ok(E + 'a missing fact is never a fit: no value, no region, no closing date, no trade are each Maybe, naming the fact and what to check',
+        is(V(J({ value: null })), 'maybe', /^Fits your trade and area\. The notice gives no value: check the size of the job\.$/) && is(V(J({ regions: ['UK-wide'] })), 'maybe', /^Fits your trade and job size\. The notice names no region: check where the work is\.$/) &&
+        is(V(J({ deadline: '' })), 'maybe', /The notice gives no closing date: check it before you start\.$/) && is(V(J({ trades: [] })), 'maybe', /^The notice does not say which trade it needs: read the scope\.$/), [V(J({ value: null })).why, V(J({ regions: ['UK-wide'] })).why].join(' | '));
+      ok(E + 'several missing facts: the first in full, the others named after it', V(J({ value: null, deadline: '' })).why === 'Fits your trade and area. The notice gives no value: check the size of the job. Also check the closing date.', V(J({ value: null, deadline: '' })).why);
+      ok(E + 'a notice listing all nine English regions does not say where the work is: Maybe, not Bid', is(V(J({ regions: BS.ENGLAND.slice() })), 'maybe', /lists 9 regions, not one place: check where the work is/) && V(J({ regions: BS.ENGLAND.slice() }), C(), P({ areas: [], reach: 'uk', min: '', max: '' })).v === 'go');
+      { const near = J({ regions: [YH], regions_listed: 9, buyer: 'Bilton Parish Council' }), far = J({ regions: ['South West'], regions_listed: 9, buyer: 'Truro City Council' }), row = N.canBid(near, roofer).rows.find(r => r.k === 'Area');
+        ok(E + 'a place read from a local council\u2019s own region is always said to be: on the Bid, on the Skip and in Can I bid?', is(V(near), 'go', /The place is the buyer\u2019s: the notice lists 9 regions\./) && is(V(far), 'no-go', /^South West is outside your area \(the buyer\u2019s region: the notice lists 9\)\.$/) && row.s === 'ok' && /^The notice lists 9 regions; its buyer, Bilton Parish Council, is in Yorkshire and the Humber\./.test(row.why), V(far).why + ' | ' + row.why); }
+      ok(E + 'one trade tag in a long list is not a fit: the card\u2019s "fits" (title or main code) without the visitor\u2019s trade is Maybe, saying what the job mainly is; one contract not split into lots is a Skip', is(V(J({ lots: 4, trades: ['roofing', 'electrical', 'civils', 'fit-out'] }), C({ fits: ['fit-out'] })), 'maybe', /^It reads mainly as fit-out, with roofing as a part/) && is(V(J({ lots: 1, value: 2e6, trades: ['roofing', 'electrical', 'civils', 'fit-out'] }), C({ fits: ['fit-out'] }), P({ areas: [YH], min: '', max: '', anySize: true })), 'no-go', /^One contract for fit-out work, not split into lots: roofing is only a part of it\.$/) && V(J({ lots: 1, trades: ['roofing', 'electrical', 'civils', 'fit-out'] }), C({ fits: [] })).v === 'maybe' && V(J(), C({ fits: ['roofing'] })).v === 'go');
+      ok(E + 'a framework is never a Bid, and its ceiling is not a job size: over the size set is Maybe, not Skip; the same figure on one job is a Skip', is(V(J({ value: 2000000 }), C({ shape: 'framework' })), 'maybe', /^A framework or call-off/) && V(J({ value: 2000000 })).v === 'no-go' && is(V(J({ value: 90000, lots: 3 })), 'maybe', /covers 3 lots: check what one lot is worth/));
+      ok(E + 'no job size set: a contract of £1m or more is asked about; "Any size" chosen in set-up is an answer', is(V(J({ value: 5e6 }), C(), P({ areas: [YH], min: '', max: '' })), 'maybe', /worth £5m and you have not set a job size/) && V(J({ value: 5e6 }), C(), P({ areas: [YH], min: '', max: '', anySize: true })).v === 'go' && V(J(), C(), P({ areas: [YH], min: '', max: '' })).v === 'go');
+      ok(E + 'an estimate that looks low next to similar awards keeps a fitting job at Maybe', is(V(J(), C({ why: 'tight-budget', tier: 'range', n: 12 })), 'maybe', /estimate looks low/));
+      // A2: Skip on a hard fact, with the reason
+      ok(E + 'not building work is a Skip when it is not the visitor\u2019s trade: consultancy, a service, a supply of goods, land', is(V(J({ trades: ['roofing', 'design-surveying'], title: 'Roof design consultant' }), C({ 'class': 'consultancy' })), 'no-go', /^It reads as consultancy, design or surveys, not building work, and not one of your trades\.$/) &&
+        is(V(J({ trades: ['landscaping'] }), C({ 'class': 'services' })), 'no-go', /^It reads as a service, not building work/) && V(J({ trades: ['electrical'] }), C({ 'class': 'supplies' })).v === 'no-go' && V(J(), C({ 'class': 'land' })).v === 'no-go');
+      ok(E + 'but not for the firm that does it: a surveyor\u2019s survey and a landscaper\u2019s grounds contract can be a Bid; supply only and testing in the visitor\u2019s own trade are Maybe', V(J({ trades: ['design-surveying'] }), C({ 'class': 'consultancy' }), P({ trades: ['design-surveying'], areas: [YH], min: '', max: '' })).v === 'go' &&
+        V(J({ trades: ['landscaping'] }), C({ 'class': 'services', fits: ['landscaping'] }), P({ trades: ['landscaping'], areas: [YH], min: '', max: '' })).v === 'go' && V(J(), C({ 'class': 'supplies' })).v === 'maybe' && V(J({ trades: ['electrical'], title: 'Electrical Inspections (EICRs)' }), C({ 'class': 'consultancy' }), P({ trades: ['electrical'], areas: [YH], min: '', max: '' })).v === 'maybe');
+      { const at_ = iso => { const n = Date.parse(iso); Date.now = () => n; }; at_('2026-12-21T09:00:00Z');
+        const today = V(J({ deadline: '2026-12-21T17:00:00Z' })), day = V(J({ deadline: '2026-12-21' })), out = N.verdict(J({ deadline: '2026-12-21T17:00:00Z' }), C(), null), c = N.canBid(J({ deadline: '2026-12-21T17:00:00Z' }), roofer);
+        at_('2027-07-02T08:00:00Z'); const bst = V(J({ deadline: '2027-07-02T10:30:00Z' })); Date.now = realNow;
+        ok(E + 'closing today is a Skip for everyone, with the UK time when the notice gives one (summer time too), and Can I bid? agrees', today.why === 'It closes today at 17:00 (UK time): too late to start a bid.' && today.v === 'no-go' && out.v === 'no-go' && day.why === 'It closes today: too late to start a bid.' && bst.why === 'It closes today at 11:30 (UK time): too late to start a bid.' && c.state === 'no' && c.rows.some(r => r.k === 'Time to prepare' && r.s === 'no'), [today.why, day.why, bst.why].join(' | ')); }
+      // A4: nothing set
+      const none = N.verdict(J(), C({ why: 'clear-price', verdict: 'go', tier: 'range', n: 20 }), null), noarea = V(J(), C(), P({ areas: [], home: '', min: '', max: '' }));
+      ok(E + 'with no set-up there is no Bid; the reason says what the job is and that the trades and area decide it', none.v === 'maybe' && none.why === 'Roofing work in Yorkshire and the Humber, closes in 20 days. Your trades and area decide the rest: set them for a Bid or Skip.' && /Your area decides the rest: set it for a Bid or Skip\.$/.test(noarea.why), none.why + ' | ' + noarea.why);
+      ok(E + 'with no set-up a hard fact still says Skip (a supply of goods, closed, a framework call-off), and a trade Bidly lists (a survey) is Maybe', N.verdict(J(), C({ 'class': 'supplies' }), null).v === 'no-go' && N.verdict(J({ trades: ['design-surveying'] }), C({ 'class': 'consultancy' }), null).v === 'maybe' && N.verdict(J({ method: 'Call-off from a framework agreement' }), C(), null).v === 'no-go');
+      { BS.data['bid-cards'] = { cards: { q1: C(), q2: C() } }; store['bs:prefs'] = JSON.stringify(roofer); const at_ = n => { Date.now = () => Date.parse(n); };
+        const nv = N.nextStep(J({ id: 'q1', value: null })); store['bs:prefs'] = JSON.stringify(P({ trades: [], areas: [], home: '', min: '', max: '' })); const nu = N.nextStep(J({ id: 'q2' })); store['bs:prefs'] = JSON.stringify(roofer);
+        at_('2026-12-21T09:00:00Z'); const td = J({ id: 'q1', deadline: '2026-12-21T17:00:00Z' }), prep = N.nextStep(td, null, { status: 'preparing' }), cold = N.nextStep(td); Date.now = realNow;
+        ok(E + 'the next step names what to check, asks for the set-up when that is what is missing, and tells a member whose bid is under way to send it today', nv === 'Read the full notice to check the size of the job, then decide.' && nu === 'Set your trades and area first: then Nudge can say Bid or Skip.' && /^Send your bid now if it is ready\./.test(prep) && /^Skip it unless/.test(cold), [nv, nu, prep, cold].join(' | ')); }
+      // B: no composed reason repeats itself: every class, shape, size, place, time and profile together
+      { const bad = [], seen = new Set(), twice = w => { const x = w.toLowerCase().replace(/[^a-z0-9£ ]+/g, ' ').split(/\s+/).filter(Boolean), g = {}; for (let i = 0; i + 3 <= x.length; i++) { const k = x.slice(i, i + 3).join(' '); if (g[k]) return k; g[k] = 1; } return /\b(\w+) \1\b/i.test(w) ? 'a word twice' : /undefined|NaN|null|\s\s|\.\./.test(w) ? 'broken' : ''; };
+        const people = [null, roofer, ground, P({ trades: ['roofing', 'electrical'], areas: [], reach: 'uk', min: '', max: '' }), P({ trades: ['design-surveying'], areas: [], home: '', min: '50000', max: '' }), P({ trades: [], areas: ['Wales'] })];
+        for (const cls of ['works', 'consultancy', 'services', 'supplies', 'land', 'other']) for (const shape of ['job', 'framework', 'term']) for (const why of ['clear-price', 'framework', 'not-works', 'tight-budget', 'spread']) for (const p of people)
+          for (const o of [{}, { value: null }, { regions: ['UK-wide'] }, { regions: BS.ENGLAND.slice() }, { deadline: '', value: null }, { deadline: at(1) }, { deadline: BS.today() }, { trades: [] }, { trades: ['roofing', 'civils', 'electrical', 'fit-out'] }, { value: 9e6, lots: 4 }, { method: 'Dynamic market' }, { method: 'Single tender action' }, { method: 'Restricted procedure' }, { method: '' }]) {
+            const c = C({ 'class': cls, shape, why, cap: shape === 'framework' && why === 'spread' ? 15000 : null, ng: why === 'spread', fits: ['civils'], tier: why === 'clear-price' ? 'range' : 'median', n: 9 }), w = N.verdict(J(o), c, p).why;
+            for (const x of [w, N.cardWhy(c)]) { if (seen.has(x)) continue; seen.add(x); const t2 = twice(x); if (t2) bad.push(t2 + ' :: ' + x); }
+          }
+        ok(E + 'no composed reason repeats a phrase of three words, a word twice running, or shows a gap (' + seen.size + ' different reasons); "not building work, not building work" is gone', seen.size > 60 && !bad.length && N.cardWhy(C({ why: 'not-works', 'class': 'services' })) === 'It reads as a service, not building work.', bad.slice(0, 4).join(' || ')); }
+      ok(E + 'the verdict is plain code: fit.js calls no AI and no network', !/fetch\(|BS\.ai\b|XMLHttp/.test(read('js/nudge/fit.js')));
+      // the briefing says why matches are left out, whatever the reason
+      { BS.data['bid-cards'] = { cards: { s1: C({ 'class': 'consultancy' }) } }; const b = N.briefing([J({ id: 's1', title: 'Roof survey' })], roofer, {}); ok(E + 'the briefing never ends in a gap when every match is a Skip for its kind of work', /None of them is your kind of work\.$/.test(b.lines[0]), b.lines[0]); }
+      { const big = P({ areas: [YH], home: YH, min: '', max: '', anySize: true }), lt = J({ id: 's2', lots: 1, value: 2e6, trades: ['roofing', 'electrical', 'civils', 'fit-out'] }), was = BS.data['bid-cards']; BS.data['bid-cards'] = { cards: { s2: C({ fits: ['fit-out'] }) } };
+        const cb = N.canBid(lt, big), b = N.briefing([lt], big, {}); BS.data['bid-cards'] = was;
+        ok(E + 'Can I bid? and the briefing agree when the trade is only a part of one contract', cb.state === 'no' && cb.rows.some(r => r.k === 'Trade' && r.s === 'no' && /one contract for fit-out work, not split into lots\. Roofing is only a part of it\./.test(r.why)) && /None of them is mainly your trade\.$/.test(b.lines[0]) && !b.pick, b.lines[0]); }
+      // the review of N: wrong Skips and invented fits found on the stored tenders
+      { const any = t => P({ trades: [t], areas: [YH], home: YH, min: '', max: '', anySize: true }), homes = J({ title: 'Construction of 39 Affordable Homes', value: 11e6, lots: 1, trades: ['building', 'groundworks', 'demolition', 'civils', 'roofing'] });
+        const one = (f, t, o) => V(J(Object.assign({}, homes, o || {})), C({ fits: f }), any(t));
+        ok(E + 'review: "only a part of it" is a Skip only for a trade far from the one named, on a contract of £1m or more: never for a general builder, a trade next to it, a small job or one with no value', is(one(['groundworks'], 'building'), 'maybe', /check how much of it is yours/) && one(['groundworks'], 'civils').v === 'maybe' && one(['building'], 'roofing').v === 'no-go' && one(['building'], 'roofing', { value: 130000 }).v === 'maybe' && one(['building'], 'roofing', { value: null }).v === 'maybe' && one(['repairs-maintenance'], 'roofing').v === 'maybe');
+        ok(E + 'review: heating, electrical and M&E are next to each other, and next to a retrofit; heating is not next to glazing through it', ['electrical', 'm-and-e'].every(x => one(['mechanical'], x, { trades: ['mechanical', 'electrical', 'm-and-e', 'glazing'] }).v === 'maybe') && one(['insulation'], 'electrical', { trades: ['insulation', 'electrical', 'mechanical', 'glazing'] }).v === 'maybe' && one(['mechanical'], 'glazing', { trades: ['insulation', 'electrical', 'mechanical', 'glazing'] }).v === 'no-go'); }
+      ok(E + 'review: a trade only the details mention is Maybe, never a Bid (a roofer got one on "HVPS Transformer Relocation")', is(V(J({ trades: ['roofing', 'civils'] }), C({ fits: [] })), 'maybe', /^Only its details point to roofing, not its title or main code: check how much of it is yours\.$/) && V(J({ trades: ['design-surveying'], title: 'ICT infrastructure Managed Services' }), C({ 'class': 'consultancy', fits: [] }), P({ trades: ['design-surveying'], areas: [YH], min: '', max: '' })).v === 'maybe' && V(J({ trades: ['repairs-maintenance'] }), C({ 'class': 'services', fits: [] }), P({ trades: ['repairs-maintenance'], areas: [YH], min: '', max: '' })).v === 'maybe');
+      { const pound = J({ value: 1 }), row = N.canBid(pound, roofer).rows.find(r => r.k === 'Job size');
+        ok(E + 'review: a value of £1 is a placeholder: not a fit, not outside the size set', is(V(pound), 'maybe', /^Fits your trade and area\. The notice\u2019s value is a placeholder, not a price: check the size of the job\.$/) && V(pound, C(), P({ areas: [YH], min: '50000', max: '' })).v === 'maybe' && row.s === 'check', V(pound).why); }
+      { const own = J({ regions: ['South West'], place_buyer: true, buyer: 'Forestry Commission' }), rowA = N.canBid(own, roofer).rows.find(r => r.k === 'Area');
+        ok(E + 'review: a region that may only be the buyer\u2019s address is neither a fit nor a Skip: "Raindale Beck Weir Removal" is in Yorkshire, stored as the South West', is(V(own), 'maybe', /^Fits your trade and job size\. The only region given, the South West, is where the buyer has its address, and it works across the country: check where the work is\.$/) && is(V(J({ regions: [YH], place_buyer: true })), 'maybe', /check where the work is/) && rowA.s === 'check', V(own).why); }
+      ok(E + 'review: with no trade tag, appliance testing filed under consultancy is Maybe, not "not one of your trades"', V(J({ trades: [], title: 'Portable Appliance Testing (PAT)' }), C({ 'class': 'consultancy', fits: [] })).v === 'maybe' && N.verdict(J({ trades: [], title: 'Portable Appliance Testing (PAT)' }), C({ 'class': 'consultancy', fits: [] }), null).v === 'maybe' && V(J({ trades: [], title: 'Green Belt Review' }), C({ 'class': 'consultancy', fits: [] })).v === 'no-go');
+      // C: Recently won
+      const W = (id, regions, date, o) => Object.assign({ id, title: 'Job ' + id, buyer: 'B', suppliers: ['Winner ' + id], regions, trades: ['groundworks'], date, value: 1000, counted: true, overseas: '', url: '' }, o || {});
+      const wl = [W('dumfries', ['UK-wide'], '2026-12-20'), W('sutton', BS.ENGLAND.slice(), '2026-12-19'), W('leeds', [YH], '2026-12-18'), W('bath', ['South West'], '2026-10-01'), W('bristolroof', ['South West'], '2026-09-01', { trades: ['roofing'] })];
+      const rw = N.recentWins(wl, ground, 3), rn = N.recentWins(wl, P({ trades: ['groundworks'], areas: ['Wales'], min: '', max: '' }), 3);
+      ok(E + 'Recently won keeps to the visitor\u2019s region: an award naming no region or all nine English ones is not in it; one or two of its own are shown rather than others', rw.list.map(a => a.id).join() === 'bath,bristolroof' && !rw.noneIn.length, rw.list.map(a => a.id).join());
+      ok(E + 'none in the region: it says so before showing others', rn.noneIn.join() === 'Wales' && rn.list.length === 3 && /^<p class="small muted ovscope" id="nonehere">None in Wales: Bidly has no published award there that names a winner\. From elsewhere: Groundworks, all of the UK\.<\/p>$/.test(BS.scopeNote(rn, 'awards')), BS.scopeNote(rn, 'awards'));
+      // E: a buyer's tabs
+      BS.data.buyers = [{ id: 'bc', name: 'Bath Council', kind: 'Councils', awards: 30, total: 30000, counted: 30, trades: [['groundworks', 30]], trade_value: [['groundworks', 30000]], regions: [['South West', 30]], by_year: [['2025', 10000], ['2026', 20000]] }];
+      BS.data.awards = Array.from({ length: 30 }, (_, i) => W('a' + i, ['South West'], '2026-0' + (1 + i % 9) + '-01', { buyer_id: 'bc', suppliers: [i % 3 ? 'Often Ltd' : 'Once ' + i] })); BS.data.tenders = [];
+      const bo = view('/buyer/:id', { id: 'bc' }, { v: 'overview' }), ba = view('/buyer/:id', { id: 'bc' }, { v: 'awards' }), bd = view('/buyer/:id', { id: 'bc' }, {});
+      ok(E + 'a buyer\u2019s Awards tab is the award record (counts, who wins most, every award 25 at a time), with none of Overview\u2019s links or charts; Overview has those and the latest 3', /id="awardrec"/.test(ba) && /Often Ltd \(20\)/.test(ba) && (ba.match(/<tr data-go/g) || []).length === 25 && /Showing the latest 25 of 30/.test(ba) && !/trendc|mixc|blinks/.test(ba) && /trendc/.test(bo) && /blinks/.test(bo) && (bo.match(/<tr data-go/g) || []).length === 3 && !/id="awardrec"/.test(bo));
+      ok(E + 'a buyer opens on Overview, the tab marked as current; the rest is one tap away', bd === bo && /v=overview" aria-current="page"/.test(bd) && (view('/buyer/:id', { id: 'bc' }, { v: 'awards', n: '50' }).match(/<tr data-go/g) || []).length === 30);
+      // F
+      ok(E + 'the footnote says what the verdict is; "Not a chance of winning" is gone from the app', !allJs().some(f => /[Nn]ot a chance/.test(fs.readFileSync(f, 'utf8'))) && /how the notice\u2019s published facts fit your trade, area, job size and time\. It does not predict who will win\.$/.test(N.VBASIS));
+      // G: the size chip
+      const tl = [J({ id: 'n1' }), J({ id: 'n2', title: 'Big roof', value: 900000 }), J({ id: 'n3', title: 'No value', value: null })];
+      BS.data.tenders = BS.dedupe(tl); BS.data['bid-cards'] = { cards: { n1: C(), n2: C(), n3: C() } }; store['bs:prefs'] = JSON.stringify(roofer);
+      const zon = h => [...h.matchAll(/<a class="schip" role="button" aria-pressed="true"(?: data-size="(\w+)")? href="[^"]*">(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/a>/g)].map(m => m[2]).filter(x => /size|£/.test(x)).join();
+      const f0 = view('/find'), fAny = view('/find', {}, { z: 'any' }), fS = view('/find', {}, { z: 's' });
+      ok(E + 'Find work opens with the set-up\u2019s size on ("Up to £50k", not "Any size"), hides nothing (the count is Home\u2019s) and says one outside it is a Skip', zon(f0) === 'Up to £50k' && /id="count" role="status">3 open tenders/.test(f0) && /id="mysize">Your job size \(up to £50k\) is on: 1 outside it is a Skip and comes last\./.test(f0) && f0.indexOf('Big roof') > f0.indexOf('No value'), zon(f0) + ' ' + (/id="mysize">[^<]*/.exec(f0) || [''])[0]);
+      ok(E + 'Any size stays a tap away and holds; a size picked on the row still leaves the others out', zon(fAny) === 'Any size' && /The verdicts still use your job size/.test(fAny) && zon(fS) === 'Up to £50k' && /id="count" role="status">1 open tender /.test(fS));
+      store['bs:prefs'] = JSON.stringify(Object.assign({}, roofer, { min: '20000', max: '80000' })); ok(E + 'a size that is none of the chips gets its own', zon(view('/find')) === '£20k to £80k', zon(view('/find')));
+      store['bs:prefs'] = JSON.stringify(P({ min: '', max: '' })); ok(E + 'no size set: Any size, as before', zon(view('/find')) === 'Any size');
+      signed = false; BS.data.tenders = BS.dedupe([J({ id: 'z1', title: 'Goods first', deadline: at(4) }), J({ id: 'z2', title: 'Works later', deadline: at(9) }), J({ id: 'z3', title: 'Works tomorrow', deadline: at(1) })]); BS.data['bid-cards'] = { cards: { z1: C({ 'class': 'supplies' }), z2: C(), z3: C() } };
+      const so = view('/find'), st = view('/t/:id', { id: 'z2' }), sk = view('/t/:id', { id: 'z1' });
+      ok(E + 'signed out: work there is time for comes first, closing in a day or two next, Skip last; and a notice says what decides it, with the way to set it; not under a Skip', so.indexOf('Works later') < so.indexOf('Works tomorrow') && so.indexOf('Works tomorrow') < so.indexOf('Goods first') && /closing soonest first \(closing in a day or two, then Skip, come last\)/.test(so) && /id="decides">Four things decide it: your trade, where the work is, the job size and the days left\./.test(st) && /Sign up free and set yours<\/a>/.test(st) && !/id="decides"/.test(sk));
+      signed = true; store['bs:prefs'] = JSON.stringify(P({ areas: [], home: '', min: '', max: '' })); ok(E + 'signed in with a trade and no area: the notice asks for the area; with both, nothing is asked', /href="#\/start\?s=2">Set your area/.test(view('/t/:id', { id: 'z2' })) && (store['bs:prefs'] = JSON.stringify(roofer), !/id="decides"/.test(view('/t/:id', { id: 'z2' }))));
+      // H
+      ok(E + '#/map opens the map (the same screen as #/find/map)', !!R['/map'] && R['/map'] === R['/find/map']);
+      // I
+      const sp = view('/welcome');
+      ok(E + 'set-up is three short steps, never "three taps"', !allJs().some(f => /three taps/i.test(fs.readFileSync(f, 'utf8'))) && /Three short steps/.test(sp) && /of 3<\/p>/.test(view('/start', {}, { s: '1' })));
+      // J
+      const pl = view('/plan');
+      ok(E + 'Plan says why the price is in Canadian dollars, and nothing about VAT, tax or a pounds figure; another currency says nothing', /id="whycad">Why Canadian dollars\? Bidly is run from Canada by earlyburd Corp, so its price is set in Canadian dollars\.<\/p>/.test(pl) && !/\bVAT\b|\btax\b|£\s?\d/i.test(pl) && (BS.config.pro_price = { amount: 9, currency: 'GBP', interval: 'month' }, !/whycad/.test(view('/plan'))));
+      BS.config = JSON.parse(read('config.json'));
+      // K
+      const words = () => [view('/welcome'), view('/privacy'), BS.nudgeIs()], off = words();
+      BS.config = Object.assign({}, BS.config, { analysis_enabled: true }); const on = words();
+      BS.config = {}; const lost = words(); BS.config = JSON.parse(read('config.json'));
+      ok(E + 'analysis off (as shipped): "plain rules, no AI" on the welcome page, and no word of AI reading notices in the Privacy Notice', BS.config.analysis_enabled === false && /plain rules, no AI, that read/.test(off[0]) && !/aianalysis/.test(off[1]));
+      ok(E + 'analysis on, by config.json alone: the welcome page drops "no AI" and says AI (Claude, by Anthropic) reads the public notices, does not decide the verdict and is sent nothing about you; the Privacy Notice says the same', !/no AI/.test(on[2]) && /AI \(Claude, by Anthropic\) reads the public tender notices\. It does not decide Bid, Maybe or Skip, and nothing about you is sent to it\./.test(on[0]) && /id="aianalysis">/.test(on[1]) && /AI \(Claude, by Anthropic\) reads the public tender notices\./.test(on[1]) && /still decided by plain rules/.test(on[1]));
+      BS.config = Object.assign({}, BS.config, { analysis_enabled: true, ai_enabled: true }); const both = BS.nudgeIs(); BS.config = JSON.parse(read('config.json'));
+      ok(E + 'review: with the assistant (ai_enabled) on as well, which is sent a tester\u2019s email address, "nothing about you is sent" is not said; the Privacy Notice names the winners and values of past awards the AI is given', !/nothing about you/.test(both) && !/no AI/.test(both) && /what past award notices published about similar work \(who won, and for how much\)/.test(on[1]));
+      ok(E + 'config.json did not load: "no AI" is not claimed', !/no AI/.test(lost[2]));
+      { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'analysis.py'), 'utf8'); ok(E + 'and it is true: the analysis job never touches the accounts database or a member\u2019s settings, and no app file sends it anything', !/supabase|user_state|bs:prefs|bidly_my_/i.test(py) && !allJs().some(f => /NUDGE_AI_URL|\/v1\/jobs/.test(fs.readFileSync(f, 'utf8')))); }
+    } catch (e) { ok(E + 'the batch N checks ran to the end', false, e.stack); }
+    Date.now = realNow; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore;
+    if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
+    BS.data.awards = []; BS.data.tenders = []; BS.data.buyers = []; delete BS.data['bid-cards'];
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

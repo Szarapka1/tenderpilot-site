@@ -105,10 +105,11 @@
     /* batch M: the next step follows the one verdict the screen shows (BS.ui.verdict: the profile only when signed in), so
        signed out it never says Skip under a top verdict of Bid. Without ui.js (Node tools) it reads the saved profile. */
     var v = BS.ui && BS.ui.verdict ? BS.ui.verdict(t) : N.verdictOf(t, BS.prefs());
+    if (d === 0 && st === 'preparing') return 'Send your bid now if it is ready. ' + BS.dateTime(t.deadline) + ' is the closing time.';   // batch N: closing today is a Skip only for a bid not started
     if (v.v === 'no-go') return 'Skip it unless you know something the notice does not say. ' + v.why;
     if (d != null && d <= 2) return 'Very little time. Only go for it if your papers are ready today.';
     if (st === 'preparing') return 'Work through the bid checklist, then submit on the buyer\u2019s portal before ' + BS.date(t.deadline, true) + '.';
-    if (!rec) return v.v === 'go' ? 'Save it to My bids, then read the full notice.' : 'Read the full notice to check ' + (N.why(t, c).unsure[0] || 'the details') + ', then decide.';
+    if (!rec) return v.v === 'go' ? 'Save it to My bids, then read the full notice.' : (v.check || !(v.unset || []).length ? 'Read the full notice to check ' + (v.check || N.why(t, c).unsure[0] || 'the details') + ', then decide.' : 'Set your ' + N.list(v.unset) + ' first: then Nudge can say Bid or Skip.');
     return 'Read the notice and the tender pack, then decide whether to bid.';
   };
 

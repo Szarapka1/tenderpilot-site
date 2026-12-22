@@ -7,6 +7,7 @@
   var BS = window.BS, N = BS.nudge, U = BS.ui, esc = BS.esc;
   /* Says what the figures cover, and when Bidly had to widen it (too few awards for the visitor's own trade and area). */
   BS.scopeNote = function (x, what) {
+    if ((x.noneIn || []).length) return '<p class="small muted ovscope" id="nonehere">' + esc('None in ' + (x.noneIn.length > 3 ? 'your area' : N.list(x.noneIn.map(N.place))) + ': Bidly has no published award there that names a winner. From elsewhere: ' + x.scope.label + '.') + '</p>';   // batch N: say so before showing others
     if (!x.widened) return '<p class="small muted ovscope">' + esc(U.cap(x.scope.label)) + '</p>';
     return '<p class="small muted ovscope">' + esc(U.cap(x.scope.label)) + '. <span>Too few published ' + what + ' for your own trade and area, so this is wider.</span></p>';
   };

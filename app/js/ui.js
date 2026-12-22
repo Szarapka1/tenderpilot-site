@@ -22,7 +22,13 @@
   U.verdictBlock = function (t) {
     var v = verdict(t);
     return '<section class="verdict" id="verdict" aria-label="Nudge\u2019s verdict" data-verdict="' + v.v + '"><div class="vtop">' + vchip(v, true) + (v.tag ? '<span class="tag outline fwtag" id="fwtag">' + esc(v.tag) + '</span>' : '') + '</div>' +
-      '<p class="vwhy" id="vwhy">' + esc(v.why) + '</p><p class="tiny muted vbasis">' + esc(N.VBASIS) + (unlocked() ? '' : ' Signed in, it also checks your trade, area and job size.') + '</p></section>';
+      '<p class="vwhy" id="vwhy">' + esc(v.why) + '</p><p class="tiny muted vbasis">' + esc(N.VBASIS) + (unlocked() ? '' : ' Signed in, it also checks your trade, area and job size.') + '</p>' + U.setupAsk(t) + '</section>';
+  };
+  /* Batch N: with no trades or no area set there is no Bid; under the verdict, what decides it and where to set them. */
+  U.setupAsk = function (t) {
+    var p = unlocked() ? BS.prefs() : null;
+    if ((p && p.trades.length && (p.areas.length || p.reach === 'uk')) || (t && verdict(t).v === 'no-go')) return '';
+    return '<p class="small" id="decides">' + esc(N.DECIDES) + ' <a class="link y" href="' + (p ? '#/start?s=' + (p.trades.length ? 2 : 1) + '">' + (p.trades.length ? 'Set your area' : 'Set your trades and area') : '#/signup?next=' + encodeURIComponent('#/start?s=1') + '">Sign up free and set yours') + '</a></p>';
   };
   /* Grey bars in the shape of what is coming, in place of "Loading..." words (batch M: no blank or loading-text states). */
   U.skeleton = function (n) { var h = '<div class="skel" aria-hidden="true">'; for (var i = 0; i < (n || 3); i++) h += '<span class="skl"></span>'; return h + '</div><span class="sr" role="status">Loading</span>'; };
@@ -47,7 +53,7 @@
     canbid: ['Sign up free to see if you can bid', 'Nudge compares the notice with your trade, area and job size, and says what it could not check.'],
     briefing: ['Sign up free for Nudge\u2019s briefing', 'Every day Nudge counts the new work that fits your trade, area and job size, and picks the one to look at first.'],
     ask: ['Sign up free to ask Nudge this', 'Without an account Nudge can search open tenders and count them. Everything else needs a free account.'],
-    start: ['Sign up free so Nudge can pick work for you', 'Tell Nudge your trade, area and job size after you sign up. It takes three taps.'],
+    start: ['Sign up free so Nudge can pick work for you', 'Tell Nudge your trade, area and job size after you sign up: three short steps.'],
     mine: ['Sign up free to filter by your trade and area', 'Nudge remembers your trade, area and job size and puts the best fit first.'],
     settings: ['Sign up or sign in first', 'Your settings appear here once you are signed in.']
   };

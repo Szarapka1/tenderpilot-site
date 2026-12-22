@@ -72,7 +72,7 @@
     return 'The region numbers add up to ' + n(sum) + ' because a tender that names several regions is counted in each; ' + tail +
       (untagged ? ' ' + pl(untagged, 'open notice', 'open notices') + ' with no trade tag (for example training or IT) ' + (untagged === 1 ? 'is' : 'are') + ' left out.' : '');
   };
-  BS.route('/find/map', {
+  var MAP = {
     title: 'Tender map', tab: 'more', needs: ['regions'], cls: 'tmap', wide: true,
     view: function (ctx) {
       var sc = BS.mapScope(ctx.query), trade = sc.trade, all = BS.applyTenderFilters({ trades: sc.trades, regions: [], deadline: '' }), counts = {}, region, here;
@@ -111,5 +111,7 @@
       });
       el.querySelector('#m-trade').addEventListener('change', function (e) { BS.go('/find/map?' + (ctx.query.r ? 'r=' + encodeURIComponent(ctx.query.r) + '&' : '') + 'trade=' + encodeURIComponent(e.target.value)); });
     }
-  });
+  };
+  BS.route('/find/map', MAP);
+  BS.route('/map', MAP);   // batch N: the address people type opens the same screen
 })();
