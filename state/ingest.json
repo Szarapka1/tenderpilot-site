@@ -820,7 +820,7 @@
    140123500.0,
    "GBP",
    1,
-   "2026-07-31"
+   "2026-12-22"
   ],
   "ocds-h6vhtk-05978f": [
    7766667.0,
@@ -10246,7 +10246,7 @@
    1133280.0,
    "GBP",
    1,
-   "2026-12-10"
+   "2026-12-22"
   ],
   "ocds-h6vhtk-07cfcc": [
    450000.0,
@@ -11434,7 +11434,7 @@
    80000.0,
    "GBP",
    1,
-   "2026-12-21"
+   "2026-12-22"
   ],
   "ocds-h6vhtk-07d7e2": [
    300000.0,
@@ -11483,6 +11483,12 @@
    "GBP",
    1,
    "2026-12-21"
+  ],
+  "ocds-h6vhtk-07d86d": [
+   120000.0,
+   "GBP",
+   1,
+   "2026-12-22"
   ],
   "ocds-r6ebe6-0000781125": [
    14400000.0,
@@ -12527,12 +12533,12 @@
   "asbestos": "2026-12-18T15:50:20Z",
   "bricklaying": "2026-12-18T16:00:56Z",
   "building": "2026-12-21T15:58:20Z",
-  "civils": "2026-12-21T12:36:15Z",
+  "civils": "2026-12-22T08:53:44Z",
   "demolition": "2026-12-18T12:20:15Z",
   "design-surveying": "2026-12-21T16:45:50Z",
   "drainage": "2026-12-21T15:58:20Z",
-  "electrical": "2026-12-21T15:58:20Z",
-  "fencing": "2026-12-21T20:18:13Z",
+  "electrical": "2026-12-22T09:35:47Z",
+  "fencing": "2026-12-22T09:35:47Z",
   "fire-safety": "2026-12-21T10:56:32Z",
   "fit-out": "2026-12-21T15:58:20Z",
   "flooring": "2026-12-18T16:00:56Z",
@@ -12544,21 +12550,24 @@
   "lifts": "2026-12-17T16:15:42Z",
   "m-and-e": "2026-12-21T11:20:30Z",
   "mechanical": "2026-12-21T12:36:15Z",
-  "painting": "2026-12-18T16:00:56Z",
+  "painting": "2026-12-22T09:35:47Z",
   "plastering": "2026-12-18T16:00:56Z",
-  "repairs-maintenance": "2026-12-21T11:33:56Z",
+  "repairs-maintenance": "2026-12-22T09:33:53Z",
   "roofing": "2026-12-21T12:14:59Z",
   "scaffolding": "2026-12-17T10:09:48Z"
  },
  "cf:award": {
   "back": {
    "cur": {
-    "month": "2022-09",
-    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2022-09-01T00:00:00Z&publishedTo=2022-10-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDIyLTA5LTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDIyLTEwLTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NDczMTg2",
-    "to": "2022-09-20T15:28:24Z"
+    "month": "2022-06",
+    "next": "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?stages=award&limit=100&publishedFrom=2022-06-01T00:00:00Z&publishedTo=2022-07-01T00:00:00Z&cursor=cHVibGlzaGVkRnJvbT0yMDIyLTA2LTAxVDAwOjAwOjAwWnxwdWJsaXNoZWRUbz0yMDIyLTA3LTAxVDAwOjAwOjAwWnxzdGFnZXM9YXdhcmR8bGltaXQ9MTAwfG5leHRDdXJzb3I9NDQ5OTI0",
+    "to": "2022-06-17T14:44:11Z"
    },
    "done": false,
    "months": {
+    "2022-07": "done",
+    "2022-08": "done",
+    "2022-09": "done",
     "2022-10": "done",
     "2022-11": "done",
     "2022-12": "done",
@@ -12611,11 +12620,11 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-23T06:07:39Z",
+   "target": "2021-12-23T09:42:46Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-22T06:07:39Z"
+  "high": "2026-12-22T09:42:46Z"
  },
  "cf:tender": {
   "back": {
@@ -12626,21 +12635,30 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2026-10-23T06:07:39Z",
+   "target": "2026-10-23T09:42:46Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-22T06:07:39Z"
+  "high": "2026-12-22T09:42:46Z"
  },
  "fts:all": {
   "back": {
    "cur": {
-    "month": "2023-01",
-    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2023-01-01T00:00:00&updatedTo=2023-02-01T00:00:00&cursor=dXBkYXRlZEZyb209MjAyMy0wMS0wMVQwMDowMDowMHx1cGRhdGVkVG89MjAyMy0wMi0wMVQwMDowMDowMHxuZXh0Q3Vyc29yPTY2NjMyOA==",
-    "to": "2023-01-27T16:58:11Z"
+    "month": "2022-04",
+    "next": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&updatedFrom=2022-04-01T01:00:00&updatedTo=2022-05-01T01:00:00&cursor=dXBkYXRlZEZyb209MjAyMi0wNC0wMVQwMTowMDowMHx1cGRhdGVkVG89MjAyMi0wNS0wMVQwMTowMDowMHxuZXh0Q3Vyc29yPTYyMTMxOQ==",
+    "to": "2022-04-12T16:24:00Z"
    },
    "done": false,
    "months": {
+    "2022-05": "done",
+    "2022-06": "done",
+    "2022-07": "done",
+    "2022-08": "done",
+    "2022-09": "done",
+    "2022-10": "done",
+    "2022-11": "done",
+    "2022-12": "done",
+    "2023-01": "done",
     "2023-02": "done",
     "2023-03": "done",
     "2023-04": "done",
@@ -12689,22 +12707,22 @@
     "2026-11": "done",
     "2026-12": "done"
    },
-   "target": "2021-12-23T06:07:39Z",
+   "target": "2021-12-23T09:42:46Z",
    "to": "2026-12-20T00:27:18Z",
    "v": 2
   },
-  "high": "2026-12-22T06:07:39Z"
+  "high": "2026-12-22T09:42:46Z"
  },
  "pcs:notices": {
   "back": {
    "done": false,
    "months": {},
    "target": "2025-01-01T00:00:00Z",
-   "to": "2026-12-22T06:07:39Z",
+   "to": "2026-12-22T09:42:46Z",
    "v": 2
   },
   "last_error": {
-   "at": "2026-12-22T06:07:39Z",
+   "at": "2026-12-22T09:42:46Z",
    "error": "2026-09 type 24: no releases list"
   }
  },
@@ -12713,11 +12731,11 @@
    "done": false,
    "months": {},
    "target": "2025-01-01T00:00:00Z",
-   "to": "2026-12-22T06:07:39Z",
+   "to": "2026-12-22T09:42:46Z",
    "v": 2
   },
   "last_error": {
-   "at": "2026-12-22T06:07:39Z",
+   "at": "2026-12-22T09:42:46Z",
    "error": "2026-12 type 3: HTTP 500 for https://api.sell2wales.gov.wales/v1/Notices?dateFrom=12-2026&noticeType=3&outputType=0"
   }
  }

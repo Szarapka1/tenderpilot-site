@@ -1,32 +1,36 @@
 {
- "alarms": [
-  "sign-ups could not be read, so no alerts were sent: reading the inbox failed: MailboxError: relay unreachable: HTTPError"
- ],
+ "alarms": [],
  "data": {
-  "awards": 81668,
-  "newest_notice": "2026-12-22T01:24:05Z",
-  "open_tenders": 562,
+  "awards": 85837,
+  "newest_notice": "2026-12-22T09:35:47Z",
+  "open_tenders": 564,
   "planning": 1493,
   "pruned": 1,
-  "stored": 85374
+  "stored": 89671
  },
- "exit_code": 2,
+ "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 81668,
-  "open_tenders": 562,
-  "run_at": "2026-12-22T06:07:39Z",
-  "stored": 85374
+  "awards": 85837,
+  "open_tenders": 564,
+  "run_at": "2026-12-22T09:42:46Z",
+  "stored": 89671
  },
  "mode": "dry-run",
  "problems": [
-  "estimate look-ups: 5 failed of 5; 5 look-ups failed in a row, the rest wait for the next run; last: ocds-h6vhtk-05fea6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-05fea6",
-  "reading the inbox failed: MailboxError: relay unreachable: HTTPError"
+  "estimate look-ups: 5 failed of 5; 5 look-ups failed in a row, the rest wait for the next run; last: ocds-h6vhtk-05fea6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-05fea6"
  ],
- "run_at": "2026-12-22T06:07:39Z",
- "seconds": 2692.0,
+ "run_at": "2026-12-22T09:42:46Z",
+ "seconds": 2570.3,
  "signup_mode": "allowlist",
  "steps": {
+  "briefs": {
+   "briefs": 7,
+   "problems": [
+    "2026-12-18.json fts:tender:ocds-h6vhtk-07c87c: reason removed: a pound figure that is not in the sourced data",
+    "2026-12-18.json fts:tender:ocds-h6vhtk-07c87c: no usable reason"
+   ]
+  },
   "indices": {
    "ok": true,
    "skipped": "refreshed 2026-12-18"
@@ -51,31 +55,31 @@
      ],
      "procurements_asked": 5,
      "rows_filled": 0,
-     "rows_waiting": 29176
+     "rows_waiting": 30347
     },
     "_tidy": {
      "chain_rows_merged": 0,
      "estimates_filled": 0,
-     "estimates_known": 2087,
+     "estimates_known": 2088,
      "private_text_scrubbed": 0
     },
     "cf:award": {
-     "backfill": "51 of 61 months done, reading 2022-09",
+     "backfill": "54 of 61 months done, reading 2022-06",
      "errors": [],
-     "high": "2026-12-22T06:07:39Z",
-     "kept": 3078,
+     "high": "2026-12-22T09:42:46Z",
+     "kept": 3349,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 150,
-     "releases": 14465,
-     "skipped": 11387,
-     "written": 2995
+     "releases": 14445,
+     "skipped": 11096,
+     "written": 3364
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-22T06:07:39Z",
+     "high": "2026-12-22T09:42:46Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -86,18 +90,19 @@
      "written": 0
     },
     "fts:all": {
-     "backfill": "47 of 61 months done, reading 2023-01",
+     "backfill": "56 of 61 months done, reading 2022-04",
+     "cancelled": 0,
      "errors": [],
-     "high": "2026-12-22T06:07:39Z",
-     "kept": 1104,
+     "high": "2026-12-22T09:42:46Z",
+     "kept": 1705,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 3,
+     "other_type": 1,
      "pages": 149,
-     "releases": 11014,
-     "skipped": 9907,
-     "written": 2155
+     "releases": 13035,
+     "skipped": 11329,
+     "written": 1182
     },
     "pcs:notices": {
      "available": true,
@@ -127,10 +132,10 @@
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 2976,
-     "skipped": 2180,
+     "releases": 2982,
+     "skipped": 2186,
      "source": "Public Contracts Scotland",
-     "written": 608
+     "written": 912
     },
     "s2w:notices": {
      "available": false,
@@ -159,26 +164,59 @@
   "members": {
    "awards": 300,
    "briefs": 7,
-   "jobs": 562,
+   "jobs": 564,
    "no_pin": 64,
    "ok": true,
-   "pins_area": 494,
+   "pins_area": 496,
    "pins_postcode": 4,
    "published": false,
-   "total": 562,
+   "total": 564,
    "why": "dry run"
   },
   "send": {
+   "carried_over": 0,
+   "confirmations": 0,
+   "dry_run": 1,
+   "due": 1,
+   "failed": 0,
    "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
-   "live": false
+   "live": false,
+   "sent": 0,
+   "skipped_nothing_new": 0,
+   "stopped": ""
   },
   "site": {
    "ok": true,
    "pages": 279
   },
   "subscribers": {
-   "error": "reading the inbox failed: MailboxError: relay unreachable: HTTPError",
-   "ok": false
+   "active": 1,
+   "bounces": 0,
+   "from_form": 1,
+   "ignored": 9,
+   "ignored_reasons": {
+    "from our own address": 1,
+    "not a sign-up or unsubscribe": 8
+   },
+   "messages": 9,
+   "new_messages": 0,
+   "ok": true,
+   "pending_confirmation": 0,
+   "relay": {
+    "confirmed": 1,
+    "mode": "allowlist",
+    "pending": 1,
+    "purged": 0,
+    "signups_today": 0,
+    "storage_bytes": 132817,
+    "storage_limit": 450000,
+    "unsubscribed": 0
+   },
+   "relayed_pending": 0,
+   "resubscribed": 0,
+   "signups": 1,
+   "suppressed": 0,
+   "unsubscribes": 0
   }
  },
  "version": "0.1"
