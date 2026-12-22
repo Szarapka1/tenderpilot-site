@@ -1,27 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 91497,
-  "newest_notice": "2026-12-22T12:50:48Z",
-  "open_tenders": 557,
-  "planning": 1493,
+  "awards": 92009,
+  "newest_notice": "2026-12-22T17:38:57Z",
+  "open_tenders": 563,
+  "planning": 1505,
   "pruned": 3,
-  "stored": 95392
+  "stored": 95930
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 91497,
-  "open_tenders": 557,
-  "run_at": "2026-12-22T12:52:58Z",
-  "stored": 95392
+  "awards": 92009,
+  "open_tenders": 563,
+  "run_at": "2026-12-22T20:16:26Z",
+  "stored": 95930
  },
- "mode": "normal",
- "problems": [
-  "estimate look-ups: 8 failed of 100; 8 look-up(s) skipped; last: ocds-h6vhtk-0678d6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-0678d6"
- ],
- "run_at": "2026-12-22T12:52:58Z",
- "seconds": 3368.7,
+ "mode": "dry-run",
+ "problems": [],
+ "run_at": "2026-12-22T20:16:26Z",
+ "seconds": 1380.4,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -40,102 +38,91 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 0,
-     "pages_used": 400
+     "pages_left": 267,
+     "pages_used": 133
     },
     "_estimates": {
-     "error": "8 look-up(s) skipped; last: ocds-h6vhtk-0678d6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-0678d6",
-     "failed": 8,
-     "failures": [
-      "ocds-h6vhtk-07d139: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-07d139",
-      "ocds-h6vhtk-0583df: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-0583df",
-      "ocds-h6vhtk-04e422: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-04e422",
-      "ocds-h6vhtk-06d5f7: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-06d5f7",
-      "ocds-h6vhtk-05fea6: BadBody: HTTP 200 not JSON (empty body; 0 bytes, starts b'') for https://www.find-tender.service.gov.uk/api/1.0/ocdsRecordPackages/ocds-h6vhtk-05fea6"
-     ],
+     "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 85,
-     "rows_waiting": 30640
+     "rows_filled": 51,
+     "rows_waiting": 30545
     },
     "_tidy": {
-     "chain_rows_merged": 2,
+     "chain_rows_merged": 4,
      "estimates_filled": 0,
-     "estimates_known": 2095,
+     "estimates_known": 2114,
      "private_text_scrubbed": 0
     },
     "cf:award": {
-     "backfill": "59 of 61 months done, reading 2022-01",
+     "backfill": "done",
      "errors": [],
-     "high": "2026-12-22T12:52:58Z",
-     "kept": 5557,
+     "high": "2026-12-22T20:16:26Z",
+     "kept": 520,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 265,
-     "releases": 25776,
-     "skipped": 20219,
-     "written": 5628
+     "pages": 27,
+     "releases": 2464,
+     "skipped": 1944,
+     "written": 518
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-22T12:52:58Z",
+     "high": "2026-12-22T20:16:26Z",
      "kept": 1,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 4,
-     "skipped": 3,
-     "written": 1
+     "releases": 3,
+     "skipped": 2,
+     "written": 0
     },
     "fts:all": {
      "backfill": "done",
-     "cancelled": 0,
+     "cancelled": 1,
      "errors": [],
-     "high": "2026-12-22T12:52:58Z",
-     "kept": 290,
+     "high": "2026-12-22T20:16:26Z",
+     "kept": 96,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 4,
-     "pages": 34,
-     "releases": 2274,
-     "skipped": 1980,
-     "written": 398
+     "other_type": 22,
+     "pages": 5,
+     "releases": 431,
+     "skipped": 313,
+     "written": 68
     },
     "pcs:notices": {
      "available": true,
-     "backfill": "0 of 24 months done",
-     "degraded": true,
-     "errors": [
-      "2026-12 type 4: no releases list",
-      "2026-12 type 5: no releases list",
-      "2026-12 type 22: no releases list",
-      "2026-12 type 24: no releases list",
-      "2026-12 type 25: no releases list",
-      "2026-11 type 5: no releases list",
-      "2026-11 type 22: no releases list",
-      "2026-11 type 25: no releases list",
-      "2026-10 type 4: no releases list",
-      "2026-10 type 22: no releases list",
-      "2026-10 type 24: no releases list",
-      "2026-10 type 25: no releases list",
-      "2026-09 type 22: no releases list",
-      "2026-09 type 24: no releases list"
+     "backfill": "4 of 24 months done",
+     "empty_answer_keys": [
+      "extensions",
+      "license",
+      "publishedDate",
+      "publisher",
+      "uri",
+      "version"
      ],
-     "high": null,
-     "kept": 798,
-     "last_refreshed": null,
+     "errors": [],
+     "high": "2026-12-22T20:16:26Z",
+     "kept": 802,
+     "last_refreshed": "2026-12-22T20:16:26Z",
      "malformed": 0,
-     "months_read": [],
+     "months_read": [
+      "2026-12",
+      "2026-11",
+      "2026-10",
+      "2026-09"
+     ],
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 2992,
-     "skipped": 2194,
+     "releases": 3008,
+     "skipped": 2206,
      "source": "Public Contracts Scotland",
-     "written": 159
+     "written": 217
     },
     "s2w:notices": {
      "available": false,
@@ -163,28 +150,15 @@
   },
   "members": {
    "awards": 300,
-   "awards_sent": 150,
    "briefs": 7,
-   "chunks": 12,
-   "geocode": {
-    "asked": 394,
-    "errors": [],
-    "found": 385,
-    "left_for_next_run": 0,
-    "requests": 4,
-    "unknown": 9
-   },
-   "jobs": 557,
-   "jobs_sent": 557,
+   "jobs": 563,
    "no_pin": 10,
    "ok": true,
-   "packed_chars": 92352,
-   "pins_area": 37,
-   "pins_postcode": 510,
-   "published": true,
-   "storage_bytes": 132669,
-   "storage_limit": 450000,
-   "total": 557
+   "pins_area": 41,
+   "pins_postcode": 512,
+   "published": false,
+   "total": 563,
+   "why": "dry run"
   },
   "send": {
    "carried_over": 0,
@@ -192,7 +166,7 @@
    "dry_run": 1,
    "due": 1,
    "failed": 0,
-   "gate": "closed: SEND_ENABLED is not 'true'",
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
    "live": false,
    "sent": 0,
    "skipped_nothing_new": 0,
@@ -221,7 +195,7 @@
     "pending": 1,
     "purged": 0,
     "signups_today": 0,
-    "storage_bytes": 132817,
+    "storage_bytes": 132669,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
