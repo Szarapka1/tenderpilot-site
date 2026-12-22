@@ -9,7 +9,7 @@
      its source. When a file is missing or has nothing suitable, the card says so. */
   var SWOOSH = '<svg class="uline" viewBox="0 0 160 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9.5C40 7.2 90 5.4 158 2.6" stroke="var(--accent)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M14 10.6C60 8.6 104 7 150 5.4" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"/></svg>';
   var BENEFITS = [['search', 'Find the right work', 'Public construction jobs matched to your trade, area and job size, with the reasons they fit.'],
-    ['trophy', 'Understand the competition', 'See who won similar jobs, which buyers they won with and what they were paid.'],
+    ['trophy', 'Understand the competition', 'See who won similar jobs, which buyers they won with and the contract values published.'],
     ['clipboard', 'Price and prepare your bid', 'What the work is worth from past awards, a bid checklist, reminders and an estimator.']];
   var STEPS = [['Tell us what work you do', 'Your trade, where you work and the size of job you go for. Three short steps, about a minute.'],
     ['Get matched', 'Nudge picks the open tenders that fit and says why, in plain words.'],
@@ -18,14 +18,15 @@
     var real = openList().filter(function (t) { var d = N.days(t); return t.source !== 'fixture' && !/^fixture:/i.test(t.id) && !/^Fixture:/i.test(t.title || '') && t.value && (t.regions || []).some(function (r) { return r !== 'UK-wide'; }) && (d == null || d >= 3); });
     return real.sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); })[0] || null;
   }
-  function srcName(url) { return N.portal({ url: url }) || 'the official notice'; }
+  function srcName(url) { return N.portal({ url: url }) || 'the official'; }   // batch O: always followed by "notice" or "award notice"
   /* Batch M2: what Bidly costs, on the first page a visitor sees: free to use; Pro's price from config.json (its currency
      in words, and that it is not on sale while payments are off), with a link to the Plan page. No price in pounds: Bidly
      has no exchange rate source. */
   function priceLine() {
     var B = BS.billing, p = B.price();
     return '<p class="small sp-price" id="sppriceline">Free to use.' + (p ? ' Pro is planned at ' + esc(B.priceText()) + ', ' + esc(B.billedIn()) + (B.on() ? '.' : '; it is not on sale yet.') : '') +
-      ' <a class="link y" href="#/plan">See the plans</a>.</p>';
+      ' <a class="link y" href="#/plan">See the plans</a>.</p>' +
+      (p && p.currency === 'CAD' ? '<p class="tiny muted" id="spwhycad">Bidly is run from Canada, so its price is in Canadian dollars. It shows no figure in pounds: that would need an exchange rate, and Bidly has no source for one.</p>' : '');   // batch O
   }
   BS.route('/welcome', { cls: 'splash', bare: true, wide: true, splash: true, title: 'Win the work, not the paperwork', view: function () {
     var ready = BS.auth && BS.auth.ready(), inn = signedIn(), t = BS.ex ? null : exampleTender();
@@ -51,7 +52,7 @@
     html += '<article class="sp-card lt wait" id="ex-price"><p class="sp-k">What the work is worth</p>' + U.skeleton(5) + '</article></div></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
-        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">By signing up you agree to the <a class="link y" href="#/terms">Terms</a> and <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
+        : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">Before an account is made you are asked to tick that you agree to the <a class="link y" href="#/terms">Terms</a> and the <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
           '<p class="small muted" id="noalerts">' + esc(BS.NO_ALERTS) + ' With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
           (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '')) +
       '<p class="center"><a class="link y" href="?example=1#/start?s=1" id="seeexample">See an example first</a></p></section>';

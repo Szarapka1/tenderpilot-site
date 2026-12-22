@@ -51,7 +51,7 @@ class Export(unittest.TestCase):
         os.makedirs(os.path.join(cls.tmp, "state", "notices"))
         os.makedirs(os.path.join(cls.tmp, "app", "js"))
         os.makedirs(os.path.join(cls.tmp, "tools"))
-        for f in ("export_data.py", "bid_cards.py", "analysis.py"):
+        for f in ("export_data.py", "bid_cards.py", "analysis.py", "places.py"):
             shutil.copy(os.path.join(TOOLS, f), os.path.join(cls.tmp, "tools"))
         shutil.copy(os.path.join(ROOT, "app", "js", "core.js"), os.path.join(cls.tmp, "app", "js"))
         from bidscaffold.state import State

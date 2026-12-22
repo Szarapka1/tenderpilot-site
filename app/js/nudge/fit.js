@@ -54,7 +54,7 @@
     var card = N.cardOf ? N.cardOf(t, BS.data['bid-cards']) : null, sz = N.sizeFit(t, card, p), kind = N.kindFit(t, card, p);
     if (sz === 'ceiling' || sz === 'lots') rows.forEach(function (r) { if (r.k === 'Job size') { r.s = 'check'; r.why = sz === 'lots' ? BS.money(t.value) + ' covers ' + t.lots + ' lots. Check what one lot is worth.' : BS.money(t.value) + ' is the ceiling for the whole framework, not one job. Check the size of its jobs.'; } });
     if (N.partOnly(t, card, p)) rows.forEach(function (r) { if (r.k === 'Trade') { r.s = 'no'; r.part = true; r.why = 'It is one contract for ' + list(card.fits.slice(0, 2).map(lowTrade)) + ' work, not split into lots. ' + list(mineOf(t, p).map(BS.shortTrade)) + ' is only a part of it.'; } });
-    if (t.regions_listed) rows.forEach(function (r) { if (r.k === 'Area' && r.s !== 'check') r.why = fromBuyer(t) + ' Your area: ' + p.areas.join(', ') + '.'; });
+    if (buyersPlace(t)) rows.forEach(function (r) { if (r.k === 'Area' && r.s !== 'check') r.why = fromBuyer(t) + ' Your area: ' + p.areas.join(', ') + '.'; });
     if (placeholder(t)) rows.forEach(function (r) { if (r.k === 'Job size' && (p.min || p.max)) { r.s = 'check'; r.why = 'The notice\u2019s value is a placeholder, not a price. Check the size of the job.'; } });
     if (t.place_buyer && !t.overseas) rows.forEach(function (r) { if (r.k === 'Area' && p.areas.length) { r.s = 'check'; r.why = PLACE_BUYER(t); } });
     if (kind !== 'works') rows.push({ k: 'Kind of work', s: kind === 'no' ? 'no' : kind === 'ok' ? 'ok' : 'check', why: 'It reads as ' + CLASS[card['class']] + ', not building work' + (kind === 'ok' ? '. It is your kind of work.' : '.') });
@@ -175,13 +175,14 @@
     if (!t.value || placeholder(t)) return 'none';
     if (!p || (!p.min && !p.max)) return 'unset';
     if (p.min && t.value < +p.min) return 'out';
-    if (p.max && t.value > +p.max) return s && s.shape === 'framework' ? 'ceiling' : t.lots > 1 ? 'lots' : 'out';
+    if (s && s.shape === 'framework') return 'ceiling';   // batch O: a ceiling inside the range says nothing about the size of its jobs either
+    if (p.max && t.value > +p.max) return t.lots > 1 ? 'lots' : 'out';
     return 'ok';
   };
   /* Review of N: buyers type \u00a31 (or 2p) where the form wants a value. It is no size: not a fit, not outside a range. */
-  function placeholder(t) { return !!t.value && t.value < 100; }
+  function placeholder(t) { return !!t.value_published || (!!t.value && t.value < 100); }   // batch O: the export takes such a figure out of value and keeps it as value_published
   /* Review of N: the one region given may only be the buyer's address (tools/export_data.py place_is_buyers). */
-  function PLACE_BUYER(t) { return 'The only region given, ' + N.place(t.regions[0]) + ', is where the buyer has its address, and it works across the country: check where the work is.'; }
+  function PLACE_BUYER(t) { return 'The only region on record, ' + N.place(typeof t.place_buyer === 'string' ? t.place_buyer : t.regions[0]) + ', may be just its buyer\u2019s address, and the buyer works across the country: check where the work is.'; }
   /* One contract, not split into lots, for several trades, whose title or main code names another trade than the visitor's.
      Review of N: only for a specialist whose trade is far from the one named. A general builder, fit-out or repairs firm can run a
      job of several trades (it was told to Skip "Construction of 39 Affordable Homes" and "Vacant Property Repairs"), and a trade
@@ -204,7 +205,20 @@
   var PARTS = 3;       // more trades than this in one notice: a trade its title and main work code do not name is only a part
   var BIG = 1000000;   // with no job size set, a contract from this up is asked about, never a Bid ("Any size" chosen in set-up is an answer)
   /* A local council's notice that listed every English region: the place is its buyer's (tools/export_data.py tender_place). */
-  function fromBuyer(t) { return 'The notice lists ' + t.regions_listed + ' regions; its buyer, ' + t.buyer + ', is in ' + N.place(t.regions[0]) + '.'; }
+  function fromBuyer(t) { return listsWhat(t) + '; its buyer, ' + t.buyer + ', is in ' + N.place(t.regions[0]) + '.'; }
+  /* Batch O: a council's own job also takes the council's region when the notice names no region at all (place_from "buyer"). */
+  function buyersPlace(t) { return !!t.regions_listed || t.place_from === 'buyer'; }
+  function listsWhat(t) { return t.regions_listed ? 'The notice lists ' + t.regions_listed + ' regions' : 'The notice names no region'; }
+  /* Where the place on a tender comes from, when it is not simply the notice's own list ('' otherwise). */
+  N.placeNote = function (t) {
+    if (t.overseas) return '';
+    if (t.place_buyer) return PLACE_BUYER(t);
+    if (buyersPlace(t)) return 'Place: ' + fromBuyer(t).replace(/^The/, 'the') + ' Check the exact place in the notice.';
+    if (t.place_from === 'title') return 'Place: read from the notice\u2019s own title.';
+    if (t.place_from === 'text') return 'Place: read from the notice\u2019s description.';
+    if (t.place_from === 'portal') return 'Place: the notice names no region; it is on ' + N.place(t.regions[0]) + '\u2019s own notice service for public bodies.';
+    return '';
+  };
   var MANY = 3;   // a notice listing more regions than this does not say where the work is
   /* t: the tender; s: its short card (N.cardOf) or null; p: the member's profile, or null signed out. */
   N.verdict = function (t, s, p) {
@@ -220,7 +234,7 @@
     var hasT = !!(p && p.trades.length), uk = !!(p && p.reach === 'uk' && !p.areas.length), hasA = !!(p && p.areas.length), size = N.sizeFit(t, s, p);
     if (kind === 'no') return V('no-go', notWork + (hasT ? ', and not one of your trades.' : '.'), s);
     if (hasT && tags.length && !N.inTrades(t, p.trades)) return V('no-go', 'It reads as ' + list(tags.slice(0, 2).map(lowTrade)) + ' work, not one of your trades.', s);
-    if (hasA && reg.length && !t.place_buyer && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(reg) + (reg.length > 1 ? ' are' : ' is') + ' outside your area' + (t.regions_listed ? ' (the buyer\u2019s region: the notice lists ' + t.regions_listed + ')' : '') + '.', s);
+    if (hasA && reg.length && !t.place_buyer && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(reg) + (reg.length > 1 ? ' are' : ' is') + ' outside your area' + (t.regions_listed ? ' (the buyer\u2019s region: the notice lists ' + t.regions_listed + ')' : buyersPlace(t) ? ' (the buyer\u2019s region: the notice names none)' : '') + '.', s);
     if (size === 'out') return V('no-go', BS.moneyShort(t.value) + ' is outside your job size (' + (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size') + ').', s);
     // one contract, not split into lots, for another trade, with the visitor's only a part of it: not a job they can bid for alone
     if (N.partOnly(t, s, p))
@@ -235,10 +249,10 @@
     if (!tags.length) ask('The notice does not say which trade it needs: read the scope.', 'the trade');
     else if (hasT && kind === 'works' && !sure.length) ask(others.length ? 'It reads mainly as ' + list(others.slice(0, 2).map(lowTrade)) + ', with ' + list(mine.map(lowTrade)) + ' as a part: check how much of it is yours.' : tags.length > PARTS ? 'It lists many trades and ' + list(mine.map(lowTrade)) + ' is only one of them: check how much of it is yours.' : 'Only its details point to ' + list(mine.map(lowTrade)) + ', not its title or main code: check how much of it is yours.', 'how much of it is ' + list(mine.map(lowTrade)));
     if (fw) ask(N.cardWhy(Object.assign({}, s, { why: 'framework' })), 'how the framework gives out work');
-    if (hasA && !reg.length) ask('The notice names no region: check where the work is.', 'where the work is', true);
+    if (hasA && !reg.length && !t.place_buyer) ask('The notice names no region: check where the work is.', 'where the work is', true);
     else if (hasA && t.place_buyer) ask(PLACE_BUYER(t), 'where the work is', true);
     else if (hasA && reg.length > MANY && reg.some(function (r) { return !p.areas.some(function (a) { return BS.inRegion({ regions: [r] }, a); }); })) ask('The notice lists ' + reg.length + ' regions, not one place: check where the work is.', 'where the work is', true);
-    if (size === 'none' && !fw) ask(t.value ? 'The notice\u2019s value is a placeholder, not a price: check the size of the job.' : 'The notice gives no value: check the size of the job.', 'the size of the job', true);
+    if (size === 'none' && !fw) ask(placeholder(t) ? 'The notice\u2019s value is a placeholder, not a price: check the size of the job.' : 'The notice gives no value: check the size of the job.', 'the size of the job', true);
     if (size === 'lots') ask(BS.moneyShort(t.value) + ' covers ' + t.lots + ' lots: check what one lot is worth.', 'what one lot is worth', true);
     if (size === 'unset' && !fw && p && !p.anySize && t.value >= BIG) ask('It is worth ' + BS.moneyShort(t.value) + ' and you have not set a job size: check it is a size you take on.', 'the size of the job', true);
     if (d == null) ask('The notice gives no closing date: check it before you start.', 'the closing date', true);
@@ -258,7 +272,7 @@
     if (open.length) return ret(V('maybe', (open[0].lead && fits.length ? 'Fits your ' + list(fits) + '. ' : '') + open[0].why + also(1), s));
     return V('go', 'Fits your ' + list(fits.map(function (x) { return x === 'trade' ? 'trade (' + list(sure.map(lowTrade)) + ')' : x; })) + ', and closes ' + N.daysText(d) + '.' +
       (m.s === 'ok' ? '' : m.short === 'Shortlist first' ? ' The buyer may shortlist firms first.' : !t.method ? ' Check the notice for how to bid.' : '') +
-      (t.regions_listed ? ' The place is the buyer\u2019s: the notice lists ' + t.regions_listed + ' regions.' : '') +
+      (buyersPlace(t) ? ' The place is the buyer\u2019s: ' + listsWhat(t).replace(/^The/, 'the') + '.' : '') +
       (s && s.tier === 'range' ? ' ' + plural(s.n, 'similar award') + ' to check your price against.' : ' Past awards give no reliable price guide.'), s);
   };
   function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
@@ -282,6 +296,13 @@
     return tenders.map(function (t) { var c = N.canBid(t, p); return { t: t, c: c, v: N.verdictOf(t, p), score: N.score(t, p, c) }; })
       .sort(function (a, b) { return VRANK[a.v.v] - VRANK[b.v.v] || (a.v.framework ? 1 : 0) - (b.v.framework ? 1 : 0) || b.score - a.score || (a.t.deadline || '9999').localeCompare(b.t.deadline || '9999'); });
   };
+  /* Batch O: the pick's reasons as sentences: what fits, then the time, then how to bid. They ran on as one "Because ..., it closes
+     ..., so there is time to prepare and anyone can bid" sentence. */
+  N.pickText = function (why) {
+    var fit = [], rest = [];
+    (why.because || []).forEach(function (x) { (/^it closes|^anyone can bid/.test(x) ? rest : fit).push(x); });
+    return (fit.length ? ['Why: ' + list(fit)] : []).concat(rest.map(cap1)).map(function (x) { return x + '.'; }).join(' ');
+  };
   N.pickWhy = function (t, c) {
     var out = [], w = N.why(t, c), d = N.days(t), m = N.method(t);
     var order = function (g) { return / is your trade$/.test(g) ? 0 : / in your area$/.test(g) ? 1 : 2; };
@@ -289,7 +310,14 @@
     if (d != null && d >= 7) out.push('it closes on ' + BS.date(t.deadline, true) + ', ' + d + ' days away, so there is time to prepare');
     else if (d != null) out.push('it closes ' + N.daysText(d) + ', so move fast');
     if (m.s === 'ok') out.push('anyone can bid (open procedure)');
-    return { because: out, check: w.unsure.filter(function (x) { return !/^closes/.test(x); }) };
+    /* Batch O: "Check first: value not published and Shortlist first." strung labels together; each is now a thing to check. */
+    var CHECK = { 'value not published': 'the size of the job (the notice gives no value)', 'no region named': 'where the work is (the notice names no region)', 'place of work not clear': 'where the work is',
+      'no closing date published': 'the closing date (none is published)', 'trade not stated': 'which trade it needs', 'Shortlist first': 'the questionnaire (the buyer shortlists firms before asking for prices)',
+      'Single supplier': 'that other firms can bid (the buyer may already be talking to one)', 'Join the purchasing system first': 'how to join the buyer\u2019s purchasing system', 'Procedure not published': 'how to bid (the procedure is not published)',
+      'not building work': 'the kind of work (it does not read as building work)', 'job size not set': 'the size of the job (you have not set yours)', 'area not set': 'where the work is (you have not set your area)', 'trades not set': 'the trade (you have not set yours)' };
+    var checks = w.unsure.filter(function (x) { return !/^closes/.test(x); }).map(function (x) {
+      return CHECK[x] || (/^reads as /.test(x) ? 'the trade (it ' + x + ')' : / is outside your range$/.test(x) ? 'the size of one job (' + x.replace(/ is outside your range$/, '') + ' may cover more than one)' : x === m.short ? 'the procedure (' + x + ')' : x); });
+    return { because: out, check: checks };
   };
   /* One tender, one card. The same tender can arrive as several notices (an amendment, a corrigendum, a republication,
      each with its own notice id). Two records are the same tender when they share an ocid, or the same buyer and the same

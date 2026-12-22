@@ -26,7 +26,8 @@
    money worked out here, not by the app.
    Batch M3: the data-trust checks (M3 ...) read the award and supplier files served and check the screens against them.
    Batch M2: the phone-check defects after M3 and tester 4's first visit (M2 ...), on the data served.
-   Batch N: verdicts from the published facts for nobody, a roofer and a groundworker, and the persona re-test's defects (N ...). */
+   Batch N: verdicts from the published facts for nobody, a roofer and a groundworker, and the persona re-test's defects (N ...).
+   Batch O: where the work is, placeholder values, ceilings and true words, on the data served (O ...). */
 'use strict';
 const PLAYWRIGHT = process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright';
 const { chromium } = require(PLAYWRIGHT);
@@ -156,7 +157,7 @@ srv.listen(0, '127.0.0.1', async () => {
   /* The price graph worked out again here, independently of nudge.js: median published award value per month over the 12
      months ending with the latest month that has one; scopes tried narrowest first until 4 months have a value. */
   function expectPrice(awards, prefs) {
-    const inR = (a, r) => (a.regions || []).includes('UK-wide') || (a.regions || []).includes(r);
+    const inR = (a, r) => (a.regions || []).includes(r);   // batch O: an award that names no region is in none
     const tr = prefs ? prefs.trades : [], ar = prefs ? prefs.areas : [];
     const scopes = [];
     if (tr.length && ar.length) scopes.push([tr, ar]);
@@ -433,7 +434,7 @@ srv.listen(0, '127.0.0.1', async () => {
     // batch M: days are UK calendar days now (not hours rounded up), so the closing words follow the date: today, tomorrow,
     // in 2 or 3 days, or several within 3 days; none when nothing closes that soon
     ok('signed in: briefing gives counts', /new match(es)? this week|No new matches this week/.test(home) && /\d+ open tenders? fits? your trade and area, out of \d+ open in all/.test(home) && (!/ closing /.test(home.split('First pick')[0]) || /closing (today|tomorrow|in [23] days|within 3 days)/.test(home)), home.slice(0, 400));
-    ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Because .*(is your trade|is in your area|is in your range)/.test(home));
+    ok('signed in: briefing names a first pick with a reason from the fields', /Here is the one I would look at first, and why/.test(home) && /Why: .*(is your trade|is in your area|is in your range)/.test(home));
     ok('signed in: Look at first lists 3 tenders, best fit first, with light and navy cards mixed', (await pg.$$('.ovcards .scard')).length === 3 && (await pg.$$('.ovcards .scard.lt')).length === 2 && /Look at first/.test(home));
     ok('signed in: My bids tile counts the saved tenders (none yet) and says how to add one', (await text(pg, '#bidcount')) === '0' && /Nothing saved yet/.test(await text(pg, '#ov-bids')));
     ok('signed in: New tile names the top new match, a roofing job in Scotland', await pg.$eval('#ov-new .ovitem', a => a.getAttribute('href')).then(h => { const t = data.find(x => x.id === decodeURIComponent(h.slice(4))); return !!t && t.trades.includes('roofing') && t.regions.includes('Scotland'); }).catch(() => false));
@@ -2109,6 +2110,54 @@ srv.listen(0, '127.0.0.1', async () => {
       await ctx.close();
     }
     ok(M + 'no console errors, refused requests or page errors on these screens (under the Content-Security-Policy)', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch O (22 Dec 2026): the persona test's defects, on the data served ──
+  {
+    const M = 'O ', errBefore = errors.length, YH = 'Yorkshire and the Humber', tl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8')), open = t => t.deadline && Date.parse(t.deadline) > Date.now() + 864e5;
+    let { ctx, pg } = await newPage(390, 844);
+    await pg.goto(BASE + '#/find?t=0&a=0'); await W(pg, 3000);
+    const see = async (what, t, re) => { if (!t) { skipped.push(M + what + ' (none in the data)'); return; } await go(pg, '#/t/' + encodeURIComponent(t.id), 1500); const x = await text(pg, 'main'); ok(M + what + ': ' + t.title.slice(0, 60), re.every(r => r.test(x)), x.slice(0, 500)); };
+    await see('a country-wide buyer\u2019s office is not the place of work', tl.find(t => t.place_buyer && open(t) && !/embassy|high commission|nepal|batsub|mexico|ghana/i.test(t.title + t.description)), [/No region named/, /The only region on record, .*, may be just its buyer.s address/]);
+    await see('a council job that named no region: its council\u2019s, and the page says so', tl.find(t => t.place_from === 'buyer' && !t.regions_listed && open(t)), [/Place: the notice names no region; its buyer, .* is in/]);
+    await see('a placeholder value is not a value', tl.find(t => t.value_published && open(t)), [/Not published/]);
+    await shot(pg, 'O1-placeholder-value-390x844');
+    const bc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'bid-cards.json'), 'utf8')).cards, fw = tl.find(t => t.value && open(t) && bc[t.id] && bc[t.id].shape === 'framework');
+    await see('a framework\u2019s figure is a ceiling', fw, [/with a ceiling of £[\d.]+(?:k|m|bn)? for all the work under it, not one job/]);
+    if (fw) { const x = await text(pg, '#nsummary'); ok(M + 'and never "worth about ... by the buyer\u2019s estimate"', !/worth about|estimate/.test(x), x); }
+    // the award list keeps to its area
+    await pg.evaluate(a => localStorage.setItem('bs:awardFilters', JSON.stringify({ area: a })), YH);
+    await go(pg, '#/awards', 6000);
+    const areas = await pg.$$eval('.acard .afoot .grow', l => l.map(x => x.innerText));
+    ok(M + 'award history under Yorkshire: every award on the page is there', areas.length === 25 && areas.every(x => x.includes(YH) || / \+\d+$/.test(x)), areas.slice(0, 5).join(' | '));
+    ok(M + 'and it says how many name no region', /more awards that fit the other filters name no region, so they are not shown under Yorkshire/.test(await text(pg, '#anoregion')));
+    await pg.click('#seenoregion'); await pg.waitForTimeout(2500);
+    const none = await pg.$$eval('.acard .afoot .grow', l => l.map(x => x.innerText));
+    ok(M + 'review: "Show them" lists the awards that name no region', none.length === 25 && none.every(x => /No region named/.test(x)), none.slice(0, 3).join(' | '));
+    ok(M + 'the history note is worked out from the awards', /^The notices reach back to \d{4}\. The record is thin before /.test(await text(pg, '#histnote')) && !/few a month/.test(await text(pg, '#histnote')), await text(pg, '#histnote'));
+    await shot(pg, 'O2-awards-yorkshire-390x844');
+    await pg.evaluate(() => localStorage.removeItem('bs:awardFilters'));
+    // welcome, help, terms, buyers, map
+    await go(pg, '#/welcome', 4000); const w = await text(pg, 'main');
+    ok(M + 'welcome page: contract values, not payments; why no pounds figure; the tick box; no doubled "notice"', /contract values published/.test(w) && /no figure in pounds/.test(w) && !/By signing up you agree/.test(w) && !/notice award notice/.test(w));
+    await shot(pg, 'O3-welcome-390x844');
+    await go(pg, '#/terms', 800); ok(M + 'Terms: payment terms marked as not applying yet', /Pro is not on sale, so none of this applies today/.test(await text(pg, 'main')));
+    await go(pg, '#/help', 800); ok(M + 'Help: the question uses the words the app shows', /Why does a value say \u201cNot published\u201d\?/.test(await text(pg, 'main')));
+    await go(pg, '#/buyers', 3000); ok(M + 'Buyers: the order is named for what it is', /Sort: Most awards and open tenders/.test(await pg.$eval('.sortsel', x => x.options[0].text)));
+    const outN = async q => +(/Outside the UK \((\d+)\)/i.exec(await (async () => { await go(pg, '#/find/map' + q, 2500); return text(pg, '#offmap'); })()) || [])[1];
+    const every = await outN('?trade=all'), roofs = await outN('?trade=roofing');
+    ok(M + 'the map\u2019s "Outside the UK" list follows the trade picked (' + every + ' of every trade, ' + roofs + ' roofing)', every >= roofs && roofs === (await pg.evaluate(() => BS.data.tenders.filter(t => BS.isOpen(t) && t.overseas && t.trades.includes('roofing')).length)));
+    // example mode
+    await pg.goto(BASE + '?example=1#/start?s=1'); await W(pg, 1500);
+    await pg.evaluate(() => BS.example.setPrefs({ trades: ['groundworks'], areas: ['South West'], home: 'South West', reach: 'region', min: '', max: '250000' }));
+    await pg.goto(BASE + '?example=1#/'); await pg.reload(); await W(pg, 2500);
+    const h = await text(pg, 'main'), verdicts = await pg.$$eval('#sbrows li', l => l.map(x => x.getAttribute('data-verdict')));
+    ok(M + 'example Home: no Skip among the best matches; how many matches are Skips is said; short sentences', verdicts.length > 0 && !verdicts.includes('no-go') && /See all \d matches \(\d (?:is a Skip|are Skips)\)/i.test(h) && /Why: groundworks is your trade/.test(h) && !/Because /.test(h) && !/and Shortlist first/.test(h), verdicts.join() + ' ' + h.slice(0, 300));
+    await shot(pg, 'O4-example-home-390x844');
+    await pg.goto(BASE + '?example=1#/t/ex%3A1'); await W(pg, 1500);
+    ok(M + 'an example tender has no "Official notice" link', /made up, so it has no official notice/.test(await text(pg, 'main')) && !(await pg.$$eval('main a', l => l.some(a => /find-tender/.test(a.href)))));
+    await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }
 
   skipped.forEach(x => { const l = 'SKIP ' + x; lines.push(l); console.log(l); });

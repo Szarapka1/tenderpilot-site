@@ -88,9 +88,13 @@
     var named = (t.regions || []).filter(function (x) { return x !== 'UK-wide'; });
     return named.length ? 'in ' + list(named.map(N.place)) : 'with no region named';
   };
+  /* A framework, by its own card (tools/bid_cards.py reads its shape from the notice's words). */
+  N.isFramework = function (t) { var c = N.cardOf ? N.cardOf(t, BS.data['bid-cards']) : null; return !!(c && c.shape === 'framework'); };
   N.summary = function (t) {
     var d = N.days(t), open = BS.isOpen(t);
-    var val = t.value ? 'worth about ' + BS.moneyShort(t.value) + ' by the buyer\u2019s estimate' : 'value not published';
+    /* Batch O: a framework's figure is the ceiling for all the work under it, and a figure for several lots is not one job's: neither is
+       "worth about ..." (Peterborough's solar framework, \u00a31.5m). */
+    var fw = N.isFramework(t), val = !t.value ? 'value not published' : fw ? 'with a ceiling of ' + BS.moneyShort(t.value) + ' for all the work under it, not one job' : t.lots > 1 ? 'with ' + BS.moneyShort(t.value) + ' for its ' + t.lots + ' lots together' : 'worth about ' + BS.moneyShort(t.value) + ' by the buyer\u2019s estimate';
     var close = !t.deadline ? 'No closing date is published.' : !open ? 'It closed on ' + BS.date(t.deadline) + '.' : 'Closes ' + BS.date(t.deadline, true) + ', ' + N.daysText(d) + '.';
     return N.what(t) + ' ' + N.where(t) + ', ' + val + '. ' + close;
   };
@@ -133,7 +137,7 @@
   N.explain = function (t) {
     var items = [], m = N.method(t);
     items.push({ k: 'How the buyer chooses', text: m.why });
-    items.push({ k: 'Value', text: t.value ? 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' : 'Not published.' });
+    items.push({ k: 'Value', text: !t.value ? (t.value_published ? 'Not published: the notice gives \u00a3' + t.value_published + ', which is a placeholder, not a price.' : 'Not published.') : N.isFramework(t) ? BS.money(t.value) + ' is the ceiling for all the work under the framework, shared by every firm on it. It is not what one job is worth and not a promise of work.' : t.lots > 1 ? 'The buyer estimates ' + BS.money(t.value) + ' for all ' + t.lots + ' lots together. Check what one lot is worth.' : 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' });
     /* Lines the notice gives nothing for are not drawn empty (batch C3): they are named once, in "Not in the notice". */
     var none = [];
     if (t.deadline) items.push({ k: 'Closing', text: BS.dateTime(t.deadline) + '.' }); else none.push('the closing date');

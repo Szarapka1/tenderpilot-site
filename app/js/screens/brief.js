@@ -91,7 +91,7 @@
         comps: wins.length ? wins.map(function (w) { return '<a href="' + BS.href(w.href) + '"' + (BS.isExt(w.href) ? ' target="_blank" rel="noopener"' : '') + '>' + I('building') + '<span class="grow"><b class="clip2">' + esc(w.title) + '</b><span class="sub clip">' + esc(w.sub || '') + '</span></span><span class="aw">Award: ' + BS.moneyShort(w.value) + '</span>' + I('chev', 'chev') + '</a>'; }).join('') : '',
         assumptions: ['The suggested bid compares this tender with published awards for the same work (the same CPV class, or a trade the award\u2019s own code or title confirms), widening step by step from the same region, size and buyer to the whole UK until there are at least 8. It shows a range only from the buyer\u2019s estimate times how similar awards compared with their own estimates.',
           'Land purchases, consultancy, surveys and supplies are never compared with building work. Framework ceilings, term contracts and awards for several lots are set apart, because they are not what one job pays.', 'Scope, specification, access and programme can vary. Price from the tender pack.',
-          t.value ? 'The buyer\u2019s own estimate for this tender is ' + BS.money(t.value) + '.' : 'The buyer gives no estimate for this tender.'],
+          !t.value ? 'The buyer gives no estimate for this tender.' : BS.nudge.isFramework(t) ? BS.money(t.value) + ' is the ceiling for all the work under this framework, not the price of one job.' : 'The buyer\u2019s own estimate for this tender is ' + BS.money(t.value) + (t.lots > 1 ? ' for all ' + t.lots + ' lots together.' : '.')],
         src: t.url, extra: extra };
       return BS.back('/t/' + BS.id(ctx.params.id), 'Tender') + '<h1 class="ptitle">Bid brief</h1><article class="card bbrief">' +
         '<div class="row top-align"><h2 class="grow">' + esc(m.title) + '</h2><span class="tag yellow">Guide, not a quote</span></div>' +
@@ -102,7 +102,7 @@
         (prep.length ? '<hr class="rule"><h3 class="sec" id="prep">What to prepare ' + BS.prov('inf') + '</h3><p class="tiny muted">From Bidly\u2019s brief' + (b.researched ? ', researched ' + BS.date(b.researched) : '') + '. Check the tender pack: it is the authority.</p>' + bullets(prep) : '') + m.extra +
         '<div class="grid-2 navt"><a class="card tight" href="#/costs">' + I('layers') + '<span class="grow"><b>Materials</b><span class="sub">(indicative)</span></span>' + I('chev', 'chev') + '</a>' +
         '<a class="card tight" href="#/costs/labour">' + I('hat') + '<span class="grow"><b>Labour</b><span class="sub">(indicative)</span></span>' + I('chev', 'chev') + '</a></div>' +
-        BS.infoRow(m.src, 'View source notices', '', { u: true }) +
+        (m.src ? BS.infoRow(m.src, 'View source notices', '', { u: true }) : '') +
         '<button class="btn block savebrief' + (kept ? ' line-y' : '') + '" id="keep">' + I('bookmark') + (kept ? 'Brief saved' : 'Save brief') + '</button></article>';
     },
     mount: function (el, ctx) {

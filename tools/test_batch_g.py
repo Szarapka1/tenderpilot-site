@@ -52,7 +52,7 @@ class SmallValues(unittest.TestCase):
         os.makedirs(os.path.join(cls.tmp, "tools"))
         with open(os.path.join(cls.tmp, "app", "data", "awards.json"), "w") as fh:
             fh.write("[]")   # what an older run left: the export removes it
-        for f in ("export_data.py", "bid_cards.py", "analysis.py"):
+        for f in ("export_data.py", "bid_cards.py", "analysis.py", "places.py"):
             shutil.copy(os.path.join(TOOLS, f), os.path.join(cls.tmp, "tools"))
         shutil.copy(os.path.join(ROOT, "app", "js", "core.js"), os.path.join(cls.tmp, "app", "js"))
         from bidscaffold.state import State

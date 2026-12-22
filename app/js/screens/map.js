@@ -86,13 +86,14 @@
       var sum = BS.data.meta.regions.reduce(function (s, r) { return s + counts[r]; }, 0);
       here = rows.filter(function (t) { return t.regions.indexOf(region) >= 0; });
       var wide = rows.filter(function (t) { return t.regions.indexOf('UK-wide') >= 0; });
-      var abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas; });
+      /* Batch O: the trade picked narrows this list too (it listed every one whatever was picked); a UK region cannot, and it says so. */
+      var abroad = BS.data.tenders.filter(function (t) { return BS.isOpen(t) && t.overseas && (!sc.trades.length || BS.nudge.inTrades(t, sc.trades)); });
       var item = function (t, where) { return '<a class="sitem" href="#/t/' + BS.id(t.id) + '">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + '<span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub clip">' + esc(BS.buyerType(t.buyer_kind)) + ' \u2022 ' + esc(where) + ' \u2022 ' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline, true) : BS.NO_CLOSING) + '</span></span><b class="see">See notice ' + I('chev', 'ico-s') + '</b></a>'; };
       var off = '<section class="card offmap" id="offmap"><h3>Not on the map</h3>' +
         '<p class="small" style="margin:6px 0 0"><b>' + wide.length + '</b> open tender' + (wide.length === 1 ? ' names' : 's name') + ' no single region (listed as UK-wide, or the notice does not say). <a class="link" href="#/find">See them in the list</a>.</p>' +
         '<h4 class="small" style="margin:12px 0 0">Outside the UK (' + abroad.length + ') ' + BS.prov('inf') + '</h4>' +
-        (abroad.length ? '<p class="tiny muted" style="margin:4px 0 0">The notice text names a place or post abroad. These are left out of the UK map, the UK counts and the price guides.</p>' + abroad.map(function (t) { return item(t, BS.OUTSIDE + ' (' + t.overseas + ')'); }).join('')
-          : '<p class="tiny muted" style="margin:4px 0 0">None open today.</p>') + '</section>';
+        (abroad.length ? '<p class="tiny muted" style="margin:4px 0 0">The notice text names a place or post abroad. These are left out of the UK map, the UK counts and the price guides' + (sc.trades.length ? ', and only those of the trade picked are listed' : '') + '. They are in no UK region, so a region does not change this list.</p>' + abroad.map(function (t) { return item(t, BS.OUTSIDE + ' (' + t.overseas + ')'); }).join('')
+          : '<p class="tiny muted" style="margin:4px 0 0">None open today' + (sc.trades.length ? ' for the trade picked' : '') + '.</p>') + '</section>';
       return head + '<div class="mapgrid"><div><div class="mapbox">' + drawMap(counts, region, trade) + NOTE + '</div>' +
         '<p class="small" id="mtotal" style="margin:8px 0 0">' + esc(BS.mapTotalNote(sum, rows.length, sc.trade === 'all' ? untagged : 0, sc, BS.ui.openList().length)) + '</p>' +
         '<p class="tiny dim" style="margin:6px 0 0">' + esc(BS.data.regions.credit) + '</p></div><div>' +

@@ -10,7 +10,7 @@
   var DAY = 864e5, now = Date.now(), KEY = 'bs:exprefs';
   function at(days) { return new Date(now + days * DAY).toISOString().slice(0, 10) + 'T12:00:00Z'; }
   function pub(days) { return new Date(now - days * DAY).toISOString().slice(0, 10); }
-  var URL = 'https://www.find-tender.service.gov.uk/';
+  var URL = '';   // batch O: a made-up tender has no notice (the link went to Find a Tender's front page)
   var EMPTY = { trades: [], areas: [], home: '', reach: '', min: '', max: '' };
   /* The made-up jobs: a place, then the trade picked ("School: Groundworks & concrete (example)"). */
   var JOBS = [

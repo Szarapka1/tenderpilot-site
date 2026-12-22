@@ -131,11 +131,22 @@
      a month (the services' open data starts to be complete in 2025), so the suggester compares with 2025 onward only
      (tools/bid_cards.py DENSE_FROM) and the awards page says so in words. The counts are worked out from the awards on screen. */
   BS.DENSE_FROM = '2025-01-01';
+  /* Batch O: worked out from the awards themselves. The note said "35,972 dated before January 2025 (a few a month at most)": the record
+     has been filled in since, so when it starts to be full is now counted: the first month from which every whole month has at least
+     DENSE_SHARE of a usual month's awards (the median of the last 12 whole months). */
+  BS.DENSE_SHARE = 0.4;
   BS.historyNote = function (awards) {
-    var early = 0, dense = 0, first = '';
-    (awards || []).forEach(function (a) { var d = String(a.date || '').slice(0, 10); if (!d) return; if (d < BS.DENSE_FROM) { early++; if (!first || d < first) first = d; } else dense++; });
-    var n = function (x) { return x.toLocaleString('en-GB'); };
-    return 'Real history: the notices reach back to ' + (first ? first.slice(0, 4) : '2025') + ', but only ' + n(early) + ' of them are dated before January 2025 (a few a month at most). The full record starts in 2025: ' + n(dense) + ' awards since then, typically 700 to 2,000 a month from March 2025 (January and February 2025 were thinner). Treat older rows as single examples, not a complete record. The suggested bid compares with awards from 2025 on only.';
+    var by = {}, first = '', now = BS.today().slice(0, 7), n = function (x) { return x.toLocaleString('en-GB'); };
+    (awards || []).forEach(function (a) { var d = String(a.date || '').slice(0, 10); if (!d) return; by[d.slice(0, 7)] = (by[d.slice(0, 7)] || 0) + 1; if (!first || d < first) first = d; });
+    if (!first) return 'No award notices are loaded.';
+    var months = [], y = +first.slice(0, 4), m = +first.slice(5, 7);
+    for (var k = first.slice(0, 7); k < now; m++, k = y + '-' + (m < 10 ? '0' : '') + m) { if (m > 12) { m = 1; y++; k = y + '-01'; } if (k < now) months.push(k); }
+    var last = months.slice(-12).map(function (x) { return by[x] || 0; }).sort(function (a, b) { return a - b; }), usual = last.length ? last[Math.floor(last.length / 2)] : 0, i = months.length;
+    while (i > 0 && (by[months[i - 1]] || 0) >= Math.max(1, usual * BS.DENSE_SHARE)) i--;
+    var from = months[i] || now, early = 0, full = 0, each = months.slice(i).map(function (x) { return by[x]; }), lo = Math.min.apply(null, each), hi = Math.max.apply(null, each);
+    Object.keys(by).forEach(function (x) { if (x < from) early += by[x]; else full += by[x]; });
+    return 'The notices reach back to ' + first.slice(0, 4) + '. ' + (early ? 'The record is thin before ' + BS.date(from) + ' (' + n(early) + ' award' + (early === 1 ? '' : 's') + ' in all that time). Since then it holds ' : 'The record holds ') +
+      n(full) + ' award' + (full === 1 ? '' : 's') + (each.length ? ', ' + (lo === hi ? n(lo) : 'between ' + n(lo) + ' and ' + n(hi)) + ' in each whole month' : '') + '. ' + (early ? 'Treat older rows as single examples, not a complete record. ' : '') + 'The price band compares with awards from 2025 on only.';
   };
   BS.futureAward = function (a) { return !!(a && a.date && String(a.date).slice(0, 10) > BS.today()); };
   BS.fixAward = function (a) {
@@ -191,15 +202,14 @@
     if (region === 'England') return item.regions.some(function (r) { return BS.ENGLAND.indexOf(r) >= 0; });
     return item.regions.indexOf(region) >= 0;
   };
-  /* Award notices keep the old rule for now: one that names no region counts in every region. Home's award tiles are
-     built from awards-summary.json, which tools/export_data.py picks with that rule; both change together in the batch
-     that next changes the export (M2), so the tiles and the award lists never disagree meanwhile. */
-  BS.awardInRegion = function (a, region) { return BS.inRegion(a, region) || (!a.overseas && !!region && (a.regions || []).indexOf('UK-wide') >= 0); };
+  /* Batch O: an award is in a region only when its notice (or its place rules, tools/places.py) names it, as a tender is. One that names
+     none counted in every region, so Scottish awards stood in a South West list. The award list says how many it leaves out. */
+  BS.awardInRegion = function (a, region) { return BS.inRegion(a, region); };
   /* "North West (England)", "Scotland", "UK-wide" */
   BS.regionLabel = function (r) { return BS.ENGLAND.indexOf(r) >= 0 ? r + ' (England)' : r; };
   BS.regionsLabel = function (list, item) {
     if (item && item.overseas) return BS.OUTSIDE + ' (' + item.overseas + ')';
-    if (!list || !list.length) return 'UK-wide';
+    if (!list || !list.length || (list.length === 1 && list[0] === 'UK-wide')) return 'No region named';
     if (list.length === 1) return BS.regionLabel(list[0]);
     return BS.regionLabel(list[0]) + ' +' + (list.length - 1);
   };

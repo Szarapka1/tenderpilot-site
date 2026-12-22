@@ -44,7 +44,7 @@
   };
   function supplierLoc(s) {
     var r = s.regions.map(function (x) { return x[0]; }).filter(function (x) { return x !== 'UK-wide'; });
-    if (!r.length) return 'UK-wide';
+    if (!r.length) return 'No region named';
     if (r.length === 1) return r[0];
     return r.every(function (x) { return BS.ENGLAND.indexOf(x) >= 0; }) ? 'England (Multiple regions)' : 'UK (Multiple regions)';
   }

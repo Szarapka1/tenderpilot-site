@@ -15,7 +15,7 @@
     var html = '<a class="back" href="#/find" data-back>' + I('chevl') + '<span>Back</span></a>' +
       '<div class="sc-top">' + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') + '</div>' +
       '<h1 class="t-title">' + esc(t.title) + '</h1><p class="muted">' + esc(t.buyer || 'Buyer not published') + '</p>' +
-      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>' + U.valueLabel(t) + '</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : BS.NO_CLOSING) + '</dd></div></dl>' + U.verdictBlock(t) + U.noticeWords(t);
+      '<dl class="facts big"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>' + U.valueLabel(t) + '</dt><dd>' + esc(t.value ? BS.money(t.value) : 'Not published') + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) : BS.NO_CLOSING) + '</dd></div></dl>' + (N.placeNote(t) ? '<p class="tiny muted" id="placenote">' + esc(N.placeNote(t)) + '</p>' : '') + U.verdictBlock(t) + U.noticeWords(t);
     // Nudge card
     html += '<section class="ncard" aria-labelledby="nsay"><div class="bhead">' + nmark() + '<h2 id="nsay">Nudge says</h2></div><p class="nline" id="nsummary">' + esc(N.summary(t)) + '</p>' +
       '<h3 class="s-h3">Can I bid?</h3>' + (open ? '<div id="canbid"><ul class="crows">' + c.rows.map(function (r) {
@@ -34,7 +34,7 @@
       '<section class="panel" id="p-check" hidden>' + checkPanel(t) + '</section>' +
       '<section class="panel" id="p-remind" hidden>' + remindPanel(t) + '</section>' +
       '<section class="panel" id="p-won" hidden>' + U.skeleton(4) + '</section>';
-    html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' +
+    html += '<div class="row2 tacts">' + saveBtn(t, true) + (t.url ? '<a class="btn big" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">' + I('ext') + 'Official notice</a>' : '') + '</div>' + (!t.url && BS.ex ? '<p class="small muted" id="nonotice">This tender is made up, so it has no official notice. Every real tender links to its own.</p>' : '') +
       '<div class="mlist tmore"><a class="mrow" href="' + U.tlink(t) + '/brief" id="tobrief"><span class="pi">' + I('coins') + '</span><span class="pt"><b>Bid brief</b><span>The verdict, price band, similar wins and Bidly\u2019s read</span></span>' + I('chev', 'chev') + '</a>' +
       '<a class="mrow" href="#/costs/estimate?t=' + encodeURIComponent(t.id) + '" id="toestimate"><span class="pi">' + I('calc') + '</span><span class="pt"><b>Price it up</b><span>Start an estimate for this job</span></span>' + I('chev', 'chev') + '</a></div>';
     return html;

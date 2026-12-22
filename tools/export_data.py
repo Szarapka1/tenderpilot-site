@@ -84,7 +84,14 @@ TEXT_FILE_MOST = 320 * 1024   # no text file over this many bytes (the real-stat
 TEXT_FILE_FILL = 0.8          # the first guess fills the files to this share of TEXT_FILE_MOST on average (the hash is uneven)
 TEXT_FILES_MOST = 1000        # the most text files (an award whose own text is over TEXT_FILE_MOST cannot be split)
 LIST_FROM_YEAR = "2025"    # a list file per year from this one; earlier (and undated) awards are in older.json
-TEXT_KEYS = ["description", "method", "source", "source_name", "cpv", "value_published"] + list(AWARD_FACTS) + ["criteria"]
+TEXT_KEYS = ["description", "method", "source", "source_name", "cpv", "value_published"] + list(AWARD_FACTS) + ["criteria", "place_from"]
+
+
+def clean_buyer(name: str) -> str:
+    """Batch O: a buyer's name without stray punctuation at its ends ("Gloucestershire County Council-", ".East Riding Of Yorkshire
+    Council", "Swansea Council,"). Letters, digits, brackets, quotes and a closing full stop ("Ltd.") are left as published."""
+    s = re.sub(r"\s+", " ", str(name or "")).strip()
+    return re.sub(r"^[\s.,;:\u2013\u2014-]+(?=\w)|[\s,;:\u2013\u2014-]+$", "", s) or s
 
 
 def load(pattern: str) -> list[dict]:
@@ -93,6 +100,9 @@ def load(pattern: str) -> list[dict]:
         with gzip.open(path, "rt", encoding="utf-8") as fh:
             data = json.load(fh)
         rows.extend(data if isinstance(data, list) else data.get("notices") or list(data.values()))
+    for r in rows:
+        if isinstance(r, dict) and r.get("buyer"):
+            r["buyer"] = clean_buyer(r["buyer"])
     return [r for r in rows if isinstance(r, dict) and not r.get("sample")]
 
 
@@ -122,8 +132,8 @@ def regions_of(n: dict) -> list[str]:
 
 # Batch N: a town or parish council's notice that lists all nine English regions (the form's "England") names no place, but its
 # buyer does: a local council's own job is in the council's own area, and the notice publishes the council's address region.
-LOCAL_COUNCIL = re.compile(r"\b(?:parish|town|city|borough|district|county)\s+council\b|^london borough of\b", re.I)
-NOT_ONE_PLACE = re.compile(r"\bnational\b|\bframework\b|\bdynamic\b|\bpartner(?:ship)?\b", re.I)
+# Batch O: the place rules are tools/places.py, for tenders and award rows (a lot's own region, a council's own region, a buyer that works
+# across the country).
 LISTS_EVERYWHERE = 9
 # Review of batch N: when a notice names no region, the service stores its BUYER's address region (normalize.py), and the stored
 # row does not say so. For a buyer that works across the country that is not where the work is ("Raindale Beck Weir Removal",
@@ -135,20 +145,85 @@ WIDE_BUYER = re.compile(r"\bministry of\b|\bdefence\b|\bdepartment for (?:transp
 
 
 def place_is_buyers(n: dict) -> bool:
+    if n.get("place_from") == "notice":   # service v19 says where the region came from: the notice's own place of work
+        return False
     regions = [r for r in n.get("delivery_regions") or [] if r]
     own = n.get("buyer_region")
     return bool(own and own != "UK-wide" and regions in ([], [own]) and not n.get("delivery_subregions") and WIDE_BUYER.search(n.get("buyer") or ""))
 
 
-def tender_place(n: dict) -> tuple[list[str], int]:
-    """(a tender's regions, how many the notice listed when the place is read from the buyer instead, else 0). Only for one
-    local council's single-lot job: a framework, a national scheme, several lots or any other buyer keeps the list as it is."""
-    listed = regions_of(n)
-    own = n.get("buyer_region")
-    if (len([r for r in listed if r != "UK-wide"]) >= LISTS_EVERYWHERE and own in listed and (n.get("lots") or 0) <= 1
-            and LOCAL_COUNCIL.search(n.get("buyer") or "") and not NOT_ONE_PLACE.search(n.get("title") or "")):
-        return [own], len(listed)
-    return listed, 0
+def places_module():
+    """tools/places.py, loaded by path as bid_module() loads bid_cards.py."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("places", os.path.join(os.path.dirname(os.path.abspath(__file__)), "places.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def tender_place(n: dict, known: dict | None = None) -> tuple[list[str], int]:
+    """(a tender's regions, how many the notice listed when the place is read from the buyer instead, else 0): batch N's two answers
+    of tender_where."""
+    w = tender_where(n, known)
+    return w["regions"], w.get("regions_listed") or 0
+
+
+def tender_where(n: dict, known: dict | None = None) -> dict:
+    """What the export says about where a tender's work is (batch O; tools/places.py holds the rules): regions, and only when it is not
+    simply the notice's own list, place_from (title, buyer, portal or unknown), regions_listed (batch N: the notice listed every
+    region and the place is its council's) and place_buyer (the address region of a country-wide buyer, which is not the place)."""
+    regions, how = places_module_once().tender_place(n, known or {}, buyer_key, place_is_buyers)
+    out = {"regions": regions}
+    if how:
+        out["place_from"] = how
+    if how == "buyer" and len([r for r in n.get("delivery_regions") or [] if r and r != "UK-wide"]) >= LISTS_EVERYWHERE:
+        out["regions_listed"] = len(regions_of(n))
+    if how == "unknown":
+        out["place_buyer"] = n.get("buyer_region")
+    return out
+
+
+_PLACES = None
+
+
+def places_module_once():
+    global _PLACES
+    _PLACES = _PLACES or places_module()
+    return _PLACES
+
+
+# Batch O: a tender value under this (GBP) is a placeholder typed where the form wants a number (GBP 1, 2p), not a value: the app shows
+# "Not published", and the published figure is kept as value_published, as an award's is.
+PLACEHOLDER_VALUE = 100
+
+
+def tender_value(n: dict) -> tuple:
+    """(a tender's value, the published figure when it is only a placeholder)."""
+    v = n.get("value")
+    if not v or isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None, None
+    return (None, v) if v < PLACEHOLDER_VALUE else (v, None)
+
+
+def rank_trades(n: dict, trades: list) -> list:
+    """Batch O: a tender's trades, the job's own first: those its title names, then its main work code's, then its other codes', then
+    those only the description mentions ("Repairs to roof as necessary" put Roofing first on a toilet block's conversion to a store).
+    No trade is added or dropped; ties keep the order they had."""
+    try:
+        from bidscaffold.trades import TRADES_BY_SLUG as by
+    except ImportError:
+        return list(trades)
+    codes = [str(c) for c in n.get("cpvs") or []]
+
+    def place(slug):
+        t = by.get(slug)
+        if t is None:
+            return 3
+        if t.regex.search(n.get("title") or ""):
+            return 0
+        hit = [i for i, c in enumerate(codes) if any(c.startswith(p) for p in t.cpv)]
+        return 1 if hit and hit[0] == 0 else 2 if hit else 3
+    return sorted(trades, key=place)
 
 
 def text(value, most: int) -> str:
@@ -728,7 +803,7 @@ def share_kind(a: dict) -> str:
     return "own" if len(a.get("suppliers") or []) == 1 else "shared"
 
 
-def export_awards(awards: list[dict], today: str) -> tuple:
+def export_awards(awards: list[dict], today: str, known_homes: dict | None = None) -> tuple:
     """The stored award rows (after ingest.dedupe_awards) as published rows, newest first: tagged again by the service's
     tagger, valued (batch G), dated (award_date) and tidied (tidy_awards). Returns (rows, the same rows with the fields
     only the bid suggester reads, the tidy report). Needs the service code on sys.path."""
@@ -757,14 +832,20 @@ def export_awards(awards: list[dict], today: str) -> tuple:
         retagged["changed" if new != (n.get("trades") or []) else "same"] += 1
         n["trades"] = new
     # batch G: a value too small to be a contract total is not a value at all, for the outlier caps too
+    PL = places_module_once()   # batch O: a lot's own region, a council's own region (tools/places.py)
+    known = known_homes if known_homes is not None else PL.homes(awards, buyer_key)
+    where = collections.Counter()
     caps = awards_mod.outlier_caps([dict(a, award_value=award_value(a)[0]) for a in awards])
     inner = []
     for a in awards:
         suppliers = [s.get("name") for s in (a.get("suppliers") or []) if s.get("name")]
         value, small = award_value(a)
+        regions, how = PL.award_place(a, known, buyer_key, bool(awards_mod.is_framework(a)))
+        if how:
+            where[how] += 1
         row = {
             "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": buyer_key(a.get("buyer") or ""),
-            "regions": regions_of(a), "trades": a.get("trades") or [], "value": value,
+            "regions": regions, "trades": a.get("trades") or [], "value": value,
             # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
             "counted": bool(value) and not awards_mod.is_framework(a) and not awards_mod.value_excluded(a, caps),
             "framework": awards_mod.is_framework(a),
@@ -775,6 +856,8 @@ def export_awards(awards: list[dict], today: str) -> tuple:
         }
         if main_cpv(a):
             row["cpv"] = main_cpv(a)
+        if how:
+            row["place_from"] = how   # title, buyer or portal: the award's page says so
         if small is not None:
             row["value_published"] = small   # batch G: published, but too small to be a contract total
         if a.get("currency") and value:
@@ -790,7 +873,7 @@ def export_awards(awards: list[dict], today: str) -> tuple:
     inner, tidy = tidy_awards(inner, today)
     inner.sort(key=lambda a: (a["date"], a["id"]), reverse=True)
     out_awards = [{k: v for k, v in a.items() if not k.startswith("_")} for a in inner]
-    tidy.update({"rows_before": before, "rows_after": len(out_awards), "retagged": dict(retagged)})
+    tidy.update({"rows_before": before, "rows_after": len(out_awards), "retagged": dict(retagged), "places_from": dict(where)})
     return out_awards, inner, tidy
 
 
@@ -824,7 +907,8 @@ def main(backtest_to: str = "") -> None:
             briefs.update(json.load(fh).get("briefs") or {})
 
     # ── awards ──
-    out_awards, inner, tidy = export_awards(awards, today)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
+    homes = places_module_once().homes(awards + tenders, buyer_key)   # batch O: each council's region, from every notice it published
+    out_awards, inner, tidy = export_awards(awards, today, homes)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
     print("batch M3 tidy:", json.dumps(tidy, sort_keys=True))
     if backtest_to:
         B = bid_module()
@@ -869,19 +953,19 @@ def main(backtest_to: str = "") -> None:
         if n.get("buyer"):
             buyer(n["buyer"])["open_tenders"] += 1
         b = briefs.get(n["key"])
+        where, (value, placeholder) = tender_where(n, homes), tender_value(n)
         out_tenders.append({
             "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": buyer_key(n.get("buyer") or ""),
-            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": tender_place(n)[0], "trades": tender_trades(n),
-            "value": n.get("value") or None, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
+            "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": where.pop("regions"), "trades": rank_trades(n, tender_trades(n)),
+            "value": value, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
             "first_seen": (n.get("first_seen") or "")[:10], "url": n.get("url") or "", "method": n.get("procurement_method") or "",
             "description": text(n.get("description"), 1400), "sme": n.get("sme_suitable"), "lots": n.get("lots") or 0,
             "source": n.get("source") or "", "source_name": SOURCE_NAMES.get(n.get("source"), n.get("source") or ""),
             "brief": b or None,
         })
-        if tender_place(n)[1]:
-            out_tenders[-1]["regions_listed"] = tender_place(n)[1]   # the app says the place is read from the buyer
-        if place_is_buyers(n):
-            out_tenders[-1]["place_buyer"] = True   # its one region may only be the buyer's address
+        out_tenders[-1].update(where)   # place_from, regions_listed, place_buyer: the app says where the place comes from
+        if placeholder is not None:
+            out_tenders[-1]["value_published"] = placeholder
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
         inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})

@@ -69,15 +69,16 @@
   function sbTenders() {
     var s = BS.saved(), saved = Object.keys(s).filter(function (id) { return !s[id].archived; }).map(function (id) { return BS.byId('tenders', id); })
       .filter(function (t) { return t && BS.isOpen(t) && !t.overseas; }).sort(function (a, b) { return (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
-    var p = BS.prefs(), b = BS.hasProfile(p) ? N.briefing(all(), p, s) : null, matched = b ? b.fits.concat(b.matches).map(function (x) { return x.t; }) : [];
+    var p = BS.prefs(), b = BS.hasProfile(p) ? N.briefing(all(), p, s) : null, matched = b ? b.fits.map(function (x) { return x.t; }) : [];   // batch O: a Skip is not a best match
     var out = [];
     saved.concat(matched).forEach(function (t) { if (out.length < 3 && out.indexOf(t) < 0) out.push(t); });
-    return { list: out, saved: saved.length };
+    return { list: out, saved: saved.length, skips: b ? b.matches.length : 0 };
   }
   function suggestTile() {
     var head = '<section class="ovc" id="ov-sbid" aria-labelledby="sbidsh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('coins') + '</span><h2 id="sbidsh">Bid, maybe or skip</h2></div>';
     if (!unlocked()) return head + '<p class="small">Every tender in Find work shows Nudge\u2019s verdict. <a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> and it also checks your trade, area and job size, here for the work you save or match.</p></section>';
     var x = sbTenders();
+    if (!x.list.length && x.skips) return head + '<p class="small" id="sballskip">' + esc(x.skips === 1 ? 'The one open tender in your trade and area is a Skip' : 'All ' + x.skips + ' open tenders in your trade and area are Skips') + ' for you today. <a class="link y" href="#/find">See why</a>.</p></section>';
     if (!x.list.length) return head + '<p class="small" id="sbempty">Save a tender, or <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a>, and Nudge\u2019s verdict on each shows here.</p></section>';
     var idx = BS.data['bid-cards'], pro = BS.billing.isPro();
     return head + '<p class="tiny muted ovlab">' + (x.saved ? 'Your saved tenders first, then your best matches' : 'Your best matches') + '</p><ul class="won sbrows" id="sbrows">' + x.list.map(function (t) {
@@ -92,7 +93,7 @@
     if (prof) {
       list = (b.pick ? [b.pick] : []).concat(b.fits.filter(function (x) { return !b.pick || x.t.id !== b.pick.t.id; })).slice(0, 3);
       sub = 'Picked by Nudge from your matches, best fit first.';
-      more = b.matches.length > list.length ? '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches</a>' : '';
+      more = b.matches.length > list.length ? '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches' + (b.matches.length > b.fits.length ? ' (' + (b.matches.length - b.fits.length) + (b.matches.length - b.fits.length === 1 ? ' is a Skip)' : ' are Skips)') : '') + '</a>' : '';
     } else {
       list = openList().filter(function (t) { var d = N.days(t); return d == null || d >= 3; }).sort(function (x, y) { return (y.value ? 1 : 0) - (x.value ? 1 : 0) || (x.deadline || '9999').localeCompare(y.deadline || '9999'); }).slice(0, 3).map(function (t) { return { t: t }; });
       sub = unlocked() ? 'Open now with time to prepare. Tell Nudge your trade and area and it picks the ones that fit.' : 'Open now with time to prepare, closing soonest first. Sign up free and Nudge picks the ones that fit you.';
@@ -101,7 +102,7 @@
     var html = '<section class="ovlook" aria-labelledby="lookh"><h2 class="s-h2" id="lookh">Look at first</h2><p class="small muted">' + sub + '</p>';
     if (!list.length) return html + '<p class="empty small">' + (prof ? 'Nothing open fits your work today. ' : 'No open tender just now. ') + '<a class="link y" href="#/find?t=0&a=0">Look through all work</a></p></section>';
     html += '<div class="ovcards">' + list.map(function (x, i) {
-      var note = i === 0 && prof && x.why ? '<div class="bpick"><p class="plabel">Here is the one I would look at first, and why</p>' + (x.why.because.length ? '<p class="pwhy">Because ' + esc(N.list(x.why.because)) + '.</p>' : '') + (x.why.check.length ? '<p class="pcheck">Check first: ' + esc(N.list(x.why.check)) + '.</p>' : '') + '</div>' : '';
+      var note = i === 0 && prof && x.why ? '<div class="bpick"><p class="plabel">Here is the one I would look at first, and why</p>' + (x.why.because.length ? '<p class="pwhy">' + esc(N.pickText(x.why)) + '</p>' : '') + (x.why.check.length ? '<p class="pcheck">Check first: ' + esc(N.list(x.why.check)) + '.</p>' : '') + '</div>' : '';
       return U.card(x.t, { light: i % 2 === 0, note: note });
     }).join('') + '</div>' + more;
     if (prof === false && unlocked() && !BS.ex) html += '<a class="btn y big block more" href="#/start?s=1">Tell Nudge what you do</a>';

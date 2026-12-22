@@ -66,7 +66,7 @@
       var o = BS.options;
       var out = BS.head('Award history', BS.dataTag({ cls: 'outline' })) + '<p class="lede">Past public contract award notices for construction and trade work, as published.</p>' +
         '<form id="as" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards (e.g. school, roof, scaffold)" value="' + esc(f.q || '') + '" aria-label="Search awards" autocomplete="off"></div><button class="btn y" type="submit" id="asgo">Search</button></form>' +
-        '<div class="grid-3 afil">' + fsel('Trade', 'data-f="trade"', o(BS.data.meta.trades, f.trade, 'All trades'), f.trade, 1) + fsel('Area', 'data-f="area"', o(BS.data.meta.regions, f.area, 'All areas'), f.area, 1) +
+        '<div class="grid-3 afil">' + fsel('Trade', 'data-f="trade"', o(BS.data.meta.trades, f.trade, 'All trades'), f.trade, 1) + fsel('Area', 'data-f="area"', o(BS.data.meta.regions.concat([['UK-wide', 'No region named']]), f.area, 'All areas'), f.area, 1) +
         fsel('Buyer', 'data-f="kind"', o([['Councils', 'Councils'], ['NHS', 'NHS'], ['Education', 'Education'], ['Housing', 'Housing'], ['Other', 'Other']], f.kind, 'All buyers'), f.kind, 1) + '</div>' +
         '<div class="grid-2 afil">' + fsel('Date', 'data-f="date"', o([['90', 'Last 3 months'], ['365', 'Last 12 months'], ['730', 'Last 2 years']], f.date, 'Any time'), f.date, 1) +
         fsel('Contract value', 'data-f="value"', o([['1-50000', 'Up to £50k'], ['50000-250000', '£50k to £250k'], ['250000-1000000', '£250k to £1m'], ['1000000-', 'Over £1m']], f.value, 'Any value'), f.value, 1) + '</div>' +
@@ -74,6 +74,11 @@
         '<p class="tiny muted" id="histnote">' + esc(BS.historyNote(BS.data.awards)) + '</p>' +
         (f.auto ? '<p class="tiny muted" id="autof">Showing your trade and area from your profile. Clear filters to see every award.</p>' : '') +
         (since ? '<p class="small" id="freehist">Free plan: awards from ' + esc(BS.date(since)) + ' on (the last ' + BS.billing.limits().months + ' months). The Pro plan searches every award Bidly holds. <a class="link y" href="#/plan">See the plans</a>.</p>' : '');
+      /* Batch O: an area filter takes only awards that name the area; how many name none is said, as Find work says it. */
+      if (f.area && f.area !== 'UK-wide') {
+        var none = awardRows(Object.assign({}, f, { area: '' })).filter(BS.noRegion).length;
+        if (none) out += '<p class="tiny muted" id="anoregion">' + none.toLocaleString('en-GB') + (none === 1 ? ' more award that fits the other filters names' : ' more awards that fit the other filters name') + ' no region, so ' + (none === 1 ? 'it is' : 'they are') + ' not shown under ' + esc(f.area) + '. <button class="link y" type="button" id="seenoregion">Show ' + (none === 1 ? 'it' : 'them') + '</button></p>';
+      }
       return out + '<div class="row small acount"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' award' + (rows.length === 1 ? '' : 's') + '</span><a class="link" href="#/awards/compare">' + I('scales', 'ico-xs') + 'Compare</a><button class="link" type="button" id="csv">' + I('download', 'ico-xs') + 'Export</button></div>' +
         (rows.length ? pg.rows.map(function (a) {
           return awardCard({ go: '/award/' + BS.id(a.id), title: a.title, tag: a.framework ? '<span class="tag outline">Framework</span>' : '', winner: winner(a), value: BS.awardValueText(a), date: BS.awardDate(a), trade: a.trades.map(BS.shortTrade).join(', ') || '—', area: BS.regionsLabel(a.regions, a), src: a.url });
@@ -89,6 +94,8 @@
       if (typing) { typing = false; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       q.addEventListener('input', function () { clearTimeout(liveTimer); liveTimer = setTimeout(function () { if (!document.body.contains(q)) return; typing = document.activeElement === q; keep(); }, BS.AWARD_SEARCH_MS); });
       el.querySelector('#clear').addEventListener('click', function () { BS.set('awardFilters', {}); BS.refilter('/awards'); });
+      var nr = el.querySelector('#seenoregion');   // review of batch O: what an area filter leaves out can be opened
+      if (nr) nr.addEventListener('click', function () { var f = Object.assign({}, BS.awardFilters(), { area: 'UK-wide' }); delete f.auto; BS.set('awardFilters', f); BS.refilter('/awards'); });
       el.querySelector('#csv').addEventListener('click', function () {
         var rows = awardRows(BS.awardFilters()), out = [['Title', 'Buyer', 'Winner', 'Award value (GBP)', 'Framework ceiling (GBP)', 'Awarded', 'Region', 'Trades', 'Source notice']];
         rows.forEach(function (a) { out.push([a.title, a.buyer, a.suppliers.join('; '), a.framework ? '' : a.value || '', a.framework ? a.value || '' : '', a.date, a.regions.join('; '), a.trades.map(BS.shortTrade).join('; '), a.url]); });
@@ -120,7 +127,13 @@
     var k = a.framework ? 'other frameworks' : a.value && !a.foreign ? 'awards worth ' + BS.moneyShort(a.value / BS.RELATED_SIZE) + ' to ' + BS.moneyShort(a.value * BS.RELATED_SIZE) : 'awards with no published value';
     return 'Latest ' + k + ' in the same trade (' + (a.trades.map(BS.shortTrade).join(', ') || 'none tagged') + ') and area.';
   }
+  /* Batch O: where the region comes from when it is not simply the notice's own list (tools/places.py). */
+  function placeWords(a) {
+    return a.overseas ? '' : a.place_from === 'buyer' ? 'The notice names no one place: this is the region of its buyer, a council.' : a.place_from === 'title' ? 'Read from this award\u2019s own title.' : a.place_from === 'portal' ? 'The notice names no region; it is on this country\u2019s own notice service.' : '';
+  }
   function fillText(el, a) {
+    var pl = el.querySelector('#aplace');
+    if (pl) { pl.textContent = placeWords(a); pl.hidden = !placeWords(a); }
     var v = el.querySelector('#aval'), p = el.querySelector('#aproc'), d = el.querySelector('#adesc');
     if (v) v.innerHTML = detailValue(a);
     if (p) p.textContent = a.method || 'Not given';
@@ -139,7 +152,7 @@
         kv('building', 'Buyer', '<a class="link" href="#/buyer/' + BS.id(a.buyer_id) + '">' + esc(a.buyer) + '</a>') +
         kv('people', 'Winning supplier', a.suppliers.length ? a.suppliers.map(function (s, i) { return '<a class="link" href="#/company/' + BS.id(a.supplier_ids[i]) + '">' + esc(s) + '</a>'; }).join(', ') : 'Not named in the notice') +
         kv('coins', 'Award value', '<span id="aval">' + detailValue(a) + '</span>') + kv('cal', 'Awarded date', esc(BS.awardDate(a))) +
-        kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : esc(a.regions.join(', ')) + (a.regions[0] === 'UK-wide' ? '' : ', UK')) +
+        kv('wrench', 'Trade', esc(a.trades.map(BS.shortTrade).join(', ') || '—')) + kv('pin', 'Region', a.overseas ? esc(BS.OUTSIDE + ' (' + a.overseas + '): the notice text mentions \u201c' + a.overseasWhy + '\u201d') + ' ' + BS.prov('inf') : (a.regions[0] === 'UK-wide' ? 'No region named' : esc(a.regions.join(', ')) + ', UK') + '<span class="tiny muted cur-note" id="aplace" style="display:block"' + (placeWords(a) ? '' : ' hidden') + '>' + esc(placeWords(a)) + '</span>') +
         kv('cal', 'Contract duration', 'See notice') + kv('doc', 'Procedure', '<span id="aproc">' + (a.textIn ? esc(a.method || 'Not given') : 'Loading\u2026') + '</span>') + '</div>' +
         '<p class="small muted" id="adesc" style="margin:10px 0 0"' + (a.textIn && a.description ? '' : ' hidden') + '>' + (a.textIn ? esc(a.description || '') : '') + '</p>' +
         '<a class="btn y block srcbtn" href="' + BS.href(a.url) + '" target="_blank" rel="noopener">' + I('ext') + 'View source notice</a>' +

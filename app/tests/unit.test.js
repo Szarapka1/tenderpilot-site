@@ -1143,8 +1143,10 @@ const before = () => fetches;
     ok(F + 'a data file that has not come in is given up on, so a tile says it could not load', /AbortController/.test(read('js/data.js')) && /45000/.test(read('js/data.js')));
     ok(F + 'the Where the data comes from page is titled so', /page\('\/sources', 'Where the data comes from'/.test(read('js/screens/pages.js')));
     ok(F + 'an address that is not a screen opens a not-found screen, not Home', /NOT_FOUND/.test(read('js/app.js')) && !/if \(!hit\) \{ BS\.go\('\/'\)/.test(read('js/app.js')) && /not-found/.test(read('404.html')));
-    const h = BS.historyNote([{ date: '1996-06-01' }, { date: '2018-02-01' }, { date: '2025-03-01' }, { date: '2026-01-01' }, { date: '2026-02-01' }]);
-    ok(F + 'the awards page says the real history: back to 1996, 2 before 2025, 3 since, dense from 2025', /back to 1996/.test(h) && /only 2 of them are dated before January 2025/.test(h) && /3 awards since then/.test(h) && BS.DENSE_FROM === '2025-01-01');
+    // batch O: when the record starts to be full is counted from the awards, not assumed to be January 2025
+    const hist = [{ date: '1996-06-01' }, { date: '2018-02-01' }]; { let y = +BS.today().slice(0, 4), m = +BS.today().slice(5, 7); for (let i = 0; i < 20; i++) { m--; if (!m) { m = 12; y--; } for (let j = 0; j < 5; j++) hist.push({ date: y + '-' + String(m).padStart(2, '0') + '-10' }); } }
+    const h = BS.historyNote(hist);
+    ok(F + 'the awards page says the real history: back to 1996, 2 while the record is thin, 100 since, 5 in each whole month, and that prices compare from 2025', /back to 1996/.test(h) && /\(2 awards in all that time\)/.test(h) && /Since then it holds 100 awards, 5 in each whole month/.test(h) && /from 2025 on only/.test(h) && BS.DENSE_FROM === '2025-01-01', h);
     const card = { fields: ['id', 'title', 'buyer', 'winner', 'value', 'estimate', 'date', 'url', 'tag'], evidence: { used: [['1', 'a', 'b', 'Acme Ltd', 100000, null, '2026-01-01', 'u', ''], ['2', 'a', 'b', 'Acme Ltd', 50000, null, '2026-01-02', 'u', ''], ['3', 'a', 'b', 'Beta Ltd', 70000, null, '2026-01-03', 'u', ''], ['4', 'a', 'b', '', 9, null, '2026-01-03', 'u', '']], used_n: 4 } };
     const ch = BS.ui.competitors(card);
     ok(F + 'the suggester names the competitors: top winners among the similar awards, most wins first, and says losing bidders are never published', /Acme Ltd<\/b>: 2 wins of the 4 similar awards/.test(ch) && ch.indexOf('Acme Ltd') < ch.indexOf('Beta Ltd') && /never the other bidders/.test(ch) && BS.ui.competitors({ fields: card.fields, evidence: { used: [], used_n: 0 } }) === '');
@@ -1425,7 +1427,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261221-5 (batch M2)', /js\/account\.js\?v=20261221-5"><\/script>\n<script defer src="js\/billing\.js\?v=20261221-5"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261221-5/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261222-1 (batch M2)', /js\/account\.js\?v=20261222-1"><\/script>\n<script defer src="js\/billing\.js\?v=20261222-1"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261222-1/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1536,7 +1538,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261221-5, batch M2) on every file address', /data-version="20261221-5"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261221-5/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261221-5/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261222-1, batch M2) on every file address', /data-version="20261222-1"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261222-1/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261222-1/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1656,8 +1658,8 @@ const before = () => fetches;
       ok(M + 'reminders and the "aim for" day count UK days', N.remindAt({ deadline: '2027-07-10T23:30:00Z' }, 3) === '2027-07-08' && N.aimDate('2027-07-10T23:30:00Z') === '2027-07-09');
       Date.now = realNow;
       // 5. a region filter takes only notices that name the region; Find work says how many name none
-      ok(M + 'a notice that names no region is not in Scotland (it was in every region); awards keep the old rule until the export changes (BS.awardInRegion)', !BS.inRegion(tl[7], 'Scotland') && BS.inRegion(tl[0], 'Scotland') && BS.noRegion(tl[7]) && !BS.noRegion(tl[0]) &&
-        BS.awardInRegion({ regions: ['UK-wide'] }, 'Scotland') && !BS.awardInRegion({ regions: ['Wales'] }, 'Scotland') && !BS.awardInRegion({ regions: ['UK-wide'], overseas: 'Cyprus' }, 'Scotland'));
+      ok(M + 'a notice that names no region is not in Scotland (it was in every region); and since batch O an award that names none is in no region either (BS.awardInRegion)', !BS.inRegion(tl[7], 'Scotland') && BS.inRegion(tl[0], 'Scotland') && BS.noRegion(tl[7]) && !BS.noRegion(tl[0]) &&
+        !BS.awardInRegion({ regions: ['UK-wide'] }, 'Scotland') && BS.awardInRegion({ regions: ['Scotland'] }, 'Scotland') && !BS.awardInRegion({ regions: ['Wales'] }, 'Scotland') && !BS.awardInRegion({ regions: ['UK-wide'], overseas: 'Cyprus' }, 'Scotland'));
       const fv = R['/find'].view({ params: {}, query: {}, path: '/find' });
       ok(M + 'Find work with My area on leaves out the notice naming no region and says so, with a way to turn My area off', !/href="#\/t\/m8"/.test(fv) && /id="noregion">1 more open tender names no region, so My area leaves it out\. <a class="link y" href="[^"]*a=0[^"]*">Turn off My area<\/a>/.test(fv), (/id="noregion">[^<]*/.exec(fv) || [''])[0]);
       ok(M + 'a typed region search does the same', (v => !/href="#\/t\/m8"/.test(v) && /id="noregion">[^<]*a region search leaves/.test(v))(R['/find'].view({ params: {}, query: { ask: 'roofing in Scotland', t: '0', a: '0' }, path: '/find' })));
@@ -1820,7 +1822,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261221-5 on every file address in index.html', (read('index.html').match(/\?v=20261221-5"/g) || []).length > 40 && !/\?v=(?!20261221-5")/.test(read('index.html')) && /data-version="20261221-5"/.test(read('index.html')));
+      ok(M + 'build 20261222-1 on every file address in index.html', (read('index.html').match(/\?v=20261222-1"/g) || []).length > 40 && !/\?v=(?!20261222-1")/.test(read('index.html')) && /data-version="20261222-1"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1881,7 +1883,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261221-5' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261222-1' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -1961,7 +1963,7 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261221-5 on every file address in index.html', (read('index.html').match(/\?v=20261221-5"/g) || []).length > 40 && !/\?v=(?!20261221-5")/.test(read('index.html')) && /data-version="20261221-5"/.test(read('index.html')));
+      ok(M + 'build 20261222-1 on every file address in index.html', (read('index.html').match(/\?v=20261222-1"/g) || []).length > 40 && !/\?v=(?!20261222-1")/.test(read('index.html')) && /data-version="20261222-1"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2043,7 +2045,7 @@ const before = () => fetches;
       { const pound = J({ value: 1 }), row = N.canBid(pound, roofer).rows.find(r => r.k === 'Job size');
         ok(E + 'review: a value of £1 is a placeholder: not a fit, not outside the size set', is(V(pound), 'maybe', /^Fits your trade and area\. The notice\u2019s value is a placeholder, not a price: check the size of the job\.$/) && V(pound, C(), P({ areas: [YH], min: '50000', max: '' })).v === 'maybe' && row.s === 'check', V(pound).why); }
       { const own = J({ regions: ['South West'], place_buyer: true, buyer: 'Forestry Commission' }), rowA = N.canBid(own, roofer).rows.find(r => r.k === 'Area');
-        ok(E + 'review: a region that may only be the buyer\u2019s address is neither a fit nor a Skip: "Raindale Beck Weir Removal" is in Yorkshire, stored as the South West', is(V(own), 'maybe', /^Fits your trade and job size\. The only region given, the South West, is where the buyer has its address, and it works across the country: check where the work is\.$/) && is(V(J({ regions: [YH], place_buyer: true })), 'maybe', /check where the work is/) && rowA.s === 'check', V(own).why); }
+        ok(E + 'review: a region that may only be the buyer\u2019s address is neither a fit nor a Skip: "Raindale Beck Weir Removal" is in Yorkshire, stored as the South West', is(V(own), 'maybe', /^Fits your trade and job size\. The only region on record, the South West, may be just its buyer\u2019s address, and the buyer works across the country: check where the work is\.$/) && is(V(J({ regions: [YH], place_buyer: true })), 'maybe', /check where the work is/) && rowA.s === 'check', V(own).why); }
       ok(E + 'review: with no trade tag, appliance testing filed under consultancy is Maybe, not "not one of your trades"', V(J({ trades: [], title: 'Portable Appliance Testing (PAT)' }), C({ 'class': 'consultancy', fits: [] })).v === 'maybe' && N.verdict(J({ trades: [], title: 'Portable Appliance Testing (PAT)' }), C({ 'class': 'consultancy', fits: [] }), null).v === 'maybe' && V(J({ trades: [], title: 'Green Belt Review' }), C({ 'class': 'consultancy', fits: [] })).v === 'no-go');
       // C: Recently won
       const W = (id, regions, date, o) => Object.assign({ id, title: 'Job ' + id, buyer: 'B', suppliers: ['Winner ' + id], regions, trades: ['groundworks'], date, value: 1000, counted: true, overseas: '', url: '' }, o || {});
@@ -2093,6 +2095,97 @@ const before = () => fetches;
       { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'analysis.py'), 'utf8'); ok(E + 'and it is true: the analysis job never touches the accounts database or a member\u2019s settings, and no app file sends it anything', !/supabase|user_state|bs:prefs|bidly_my_/i.test(py) && !allJs().some(f => /NUDGE_AI_URL|\/v1\/jobs/.test(fs.readFileSync(f, 'utf8')))); }
     } catch (e) { ok(E + 'the batch N checks ran to the end', false, e.stack); }
     Date.now = realNow; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore;
+    if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
+    BS.data.awards = []; BS.data.tenders = []; BS.data.buyers = []; delete BS.data['bid-cards'];
+  }
+
+  // ── batch O (22 Dec 2026: a persona test of the live site): place of work, placeholder values, ceilings, true words ──
+  {
+    const E = 'batch O: ', read = f => fs.readFileSync(path.join(APP, f), 'utf8'), R = {};
+    BS.route = (p, d) => { R[p] = d; }; BS.id = encodeURIComponent;
+    const realAuth = BS.auth, realCfg = BS.config, prefsBefore = store['bs:prefs'], locBefore = global.location, metaBefore = BS.data.meta, realEx = BS.ex;
+    let signed = true;
+    global.location = { hash: '#/', pathname: '/', search: '', origin: 'https://bidly.guru' };
+    BS.auth = Object.assign({}, realAuth || {}, { ready: () => true, signedIn: () => signed, email: () => 'tester@example.test', needsConsent: () => false });
+    BS.config = JSON.parse(read('config.json'));
+    BS.data.meta = Object.assign({}, metaBefore, { trades: [['roofing', 'Roofing'], ['groundworks', 'Groundworks & concrete'], ['fit-out', 'Fit-out & refurbishment'], ['electrical', 'Electrical']], sources: [['Find a Tender', 'x']], counts: { awards: 1, buyers: 1, suppliers: 1 }, updated: BS.today() });
+    const view = (r, params, query) => R[r].view({ params: params || {}, query: query || {}, path: r });
+    try {
+      ['overview', 'find', 'tender', 'splash', 'plan', 'pages', 'buyers', 'map', 'awards', 'brief'].forEach(f => { const m = path.join(APP, 'js', 'screens', f + '.js'); delete require.cache[require.resolve(m)]; require(m); });
+      const YH = 'Yorkshire and the Humber', roofer = P({ areas: [YH], home: YH, min: '', max: '50000' });
+      const C = o => Object.assign({ verdict: 'maybe', why: 'no-ratio', tier: 'median', n: 0, est: null, shape: 'job', 'class': 'works', cap: null, ng: false }, o || {});
+      const J = o => T(Object.assign({ regions: [YH], value: 45000, trades: ['roofing'] }, o || {})), V = (t, c, p) => N.verdict(t, c || C(), p || roofer);
+      // 2, 3, 26: where the place comes from
+      const dale = J({ id: 'o1', regions: ['UK-wide'], place_from: 'unknown', place_buyer: 'South West', buyer: 'Forestry Commission' }), dv = V(dale), row = N.canBid(dale, roofer).rows.find(r => r.k === 'Area');
+      ok(E + '2: a country-wide buyer\u2019s office is not the place of work: no region named, a check, never a Skip, in no region\u2019s list', dv.v === 'maybe' && /only region on record, the South West, may be just its buyer\u2019s address/.test(dv.why) && row.s === 'check' && !BS.inRegion(dale, 'South West') && BS.noRegion(dale) && /the South West, may be just its buyer\u2019s address/.test(N.placeNote(dale)), dv.why);
+      const roof = J({ id: 'o2', regions: ['North East'], place_from: 'buyer', buyer: 'Newcastle City Council', value: 8000000 }), rv = V(roof, C(), P({ areas: ['North East'], home: 'North East', min: '', max: '' })), far = V(roof);
+      ok(E + '26: a council job that names no region is in its council\u2019s region, and the page says so', /The notice names no region; its buyer, Newcastle City Council, is in the North East/i.test(N.placeNote(roof)) && rv.v === 'maybe' && far.v === 'no-go' && /the buyer\u2019s region: the notice names none/.test(far.why) && V(J({ regions: ['North East'], place_from: 'buyer' }), C(), P({ areas: ['North East'], min: '', max: '50000' })).v === 'go', far.why);
+      ok(E + '3: a council notice that lists nine regions shows its council\u2019s, and the page now says the notice lists nine', /lists 9 regions; its buyer, Edwinstowe Parish Council, is in the East Midlands/.test(N.placeNote(J({ regions: ['East Midlands'], regions_listed: 9, place_from: 'buyer', buyer: 'Edwinstowe Parish Council' }))) && N.placeNote(J()) === '');
+      BS.data.tenders = [dale]; BS.data['bid-cards'] = { cards: { o1: C() } };
+      ok(E + '2: the notice page carries the note and "No region named"', /id="placenote">The only region on record/.test(view('/t/:id', { id: 'o1' })) && /<dd>No region named<\/dd>/.test(view('/t/:id', { id: 'o1' })));
+      // 4, 7: the award list
+      BS.data.awards = [['a1', ['Scotland']], ['a2', [YH]], ['a3', ['UK-wide']]].map(x => ({ id: x[0], title: 'Award ' + x[0], buyer: 'B', buyer_id: 'b', regions: x[1], trades: ['roofing'], value: 5000, counted: true, date: '2026-12-01', suppliers: ['S'], supplier_ids: ['s'], url: 'https://x.test/' }));
+      BS.data.buyers = [{ id: 'b', name: 'B', kind: 'Councils' }]; BS.config = Object.assign({}, BS.config, { free_limits: {} });
+      store['bs:awardFilters'] = JSON.stringify({ area: YH });
+      const al = view('/awards');
+      ok(E + '4, 7: the area filter shows only awards of that area, and says how many name no region', /Award a2/.test(al) && !/Award a1/.test(al) && !/Award a3/.test(al) && /id="anoregion">1 more award that fits the other filters names no region/.test(al), (al.match(/id="anoregion">[^<]*/) || [''])[0]);
+      ok(E + 'review: the awards an area filter leaves out can be opened', /id="seenoregion">Show it<\/button>/.test(al) && /value="UK-wide">No region named/.test(al));
+      store['bs:awardFilters'] = JSON.stringify({ area: 'UK-wide' });
+      const nr = view('/awards');
+      ok(E + 'review: "No region named" lists only those awards, with no note about itself', /Award a3/.test(nr) && !/Award a1/.test(nr) && !/Award a2/.test(nr) && !/anoregion/.test(nr));
+      ok(E + 'review: a place read from the description is not said to be from the title', N.placeNote(J({ place_from: 'text' })) === 'Place: read from the notice\u2019s description.');
+      store['bs:awardFilters'] = '{}';
+      ok(E + '7: an award with no region reads "No region named", not "UK-wide"', /Area: No region named/.test(view('/awards')) && !/Area: UK-wide/.test(view('/awards')));
+      // 9
+      const pound = J({ id: 'o3', value: null, value_published: 1 });
+      ok(E + '9: a \u00a31 placeholder is "Not published" everywhere, and the page says what the notice gives', BS.ui.valueText(pound) === 'Not published' && /value is a placeholder, not a price/.test(V(pound).why) && /value not published/.test(N.summary(pound)) && /the notice gives \u00a31, which is a placeholder/.test(N.explain(pound).items[1].text), V(pound).why);
+      // 10
+      const fw = J({ id: 'o4', value: 1500000, lots: 4 }); BS.data['bid-cards'] = { cards: { o4: C({ shape: 'framework' }) } };
+      ok(E + '10: a framework\u2019s figure is a ceiling, never "worth about ... by the buyer\u2019s estimate"; nor is a figure for several lots', /with a ceiling of \u00a31\.5m for all the work under it, not one job/.test(N.summary(fw)) && !/worth about|estimate/.test(N.summary(fw)) && /is the ceiling for all the work/.test(N.explain(fw).items[1].text) && /with \u00a31\.5m for its 4 lots together/.test(N.summary(J({ id: 'o5', value: 1500000, lots: 4 }))) && /worth about \u00a345k by the buyer/.test(N.summary(J({ id: 'o6' }))), N.summary(fw));
+      ok(E + '10: a ceiling inside the job size set is no proof of a job\u2019s size', N.sizeFit(J({ value: 40000 }), C({ shape: 'framework' }), roofer) === 'ceiling' && N.sizeFit(J({ value: 40000 }), C(), roofer) === 'ok');
+      // 11
+      ok(E + '11: the history note never says "a few a month"', !allJs().some(f => /a few a month at most\)\. The full/.test(fs.readFileSync(f, 'utf8'))) && BS.historyNote([]) === 'No award notices are loaded.');
+      // 12
+      ok(E + '12: the price graph says its count is of awards that give a value, so it is not read as every award', /award that gives' : ' awards that give'\) \+ ' a contract value/.test(read('js/charts.js')) && /there are more awards than this in the award history/.test(read('js/charts.js')));
+      // 13
+      BS.data.regions = { regions: [], credit: '' };
+      BS.data.tenders = [J({ id: 'm1', title: 'Roof abroad', overseas: 'Cyprus', overseasWhy: 'Cyprus', regions: [BS.OUTSIDE] }), J({ id: 'm2', title: 'Wiring abroad', trades: ['electrical'], overseas: 'Cyprus', overseasWhy: 'Cyprus', regions: [BS.OUTSIDE] }), J({ id: 'm3' })];
+      const mp = view('/find/map', {}, { trade: 'electrical' }), mall = view('/find/map', {}, { trade: 'all' });
+      ok(E + '13: "Outside the UK" on the map follows the trade picked and says a region does not change it', /Outside the UK \(1\)/.test(mp) && /Wiring abroad/.test(mp) && !/Roof abroad/.test(mp) && /a region does not change this list/.test(mp) && /Outside the UK \(2\)/.test(mall));
+      // 14 to 18: example mode and Home
+      const exT = BS.example.tendersFor(P({ trades: ['roofing'], areas: [YH], home: YH, min: '', max: '50000' }));
+      ok(E + '14: a made-up tender has no link to a notice', exT.every(t => !t.url));
+      BS.ex = true; BS.data.tenders = exT; BS.example.setPrefs(P({ trades: ['roofing'], areas: [YH], home: YH, min: '', max: '250000' }));
+      const et = view('/t/:id', { id: 'ex:1' });
+      ok(E + '14: its page says so in place of the "Official notice" button', /id="nonotice">This tender is made up/.test(et) && !/Official notice<\/a>/.test(et));
+      BS.ex = false;
+      store['bs:prefs'] = JSON.stringify(P({ areas: [YH], home: YH, reach: 'region', min: '', max: '50000' }));
+      BS.data.tenders = [J({ id: 'h1', title: 'Good roof', method: 'Open procedure' }), J({ id: 'h2', title: 'Huge roof', value: 9000000 }), J({ id: 'h3', title: 'Roof two', value: null, method: 'Restricted procedure' }), J({ id: 'h4', title: 'Call-off roof', method: 'Call-off from a framework agreement' })];
+      BS.data['bid-cards'] = { cards: { h1: C(), h2: C(), h3: C(), h4: C() } };
+      const home = view('/'), tile = home.slice(home.indexOf('id="sbrows"'), home.indexOf('</ul>', home.indexOf('id="sbrows"')));
+      ok(E + '15: no Skip under "Your best matches"', /Good roof/.test(tile) && !/data-verdict="no-go"/.test(tile) && !/Huge roof|Call-off roof/.test(tile));
+      ok(E + '16: "See all 4 matches" says how many are Skips', /See all 4 matches \(2 are Skips\)/.test(home));
+      const w3 = N.pickWhy(BS.data.tenders[2]), w1 = N.pickWhy(BS.data.tenders[0]);
+      ok(E + '17: what to check first reads as words', N.list(w3.check) === 'the size of the job (the notice gives no value) and the questionnaire (the buyer shortlists firms before asking for prices)', N.list(w3.check));
+      ok(E + '18: the pick\u2019s reasons are short sentences, not one run-on "Because"', /^Why: roofing is your trade, Yorkshire and the Humber is in your area and \u00a345k is in your range\. It closes on [^.]*, so there is time to prepare\. Anyone can bid \(open procedure\)\.$/.test(N.pickText(w1)) && !/Because /.test(home), N.pickText(w1));
+      BS.data.tenders = BS.data.tenders.slice(1, 2); ok(E + '15: with nothing but Skips the tile says so', /id="sballskip">The one open tender in your trade and area is a Skip/.test(view('/')));
+      // 19 to 24
+      signed = false; const sp = view('/welcome'), src = read('js/screens/splash.js');
+      ok(E + '19: "Source: the official award notice." when the service is not known', /\|\| 'the official';/.test(src) && !/the official notice award/.test(src));
+      ok(E + '20: the welcome page says the box is ticked, as sign-up and the Terms do', /Before an account is made you are asked to tick/.test(sp) && !/By signing up you agree/.test(sp));
+      ok(E + '21: published award values are not called payments', !/what they were paid/.test(sp) && /the contract values published/.test(sp) && !/What this buyer pays/.test(read('js/screens/buyers.js')));
+      ok(E + '22: the welcome page says why the price is in Canadian dollars and why there is none in pounds', /id="spwhycad">Bidly is run from Canada/.test(sp) && /no source for one/.test(sp) && !/\u00a3\d/.test(sp.slice(sp.indexOf('sppriceline'), sp.indexOf('sp-art'))));
+      const off = view('/terms'); BS.config = Object.assign({}, BS.config, { payments: 'live' }); const on = view('/terms'); BS.config = JSON.parse(read('config.json'));
+      ok(E + '23: while Pro is not on sale the Terms say its payment terms do not apply yet; on sale they stand alone', /Paying for Pro \(not on sale yet\)/.test(off) && /id="payfuture"/.test(off) && !/payfuture|not on sale yet/.test(on) && /You can cancel at any time/.test(on));
+      ok(E + '24: Help asks about the words the app shows', /Why does a value say \u201cNot published\u201d\?/.test(view('/help')) && !/show as a dash/.test(view('/help')));
+      // 27
+      store['bs:prefs'] = JSON.stringify(P({ trades: [], areas: [], home: '', min: '', max: '' })); BS.data.buyers = [{ id: 'b', name: 'B', kind: 'Councils', awards: 1, trades: [], regions: [] }];
+      const b0 = view('/buyers'); store['bs:prefs'] = JSON.stringify(P({})); const b1 = view('/buyers');
+      ok(E + '27: the buyers\u2019 order is named for what it is', /Sort: Most awards and open tenders/.test(b0) && /Sort: Your trade and area first/.test(b1) && !/Relevance/.test(b0 + b1));
+      ok(E + 'the Terms\u2019 date and version did not change (no one is asked to agree again)', BS.LEGAL.version === '2026-12-20');
+      ok(E + 'analysis stays off', BS.config.analysis_enabled === false && BS.config.ai_enabled === false && BS.config.payments === 'off');
+    } catch (e) { ok(E + 'the batch O checks ran to the end', false, e.stack); }
+    BS.ex = realEx; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; delete store['bs:awardFilters'];
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
     BS.data.awards = []; BS.data.tenders = []; BS.data.buyers = []; delete BS.data['bid-cards'];
   }
