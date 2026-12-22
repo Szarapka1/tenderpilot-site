@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 120
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     env:
       PYTHONPATH: /home/runner/work/_temp/svc
       STATE_DIR: ${{ github.workspace }}/state
@@ -142,8 +142,18 @@ jobs:
         with:
           path: _site
 
+      # GitHub sometimes cannot find the upload it has just accepted (run #61, 22 Dec 2026): one more try.
       - id: deploy
         if: steps.run.outputs.site == 'ok'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - id: redeploy
+        if: steps.run.outputs.site == 'ok' && steps.deploy.outcome == 'failure'
+        run: sleep 90
+
+      - id: deploy2
+        if: steps.redeploy.outcome == 'success'
         uses: actions/deploy-pages@v4
 
       - name: Fail loudly if the run raised an alarm
