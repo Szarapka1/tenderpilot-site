@@ -1,0 +1,383 @@
+name: deploy-batch-o
+# Bidly batch O (22 Dec 2026): data trust, from the persona test of the live site (PERSONA-TEST-2026-12-22.md, items 1 to 27).
+# Built on live main 5bb511c (batches K to N live).
+# tools/places.py (new) and tools/export_data.py: where the work is, placeholder values, trade order. Service v19:
+# bidscaffold/trades.py (trade tags), normalize.py and ingest.py (where a region comes from; a lot's own place). App: the words
+# on every screen that shows them. Build 20261222-1. Terms date and version unchanged.
+# Upload bidly-batch-o.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-o.yml, then
+# run it once. It stops, changing nothing, unless the archive is batch O's (sha256) and every file it writes is exactly as
+# it is on main 5bb511c (a file batch O adds must not exist yet; service.tgz.b64.txt must be main's v18).
+# The service is not in the archive whole: the run writes service.tgz.b64.txt again from main's copy with v19's 7
+# files and checks every file in it (manifest digest 4897ce061bb3..., 110 files).
+# The daily service run can move main while this runs: the final push pulls with rebase and tries again (3 times), and
+# checks batch O's files are intact after each rebase. It never writes app/config.json.
+# Rollback: only batch O's own 25 files, never a whole folder; then commit, push and run service.yml:
+#   git checkout rollback-before-batch-o-2026-12-22 -- \
+#     app/index.html \
+#     app/js/charts.js \
+#     app/js/core.js \
+#     app/js/examples.js \
+#     app/js/nudge/fit.js \
+#     app/js/nudge/text.js \
+#     app/js/screens/awards.js \
+#     app/js/screens/brief.js \
+#     app/js/screens/buyers.js \
+#     app/js/screens/companies.js \
+#     app/js/screens/map.js \
+#     app/js/screens/overview.js \
+#     app/js/screens/pages.js \
+#     app/js/screens/splash.js \
+#     app/js/screens/tender.js \
+#     app/tests/e2e.js \
+#     app/tests/unit.test.js \
+#     tools/export_data.py \
+#     tools/test_batch_g.py \
+#     tools/test_batch_n.py \
+#     tools/test_sources_d.py \
+#     tools/test_tools.py \
+#     service.tgz.b64.txt
+#   git rm tools/places.py tools/test_batch_o.py
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          test -f bidly-batch-o.tgz.b64.txt || { echo "::error::upload bidly-batch-o.tgz.b64.txt to the repository root"; exit 1; }
+          echo "b5f85fc89ed579d0f8022e24a49161c541bc82571895d598285e29f32d48046d  bidly-batch-o.tgz.b64.txt" | sha256sum -c - || { echo "::error::bidly-batch-o.tgz.b64.txt is not batch O's archive (size $(wc -c < bidly-batch-o.tgz.b64.txt) bytes, expected 425296)"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf /tmp/bo && mkdir -p /tmp/bo
+          base64 -d bidly-batch-o.tgz.b64.txt | tar xz -C /tmp/bo
+          (cd /tmp/bo && sha256sum -c --quiet -) <<'SUMS'
+          da617a6c818147647588fcd891fa6968f790553d532221d2d6624468838ec154  repo/app/index.html
+          1257eb6fad336c0488d851c122739ccf715191d9f8bb48cdb593da16df58e1fa  repo/app/js/charts.js
+          cbee0e718048e41b313cb1dd5ca71ad9fcd5695659b0af17165d0030a4633f5b  repo/app/js/core.js
+          f6a365b4e6f0e7e490c0b4fc242614d2bc6cc44e596e1095aa9735a3f5bd72e6  repo/app/js/examples.js
+          bd58a69a6102aef4e83dcdd898fa5824badc68f746431ad01da6e75e981508fe  repo/app/js/nudge/fit.js
+          d444e446ddbc4107739894e718a2b384529ad7ef9c7a49df9de12b6d971a9609  repo/app/js/nudge/text.js
+          eb007800ad72f2c3f7f3afa4f09d6c74758a380f55b97249985762e1453fb8e9  repo/app/js/screens/awards.js
+          1bc57abd546fd0f9dc1d7b60412b9017fa2b1c6e03e9595a8dbf1a64ecba5e22  repo/app/js/screens/brief.js
+          405a127c72c38f4ba3aefdc03bfc47d60f8967a2ca5c0544cbc02b059abd0d61  repo/app/js/screens/buyers.js
+          fc9ae422ecd01940f5703dd30b3a48a52389a6ff6470351c364f19425e4b2a88  repo/app/js/screens/companies.js
+          7fb3ed3235a996568bec1248555d75ca705f490c2e0fa381ffaaf5fba30aa27d  repo/app/js/screens/map.js
+          8d7231f890354c07bd5e4b69e4c57c58a51e5810d7cd3e27638b042139f6ba0d  repo/app/js/screens/overview.js
+          401048c36508d9205ff4549485c972f8078f3b428fba44fce60d5ef47d20b960  repo/app/js/screens/pages.js
+          6b0c2d67ea4b9fa7ac86ce40ed0b34b3fdabd19a12ee99ce378b20d6c28f188a  repo/app/js/screens/splash.js
+          5a06d57fea85504f156b8d743ce626939a1ba11816ae4e6c6137768c6535890e  repo/app/js/screens/tender.js
+          da67e656450f92c4e9e1c5c0cc1b5d42a156ec9de234c8557a99bf97bc4cee97  repo/app/tests/e2e.js
+          311d35e3ad120fecf58f111ebc1765b7ff48c328865714bd6a9e2f4b50df28d7  repo/app/tests/unit.test.js
+          54f8b79bb6eb4d58fe195e6033ae8904e6d649f3ce9f8940966e1cead8c63bac  repo/tools/export_data.py
+          0293d75505c962ada107b5e1b2d5e8ebda1f35500ee5440df1c7474eaade9f3d  repo/tools/places.py
+          a5f1f67cdd5b50b92b2a957cbf04e3c6bacd3d22491fb77776730ea1deb26e09  repo/tools/test_batch_g.py
+          1c7cf5066334bc56ba77a8100de614ea13eeae12007630e619ab51e26107d301  repo/tools/test_batch_n.py
+          b8c5ce4e0626d9b432b4081a7c5e27d1de07acca57cb543ecbbf1940ef9cce19  repo/tools/test_batch_o.py
+          df78312eb0b1e4b737c7df812f6d5e3b771b9ff99b7a41430868382cd96b31d0  repo/tools/test_sources_d.py
+          607a6e030743d585027a40ea2b3d7e268ccf868891894095b0f630043df1fc0b  repo/tools/test_tools.py
+          896d8ac299aae8038969341a7c6f113f088ee2befd2ff513ea04795417680955  svc/VERSION.txt
+          36fe1a7f7c9182c133568dba8a0e1e6a0d8c0067a6fa61e74b3eadf69e3150ac  svc/bidscaffold/ingest.py
+          e1b1f77deb1e0fcbdf97e1574d8a22035f4412030699bff806ee68efb1fc89d4  svc/bidscaffold/normalize.py
+          1438d72ea3897ce4b0ca620ad61271cb6b57bf63fb2c3778bb6a0fdf9c8e0068  svc/bidscaffold/trades.py
+          d398054f27e3ad9836b8844eb954d78714205c56a422427fc5ac3d0ee2cc0c1e  svc/tests/test_trades_m2.py
+          e3526f044d1b4650de7296ebe7114ee67f3b49568d8e389823339db64db5fdaf  svc/tests/test_trades_n.py
+          584acb5b4344a5af7a79c9952c7534f1a0987153c2afdbcad0be7f0c09bf9a57  svc/tests/test_trades_o.py
+          SUMS
+          test "$(cd /tmp/bo && find . -type f | wc -l)" = "31" || { echo "::error::the archive does not hold exactly 31 files"; exit 1; }
+          cat > /tmp/pre.txt <<'PRE'
+          app/index.html 3a62e8b1374b3e0b8e92158ee101218a6b7fa88191cedb81028b335f85328062
+          app/js/charts.js 9a417e10e66dda74e99bd44b383f7c76a4cd5ef255e91f1967de1ce28bf3aaa3
+          app/js/core.js a90f5af46f4d80a480a46cd4f8e286d05cc3d0f8f7e8d115830985edc388018d
+          app/js/examples.js 10afdadf00f1e03493df55dae9eced2adc43b7404465c6b039343d1c40ab5c63
+          app/js/nudge/fit.js e823264f00ef1f42ea797d5fb1a20890dcd87ef590d837a3cba782bc06185a51
+          app/js/nudge/text.js b520807dc4a17b09c204c93a65e4137a804a844b49e1930702b8c1cdad28f218
+          app/js/screens/awards.js a4938be6070f430b7d1016489233175f6a2c801eded58c0c0a861b4016089c4c
+          app/js/screens/brief.js eaa917ee590900b816950b55e483539c64590e85f9e6eeb77846fb53a1dade52
+          app/js/screens/buyers.js 4049cb1a61711db78c70b33fdd9402c2d461f53b8067cbc8d9bb2b32a76a97f5
+          app/js/screens/companies.js 469b5d4314edc057c28655e9ece848abb2eb84ef5d2c52820e5495c95487692c
+          app/js/screens/map.js 397eb69004fe163bf6701cd95c9115bb59c8861186106f968097e72afd1c93fc
+          app/js/screens/overview.js cc83fd1e75b768612ba5c97232f15e88213cec1f4627625bd64028bdb8a76975
+          app/js/screens/pages.js bdbd0743af0a81d1059708cf194b9882d3ca33c0232f61ed5968cbe373563b34
+          app/js/screens/splash.js 1c4e8b0b8232b51484d7e66b19511ab755f65e8477167abc747f9e39315e1821
+          app/js/screens/tender.js 9c00fdf6c343b5b551637a20b421358a20a6a0a2bb82a6ddebe791ce80202459
+          app/tests/e2e.js 0e2a4963de995b3777b7e3c26d2a38527b98b3d2cafb7f6d36c75277af572022
+          app/tests/unit.test.js 18db1bdd66ad930bea7a48759efd1bc644c22732943b979c041d0af0677f7f17
+          tools/export_data.py 7593044d5de6d4543ed59191c122a3c159754021415fb3351b5e540f8165482e
+          tools/places.py -
+          tools/test_batch_g.py e01ec8abafe0a36d1ca4b53134663eff95eee27ce430f4fc35ec43744c9eb77b
+          tools/test_batch_n.py abbfad72d265d5b70db1e92ebb2c4e9c03333b3d2aeaa50b994c17208467890a
+          tools/test_batch_o.py -
+          tools/test_sources_d.py 014a0ea5a5c75219f8ce864c7352dd48695141aaa87220e5b02e47d966a05fb8
+          tools/test_tools.py fc15fa6c31d871dbd395bd2956126764fa4cd1654487b738ac7dce88babb735c
+          service.tgz.b64.txt 9068a1da271bab732aea169dbd6361e203f37a7e2b92f49990acd2970411d7ee
+          PRE
+          cat > /tmp/new.txt <<'NEW'
+          app/index.html da617a6c818147647588fcd891fa6968f790553d532221d2d6624468838ec154
+          app/js/charts.js 1257eb6fad336c0488d851c122739ccf715191d9f8bb48cdb593da16df58e1fa
+          app/js/core.js cbee0e718048e41b313cb1dd5ca71ad9fcd5695659b0af17165d0030a4633f5b
+          app/js/examples.js f6a365b4e6f0e7e490c0b4fc242614d2bc6cc44e596e1095aa9735a3f5bd72e6
+          app/js/nudge/fit.js bd58a69a6102aef4e83dcdd898fa5824badc68f746431ad01da6e75e981508fe
+          app/js/nudge/text.js d444e446ddbc4107739894e718a2b384529ad7ef9c7a49df9de12b6d971a9609
+          app/js/screens/awards.js eb007800ad72f2c3f7f3afa4f09d6c74758a380f55b97249985762e1453fb8e9
+          app/js/screens/brief.js 1bc57abd546fd0f9dc1d7b60412b9017fa2b1c6e03e9595a8dbf1a64ecba5e22
+          app/js/screens/buyers.js 405a127c72c38f4ba3aefdc03bfc47d60f8967a2ca5c0544cbc02b059abd0d61
+          app/js/screens/companies.js fc9ae422ecd01940f5703dd30b3a48a52389a6ff6470351c364f19425e4b2a88
+          app/js/screens/map.js 7fb3ed3235a996568bec1248555d75ca705f490c2e0fa381ffaaf5fba30aa27d
+          app/js/screens/overview.js 8d7231f890354c07bd5e4b69e4c57c58a51e5810d7cd3e27638b042139f6ba0d
+          app/js/screens/pages.js 401048c36508d9205ff4549485c972f8078f3b428fba44fce60d5ef47d20b960
+          app/js/screens/splash.js 6b0c2d67ea4b9fa7ac86ce40ed0b34b3fdabd19a12ee99ce378b20d6c28f188a
+          app/js/screens/tender.js 5a06d57fea85504f156b8d743ce626939a1ba11816ae4e6c6137768c6535890e
+          app/tests/e2e.js da67e656450f92c4e9e1c5c0cc1b5d42a156ec9de234c8557a99bf97bc4cee97
+          app/tests/unit.test.js 311d35e3ad120fecf58f111ebc1765b7ff48c328865714bd6a9e2f4b50df28d7
+          tools/export_data.py 54f8b79bb6eb4d58fe195e6033ae8904e6d649f3ce9f8940966e1cead8c63bac
+          tools/places.py 0293d75505c962ada107b5e1b2d5e8ebda1f35500ee5440df1c7474eaade9f3d
+          tools/test_batch_g.py a5f1f67cdd5b50b92b2a957cbf04e3c6bacd3d22491fb77776730ea1deb26e09
+          tools/test_batch_n.py 1c7cf5066334bc56ba77a8100de614ea13eeae12007630e619ab51e26107d301
+          tools/test_batch_o.py b8c5ce4e0626d9b432b4081a7c5e27d1de07acca57cb543ecbbf1940ef9cce19
+          tools/test_sources_d.py df78312eb0b1e4b737c7df812f6d5e3b771b9ff99b7a41430868382cd96b31d0
+          tools/test_tools.py 607a6e030743d585027a40ea2b3d7e268ccf868891894095b0f630043df1fc0b
+          NEW
+          cat > /tmp/svcpre.txt <<'SVCPRE'
+          VERSION.txt f1a4c2bdde8aa8593e8d368c9785ef568a11bf8f4904506c04783224f38f8992
+          bidscaffold/ingest.py 7b7b830ecfe2d045aa96f0d2ae351e630001854188d821bfab163c1e10aa54c2
+          bidscaffold/normalize.py fe91aafa710de3208168353594702eef17571f456c42b775a63e085520ea9971
+          bidscaffold/trades.py d2342dd719fee5638a951668a1bce063cc59d4d235f909fd7a38896372f6e80e
+          tests/test_trades_m2.py 414c989c09256656f6e4470f83008cefc02c79f6cf6717d8ae32a85da0cae477
+          tests/test_trades_n.py 9aa4ba49255a121d1716e037968db7021b48eb23e6679f817f3a9a79029445de
+          tests/test_trades_o.py -
+          SVCPRE
+          cat > /tmp/repack.py <<'REPACK'
+          """Batch O: write service.tgz.b64.txt again with service v19's files in it (so the batch archive need not carry the
+          whole 574 KB service archive). Keeps every other member, its order and its metadata; a new file takes the metadata of
+          tests/test_trades_n.py. Prints the manifest digest: sha256 of the sorted "<path> <sha256>" lines of every file.
+          usage: repack_service_o.py <service.tgz.b64.txt in> <folder holding the files of NEW and tests/test_trades_o.py> <out> [--manifest-only]"""
+          import base64, copy, gzip, hashlib, io, os, sys, tarfile
+          src, new_dir, out = sys.argv[1:4]
+          NEW = ["VERSION.txt", "bidscaffold/ingest.py", "bidscaffold/normalize.py", "bidscaffold/trades.py", "tests/test_trades_m2.py", "tests/test_trades_n.py"]   # changed; tests/test_trades_o.py is added
+          sha = lambda b: hashlib.sha256(b).hexdigest()
+          def manifest(tgz_bytes):
+              t = tarfile.open(fileobj=io.BytesIO(tgz_bytes), mode="r:gz")
+              lines = sorted("%s %s" % (os.path.normpath(m.name), sha(t.extractfile(m).read())) for m in t.getmembers() if m.isfile())
+              return sha("\n".join(lines).encode()), len(lines)
+          if "--manifest-only" in sys.argv:
+              print(*manifest(base64.b64decode(open(src, "rb").read())))
+              sys.exit(0)
+          old = tarfile.open(fileobj=io.BytesIO(base64.b64decode(open(src, "rb").read())), mode="r:gz")
+          members = old.getmembers()
+          names = {os.path.normpath(m.name): m for m in members if m.isfile()}
+          assert "tests/test_trades_o.py" not in names, "the service already has batch O's test: is batch O already in?"
+          assert "tests/test_trades_n.py" in names and "bidscaffold/trades.py" in names and "VERSION.txt" in names, "not service v18"
+          prefix = names["tests/test_trades_n.py"].name[: -len("tests/test_trades_n.py")]
+          buf = io.BytesIO()
+          with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=9, mtime=0) as gz:
+              with tarfile.open(fileobj=gz, mode="w", format=old.format) as t:
+                  for m in members:
+                      rel = os.path.normpath(m.name)
+                      if m.isfile() and rel in NEW:
+                          b = open(os.path.join(new_dir, rel), "rb").read()
+                          m2 = copy.copy(m); m2.size = len(b)
+                          t.addfile(m2, io.BytesIO(b))
+                      elif m.isfile():
+                          t.addfile(m, old.extractfile(m))
+                      else:
+                          t.addfile(m)
+                      if rel == "tests/test_trades_n.py":   # the new test goes right after N's
+                          b = open(os.path.join(new_dir, "tests/test_trades_o.py"), "rb").read()
+                          m3 = copy.copy(m); m3.name = prefix + "tests/test_trades_o.py"; m3.size = len(b)
+                          t.addfile(m3, io.BytesIO(b))
+          raw = buf.getvalue()
+          open(out, "wb").write(base64.b64encode(raw))
+          print(*manifest(raw))
+          REPACK
+          cat > /tmp/same.py <<'PY'
+          import hashlib, os, subprocess, sys
+          def rd(p):
+              return {l.split()[0]: l.split()[1] for l in open(p).read().strip().splitlines()}
+          PRE, NEW = rd("/tmp/pre.txt"), rd("/tmp/new.txt")
+          sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest() if os.path.isfile(p) else "-"
+          def svc_digest():
+              return subprocess.check_output([sys.executable, "/tmp/repack.py", "service.tgz.b64.txt", "-", "-", "--manifest-only"], text=True).split()[0]
+          if sys.argv[1] == "after":   # after a rebase onto a newer main: batch O's files must still be batch O's
+              bad = [k for k in NEW if sha(k) != NEW[k]]
+              if svc_digest() != "4897ce061bb35c9ad0a21e701f99162fd3356d4eb89f88d98a037467753ed529":
+                  bad.append("service.tgz.b64.txt")
+              if bad:
+                  sys.exit("::error::main changed batch O's files while it ran: " + ", ".join(bad))
+              print("batch O's files are intact after the rebase")
+              sys.exit(0)
+          now = {k: sha(k) for k in PRE}
+          if all(now[k] == NEW[k] for k in NEW) and svc_digest() == "4897ce061bb35c9ad0a21e701f99162fd3356d4eb89f88d98a037467753ed529":
+              sys.exit("::error::batch O is already deployed: nothing to do")
+          bad = [k for k in PRE if now[k] != PRE[k]]
+          if bad:
+              sys.exit("::error::not deployed: these files are not as they were when batch O was built on 5bb511c (rebuild O on what is live: gen_o.py): " + ", ".join(bad))
+          print("live files are as batch O expects:", len(PRE), "(" + str(sum(v == "-" for v in PRE.values())) + " of them new), service.tgz.b64.txt is main's")
+          PY
+          python3 /tmp/same.py before
+          # the service's files are v18's, as batch O was built on
+          rm -rf "$RUNNER_TEMP/svc18x" && mkdir -p "$RUNNER_TEMP/svc18x" && base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc18x"
+          while read -r f h; do
+            if [ "$h" = "-" ]; then test ! -e "$RUNNER_TEMP/svc18x/$f" || { echo "::error::the service already has $f"; exit 1; }
+            else echo "$h  $RUNNER_TEMP/svc18x/$f" | sha256sum -c --quiet - || { echo "::error::the live service's $f is not v18's"; exit 1; }; fi
+          done < <(sed 's/^ *//' /tmp/svcpre.txt)
+          # refused before anything is written, the tag included, when analysis has been switched on since
+          python3 -c 'import json, sys; sys.exit(0 if json.load(open("app/config.json")).get("analysis_enabled") is False else "::error::analysis_enabled is not false on main: batch O does not deploy over that")'
+          CFG0="$(sha256sum app/config.json)"
+          TAG=rollback-before-batch-o-2026-12-22
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists: left where it is"
+          else
+            git tag "$TAG"; git push origin "refs/tags/$TAG"
+          fi
+          (cd /tmp/bo/repo && find . -type f) | while read -r f; do mkdir -p "$(dirname "$f")"; cp "/tmp/bo/repo/$f" "$f"; done
+          # service v19: main's service archive written again with v19's files, then checked file by file
+          python3 /tmp/repack.py service.tgz.b64.txt /tmp/bo/svc /tmp/service-v19.b64 > /tmp/repack-out.txt
+          cat /tmp/repack-out.txt
+          test "$(cut -d' ' -f1 /tmp/repack-out.txt)" = "4897ce061bb35c9ad0a21e701f99162fd3356d4eb89f88d98a037467753ed529" || { echo "::error::the repacked service is not batch O's v19 (manifest digest)"; exit 1; }
+          test "$(cut -d' ' -f2 /tmp/repack-out.txt)" = "110" || { echo "::error::the repacked service does not hold 110 files"; exit 1; }
+          cp /tmp/service-v19.b64 service.tgz.b64.txt
+          rm -rf "$RUNNER_TEMP/svc" && mkdir -p "$RUNNER_TEMP/svc"
+          base64 -d service.tgz.b64.txt | tar xz -C "$RUNNER_TEMP/svc"
+          head -c 120 "$RUNNER_TEMP/svc/VERSION.txt"; echo
+          grep -q '^Bidly service v19 (batch O' "$RUNNER_TEMP/svc/VERSION.txt" || { echo "::error::service.tgz.b64.txt is not v19"; exit 1; }
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest discover -s tests -t . > /tmp/svc-tests.txt 2>&1) || { tail -60 /tmp/svc-tests.txt; exit 1; }
+          tail -3 /tmp/svc-tests.txt
+          (cd "$RUNNER_TEMP/svc" && python3 -m unittest -v tests.test_trades_o > /tmp/svc-o.txt 2>&1) || { cat /tmp/svc-o.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/svc-o.txt)" = "17" || { cat /tmp/svc-o.txt; echo "::error::the 17 batch O service tests did not all run and pass"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" node app/tests/unit.test.js > /tmp/unit.txt || { grep '^FAIL' /tmp/unit.txt; tail -5 /tmp/unit.txt; exit 1; }
+          tail -1 /tmp/unit.txt
+          test "$(grep -c '^PASS batch O:' /tmp/unit.txt)" = "31" || { echo "::error::the 31 batch O unit checks did not all pass"; exit 1; }
+          test "$(grep -c '^PASS batch N:' /tmp/unit.txt)" = "44" || { echo "::error::batch N's 44 unit checks did not all pass with batch O"; exit 1; }
+          test "$(grep -c '^PASS batch M2:' /tmp/unit.txt)" = "35" || { echo "::error::batch M2's 35 unit checks did not all pass with batch O"; exit 1; }
+          test "$(grep -c '^PASS batch M3:' /tmp/unit.txt)" = "29" || { echo "::error::batch M3's 29 unit checks did not all pass with batch O"; exit 1; }
+          test "$(grep -c '^PASS batch M: ' /tmp/unit.txt)" = "46" || { echo "::error::batch M's 46 unit checks did not all pass with batch O"; exit 1; }
+          test "$(grep -c '^PASS batch K:' /tmp/unit.txt)" -ge 40 || { echo "::error::batch K's unit checks are missing"; exit 1; }
+          SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest discover -s tools -p "test_*.py" -v > /tmp/tools.txt 2>&1 || { grep -E '^(FAIL|ERROR)' /tmp/tools.txt; tail -40 /tmp/tools.txt; exit 1; }
+          tail -3 /tmp/tools.txt
+          (cd tools && SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v test_batch_o > /tmp/o.txt 2>&1) || { tail -30 /tmp/o.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/o.txt)" = "24" || { cat /tmp/o.txt; echo "::error::the 24 batch O tools tests did not all run and pass (skipped?)"; exit 1; }
+          (cd tools && SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v test_batch_n > /tmp/n.txt 2>&1) || { tail -30 /tmp/n.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/n.txt)" = "17" || { cat /tmp/n.txt; echo "::error::batch N's 17 tools tests did not all run and pass with service v19"; exit 1; }
+          (cd tools && SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v test_batch_m2 > /tmp/m2.txt 2>&1) || { tail -30 /tmp/m2.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/m2.txt)" = "13" || { cat /tmp/m2.txt; echo "::error::batch M2's 13 tools tests did not all run and pass with service v19"; exit 1; }
+          (cd tools && SERVICE_DIR="$RUNNER_TEMP/svc" python3 -m unittest -v test_batch_m3 > /tmp/m3.txt 2>&1) || { tail -30 /tmp/m3.txt; exit 1; }
+          test "$(grep -c ' ok$' /tmp/m3.txt)" = "24" || { cat /tmp/m3.txt; echo "::error::batch M3's 24 tools tests did not all run and pass with service v19"; exit 1; }
+          test "$(grep -c '(test_bid_cards\.BatchM\.' /tmp/tools.txt)" = "6" || { echo "::error::batch M's 6 bid card tests did not all run"; exit 1; }
+          for t in test_m_no_similar_award_names_other_work_and_frameworks_compare_jobs test_g_the_published_awards_are_small; do
+            grep -q "(test_bid_cards\.RealState\.$t)" /tmp/tools.txt || { echo "::error::the real-state test $t did not run"; exit 1; }
+            if grep -A2 "RealState\.$t" /tmp/tools.txt | grep -q skipped; then echo "::error::the real-state test $t was skipped"; exit 1; fi
+          done
+          # the service, run in the repository root as service.yml runs it, still reads config.json as before, and sends nothing
+          (env -u OPERATOR_PLACE PYTHONPATH="$RUNNER_TEMP/svc" python3 -P -c 'import sys; from bidscaffold.settings import load; s = load(); l = s.email_operator_line(); print("emails would say: Sent by", l); assert l == sys.argv[1], l; assert not s.send_enabled' "earlyburd Corp, Vancouver, BC V6B 1C5, Canada")
+          rm -rf /tmp/check && mkdir -p /tmp/check && cp -a app tools state /tmp/check/
+          (cd /tmp/check && SERVICE_DIR="$RUNNER_TEMP/svc" python3 tools/export_data.py)
+          (cd /tmp/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out /tmp/check/site)
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data /tmp/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          if grep -rhoE '[Ee][Aa][Rr][Ll][Yy][ _-]?[Bb][Uu][Rr][Dd]' --exclude-dir=data /tmp/check/site | grep -v '^early''burd$'; then echo "::error::the operator name written with capitals"; exit 1; fi
+          test "$(grep -rlE '12\.99' --exclude-dir=data /tmp/check/site)" = "/tmp/check/site/config.json" || { echo "::error::the Pro price must be written in config.json only"; exit 1; }
+          if grep -rlE 'price_1|prod_[A-Za-z0-9]{6}|[rs]k_(live|test)_|whsec_' --exclude-dir=data /tmp/check/site; then echo "::error::a Stripe id or key is in the published app"; exit 1; fi
+          if grep -lE "'£—'|£—<" /tmp/check/site/js/screens/awards.js /tmp/check/site/js/screens/companies.js /tmp/check/site/js/screens/buyers.js; then echo "::error::an award screen still writes £— for a missing value"; exit 1; fi
+          grep -q 'N.verdict = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::the published fit.js has no N.verdict (batch M)"; exit 1; }
+          grep -q 'join the purchasing system first' /tmp/check/site/js/nudge/fit.js || { echo "::error::batch M's purchasing-system verdict is missing"; exit 1; }
+          grep -q 'Four things decide it' /tmp/check/site/js/nudge/fit.js || { echo "::error::batch N's verdict is missing"; exit 1; }
+          if grep -rq 'Not a chance of winning' /tmp/check/site/js; then echo "::error::the old footnote is still in the app"; exit 1; fi
+          grep -q 'per-job value not published' /tmp/check/site/js/nudge/fit.js || { echo "::error::batch N's framework flag is missing"; exit 1; }
+          grep -q 'N.placeNote = function' /tmp/check/site/js/nudge/fit.js || { echo "::error::batch O's place note is missing"; exit 1; }
+          if grep -rqE 'a few a month at most\)\. The full|show as a dash|what they were paid|Sort: Relevance' /tmp/check/site/js; then echo "::error::wording batch O corrected is still in the app"; exit 1; fi
+          test ! -e /tmp/check/site/tests
+          test ! -e /tmp/check/site/data/awards.json
+          python3 - <<'PY'
+          import collections, json, os, re, sys
+          sys.path.insert(0, "/tmp/check/tools")
+          import export_data as X
+          c = json.load(open("/tmp/check/site/config.json"))
+          assert c["ai_enabled"] is False and c["contact"] == "info.early" "burd@gmail.com", c
+          assert c["address"] == "Vancouver, BC V6B 1C5, Canada", c["address"]
+          assert c["payments"] == "off", c["payments"]
+          live = json.load(open("app/config.json"))   # batch O deploys only with analysis off (batch L)
+          assert live.get("analysis_enabled") is False and c.get("analysis_enabled") is False, "analysis_enabled must be false: batch O does not switch it on"
+          bc = json.load(open("/tmp/check/site/data/bid-cards.json"))
+          assert bc["cards"] and all(k.get("why") for k in bc["cards"].values()), "every bid card has a reason code (batch M)"
+          d = "/tmp/check/site/data"
+          ix = json.load(open(d + "/awards/index.json"))
+          assert len(os.listdir(d + "/awards/text")) == ix["text_files"] >= X.TEXT_FILES
+          big = max(os.path.getsize(d + "/awards/text/" + f) for f in os.listdir(d + "/awards/text"))
+          assert big <= X.TEXT_FILE_MOST < 400 * 1024, big
+          rows = X.read_awards(d, text=True)
+          day = ix["today"]
+          assert not [a for a in rows if a["date"] and (a["date"] > day or a["date"] < X.EARLIEST_AWARD)], "an award dated after the run day or before 1990 is published"
+          sups = json.load(open(d + "/suppliers.json"))
+          own = collections.Counter()
+          for a in rows:
+              if X.share_kind(a) == "own":
+                  own[a["supplier_ids"][0]] += a["value"]
+          off = [s["name"] for s in sups if abs(own[s["id"]] - s["total"]) > 1]
+          assert not off, ("a company total is not its own rows", off[:5])
+          keys = collections.Counter(X.company_key(s["name"]) for s in sups)
+          assert not [k for k, n in keys.items() if n > 1], "one company listed under two spellings"
+          g = X.company_groups([s["name"] for s in sups])
+          grp = collections.Counter(g.values())
+          assert not [k for k, n in grp.items() if n > 1], ("batch M2: one company listed twice", [k for k, n in grp.items() if n > 1][:5])
+          giffen = [s["name"] for s in sups if re.search(r"giffen", s["name"], re.I)]
+          assert len(giffen) == 1, ("batch M2: AmcoGiffen under several profiles", giffen)
+          buyers = json.load(open(d + "/buyers.json"))
+          bk = collections.Counter(re.sub(r"^the-", "", b["id"]) for b in buyers)
+          assert not [k for k, n in bk.items() if n > 1], "batch M2: a buyer listed with and without a leading The"
+          bids = {b["id"] for b in buyers}
+          tl = json.load(open(d + "/tenders.json"))
+          assert all(t["buyer_id"] in bids for t in tl if t["buyer"]), "batch M2: a tender's buyer_id is not a buyer"
+          slips = [t["title"] for t in tl if re.search(r"NHS Foundation Trust", t.get("description") or "") and "groundworks" in t["trades"] and not re.search(r"(?i)foundations?\b(?![\s-]+trusts?)|groundwork|excavat|piling|earthwork", t["title"] + " " + (t.get("description") or ""))]
+          assert not slips, ("batch M2: Groundworks from an NHS Foundation Trust's name", slips[:5])
+          assert all(isinstance(k.get("fits"), list) for k in bc["cards"].values()), "batch N: a short card without its fits"
+          wrong = [t["title"] for t in tl if "groundworks" in t["trades"] and re.search(r"Laboratory Services for Utility Core|Trowbridge Town Council Grounds|Cleaning & Clearance Contract to Void", t["title"], re.I)]
+          assert not wrong, ("batch N: a wrong Groundworks tag from the live check", wrong)
+          # batch O: rules over whatever the day's data is, never a named notice that may have closed
+          assert not [t["title"] for t in tl if t["value"] is not None and t["value"] < X.PLACEHOLDER_VALUE], "batch O: a placeholder published as a value"
+          assert not [t["title"] for t in tl if t.get("place_buyer") and t["regions"] != ["UK-wide"]], "batch O: a country-wide buyer's office shown as the place"
+          gi = [t["title"] for t in tl if "groundworks" in t["trades"] and re.fullmatch(r"ground investigation (?:surveys?|works?)", t["title"], re.I)]
+          if gi:   # review: a new notice may say piling or excavation too, so this is said and never stops the deploy (the unit tests hold the rule)
+              print("::warning::ground investigation notices tagged Groundworks, look at them:", gi)
+          lots = [a["title"] for a in rows if re.search(r"Planned and Responsive Works - Scotland\b", a["title"]) and a["regions"] != ["Scotland"]]
+          assert not lots, ("batch O: a Scotland lot in other regions", lots[:3])
+          assert not [t["buyer"] for t in tl if re.search(r"[-,;:]$", t["buyer"])], "batch O: a buyer's name ends in stray punctuation"
+          html = open("/tmp/check/site/index.html").read()
+          assert 'data-version="20261222-1"' in html and "js/screens/splash.js?v=20261222-1" in html and "js/examples.js?v=20261222-1" in html, "build 20261222-1"
+          print("published: awards", len(rows), "; suppliers", len(sups), "(totals equal their rows, one profile per company group, AmcoGiffen:", giffen[0], "); buyers", len(buyers), "(no The duplicates); tenders", len(tl), "; payments off; AI off; analysis_enabled as live:", c["analysis_enabled"], "; build 20261222-1")
+          PY
+          git rm -q bidly-batch-o.tgz.b64.txt
+          git add -- app/index.html app/js/charts.js app/js/core.js app/js/examples.js app/js/nudge/fit.js app/js/nudge/text.js app/js/screens/awards.js app/js/screens/brief.js app/js/screens/buyers.js app/js/screens/companies.js app/js/screens/map.js app/js/screens/overview.js app/js/screens/pages.js app/js/screens/splash.js app/js/screens/tender.js app/tests/e2e.js app/tests/unit.test.js tools/export_data.py tools/places.py tools/test_batch_g.py tools/test_batch_n.py tools/test_batch_o.py tools/test_sources_d.py tools/test_tools.py service.tgz.b64.txt
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          test "$(sha256sum app/config.json)" = "$CFG0" || { echo "::error::app/config.json changed: batch O must leave it as it is live"; exit 1; }
+          if git diff --cached --name-only | grep -qx 'app/config.json'; then echo "::error::batch O must not commit app/config.json"; exit 1; fi
+          git commit -m "Bidly batch O: data trust, from a persona test of the live site. Place of work: a lot is in its own region, a council's own job in its council's, Scottish and Welsh portal awards in their country, and a country-wide buyer's office is no longer the place (tools/places.py; the page says where a place comes from); an award that names no region is in no region's list. Trades: service v19 (ground investigation is a survey, ground drainage is Drainage too, a roof only mentioned is not Roofing, art and security systems are not building trades, air handling and steam plant is Mechanical, planned and responsive lots are Repairs), taken to stored rows too, and the job's own trade first. Values: a GBP 1 placeholder is Not published; a framework's ceiling is never called an estimate of worth. Words: award history note counted from the data, map's outside-the-UK list follows the trade, no Skip under best matches, sign-up, price, Terms and Help wording true to what the app does; build 20261222-1; Terms date and version unchanged; config.json untouched, analysis, alert emails, AI and payments stay off"
+          # the daily service run can move main while this ran (batch I's first push failed so): pull with rebase and try again
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch O does not rebase cleanly onto it"; exit 1; }
+            python3 /tmp/same.py after
+          done
+          if git show --name-only --format= HEAD | grep -qx 'app/config.json'; then echo "::error::the batch O commit holds app/config.json"; exit 1; fi
+          echo "rollback, if ever needed (batch O's own files only): git checkout rollback-before-batch-o-2026-12-22 -- app/index.html app/js/charts.js app/js/core.js app/js/examples.js app/js/nudge/fit.js app/js/nudge/text.js app/js/screens/awards.js app/js/screens/brief.js app/js/screens/buyers.js app/js/screens/companies.js app/js/screens/map.js app/js/screens/overview.js app/js/screens/pages.js app/js/screens/splash.js app/js/screens/tender.js app/tests/e2e.js app/tests/unit.test.js tools/export_data.py tools/test_batch_g.py tools/test_batch_n.py tools/test_sources_d.py tools/test_tools.py service.tgz.b64.txt && git rm -q tools/places.py tools/test_batch_o.py"
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
