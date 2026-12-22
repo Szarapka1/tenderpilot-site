@@ -76,8 +76,11 @@
   BS.dateTime = function (iso) {
     if (!iso) return '—';
     var day = BS.dayOf(iso), l = iso.length > 15 ? BS.london(iso) : null, d = new Date(day + 'T12:00:00Z');
-    return DAY[d.getUTCDay()] + ' ' + (+day.slice(8, 10)) + ' ' + MON[+day.slice(5, 7) - 1] + ' ' + day.slice(0, 4) + (l ? ', ' + l.time : '');
+    return DAY[d.getUTCDay()] + ' ' + (+day.slice(8, 10)) + ' ' + MON[+day.slice(5, 7) - 1] + ' ' + day.slice(0, 4) + (l ? ', ' + l.time + (l.time === '00:00' ? ' (the night before)' : '') : '');
   };
+  /* Batch P: a closing time of 00:00 is the first minute of that day, so the last working day is the one before; every place a date is
+     said for it says 00:00 too. */
+  BS.atMidnight = function (iso) { var l = String(iso || '').length > 15 ? BS.london(iso) : null; return !!l && l.time === '00:00'; };
   BS.today = function () { return BS.london().date; };
   BS.NO_CLOSING = 'No closing date published';   // the one wording wherever a notice gives no closing date
   /* Whole UK calendar days from today to the day of iso: 0 today, 1 tomorrow (not hours rounded up). */
@@ -105,8 +108,8 @@
   /* Work outside the UK. Notices with no UK delivery region fall back to the buyer's address (so MOD work in Cyprus
      shows as the West Midlands) or to "UK-wide" (so British Embassy works abroad look national). Bidly reads the notice
      text for an overseas place or post; a hit moves the item out of every UK region, the map and the price guides. */
-  var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place|BATSUB|BATUK|BATUS)\b/i;
-  var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA', batsub: 'Belize', batuk: 'Kenya', batus: 'Canada' };
+  var ABROAD = /\b(British (?:Embassy|High Commission|Consulate)|Embassy (?:in|of|at)|High Commission|Consulate|Cyprus|Dhekelia|Akrotiri|Gibraltar|Falkland Islands|Ascension Island|St Helena|Diego Garcia|Brunei|Belize|Islamabad|Pakistan|Tokyo|Manila|Philippines|Jakarta|Indonesia|Ottawa|New Delhi|Nepal|Kathmandu|Beekman Place|BATSUB|BATUK|BATUS|HMA Residence|Greece)\b/i;
+  var ABROAD_PLACE = { dhekelia: 'Cyprus', akrotiri: 'Cyprus', cyprus: 'Cyprus', islamabad: 'Pakistan', pakistan: 'Pakistan', tokyo: 'Japan', manila: 'the Philippines', philippines: 'the Philippines', jakarta: 'Indonesia', indonesia: 'Indonesia', ottawa: 'Canada', 'new delhi': 'India', nepal: 'Nepal', kathmandu: 'Nepal', 'beekman place': 'the USA', batsub: 'Belize', batuk: 'Kenya', batus: 'Canada', greece: 'Greece' };
   BS.OUTSIDE = 'Outside the UK';
   /* found (batch G): for an award from the list files, the place the export found with this same rule on the title,
      description and buyer ('' when none), since the description is no longer in those files. */
@@ -115,7 +118,7 @@
     var m = typeof found === 'string' ? (found ? [found, found] : null) : ABROAD.exec([x.title, x.description || '', x.buyer || ''].join(' '));
     if (!m) { x.overseas = ''; return x; }
     var w = m[1].toLowerCase();
-    x.overseas = ABROAD_PLACE[w] || (/embassy|commission|consulate/.test(w) ? 'a UK post abroad' : m[1]);
+    x.overseas = ABROAD_PLACE[w] || (/embassy|commission|consulate|residence/.test(w) ? 'a UK post abroad' : m[1]);
     x.overseasWhy = m[1];
     x.noticeRegions = x.regions;            // what the export gave (often the buyer's UK address)
     x.regions = [BS.OUTSIDE];
@@ -400,6 +403,14 @@
     var s = ((BS.data.meta || {}).sources || []).map(function (x) { return x[0]; }).filter(Boolean);
     return s.length < 2 ? s[0] || 'official UK notice services' : s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1];
   };
+  /* Batch P: a source whose last read did not finish is said to be behind (meta.json source_status: when it last answered in full, and its
+     last error); Sell2Wales had been down for days and the page did not mention it. */
+  BS.sourcesBehind = function () {
+    var st = (BS.data.meta || {}).source_status || {};
+    return Object.keys(st).map(function (k) { return st[k]; }).filter(function (s) { return s && s.last_error_at && (!s.last_refreshed || s.last_refreshed < s.last_error_at); }).map(function (s) {
+      return s.name + ' did not answer in full on ' + BS.date(s.last_error_at) + (s.last_refreshed ? ' (last read in full on ' + BS.date(s.last_refreshed) + ')' : '') + ', so some of its notices may be missing here.';
+    });
+  };
   BS.sourceCount = function () { var n = ((BS.data.meta || {}).sources || []).length; return ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n); };
   /* Alert emails are off until the owner says go: one sentence, the same everywhere it is said. */
   BS.NO_ALERTS = 'No alert emails yet: Bidly sends none, and there is no start date. When that changes, it will say so here first.';
@@ -419,7 +430,7 @@
   BS.GLOSS = {
     cpv: ['CPV code', 'The EU\u2019s Common Procurement Vocabulary: a number for the kind of work, goods or service. Buyers pick one; Bidly uses it to match trades.'],
     calloff: ['Framework call-off', 'Work given out only to firms already on a framework or purchasing system (approved earlier). A firm not on it cannot bid for this one.'],
-    open: ['Open procedure', 'Any firm can send a full bid by the closing date; there is no shortlist stage first.'],
+    open: ['Open procedure', 'Any firm can send a full bid by the closing date, unless the notice limits who can; there is no shortlist stage first.'],
     framework: ['Framework', 'An agreement that sets up approved suppliers for a period. The value is a ceiling for all the work that may follow, not one job.']
   };
   BS.gloss = function (key, label) {

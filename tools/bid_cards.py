@@ -56,6 +56,13 @@ tender's trades that its title or main CPV code names; when neither names one, t
 FITS_MOST trades or fewer, those its other CPV codes name. A trade only the description mentions is never a fit (review of N: a roofer got a Bid on "HVPS
 Transformer Relocation", a design firm on "ICT infrastructure Managed Services"). A title that says laboratory testing, cleaning or grounds maintenance is a service even under a building
 work code (SERVICE_TITLE; "Laboratory Services for Utility Core Sample Testing" was filed under 45111250 and got a Bid).
+Batch P (22 Dec 2026): a shared code or trade is not enough for "similar". "HVPS Transformer Relocation" had a band at high confidence from
+23 awards under 45232, a code that covers everything laid for pipelines and cables: tidal flaps, renal plant, culverts, car park
+resurfacing. An award is now similar only when it also names the same kind of work (SUBJECTS, alike), read from its title (from its
+description when the title names none). The others are counted and said, never priced with. With fewer than MIN_N similar awards there is
+no band and the card says why; a tender whose own words name no kind of work gets none; one whose title names only general work
+(repairs, refurbishment: a ward, a crane, a lighthouse) or none is given a middle at low confidence, never a band.
+Independent review of batch P: specialist work (SPECIAL), new building, surveys, upkeep and advice are only like their own kind.
 """
 from __future__ import annotations
 
@@ -104,7 +111,7 @@ def age_old_days(today: str, months: int = AGE_OLD_MONTHS) -> int:
 
 
 # Batch M: why a card's verdict is what it is (the short card's "why"); the app words each one (N.cardWhy).
-REASONS = ("clear-price", "go", "framework", "not-works", "tight-budget", "spread", "no-ratio", "few-awards", "closed", "abroad")
+REASONS = ("clear-price", "go", "framework", "not-works", "tight-budget", "spread", "unlike", "no-ratio", "few-awards", "closed", "abroad")
 # Batch M: kinds of work an award's title can name that are not the same work as a tender that does not name them.
 OTHER_WORK = [("solar PV", r"\bsolar\b|photo-?voltaic|\bPV\b"), ("demolition", r"\bdemoli"),
               ("facilities management", r"\b(?:hard|soft|total|integrated)\s+FM\b|facilit(?:y|ies)\s+management"),
@@ -117,6 +124,88 @@ OTHER_RX = [(k, re.compile(rx, re.I)) for k, rx in OTHER_WORK]
 def other_work(text: str) -> frozenset:
     """The kinds of OTHER_WORK a text names."""
     return frozenset(k for k, rx in OTHER_RX if rx.search(text or ""))
+
+# Batch P: the kinds of work a title can name. Two notices are alike when they share one (alike). A kind of building (a school, a depot) is
+# not a kind of work: a school's roof is not like a school's boiler.
+SUBJECTS = [(k, re.compile(rx, re.I)) for k, rx in [
+    ("roof", r"\b(?:re-?)?roof(?!top)\w*|\bslat(?:e|es|ing)\b|\bgutter|\bfascias?\b|\bsoffits?\b|\bleadwork|\brainwater goods"),
+    ("external walls", r"\bcladding\b|\brainscreen|\brender(?:ing)?\b|\bEWI\b|\bexternal wall|\bfa[c\u00e7]ades?\b|\bre-?cladding"),
+    ("insulation and retrofit", r"\binsulat|\bretrofit|\bdecarbon|\benergy efficien|\bSHDF\b|\bwarm homes\b|\bnet zero\b"),
+    ("windows", r"\bwindows?\b|\bglaz(?:ing|ed)\b|\bcurtain wall|\brooflights?\b"), ("doors", r"(?<!tidal )(?<!flood )(?<!lock )(?<!fire )(?<!shield )(?<!roller )(?<!automatic )(?<!auto )(?<!sectional )\bdoors?\b(?! entry)|(?<!fire )\bdoorsets?\b"),
+    ("powered doors", r"\b(?:roller|automatic|auto|sectional|power(?:ed)?(?: assisted)?) (?:\w+ )?(?:and \w+ )?doors?\b|\bshutters?\b"),
+    ("fire doors", r"\bfire[- ]?(?:exit )?door"), ("fire alarms", r"\b(?:fire|smoke)[^.;]{0,20}(?:alarm|detect)"), ("fire suppression", r"\bsprinkler|\bsuppression|\bdry risers?|\bhydrants?\b"), ("dampers", r"\bdampers?\b"),
+    ("fire risk assessment", r"\bfire risk"), ("fire safety", r"\bcompartmentation|\bfire[- ]?stopping|\bpassive fire|\bfire (?!station|doors?\b|alarms?|detect|risk|damper|suppression)\w*(?: \w+)? ?(?:works?|remed\w+|improvement\w*|safety|protection|upgrade\w*|break\w*|project)"),
+    ("high voltage", r"\btransformers?\b|\bsub-?stations?\b|\bH\.?V\b|\bhigh voltage|\bswitch ?gear|\b\d+ ?kV\b"),
+    ("electrical", r"\belectric(?!al vehicle| vehicle)\w*|\bre-?wir\w*|\bwiring\b|\bEICR|\bfixed wire|\bdistribution boards?|\bM ?& ?E\b|\bMEP\b|\bgenerators?\b|\bUPS\b"),
+    ("lighting", r"(?<!street )(?<!street)\blighting\b|\bLEDs?\b|\bfloodlight|\b(?<!street )(?<!street)lights?\b"), ("street lighting", r"\bstreet ?light"), ("district heating", r"\bdistrict[- ]heating|\bheat networks?\b"),
+    ("heating", r"\bheat(?:ing|ers?|)\b|\bboilers?\b|\bASHP|\bGSHP|\bradiators?\b|\bcalorifiers?\b|\bplant ?rooms?\b|\bLTHW\b|\bCHP\b|\bgas (?:servic|install|safety)|\bM ?& ?E\b|\bmechanical\b"),
+    ("ventilation and cooling", r"\bventilat|\bair[- ](?:handling|con)|\bAHUs?\b|\bHVAC\b|\bchill(?:ers?|ed)\b|\bcooling\b|\bBMS\b|\bfume cupboard"),
+    ("water services", r"\bplumb|\bpipe(?:work|line)|\bwater (?:hygiene|tanks?|mains?|heaters?|safety|treatment|services?|pumps?)|\bhot water|\blegionella|\bpump(?:s|ing)\b"),
+    ("kitchens", r"\bkitchens?\b"), ("bathrooms and toilets", r"\bbathrooms?\b|\bshowers?\b|\bwashrooms?\b|\btoilets?\b|\bWCs?\b|\bwet ?rooms?\b|\bpublic conveniences?\b"),
+    ("flooring", r"\bfloor(?:ing|s| cover)|\bcarpets?\b|\bvinyl\b|\btiling\b"), ("painting", r"\bpaint|\b(?:re-?)?decorat"), ("plastering", r"\bplaster|\bdry ?lin|\bceilings?\b|\bpartition"),
+    ("drainage", r"\bdrain(?:s|age)?\b|\bsewers?\b|\bsewage\b|\bgull(?:y|ies)\b|\bmanholes?\b|\bSuDS\b|\bseptic"), ("culverts", r"\bculverts?\b"),
+    ("rivers and coast", r"\bflood|\bweirs?\b|\briver|\bsluices?\b|\btidal\b|\bcoast(?:al)?\b|\bsea ?walls?\b|\bgroynes?\b|\bharbour|\bquays?\b|\bpiers?\b|\bslipways?\b|\bcanal|\brevetment|\bdredg"),
+    ("bridges and structures", r"(?<!menai )(?<!acle )(?<!bridge )\bbridges?\b(?! (?:end|street|road|house|lane|school|primary|farm|hall|toilet|library|centre|surgery|community|estate|court|close|public|medical|park)\b)|\bfootbridges?\b|\bviaducts?\b|\bparapets?\b|\bretaining walls?\b|\bunderpass|\bsubways?\b|\btunnels?\b"),
+    ("roads", r"\bre-?surfac|\bsurfacing\b|\bsurface (?:dressing|treatment)|\bcarriageways?\b|\bhighways?\b(?! england)|\bfootways?\b|\bpotholes?\b|\bpatching\b|\bjunctions?\b|\broundabouts?\b|\bkerb|\btraffic\b|\bcrossings?\b|\broad ?(?:markings?|works?|improvements?)|\bpublic realm\b"),
+    ("paths", r"\bfoot ?paths?\b|\bpaths?\b|\bpathways?\b|\btow ?paths?\b|\bpaving\b|\bcycle ?(?:ways?|paths?|tracks?|routes?)\b|\bboardwalks?\b|\btrails?\b"),
+    ("car parks", r"\bcar[- ]?parks?\b|\bcar[- ]?parking\b|\bparking\b"),
+    ("play areas", r"\bplay(?:ground|grounds| ground| areas?| parks?| equipment| space)|\bskate|\bpump track|\bBMX\b"), ("sports pitches", r"\bpitch(?:es)?\b|\b3G\b|\bMUGA|\bmulti[- ]use games|\btennis|\bcourts?\b(?! house)|\bathletics track|\barena\b"),
+    ("landscaping", r"\blandscap|\bplanting\b|\bgrounds? maintenance|\bparks?\b(?= (?:improvement|restoration|works))"), ("fencing", r"\bfenc(?:e|es|ing)\b|\bgates?\b|\brailings?\b|\bbollards?\b|\bbarriers?\b"),
+    ("groundworks", r"\bgroundworks?\b|\bearthworks?\b|\bexcavat|\bfoundations?\b(?! (?:trust|stage))|\bpiling\b|\bremediation of land|\bsite clearance|\benabling works?"),
+    ("structural repairs", r"\bstructural\b|\bunderpin|\bconcrete repair|\bsteelwork|\bsubsidence|\bRAAC\b"),
+    ("masonry", r"\bbrick|\bmasonry|\bstone ?(?:work|repair|mason)|\b(?:re-?)?pointing\b|\bchimneys?\b"), ("conservation", r"\bconservation\b|\brestoration\b|\bheritage\b|\blisted building"), ("damp and mould", r"\bdamp\b|\bmould\b"),
+    ("scaffolding", r"\bscaffold"), ("demolition", r"\bdemoli|\bstrip[- ]out|\bsoft strip"), ("asbestos", r"\basbestos"), ("solar", r"\bsolar\b|\bphoto-?voltaic|\bPV\b"), ("EV charging", r"\bEV\b|\belectric(?:al)? vehicle"),
+    ("lifts", r"\blifts?\b|\belevators?\b|\bescalators?\b|\bhoists?\b"), ("security", r"\bCCTV\b|\baccess control|\bintruder|\bsecurity\b|\bdoor entry|\balarms?\b(?<!fire alarm)(?<!fire alarms)"),
+    ("adaptations", r"\badapt(?:at)?ions?\b|\blevel[- ]access|\bdisabled\b|\bDFG\b"), ("signs", r"\bsign(?:s|age)\b"), ("trees", r"\btrees?\b|\barboricult|\bwoodland|\bforestry\b"), ("swimming pools", r"\bswimming|\bpools?\b"),
+    ("cleaning", r"\bclean(?:ing|sing)?\b"), ("catering equipment", r"\bcatering\b"), ("furniture", r"\bfurniture\b"),
+    ("new building", r"\bnew[- ]build|\bextensions?\b(?! (?:of|to) (?:contract|term))|\bmodular\b|\berection\b|\bconstruction of (?:a |an |the |\d+ )?(?:\w+ ){0,4}?(?:homes?|houses?|dwellings?|flats|apartments|bungalows|building|school|centre|facility|unit|block|studio|hall|hub)|\b\d+ (?:\w+ ){0,3}?(?:homes|houses|dwellings|flats|apartments|bungalows)\b|\bnew (?:\w+ ){0,3}?(?:homes|houses|building|school|centre|facility|block|hall|classrooms?|pavilion)\b|\bhousing development|\bdevelopment of\b"),
+    ("ground investigation", r"\b(?:ground|site|geotechnical|geo-?environmental) investigat|\bboreholes?\b"), ("land surveys", r"\btopograph|\bGPR\b|\butilit(?:y|ies) (?:\w+ )?survey|\bgeophysic"), ("surveys", r"\bsurveys?\b|(?<!quantity )\bsurveying\b|\binspections?\b|\b(?:building|condition|structural|fabric) assessments?\b"), ("ecology", r"\becolog|\bhabitat|\bbiodivers|\bwildlife"), ("archaeology", r"\barchaeolog"),
+    ("architecture", r"\barchitect"), ("project management", r"\bproject manage|\bemployer.?s agent|\bclerk of works|\bcontract administ|\bquantity survey|\bcost (?:consult|manage)|\bQS\b|\bprincipal designer|\bCDM\b"),
+    ("engineering design", r"\bengineering (?:services|design|consult)|\bstructural engineer|\bcivil engineer|\bdetailed design|\bmulti-?disciplin"), ("planning studies", r"\bmaster ?plan|\bfeasibility|\bplanning (?:advice|consult|services)|\blocal plan|\bviability|\bstrateg(?:y|ic)\b|\btransport (?:model|assess|study)|\bflood risk"),
+    ("valuation", r"\bvaluations?\b|\bvaluer"), ("testing", r"\btest(?:s|ing)\b"), ("training", r"\btraining\b"), ("software and data", r"\bsoftware\b|\bdata\b|\bdigital\b|\bmodelling\b|\bIT\b"),
+    ("refurbishment", r"\b(?:re)?furb\w*|\brefurb|\bfit[- ]?out|\bremodel|\bre-?config|\balterations?\b|\bconversions?\b|\brenovat|\brefit\b|\bredevelop"),
+    ("repairs and maintenance", r"\brepairs?\b|\bmaintenance\b|\bvoids?\b|\bresponsive\b|\bminor works\b|\bremedial\b|\bPPM\b")]]
+# Independent review of batch P: a shared word was still not the same work: highway tree works priced from resurfacing, a skatepark
+# "extension" from house extensions, fire dampers from fire doors, boiler servicing from boiler replacements, public toilets at Menai Bridge from
+# bridges, a heating consultant from heating installers.
+# SPECIAL: work a specialist does. When either title names one, the two must share one. BOTH: when one title names it, the other must too.
+SPECIAL = frozenset({"solar", "EV charging", "demolition", "asbestos", "lifts", "trees", "play areas", "sports pitches", "swimming pools", "fire doors", "fire alarms", "fire suppression", "dampers",
+                     "fire risk assessment", "fire safety", "high voltage", "district heating", "street lighting", "powered doors", "security", "cleaning", "scaffolding", "ecology", "archaeology", "land surveys",
+                     "ground investigation", "catering equipment", "furniture", "signs", "software and data", "training", "testing", "valuation", "adaptations", "bathrooms and toilets", "kitchens", "damp and mould"})
+UPKEEP, ADVICE = "~upkeep", "~advice"
+BOTH = frozenset({"new building", "surveys", UPKEEP, ADVICE})
+# looking after something that is there (servicing, planned maintenance) and not also putting a new one in; and advising on a job, not doing it
+_UPKEEP = re.compile(r"\bservicing\b|\bmaint(?:enance|ain)\b|\bPPM\b|\bpreventati?ve\b|\binspections?\b|\bservice (?:contract|and repair)|\bheating support\b|\bgrass cutting\b", re.I)
+_NEW_ONE = re.compile(r"\breplac|\binstall|\brefurb|\bupgrad|\brenew|\bnew\b|\bconstruct|\bresurfac|\bimprovement|\bplanned maintenance\b(?! prevent)|\bcyclical\b|\bcapital\b", re.I)
+_ADVICE = re.compile(r"\bconsultan|\bdesign team|\barchitect|\bsurveyor|\bquantity survey|\bemployer.?s agent|\bproject manage|\bengineering (?:services|consult|team)|\b(?:design|professional|advisory) services|\bfeasibility|\bmaster ?plan|\bdetailed design\b(?! (?:and|&) (?:build|construct))|\bRIBA\b", re.I)
+GENERAL_SUBJECTS = frozenset({"refurbishment", "repairs and maintenance", UPKEEP, ADVICE})   # they say how much is done, not what to
+
+
+def subjects(title: str, desc: str = "") -> frozenset:
+    """The kinds of work a notice names: its title's, or its description's when the title names none."""
+    got = frozenset(k for k, rx in SUBJECTS if rx.search(title or "")) or frozenset(k for k, rx in SUBJECTS if rx.search(desc or ""))
+    flags = {UPKEEP} if _UPKEEP.search(title or "") and not _NEW_ONE.search(title or "") else set()
+    return got | flags | ({ADVICE} if _ADVICE.search(title or "") else set()) if got else got
+
+
+def names_work(title: str) -> bool:
+    """Does a tender's title name a kind of work, more than that there is some (GENERAL_SUBJECTS)? Without that no band is given: a mention in
+    the description is not what the job is."""
+    return any(rx.search(title or "") for k, rx in SUBJECTS if k not in GENERAL_SUBJECTS)
+
+
+def alike(f: dict, r: dict) -> bool:
+    """The award does the same kind of work as the tender: they share a named kind; two notices that both name only general work
+    (repairs, refurbishment) share that; general work and a named kind are not alike."""
+    a, b = f.get("subj") or frozenset(), r.get("subj") or frozenset()
+    if (a ^ b) & BOTH:
+        return False
+    if a - GENERAL_SUBJECTS:
+        if (a | b) & SPECIAL:
+            return bool(a & b & SPECIAL)
+        return bool((a & b) - GENERAL_SUBJECTS)
+    return bool((a & b) - {UPKEEP, ADVICE}) and not b - GENERAL_SUBJECTS
+
 
 RUNGS = {"1": "the same work, region, size and buyer", "2": "the same work, region and size",
          "3a": "the same work and size in the same country", "3b": "the same work and size, all of the UK",
@@ -311,14 +400,14 @@ def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
         span = years_between(a.get("contract_start") or "", a.get("contract_end") or "")
         shape = "framework" if a.get("framework") else "term" if (span and span > MULTI_YEAR_DAYS) or re.search(r"\bterm (?:contract|maintenance)\b|\bmeasured term\b", title, re.I) else "job"
         multi_lot = (a.get("_lots") or 0) > 1 and not re.search(r":ocds-[^:]+:.+$", str(a.get("id") or ""))
-        r = {"id": a.get("id"), "title": title, "buyer": a.get("buyer") or "", "bnorm": norm(a.get("buyer")), "winner": (a.get("suppliers") or [""])[0] or "",
+        r = {"id": a.get("id"), "title": title, "buyer": a.get("buyer") or "", "bnorm": a.get("buyer_id") or norm(a.get("buyer")), "winner": (a.get("suppliers") or [""])[0] or "",
              "value": v, "counted": bool(a.get("counted")) and v is not None, "date": d,
              "published": a.get("value_published") if isinstance(a.get("value_published"), (int, float)) and not isinstance(a.get("value_published"), bool) else None, "url": a.get("url") or "", "source": a.get("source") or "",
              "regions": [x for x in a.get("regions") or [] if x and x != "UK-wide"], "codes": codes, "c5": cpv5(codes), "div": (codes[0][:2] if codes else ""),
              "cls": work_class(title, a.get("description") or "", codes), "shape": "lots" if multi_lot and shape == "job" else shape,
              "strong": strong_trades(a.get("trades"), codes, title, tax), "bids": a.get("bids") if isinstance(a.get("bids"), int) else None,
              "price_weight": a.get("price_weight") if isinstance(a.get("price_weight"), (int, float)) else None,
-             "ocid": (re.search(r"(ocds-[a-z0-9]+-[a-z0-9-]+?)(?::|$)", str(a.get("id") or "")) or [None, ""])[1], "kinds": other_work(title)}
+             "ocid": (re.search(r"(ocds-[a-z0-9]+-[a-z0-9-]+?)(?::|$)", str(a.get("id") or "")) or [None, ""])[1], "kinds": other_work(title), "subj": subjects(title, a.get("description") or "")}
         r["country"] = country(r["regions"])
         r["est"] = None
         if est and v:
@@ -378,8 +467,9 @@ def tender_features(t: dict, tax: dict) -> dict:
     v = t.get("value") if isinstance(t.get("value"), (int, float)) and t.get("value", 0) > 0 else None
     shape = "framework" if facts["framework"] or facts.get("job_cap") else "term" if facts["term"] else "job"
     return {"codes": codes, "c5": sig(main)[:5] if len(sig(main)) >= 5 else "", "div": main[:2], "core": core, "fits": fits, "regions": named,
-            "country": country(named), "est": v, "bnorm": norm(t.get("buyer")), "cls": work_class(t.get("title") or "", t.get("description") or "", codes),
-            "shape": shape, "facts": facts, "lots": t.get("lots") or 0, "kinds": other_work((t.get("title") or "") + " . " + (t.get("description") or ""))}
+            "country": country(named), "est": v, "bnorm": t.get("buyer_id") or norm(t.get("buyer")), "cls": work_class(t.get("title") or "", t.get("description") or "", codes),
+            "shape": shape, "facts": facts, "lots": t.get("lots") or 0, "kinds": other_work((t.get("title") or "") + " . " + (t.get("description") or "")),
+            "subj": subjects(t.get("title") or "", t.get("description") or ""), "named": names_work(t.get("title") or "")}
 
 
 def same_kind(f: dict, r: dict) -> bool:
@@ -405,12 +495,13 @@ class Pool:
                 self.trade[t].append(r)
             (self.div_named if r["kinds"] else self.div)[r["div"]].append(r)   # batch M: rows naming other work kept apart
 
-    def work(self, f: dict) -> list:
-        """Every row doing the same work as the tender (same_work) and naming no other work (same_kind), newest first."""
+    def work(self, f: dict, only=None) -> list:
+        """Every row doing the same work as the tender (same_work) and naming no other work (same_kind), newest first; with only, those it
+        is true of (batch P: tested before the sort, which is what the backtest spends its time on)."""
         got = {id(r): r for r in self.c5.get(f["c5"], [])} if f["c5"] else {}
         for t in f["core"]:
             got.update((id(r), r) for r in self.trade.get(t, []))
-        return sorted((r for r in got.values() if same_kind(f, r)), key=lambda r: self.pos[id(r)])
+        return sorted((r for r in got.values() if (only is None or only(r)) and same_kind(f, r)), key=lambda r: self.pos[id(r)])
 
     def other_named(self, f: dict) -> int:
         """How many same-work rows were left out for naming other work (said on the card)."""
@@ -567,6 +658,7 @@ class Card:
                     "n": 0, "confidence": "low", "confidence_why": [], "class": f["cls"], "shape": f["shape"], "core": f["core"], "fits": f["fits"], "est": f["est"]}
         self.used, self.apart = [], []
         self.why = None
+        self.unlike = []   # batch P: awards sharing the code or trade that name other work
 
     def stat(self, key: str, v, unit: str, label: str) -> str:
         if key not in self.ids:
@@ -668,7 +760,7 @@ def price_part(c: Card, work: list, division: list, note: dict | None) -> None:
     if pick["ratio"]:
         c.stat("ratio_mid", rg["mid"] * 100, "pct", "middle award as a share of its own buyer's estimate (after shrinkage)")
         say["proves"].append("Their winning prices came in at about " + c.ref("ratio_mid") + " of their own buyer\u2019s estimate in the middle case.")
-    if pick["ratio"] and spread <= MAX_SPREAD:
+    if pick["ratio"] and spread <= MAX_SPREAD and f["named"]:
         c.out["tier"], c.out["range"] = "range", [round(lo), round(hi)]
         say["price"] = ("Similar work was usually won at " + c.stat("range_low", lo, "gbp", "80% range, low") + " to " + c.stat("range_high", hi, "gbp", "80% range, high") +
                         ", middle " + c.stat("mid", mid, "gbp", "middle (shrunk median)") + ".")
@@ -686,14 +778,26 @@ def price_part(c: Card, work: list, division: list, note: dict | None) -> None:
         return
     c.out["tier"] = "median"
     c.stat("mid", mid, "gbp", "middle (shrunk median)")
-    if pick["ratio"]:
+    if pick["ratio"] and not f["named"]:   # batch P
+        say["price"] = ("Low confidence: the title does not name a kind of work, only that there is some, so Bidly cannot tell which awards are really like it and gives no range. The nearest had a middle of " + c.ref("mid") + ".")
+        c.out["confidence_why"] = ["the title names no kind of work"]
+    elif pick["ratio"]:
         say["price"] = ("Low confidence: similar awards vary a lot (" + c.ref("spread_x") + " between the ends of the middle half), so there is no range to aim at. The middle was " + c.ref("mid") + ".")
         c.out["confidence_why"] = ["similar awards vary a lot"]
     else:
         say["price"] = ("Low confidence: similar awards had a middle of " + c.ref("mid") + ", but too few of them publish their own estimate to set a range." +
                         (" The buyer gives no estimate to compare with." if not f["est"] else ""))
         c.out["confidence_why"] = ["no comparison with buyers\u2019 estimates"]
-    c.lower("maybe", "Bidly cannot say what this job pays with confidence.", "spread" if pick["ratio"] else "no-ratio")
+    c.lower("maybe", "Bidly cannot say what this job pays with confidence.", "spread" if pick["ratio"] and f["named"] else "unlike" if pick["ratio"] else "no-ratio")
+
+
+def unlike_words(c: Card) -> str:
+    """Why there are so few (batch P): the awards with the same code or trade that name other work, or that the tender names none."""
+    if not c.unlike:
+        return ""
+    if not c.f["subj"]:
+        return " The notice does not say what kind of work it is, so its code alone cannot show which awards are alike."
+    return " Another " + c.stat("n_unlike", len(c.unlike), "count", "awards with the same code or trade whose titles name other work") + " share its code or trade but name other work, so they are not counted as similar."
 
 
 def few_part(c: Card, rungs: list) -> None:
@@ -705,7 +809,7 @@ def few_part(c: Card, rungs: list) -> None:
     if len(close) >= FEW_MIN or wide:
         c.out["tier"] = "few"
         c.say["price"] = ("Not enough truly similar awards for a range: Bidly has " + c.stat("n_close", len(close), "count", "truly comparable awards (same work)") +
-                          " for the same work, and a range needs " + c.stat("min_n", MIN_N, "count", "minimum for a range") + ".")
+                          " for the same work, and a range needs " + c.stat("min_n", MIN_N, "count", "minimum for a range") + "." + unlike_words(c))
         if wide:
             med = quantile(sorted(r["value"] for r in wide), 0.5)
             c.out["rung"], c.out["mid"] = wide_k, round(med)
@@ -714,7 +818,7 @@ def few_part(c: Card, rungs: list) -> None:
         c.out["confidence_why"] = ["fewer than eight truly similar awards"]
     else:
         c.out["tier"] = "none"
-        c.say["price"] = "No price: Bidly holds almost no published award for this kind of work. Judge it on fit, the award criteria and the documents."
+        c.say["price"] = "No price: Bidly holds almost no published award for this kind of work." + unlike_words(c) + " Judge it on fit, the award criteria and the documents."
         c.out["confidence_why"] = ["almost no similar award"]
     c.lower("maybe", "Too few similar awards to check the price.", "few-awards")
 
@@ -742,6 +846,11 @@ def context_part(c: Card, pools: dict, work_all: list) -> None:
     others = {cls: len(p.work(f)) for cls, p in pools.items() if cls != f["cls"]}
     others = {k: v for k, v in others.items() if v}
     c.out["left_out"] = {COUNT_WORDS[k]: v for k, v in sorted(others.items())}
+    if c.unlike:
+        c.out["left_out"]["awards for other work"] = len(c.unlike)
+        c.stat("n_unlike", len(c.unlike), "count", "awards with the same code or trade whose titles name other work")
+        if c.out["tier"] in ("range", "median"):
+            say["proves"].append(c.ref("n_unlike") + " more awards share its code or trade but name other work, so they were left out.")
     named = pools[f["cls"]].other_named(f) if f["cls"] in pools else 0
     if named:
         c.out["left_out"]["awards naming other work"] = named
@@ -797,7 +906,11 @@ def card_for(t: dict, pools: dict, today: str, abroad, tax: dict, note: dict | N
     c = Card(t, f, today)
     notice_part(c, abroad)
     pool = pools.get(f["cls"]) or Pool([])
-    work_all = pool.work(f)
+    coded = pool.work(f)
+    # batch P: of the awards sharing its code or trade, those that name the same kind of work. A framework that names only general work (or
+    # none: "Works Framework 2026") is no job to price: its single jobs are still those of its trades.
+    work_all = coded if f["shape"] == "framework" and not f["subj"] - GENERAL_SUBJECTS else [r for r in coded if alike(f, r)]
+    c.unlike = [r for r in coded if r["shape"] == f["shape"] and r["counted"] and not alike(f, r)] if work_all is not coded else []
     if c.out["tier"] == "abroad":
         pass
     elif f["shape"] == "framework":
@@ -909,12 +1022,12 @@ def run_backtest(pool: list, pools: dict, tax: dict, ks, cals) -> dict:
         t = {"id": "bt:" + str(r["id"]), "title": r["title"], "buyer": r["buyer"], "regions": r["regions"], "trades": sorted(r["strong"]),
              "value": r["est"], "_cpvs": r["codes"], "description": ""}
         f = tender_features(t, tax)
-        f["cls"], f["shape"] = r["cls"], "job"
+        f["cls"], f["shape"], f["subj"] = r["cls"], "job", r["subj"]
         p = pools.get(r["cls"]) or Pool([])
 
         def other(x):
             return x["counted"] and x["shape"] == "job" and x is not r and not (r["ocid"] and x["ocid"] == r["ocid"])
-        pick = choose(f, ladder(f, [x for x in p.work(f) if other(x)], [x for x in p.division(f) if other(x)]))
+        pick = choose(f, ladder(f, p.work(f, lambda x: other(x) and alike(f, x)), [x for x in p.division(f) if other(x)]))
         cases.append({"half": half_of(r), "pick": pick, "truth": r["value"], "est": r["est"], "kind": "estimate" if r["est"] else "no estimate"})
 
     def score(k, cal, half=None, kind=None, ratio=True):

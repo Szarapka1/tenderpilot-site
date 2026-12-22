@@ -85,7 +85,7 @@
   function closes(t) {
     if (!t.deadline) return BS.NO_CLOSING;
     var d = N.days(t);
-    return BS.isOpen(t) ? BS.date(t.deadline, true) + ', ' + N.daysText(d) : 'Closed ' + BS.date(t.deadline, true);
+    return BS.isOpen(t) ? BS.date(t.deadline, true) + (BS.atMidnight(t.deadline) ? ' at 00:00' : '') + ', ' + N.daysText(d) : 'Closed ' + BS.date(t.deadline, true);
   }
   /* The closing date in running text: "closes 08 Jan, in 18 days", or "no closing date published". */
   function closesLine(t) { return t.deadline ? 'closes ' + closes(t) : BS.NO_CLOSING.toLowerCase(); }
@@ -104,6 +104,8 @@
   U.noticeWords = function (t) {
     var bits = [];
     if (t.method) bits.push('<span class="gw"><span class="gk">Procedure</span>' + BS.methodGloss(t.method) + '</span>');
+    var lim = N.limit(t);
+    if (lim) bits.unshift('<span class="gw" id="wholimit"><span class="gk">Who can bid</span>' + esc(lim.full) + '</span>');   // batch P
     if (t.cpv) bits.push('<span class="gw"><span class="gk">Work code</span>' + BS.gloss('cpv', 'CPV ' + t.cpv) + '</span>');
     if (verdict(t).framework) bits.push('<span class="gw"><span class="gk">Kind</span>' + BS.gloss('framework', 'Framework') + '</span>');
     return bits.length ? '<div class="nwords" id="nwords" aria-label="Words in this notice">' + bits.join('') + '</div>' : '';

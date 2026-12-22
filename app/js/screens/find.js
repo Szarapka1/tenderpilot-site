@@ -91,8 +91,9 @@
     else if (!p.trades.length && !p.areas.length && !ask) html += '<p class="small muted">Tip: <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a> to see what fits first.</p>';
     // the filters that are on, in words (batch C2: "Closing in 2 weeks" says it is on here as well as on its chip)
     var on = [mineT ? 'in your trades' : '', pk.list.length ? 'in ' + orWords(pk.list.map(N.lowTrade)) : '', mineA ? 'in your area' : '', size ? size[1].replace(/^Up/, 'up').replace(/^Over/, 'over') : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
-    var totalOpen = U.openList().length;   // batch F: say which count this is
-    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first (closing in a day or two, then Skip, come last)') : '') + '</p>';
+    var typed = !!ask, totalOpen = U.openList().length;   // batch P: a typed search is a filter too ("1 open tender in all, every trade and area" stood under "Roofing, Yorkshire")
+      // batch F: say which count this is
+    html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : typed ? ' for this search (of ' + totalOpen + ' open in all)' : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first (closing in a day or two, then Skip, come last)') : '') + '</p>';
     /* batch M: an area filter takes only notices that name the area; say how many name no region at all */
     if (useA || f.regions.length) {
       var noReg = N.mine(N.filter(all(), Object.assign({}, f, { regions: [] }), p), p, { trades: useT, areas: false }).filter(BS.noRegion).length;

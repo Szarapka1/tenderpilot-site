@@ -188,7 +188,13 @@ _PLACES = None
 
 def places_module_once():
     global _PLACES
-    _PLACES = _PLACES or places_module()
+    if _PLACES is None:
+        _PLACES = places_module()
+        try:   # batch P: the service's postcode list, so a full postcode in a notice gives its region
+            with open(os.path.join(STATE, "geo.json"), encoding="utf-8") as fh:
+                _PLACES.set_postcodes(json.load(fh))
+        except (OSError, ValueError):
+            pass
     return _PLACES
 
 
@@ -203,6 +209,28 @@ def tender_value(n: dict) -> tuple:
     if not v or isinstance(v, bool) or not isinstance(v, (int, float)):
         return None, None
     return (None, v) if v < PLACEHOLDER_VALUE else (v, None)
+
+
+def tender_limit(n: dict) -> dict | None:
+    """Batch P: the limit a notice puts on who may bid: {kind, quote[, regions]}, or None. Service v21 reads it from the whole notice at
+    ingest; a row stored before that is read here, from its stored text (600 characters), with the same rules (bidscaffold.reserved).
+    regions: for a limit to one area, the regions of the places the notice's own sentence names."""
+    got = n.get("reserved")
+    if not got:
+        try:
+            from bidscaffold import reserved
+        except ImportError:   # an older service
+            return None
+        got = reserved.find(n.get("title"), n.get("description"))
+    if not got:
+        return None
+    out = {"kind": got["kind"], "quote": got["quote"], **({"part": True} if got.get("part") else {})}
+    # review: "within 50 miles of York" or "and neighbouring counties" reaches into the next region, so no region is given to say Skip by
+    if got["kind"] == "area" and not re.search(r"\bmiles?\b|\bkm\b|\bradius\b|\bminutes?\b|\bhours?\b|\bneighbo\w+|\bborder\w*|\badjoining\b|\badjacent\b|\bsurrounding\b|\bnearby\b", got["quote"], re.I):
+        regions = places_module_once().place_regions(re.sub(r"\((?:England|Scotland|Wales)\)", " ", got["quote"]))
+        if regions:
+            out["regions"] = regions
+    return out
 
 
 def rank_trades(n: dict, trades: list) -> list:
@@ -629,12 +657,67 @@ def buyer_key(name: str) -> str:
     return slug(re.sub(r"^\s*the\s+", "", str(name or ""), flags=re.I))
 
 
-def buyer_names(names) -> dict:
-    """buyer_key -> the spelling most rows use (then the longer, then the first in sort order)."""
+# Batch P (22 Dec 2026): one public buyer under several names was several buyers, its award history split ("Kirklees Council" and "The Council
+# of the Borough of Kirklees", "National Highways" and "National Highways Limited", "Doncaster Council" and "City of Doncaster Council").
+# Two names are one buyer when they are the same but for: case, punctuation, "&"/"and", a "The" anywhere, a legal form at the end (Limited,
+# Ltd ...), "Foundation" in an NHS trust's name (the same trust, before and after), "X University" / "University of X", and, for a council
+# only, the words that say what kind of council it is (borough, city, metropolitan, district, county, "Council of the Borough of", MBC, CBC).
+# A town, parish or community council is never the district's or county's of the same name, and two councils whose notices give different
+# regions stay apart. Nothing is joined on a guess: a bare "Islington" or a housing group's trading name stays as published.
+COUNCIL_TIER = {"council", "city", "borough", "metropolitan", "district", "county", "london", "royal", "cyngor", "mbc", "cbc", "bc", "mdc", "corporation"}
+COUNCIL_SHORT = re.compile(r"\b(?:M ?B ?C|C ?B ?C|M ?D ?C)\s*$")
+COUNCIL_NAME = re.compile(r"\bcouncil\b|\b(?:london|royal|metropolitan) borough of\b|^(?:the )?borough of\b|^(?:the )?city (?:and|&) county of\b|^(?:the )?city of (?!london\b)[\w' -]+$|^cyngor\b", re.I)
+NOT_A_COUNCIL = re.compile(r"\b(?:arts|british|sports?|medical|pharmaceutical|dental|nursing|midwifery|research|facilities|financial|consumer|reserve|energy|national|design|engineering|professions|teaching|learning|"
+                           r"college|university|school|academy|trust|homes|housing|ltd|limited|consortium|alliance|framework|procurement|partnership|services|on behalf of|t/a|trading as|councils|museums?|philharmonic|police|parks?)\b", re.I)
+CITY_PARISH = {"chichester", "ely", "lichfield", "ripon", "salisbury", "truro", "wells", "hereford", "durham"}   # a "City Council" that is the town's parish council, beside a district or county of the same name
+_REORDER = re.compile(r"^(?:the )?university of (.+)$")
+
+
+def buyer_core(name: str) -> str:
+    """What two names of one public buyer share (see above); a council's starts with "council:"."""
+    s = re.sub(r"\((?:the)\)", " ", str(name or ""), flags=re.I)
+    s = re.sub(r"[\u2018\u2019']", "", s.replace("&", " and "))
+    if (COUNCIL_NAME.search(s) or COUNCIL_SHORT.search(s)) and not NOT_A_COUNCIL.search(s) and not re.search(r"\s[-\u2013/|]\s|[(),]", s):
+        words = [w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in COUNCIL_TIER and w not in ("the", "of")]
+        while words and words[0] == "and":
+            words.pop(0)
+        while words and words[-1] == "and":
+            words.pop()
+        if words:
+            core = "-".join(words)
+            return "council:" + core + ("-city" if core in CITY_PARISH and re.search(r"\bcity\b", s, re.I) else "")
+    k = company_key(" ".join(w for w in s.split() if w.lower() != "the"))
+    k = re.sub(r"\bnhs foundation trust\b|\bfoundation nhs trust\b", "nhs trust", k)
+    m = _REORDER.match(k)
+    return m.group(1) + " university" if m else k
+
+
+def buyer_groups(names, homes: dict | None = None) -> dict:
+    """{a buyer's name: its id}. Names with one buyer_core are one buyer, unless they are councils and the regions their own notices give
+    (homes: {buyer_key: region}) differ; the id is the buyer_key of the name most rows use, so a buyer with one name keeps the id it had."""
+    homes = homes or {}
+    c = collections.Counter(n for n in names if n)
+    groups: dict = collections.defaultdict(list)
+    for n in c:
+        groups[buyer_core(n)].append(n)
+    out = {}
+    for core, got in groups.items():
+        regions = set() if not core.startswith("council:") else {homes[buyer_key(n)] for n in got if homes.get(buyer_key(n))}
+        parts: dict = collections.defaultdict(list)
+        for n in got:   # two regions: each name goes with its own; one with none stays by itself
+            parts["" if len(regions) < 2 else homes.get(buyer_key(n)) or "?" + buyer_key(n)].append(n)
+        for part in parts.values():
+            best = max(part, key=lambda n: (c[n], len(n), [-ord(x) for x in n]))
+            out.update({n: buyer_key(best) for n in part})
+    return out
+
+
+def buyer_names(names, ids: dict | None = None) -> dict:
+    """a buyer's id -> the spelling most rows use (then the longer, then the first in sort order)."""
     c = collections.Counter(n for n in names if n)
     best: dict = {}
     for n, k in c.items():
-        key = buyer_key(n)
+        key = (ids or {}).get(n) or buyer_key(n)
         if key not in best or (k, len(n), [-ord(x) for x in n]) > best[key][0]:
             best[key] = ((k, len(n), [-ord(x) for x in n]), n)
     return {k: v[1] for k, v in best.items()}
@@ -803,7 +886,7 @@ def share_kind(a: dict) -> str:
     return "own" if len(a.get("suppliers") or []) == 1 else "shared"
 
 
-def export_awards(awards: list[dict], today: str, known_homes: dict | None = None) -> tuple:
+def export_awards(awards: list[dict], today: str, known_homes: dict | None = None, buyer_ids: dict | None = None) -> tuple:
     """The stored award rows (after ingest.dedupe_awards) as published rows, newest first: tagged again by the service's
     tagger, valued (batch G), dated (award_date) and tidied (tidy_awards). Returns (rows, the same rows with the fields
     only the bid suggester reads, the tidy report). Needs the service code on sys.path."""
@@ -844,7 +927,7 @@ def export_awards(awards: list[dict], today: str, known_homes: dict | None = Non
         if how:
             where[how] += 1
         row = {
-            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": buyer_key(a.get("buyer") or ""),
+            "id": a["key"], "title": clean_title(a.get("title")), "buyer": a.get("buyer") or "", "buyer_id": (buyer_ids or {}).get(a.get("buyer")) or buyer_key(a.get("buyer") or ""),
             "regions": regions, "trades": a.get("trades") or [], "value": value,
             # A framework's ceiling, or a value far outside the rest, is shown but never added up or averaged.
             "counted": bool(value) and not awards_mod.is_framework(a) and not awards_mod.value_excluded(a, caps),
@@ -908,7 +991,8 @@ def main(backtest_to: str = "") -> None:
 
     # ── awards ──
     homes = places_module_once().homes(awards + tenders, buyer_key)   # batch O: each council's region, from every notice it published
-    out_awards, inner, tidy = export_awards(awards, today, homes)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
+    ids = buyer_groups([a.get("buyer") for a in awards] + [n.get("buyer") for n in tenders], homes)   # batch P: one id per buyer, however it is written
+    out_awards, inner, tidy = export_awards(awards, today, homes, ids)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
     print("batch M3 tidy:", json.dumps(tidy, sort_keys=True))
     if backtest_to:
         B = bid_module()
@@ -923,10 +1007,14 @@ def main(backtest_to: str = "") -> None:
     buyers: dict[str, dict] = {}
 
     # batch M2: one buyer per buyer_key ("The Highland Council" = "Highland Council"), named as most rows name it
-    bname = buyer_names([a["buyer"] for a in current] + [n.get("buyer") or "" for n in tenders])
+    bname = buyer_names([a["buyer"] for a in current] + [n.get("buyer") or "" for n in tenders], ids)
+    also: dict = collections.defaultdict(set)   # batch P: the ids a buyer had before its names were joined: a followed buyer and an old link still open
+    for n, k in ids.items():
+        if buyer_key(n) != k:
+            also[k].add(buyer_key(n))
 
     def buyer(name: str) -> dict:
-        k = buyer_key(name)
+        k = ids.get(name) or buyer_key(name)
         return buyers.setdefault(k, {"id": k, "name": bname.get(k, name), "kind": buyer_kind(bname.get(k, name)), "awards": 0, "total": 0.0, "counted": 0,
                                               "open_tenders": 0, "trades": collections.Counter(), "trade_value": collections.Counter(),
                                               "regions": collections.Counter(), "by_year": collections.Counter()})
@@ -955,7 +1043,7 @@ def main(backtest_to: str = "") -> None:
         b = briefs.get(n["key"])
         where, (value, placeholder) = tender_where(n, homes), tender_value(n)
         out_tenders.append({
-            "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": buyer_key(n.get("buyer") or ""),
+            "id": n["key"], "title": clean_title(n.get("title")), "notice_title": text(n.get("title"), 200), "buyer": n.get("buyer") or "", "buyer_id": ids.get(n.get("buyer")) or buyer_key(n.get("buyer") or ""),
             "buyer_kind": buyer_kind(n.get("buyer") or ""), "regions": where.pop("regions"), "trades": rank_trades(n, tender_trades(n)),
             "value": value, "deadline": n.get("deadline") or "", "published": (n.get("published") or "")[:10],
             "first_seen": (n.get("first_seen") or "")[:10], "url": n.get("url") or "", "method": n.get("procurement_method") or "",
@@ -966,6 +1054,9 @@ def main(backtest_to: str = "") -> None:
         out_tenders[-1].update(where)   # place_from, regions_listed, place_buyer: the app says where the place comes from
         if placeholder is not None:
             out_tenders[-1]["value_published"] = placeholder
+        limit = tender_limit(n)
+        if limit:
+            out_tenders[-1]["reserved"] = limit   # batch P: the notice limits who may bid
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
         inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})
@@ -975,7 +1066,7 @@ def main(backtest_to: str = "") -> None:
         return [[k, round(v, 2) if isinstance(v, float) else v] for k, v in counter.most_common(most)]
 
     out_buyers = [{**b, "total": round(b["total"], 2), "trades": top(b["trades"]), "trade_value": top(b["trade_value"]), "regions": top(b["regions"], 4),
-                   "by_year": sorted([[y, round(v, 2)] for y, v in b["by_year"].items() if y])} for b in buyers.values()]
+                   "by_year": sorted([[y, round(v, 2)] for y, v in b["by_year"].items() if y]), **({"also": sorted(also[b["id"]])} if also.get(b["id"]) else {})} for b in buyers.values()]
     out_buyers.sort(key=lambda b: (b["awards"] + b["open_tenders"]), reverse=True)
     out_suppliers = [{**s, "total": round(s["total"], 2), "trades": top(s["trades"]), "regions": top(s["regions"], 4), "buyers": top(s["buyers"], 8)}
                      for s in suppliers_from(current)]

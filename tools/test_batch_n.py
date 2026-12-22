@@ -157,8 +157,8 @@ class RealState(unittest.TestCase):
         named = re.compile(r"Laboratory Services for Utility Core|Trowbridge Town Council Grounds|Cleaning & Clearance Contract to Void", re.I)
         for n in rows:
             got = X.tender_trades(n)
-            # batch O: only a trade the stored title itself names (service v19 TITLE_ADDS), or the two codes' own trades, may be added
-            self.assertLessEqual(set(got) - {"groundworks", "mechanical", "repairs-maintenance", "design-surveying", "drainage"}, set(n.get("trades") or []), n["title"])
+            # batch O: only a trade the stored title itself names (service v19 TITLE_ADDS), or a code's own trade (batch P: a substation's), may be added
+            self.assertLessEqual(set(got) - {"groundworks", "mechanical", "repairs-maintenance", "design-surveying", "drainage", "electrical"}, set(n.get("trades") or []), n["title"])
             if named.search(n.get("title") or ""):
                 self.assertNotIn("groundworks", got, n["title"])
 

@@ -53,7 +53,13 @@
     });
     var keep = {}, aliases = {};
     Object.keys(best).forEach(function (r) { keep[best[r]] = true; });
-    list.forEach(function (t, i) { if (!keep[i]) aliases[t.id] = list[best[find(i)]].id; });
+    list.forEach(function (t, i) {
+      if (keep[i]) return;
+      var k = list[best[find(i)]];
+      aliases[t.id] = k.id;
+      // batch P, review: the copy left out may be the only one whose text says who can bid (the two services cut and word it differently)
+      if (t.reserved && !k.reserved && String(t.deadline || '').slice(0, 10) === String(k.deadline || '').slice(0, 10)) k.reserved = t.reserved;
+    });
     var out = list.filter(function (_, i) { return keep[i]; });
     out.aliases = aliases;
     return out;
@@ -156,8 +162,13 @@
   /* An item by id. A tender id dropped as a duplicate opens the tender it was merged into. */
   BS.byId = function (name, id) {
     if (name === 'tenders') id = BS.aliases[id] || id;
-    return (BS.data[name] || []).filter(function (x) { return x.id === id; })[0];
+    var rows = BS.data[name] || [], hit = rows.filter(function (x) { return x.id === id; })[0];
+    return hit || (name === 'buyers' ? rows.filter(function (x) { return (x.also || []).indexOf(id) >= 0; })[0] : undefined);   // batch P: a buyer's id from before its names were joined
   };
+  /* Batch P: the ids a buyer goes by, now and before its names were joined (tools/export_data.py buyer_groups), so a follow made under the
+     old one still counts. */
+  BS.buyerIds = function (b) { return [b.id].concat(b.also || []); };
+  BS.follows = function (follow, b) { return BS.buyerIds(b).some(function (id) { return follow.indexOf(id) >= 0; }); };
 
   // ── open UK tenders, filtered (the Ask reader in reader.js lists tenders through this) ──
   BS.applyTenderFilters = function (f) {

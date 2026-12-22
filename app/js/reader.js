@@ -14,7 +14,7 @@
   /* Trade words to Bidly's trade tags (meta.trades). Longest phrases are tried first. */
   var TRADE_WORDS = [
     ['m&e|m and e|mechanical and electrical|mechanical & electrical', 'm-and-e'],
-    ['roofing|roofer|roofers|roofs|roof', 'roofing'], ['scaffolding|scaffolders|scaffold', 'scaffolding'],
+    ['re-?roof(?:ing|s|ed)?|roofing|roofer|roofers|roofs|roof', 'roofing'], ['scaffolding|scaffolders|scaffold', 'scaffolding'],
     ['electrical|electricians|electrician|electrics|rewiring|rewire', 'electrical'],
     ['plumbing|plumbers|plumber|heating|hvac|mechanical|ventilation|boilers?', 'mechanical'],
     ['groundworks|groundwork|concrete|foundations', 'groundworks'], ['demolition|strip-out|strip out', 'demolition'],

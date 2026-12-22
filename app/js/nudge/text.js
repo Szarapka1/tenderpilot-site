@@ -96,7 +96,8 @@
        "worth about ..." (Peterborough's solar framework, \u00a31.5m). */
     var fw = N.isFramework(t), val = !t.value ? 'value not published' : fw ? 'with a ceiling of ' + BS.moneyShort(t.value) + ' for all the work under it, not one job' : t.lots > 1 ? 'with ' + BS.moneyShort(t.value) + ' for its ' + t.lots + ' lots together' : 'worth about ' + BS.moneyShort(t.value) + ' by the buyer\u2019s estimate';
     var close = !t.deadline ? 'No closing date is published.' : !open ? 'It closed on ' + BS.date(t.deadline) + '.' : 'Closes ' + BS.date(t.deadline, true) + ', ' + N.daysText(d) + '.';
-    return N.what(t) + ' ' + N.where(t) + ', ' + val + '. ' + close;
+    var none = !(t.trades || []).length;   // batch P: "Trade not stated in Yorkshire and the Humber, worth about ..." ran two facts together
+    return (none ? (t.buyer || 'A public buyer') + ' has work' : N.what(t)) + ' ' + N.where(t) + ', ' + val + '. ' + (none ? 'Trade not stated: read the scope. ' : '') + close;
   };
 
   // ── next step ──
@@ -136,7 +137,8 @@
   };
   N.explain = function (t) {
     var items = [], m = N.method(t);
-    items.push({ k: 'How the buyer chooses', text: m.why });
+    if (m.limit) items.push({ k: 'Who can bid', text: m.limit.full });   // batch P
+    items.push({ k: 'How the buyer chooses', text: m.limit ? (t.method ? 'The procedure is "' + t.method + '".' : 'The procedure is not published in Bidly\u2019s data.') : m.why });
     items.push({ k: 'Value', text: !t.value ? (t.value_published ? 'Not published: the notice gives \u00a3' + t.value_published + ', which is a placeholder, not a price.' : 'Not published.') : N.isFramework(t) ? BS.money(t.value) + ' is the ceiling for all the work under the framework, shared by every firm on it. It is not what one job is worth and not a promise of work.' : t.lots > 1 ? 'The buyer estimates ' + BS.money(t.value) + ' for all ' + t.lots + ' lots together. Check what one lot is worth.' : 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' });
     /* Lines the notice gives nothing for are not drawn empty (batch C3): they are named once, in "Not in the notice". */
     var none = [];
@@ -169,8 +171,9 @@
     out.push({ id: 'portal', text: 'Register on the buyer\u2019s e-tendering portal named in the notice and download the tender pack.' });
     out.push({ id: 'questions', text: 'Find the deadline for questions in the tender pack (it is not in Bidly\u2019s data).' });
     if (m.s === 'check' && /shortlist/i.test(m.short)) out.push({ id: 'sq', text: 'Fill in the selection questionnaire first: the buyer shortlists before asking for prices.' });
-    if (m.s === 'no') out.push({ id: 'fw', text: 'Check you are on the framework. If not, you cannot bid on this one.' });
-    if (m.join) out.push({ id: 'dps', text: 'Check you are on the buyer\u2019s purchasing system (' + t.method + '). If not, apply to join it first (the notice says where): joining can take some days.' });
+    if (m.s === 'no' && !m.limit) out.push({ id: 'fw', text: 'Check you are on the framework. If not, you cannot bid on this one.' });
+    if (m.limit) out.push({ id: 'limit', text: (m.s === 'no' ? 'Check you can bid at all. ' : 'Check you qualify. ') + m.limit.full });
+    else if (m.join) out.push({ id: 'dps', text: 'Check you are on the buyer\u2019s purchasing system (' + t.method + '). If not, apply to join it first (the notice says where): joining can take some days.' });
     if (t.lots > 1) out.push({ id: 'lots', text: 'Choose which of the ' + t.lots + ' lots you will bid for.' });
     flags.forEach(function (f, i) { if (f.what !== 'no guaranteed amount of work') out.push({ id: 'flag' + i, text: 'Have proof of ' + f.what + ' ready. The notice says: \u201c' + f.quote + '\u201d', quote: true }); });
     out.push({ id: 'docs', text: 'Gather your insurance certificates and any accreditations the pack asks for.' });

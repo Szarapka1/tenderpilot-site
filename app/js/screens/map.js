@@ -70,7 +70,7 @@
       : (open === 1 ? ' has' : ' have') + ' a trade tag';
     var tail = all != null && all !== open ? pl(open, 'open tender', 'open tenders') + what + ', of ' + n(all) + ' open in all.' : pl(open, 'open tender', 'open tenders') + ' in all.';
     return 'The region numbers add up to ' + n(sum) + ' because a tender that names several regions is counted in each; ' + tail +
-      (untagged ? ' ' + pl(untagged, 'open notice', 'open notices') + ' with no trade tag (for example training or IT) ' + (untagged === 1 ? 'is' : 'are') + ' left out.' : '');
+      (untagged ? ' ' + pl(untagged, 'open notice', 'open notices') + ' whose trade Bidly could not tell ' + (untagged === 1 ? 'is' : 'are') + ' left out: some are not building work, some give too little to tell. They are in Find work.' : '');
   };
   var MAP = {
     title: 'Tender map', tab: 'more', needs: ['regions'], cls: 'tmap', wide: true,

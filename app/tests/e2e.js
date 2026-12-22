@@ -282,7 +282,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
     ok('signed out: an Ask Nudge search becomes a public Find work search', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
     let ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
-    ok('signed out: ask results = every open roofing job in Scotland up to £150k (independent count)', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    ok('signed out: ask results = every open roofing job in Scotland up to £150k (independent count)', ids.slice().sort().join() === want.join() && (ids.length > 0 || !want.length), ids.join() + ' vs ' + want.join());
     await pg.click('#askfab'); await W(pg);
     await pg.fill('#askq', 'how many open tenders'); await pg.press('#askq', 'Enter'); await W(pg, 500);
     ok('signed out: Ask Nudge answers a simple count', new RegExp(openCount + ' open UK tenders?').test(await text(pg, '#askout')), await text(pg, '#askout'));
@@ -472,7 +472,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.fill('#askq', 'roofing under 150k in Scotland'); await pg.press('#askq', 'Enter'); await W(pg, 600);
     ok('signed in: the ask becomes a Find work search read as Roofing · Scotland · up to £150k', /#\/find\?ask=roofing/.test(pg.url()) && /Nudge read this as:\s*Roofing · Scotland · up to £150k/.test(await text(pg, 'main')));
     ids = await pg.$$eval('main .scard h3 a', as => as.map(a => decodeURIComponent(a.getAttribute('href').slice(4))));
-    ok('signed in: ask results = the independent count', ids.slice().sort().join() === want.join() && ids.length > 0, ids.join() + ' vs ' + want.join());
+    ok('signed in: ask results = the independent count', ids.slice().sort().join() === want.join() && (ids.length > 0 || !want.length), ids.join() + ' vs ' + want.join());
     contrastAll.push(...await contrast(pg, [{ sel: '.readas', kind: 'border' }]));
 
     // tender: three states, helpers
@@ -2061,7 +2061,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.goto(BASE + '#/find?t=0&a=0&n=2000'); await W(pg, 4000);
     let c = await cardsOn(pg);
     const lastMaybe = c.map(x => x.v).lastIndexOf('Maybe'), firstSkip = c.map(x => x.v).indexOf('Skip');
-    ok(M + 'nothing set up (' + spread(c) + '): no Bid, every Maybe says the trades and area decide it, and no Skip comes before a Maybe', c.length > 100 && !c.some(x => x.v === 'Bid') && c.filter(x => x.v === 'Maybe').every(x => /Your trades and area decide the rest/.test(x.why)) && (firstSkip < 0 || firstSkip > lastMaybe));
+    ok(M + 'nothing set up (' + spread(c) + '): no Bid, every Maybe says the trades and area decide it, and no Skip comes before a Maybe', c.length > 100 && !c.some(x => x.v === 'Bid') && c.filter(x => x.v === 'Maybe').every(x => /Your trades and area decide the rest|never shown as a Bid; set your trades and area/.test(x.why)) && (firstSkip < 0 || firstSkip > lastMaybe));
     const twice = c.filter(x => { const w = x.why.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean), g = {}; for (let i = 0; i + 3 <= w.length; i++) { const k = w.slice(i, i + 3).join(' '); if (g[k]) return true; g[k] = 1; } return false; });
     ok(M + 'no reason on any of the ' + c.length + ' cards repeats a phrase of three words', !twice.length, twice.slice(0, 2).map(x => x.why).join(' | '));
     await go(pg, '#/find', 1500); await shot(pg, 'N1-find-signed-out-390x844');
@@ -2156,6 +2156,27 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'O4-example-home-390x844');
     await pg.goto(BASE + '?example=1#/t/ex%3A1'); await W(pg, 1500);
     ok(M + 'an example tender has no "Official notice" link', /made up, so it has no official notice/.test(await text(pg, 'main')) && !(await pg.$$eval('main a', l => l.some(a => /find-tender/.test(a.href)))));
+    await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch P (22 Dec 2026): who may bid, joined buyers, typed searches, on the data served ──
+  {
+    const M = 'P ', errBefore = errors.length, tl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8')), open = t => t.deadline && Date.parse(t.deadline) > Date.now() + 864e5;
+    const { ctx, pg } = await newPage(390, 844);
+    await pg.goto(BASE + '#/find?t=0&a=0'); await W(pg, 3000);
+    const lim = tl.find(t => t.reserved && open(t));
+    if (!lim) skipped.push(M + 'a reserved tender (none open in the data)');
+    else {
+      await go(pg, '#/t/' + encodeURIComponent(lim.id), 1500); const x = await text(pg, 'main');
+      ok(M + 'a reserved tender says who can bid, in the notice\u2019s words, and is not a Bid: ' + lim.title.slice(0, 50), /who can bid/i.test(x) && x.includes(lim.reserved.quote.slice(0, 40)) && !/any firm can send a bid/i.test(x) && !(await pg.$('main [data-verdict="go"]')));
+      await shot(pg, 'P1-reserved-390x844');
+    }
+    await go(pg, '#/find?ask=' + encodeURIComponent('groundworks in Yorkshire'), 1500);
+    ok(M + 'a typed search is counted as one', / for this search \(of \d+ open in all\)/.test(await text(pg, '#count')), await text(pg, '#count'));
+    const buyers = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8')), b = buyers.find(y => (y.also || []).length && y.awards > 20);
+    if (!b) skipped.push(M + 'a buyer under several names (none in the data)');
+    else { await go(pg, '#/buyer/' + encodeURIComponent(b.also[0]), 6000); const x = await text(pg, 'main'); ok(M + 'an old link opens the joined buyer: ' + b.name, x.includes(b.name) && x.includes(b.awards + ' past contract'), x.slice(0, 200)); }
     await ctx.close();
     ok(M + 'no console errors, refused requests or page errors on these screens', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }

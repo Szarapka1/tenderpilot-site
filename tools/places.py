@@ -12,6 +12,14 @@ four ways, and each rule here answers one. Every rule says how it got its answer
             services of the two countries' public bodies ("Earthworks - A716 Grennan Quarry Access" was UK-wide).
 4. unknown  a buyer that works across the country does not say where the work is by having an office. "Raindale Beck Weir Removal" (North
             York Moors) was South West: the Forestry Commission's Bristol office. Such a tender takes the county its text names, else none.
+
+Batch P (22 Dec 2026), from the next persona test: local jobs were still "No region named" ("Redevelopment of the EYFS Outdoor Playground",
+Bradford Academy Trust), and two Peak District jobs with a full address stood in five regions. Rules 1 and 2 go further:
+5. text     a row that lists no region, or several, takes the one region its own title or description names: a full postcode (looked up in the
+            service's own postcode list, state/geo.json), a county, or a town in TOWNS. Two places in two regions give no answer, and neither does
+            a text that says the work is nationwide. When the notice lists regions, the answer must be one of them.
+6. buyer    not only councils: a college, a school, a university, a hospital trust, a national park, a police or fire body, or a buyer whose own
+            name names a place in its own region. Never a group of academies, a national body, a framework or several lots.
 """
 from __future__ import annotations
 
@@ -165,11 +173,129 @@ def _post_region(n: dict) -> str | None:
 
 def own_region(n: dict, known: dict, key) -> str | None:
     r = n.get("buyer_region")
-    return r if r and r != UK_WIDE else known.get(key(n.get("buyer") or "")) or _post_region(n)
+    return r if r and r != UK_WIDE else POST.get(str(n.get("buyer_postcode") or "").replace(" ", "").upper()) or known.get(key(n.get("buyer") or "")) or _post_region(n)
 
 
 def listed(n: dict) -> list[str]:
     return [r for r in n.get("delivery_regions") or [] if r and r != UK_WIDE]
+
+
+# ── batch P: places a text names ──
+# Towns and cities with one meaning, by region. Left out on purpose: names that are also ordinary words or people (Reading, Bath, Bury, Sale,
+# Rugby, Wells, Deal, Barking, Eden, Hart), that several regions share (Newport, Ashford, Richmond, Washington, Boston, Wellington, Newcastle
+# without "upon Tyne" or "under Lyme"), and London boroughs that are first of all a street or a surname.
+TOWNS = {
+    "North East": "Newcastle upon Tyne|Newcastle-upon-Tyne|Sunderland|Gateshead|Middlesbrough|Hartlepool|Darlington|Stockton[- ]on[- ]Tees|Redcar|Billingham|Tynemouth|South Shields|Morpeth|Blyth|Hexham|Alnwick|Berwick[- ]upon[- ]Tweed|Consett|Bishop Auckland|Ashington|Cramlington",
+    "North West": "Manchester|Liverpool|Salford|Bolton|Wigan|Stockport|Oldham|Rochdale|Warrington|Blackpool|Blackburn|Burnley|Lancaster|Morecambe|Carlisle|Barrow[- ]in[- ]Furness|Kendal|Workington|Whitehaven|Penrith|Crewe|Macclesfield|Birkenhead|Wirral|Southport|Bootle|Runcorn|Widnes|St\\.? Helens|Ellesmere Port|Accrington|Chorley|Skelmersdale|Altrincham|Ashton[- ]in[- ]Makerfield|Failsworth|Handforth|Congleton|Nantwich|Knutsford|Ulverston|Keswick|Lytham",
+    "Yorkshire and the Humber": "Leeds|Sheffield|Bradford|Wakefield|Doncaster|Huddersfield|Rotherham|Barnsley|Harrogate|Kingston upon Hull|Scarborough|Grimsby|Scunthorpe|Immingham|Cleethorpes|Skipton|Ripon|Northallerton|Pontefract|Dewsbury|Keighley|Bridlington|Whitby|Pickering|Beverley|Goole|Castleford|Batley|Ilkley|Thirsk|Helmsley|Thornton[- ]le[- ]Dale",
+    "East Midlands": "Nottingham|Leicester|Northampton|Loughborough|Chesterfield|Mansfield|Kettering|Corby|Wellingborough|Daventry|Grantham|Skegness|Gainsborough|Worksop|Newark[- ]on[- ]Trent|Hinckley|Buxton|Bakewell|Ilkeston|Matlock|Glossop|Ingoldmells|Oakham|Market Harborough|Melton Mowbray|Coalville|Swadlincote",
+    "West Midlands": "Birmingham|Coventry|Wolverhampton|Stoke[- ]on[- ]Trent|Walsall|Dudley|Solihull|Telford|Shrewsbury|Worcester|Hereford|Redditch|Kidderminster|Nuneaton|Leamington Spa|Tamworth|Cannock|Burton[- ](?:up)?on[- ]Trent|Newcastle[- ]under[- ]Lyme|West Bromwich|Oldbury|Bromsgrove|Ross[- ]on[- ]Wye|Stratford[- ]upon[- ]Avon|Oswestry|Ryton[- ]on[- ]Dunsmore",
+    "East of England": "Norwich|Ipswich|Colchester|Peterborough|Luton|Chelmsford|Great Yarmouth|Lowestoft|King.?s Lynn|Southend[- ]on[- ]Sea|Basildon|Harlow|Stevenage|Watford|Hemel Hempstead|St\\.? Albans|Welwyn|Hatfield|Hertford|Huntingdon|Thetford|Felixstowe|Harwich|Clacton|Braintree|Witham|Cromer|Bury St\\.? Edmunds|Thurrock|Tilbury|Letchworth|Hitchin|Wisbech|Dereham",
+    "London": "Croydon|Hounslow|Ealing|Hackney|Islington|Lambeth|Southwark|Lewisham|Haringey|Tower Hamlets|Newham|Wandsworth|Hillingdon|Uxbridge|Twickenham|Wembley|Walthamstow|Edmonton|South Woodford|Battersea|Euston|Hammersmith|Kensington",
+    "South East": "Brighton|Southampton|Portsmouth|Milton Keynes|Slough|Basingstoke|Maidstone|Canterbury|Guildford|Crawley|Eastbourne|Hastings|Worthing|Gosport|Fareham|Aldershot|Farnborough|Aylesbury|High Wycombe|Banbury|Abingdon|Didcot|Folkestone|Margate|Ramsgate|Dartford|Gravesend|Chatham|Gillingham|Tunbridge Wells|Tonbridge|Woking|Epsom|Redhill|Bracknell|Maidenhead|Weybridge|Leatherhead|Reigate|Dorking|Andover|Winchester|Horsham|Chichester|Bognor Regis|Littlehampton|Newbury|Sevenoaks|Sittingbourne|Bicester",
+    "South West": "Bristol|Plymouth|Exeter|Bournemouth|Swindon|Gloucester|Cheltenham|Taunton|Torquay|Paignton|Truro|Falmouth|Penzance|Barnstaple|Yeovil|Salisbury|Weymouth|Dorchester|Bridgwater|Weston[- ]super[- ]Mare|Trowbridge|Chippenham|Stroud|Cirencester|Tewkesbury|St\\.? Austell|Newquay|Bodmin|Tiverton|Frome|Glastonbury|Minehead|Bideford",
+    "Wales": "Cardiff|Swansea|Wrexham|Merthyr Tydfil|Barry, CF|Bridgend|Llanelli|Aberystwyth|Carmarthen|Haverfordwest|Caernarfon|Llandudno|Rhyl|Pontypridd|Pontypool|Cwmbran|Ebbw Vale|Neath|Port Talbot|Caerphilly|Llandrindod Wells|Rhondda|Gwynedd|Powys|Ceredigion|Pembrokeshire|Carmarthenshire|Anglesey|Flintshire|Denbighshire|Conwy|Torfaen|Blaenau Gwent",
+    "Scotland": "Glasgow|Edinburgh|Aberdeen|Dundee|Inverness|Stirling|Paisley|Kilmarnock|Dunfermline|Kirkcaldy|Falkirk|Motherwell|Livingston|Dumfries|Galashiels|Oban|Fort William|Stornoway|Kirkwall|Lerwick|Aberdeenshire|Lanarkshire|Ayrshire|Orkney|Shetland",
+    "Northern Ireland": "Belfast|Londonderry|Lisburn|Newry|Armagh|Craigavon|Ballymena|Coleraine|Omagh|Enniskillen|Fermanagh|Tyrone"}
+# Not the place: a road, a building, a firm or a club called after a town ("Lancaster House", "Bristol Road", "Leeds Building Society").
+_NOT_TOWN = r"(?!(?:'s)?[ -](?:Road|Rd|Street|St|Lane|Avenue|Ave|Way|Drive|Close|Court|Place|Terrace|Crescent|Square|Gardens|Grove|House|Building(?: Society)?|Block|Ward|Suite|Room|Arms|Hotel|Airport|Framework|Gate|Line|Bridge|Tower|Theatre|Park)\b)"
+_TOWNS = [(r, re.compile(r"(?<![\w@./-])(?<!Port of )(?<!River )(?<!Lower )(?<!Upper )(?:" + rx + r")\b" + _NOT_TOWN)) for r, rx in TOWNS.items()]
+FULL_POSTCODE = re.compile(r"\b([A-PR-UWYZ][A-HK-Y]?[0-9][0-9A-HJKS-UW]?) ?([0-9][ABD-HJLNP-UW-Z]{2})\b")
+EVERYWHERE = re.compile(r"\b(?:nation-?wide|national(?:ly)?|worldwide|global(?:ly)?|international|(?:across|throughout|around) (?:the )?(?:UK|United Kingdom|country|England|Great Britain|GB)|UK[- ]wide|(?:all|every) regions?)\b", re.I)
+_COUNTRY = [(c, re.compile(r"\b(?:across|throughout)\s+(?:all of |the whole of |all )?" + c + r"\b", re.I)) for c in ("Scotland", "Wales", "Northern Ireland")]
+_BESIDE = [(r, re.compile(r"\b" + rx + r"\b(?! (?:road|street|water|police))", re.I)) for r, rx in (("Yorkshire and the Humber", r"(?<!north )(?<!south )(?<!east )(?<!west )(?<!of )yorkshire"), ("Scotland", r"(?<!of )(?<!for )scotland"), ("Wales", r"(?<!of )(?<!for )(?<!new south )wales"), ("Northern Ireland", r"(?<!of )(?<!for )northern ireland"), ("London", r"(?:north|south|east|west) london|london(?=\s*(?:,|&|and\b|/))"))]
+POST: dict = {}   # postcode (no space) -> region, from the service's state/geo.json; set by tools/export_data.py
+
+
+def set_postcodes(geo: dict) -> None:
+    """state/geo.json's postcodes: {"NR226XX": [lat, lon, region, date]}."""
+    POST.clear()
+    POST.update({k: v[2] for k, v in ((geo or {}).get("pc") or {}).items() if isinstance(v, list) and len(v) > 2 and v[2]})
+
+
+# Review of batch P: the postcodes of London's edge, which older addresses give a county ("Hornchurch, Essex RM11 3TB" was East of England,
+# "Bromley, Kent" and "Croydon, Surrey" the South East). Whole outward codes; those a border runs through are left out.
+_EDGE = {"RM": ("London", "1 2 3 5 6 7 8 9 10 11 12 13 14", "East of England", "15 16 17 18 19 20"), "EN": ("London", "1 2 3 4 5", "East of England", "6 7 8 9 10 11"),
+         "IG": ("London", "1 2 3 4 5 6 8 11", "East of England", "7 9 10"), "CR": ("London", "0 2 4 5 7 8 9", "South East", "3 6"), "KT": ("London", "1 2 3 5 6 9", "South East", "7 8 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24"),
+         "TW": ("London", "1 2 3 4 5 6 7 8 9 10 11 12 13 14", "South East", "15 16 17 18 19 20"), "DA": ("London", "5 6 7 8 14 15 16 17 18", "South East", "2 3 4 9 10 11 12 13"),
+         "SM": ("London", "1 2 3 4 5 6", "South East", "7"), "HA": ("London", "0 1 2 3 4 5 6 7 8 9", "", ""), "BR": ("London", "1 2 3 4 5 6 7", "South East", "8")}
+EDGE = {a + d: r for a, (r1, one, r2, two) in _EDGE.items() for r, ds in ((r1, one), (r2, two)) for d in ds.split()}
+
+
+def post_region(code: str) -> str | None:
+    """The region of a full postcode: looked up, else its area's when the area lies in one region (SPLIT_AREAS do not)."""
+    k = re.sub(r"\s+", "", str(code or "")).upper()
+    if POST.get(k):
+        return POST[k]
+    if k[:-3] in EDGE:
+        return EDGE[k[:-3]]
+    m = re.match(r"([A-Z]{1,2})\d", k)
+    return AREA_REGION.get(m.group(1)) if m and m.group(1) not in SPLIT_AREAS and m.group(1) not in _EDGE else None
+
+
+def place_regions(text: str, own_code: str = "") -> list[str]:
+    """Every region the places a text names are in, in NAMES order: full postcodes (not the buyer's own, own_code), counties and towns."""
+    s = _words(text)
+    codes = [m.group(1) + m.group(2) for m in FULL_POSTCODE.finditer(s)]
+    at = {post_region(c) for c in codes if c != re.sub(r"\s+", "", str(own_code or "")).upper()}
+    if at - {None}:   # a postcode is the closest there is: a town beside it is then only its address
+        return sorted(at - {None}, key=[r for r, _p in NAMES].index)
+    got = set(county_regions(s)) | {r for r, rx in _TOWNS if rx.search(s)} | {c for c, rx in _COUNTRY if rx.search(s)}
+    got |= {r for r, p in NAMES if r not in ("Scotland", "Wales") and re.search(r"\bin (?:the )?(?:" + p + r")\b(?! (?:road|street))", s, re.I)}   # "... is in the West Midlands near Whitchurch and Wrexham"
+    if got:   # "Cumbria & Yorkshire", "Bristol and Scotland": a country or Yorkshire named beside the place is a second place
+        got |= {r for r, rx in _BESIDE if rx.search(s)}
+    if "Wales" in got and re.search(r"\bsouth west(?:ern)? (?:england )?and (?:south )?wales\b", s, re.I):
+        got.add("South West")
+    return sorted(got, key=[r for r, _p in NAMES].index)
+
+
+# A body that works where it is. A group of schools, a national body and a buying body do not.
+LOCAL_BODY = re.compile(r"\b(?:college|school|academy|sixth form|university|universities|hospitals?|infirmary|NHS (?:foundation )?trust|national park|police|constabulary|fire (?:and|&) rescue|fire authority|cathedral|borough of|parish)\b", re.I)
+NOT_LOCAL_BODY = re.compile(r"\bacademies\b|\bmulti[- ]academy\b|\b(?:learning|education(?:al)?|schools?|academy) (?:trust|partnership)s?\b(?<!academy trust)|\bcollege of (?:policing|surgeons|physicians|nursing|general practitioners)\b|\bopen university\b|\bfederation\b|\bgroup\b|"
+                            r"\bambulance\b|\bNHS (?:england|property|shared|supply|blood|professionals|business|digital|resolution|wales|scotland|national)\b|\bnational (?!park)|\bprocurement\b|\bconsortium\b|\bpurchasing\b|\bcollaborat|"
+                            r"\bBritish\b|\btransport police\b|\bpolice (?:digital|ict|crime prevention)|\buniversities (?!of)|\bhousing\b|\bhomes\b|\bon behalf of\b|\bcouncils?\b", re.I)
+
+
+def local_body(n: dict, own: str | None) -> bool:
+    """The buyer works in one place: by what it is (LOCAL_BODY), or because its own name names a place in its own region ("Diocese of Norwich
+    Education and Academies Trust"; not London, which many country-wide bodies carry in their names)."""
+    name = str(n.get("buyer") or "")
+    if LOCAL_BODY.search(name) and not NOT_LOCAL_BODY.search(name):
+        return True
+    named = place_regions(name)
+    return bool(own and own != "London" and named == [own] and not re.search(r"\b(?:ltd|limited|plc|llp|housing|homes|council|consortium|procurement|group|partnership|services|NHS (?!foundation|trust))\b", name, re.I))
+
+
+_BODY = re.compile(r"(?:\b[A-Z][\w'\u2019&-]+,? (?:of |and |the |upon |on )*){1,6}(?:Council|Combined Authority|University|College|Trust|Authority|Constabulary|Police|Partnership|Association|Homes|Housing)\b")
+
+
+def text_place(n: dict, names: list, shared: bool = False) -> tuple[list[str], str]:
+    """Rule 5: ([the one region], "title" or "text"), else ([], ""). The buyer's own name in a description says who buys, not where (rule 6
+    reads that); in a framework's (shared: other bodies may use it) no public body's name does."""
+    title, desc = str(n.get("title") or ""), str(n.get("description") or "")
+    if n.get("buyer"):
+        desc = re.sub(re.escape(str(n["buyer"])), " ", desc, flags=re.I)
+    if shared:
+        desc = _BODY.sub(" ", desc)
+    if re.search(r"\bwards\b", title, re.I):
+        return [], ""
+    for text, how in ((title, "title"), (desc, "text")):
+        got = place_regions(text, n.get("buyer_postcode"))
+        if got:
+            if len(got) != 1 or (names and got[0] not in names) or EVERYWHERE.search(re.sub(r"(?i)\bnational (?:park|trust|grid|highways|nature|cycle|federation|framework|museum|gallery|library|insurance|minimum|living)\b|\binternational (?:airport|centre)\b", " ", title + " . " + desc)):
+                return [], ""
+            return got, how
+    return [], ""
+
+
+def buyer_place(n: dict, known: dict, key) -> str | None:
+    """Rule 6: the buyer's own region, for one job of a body that works where it is, when the notice names no one place."""
+    names = listed(n)
+    title, desc = str(n.get("title") or ""), str(n.get("description") or "")
+    if (names and len(names) < LISTS_EVERYWHERE) or NOT_ONE_PLACE.search(title) or EVERYWHERE.search(title) or re.search(r"\bframework agreement\b|\boverseas\b", desc, re.I):
+        return None
+    own = own_region(n, known, key)
+    return own if own and local_body(n, own) and (not names or own in names) else None
 
 
 def _title(n: dict, names: list) -> list[str]:
@@ -188,7 +314,7 @@ def _title_county(n: dict) -> list[str]:
     title = str(n.get("title") or "")
     if re.search(r"\bwards\b", title, re.I):   # "(Albert, Somerset, Samaritan wards)": a hospital's wards
         return []
-    beside = {r for r, rx in ((YH, r"(?<!north )(?<!south )(?<!east )(?<!west )yorkshire"), ("Scotland", "scotland"), ("Wales", "wales"), ("Northern Ireland", "northern ireland")) if re.search(r"\b" + rx + r"\b", title, re.I)}
+    beside = {r for r, rx in ((YH, r"(?<!north )(?<!south )(?<!east )(?<!west )yorkshire"), ("Scotland", "scotland"), ("Wales", "wales"), ("Northern Ireland", "northern ireland"), ("London", r"london(?=\s*(?:,|&|and\b|/))")) if re.search(r"\b" + rx + r"\b", title, re.I)}
     if beside - set(county_regions(title)):   # "Cumbria & Yorkshire": more than one place, so no single answer
         return []
     got = sorted(set(county_regions(title)) | ({"London"} if BOROUGH.search(title) else set()))
@@ -204,8 +330,18 @@ def council_place(n: dict, known: dict, key) -> str | None:
     return own if own and (not names or own in names) else None
 
 
+def _batch_p(n: dict, names: list, known: dict, key, several: bool) -> tuple[list[str], str]:
+    """Rules 5 and 6 for a row that names no one region: the place its text names, else a local body's own region; ([], "") when neither
+    says, or when a local body's text names a place in another region (then it is not clear which)."""
+    got, how = text_place(n, names, several)
+    own = None if several else buyer_place(n, known, key)
+    if got and how == "text" and (names and several or own and own != got[0]):
+        return [], ""
+    return (got, how) if got else ([own], "buyer") if own else ([], "")
+
+
 def award_place(n: dict, known: dict, key, framework: bool) -> tuple[list[str], str]:
-    """(an award row's regions, how: "" as the notice lists them, title, buyer or portal)."""
+    """(an award row's regions, how: "" as the notice lists them, title, text, buyer or portal)."""
     names = listed(n)
     if len(names) != 1:
         got = _title(n, names)
@@ -217,6 +353,9 @@ def award_place(n: dict, known: dict, key, framework: bool) -> tuple[list[str], 
                 return [own], "buyer"
         if not names and _title_county(n):   # review of batch O: tenders had this rule, awards did not
             return _title_county(n), "title"
+        got, how = _batch_p(n, names, known, key, framework)
+        if got:
+            return got, how
     if not names and n.get("source") in PORTAL_COUNTRY and not (n.get("buyer_region") and n["buyer_region"] != UK_WIDE):
         return [PORTAL_COUNTRY[n["source"]]], "portal"
     return names or ([n["buyer_region"]] if n.get("buyer_region") and not n.get("delivery_regions") else [UK_WIDE]), ""
@@ -232,6 +371,8 @@ def tender_place(n: dict, known: dict, key, wide_buyer) -> tuple[list[str], str]
         got, how = county_regions(n.get("title")), "title"
         if not got:
             got, how = county_regions(n.get("description")), "text"
+        if not got:   # batch P: a town or a full postcode says it too
+            got, how = text_place(n, [])
         return (got, how) if len(got) == 1 else ([UK_WIDE], "unknown")
     if len(names) != 1:
         got = _title(n, names)
@@ -243,6 +384,9 @@ def tender_place(n: dict, known: dict, key, wide_buyer) -> tuple[list[str], str]
                 return [own], "buyer"
         if not names and _title_county(n):
             return _title_county(n), "title"
+        got, how = _batch_p(n, names, known, key, (n.get("lots") or 0) > 1)
+        if got:
+            return got, how
     if not names and n.get("source") in PORTAL_COUNTRY and not (n.get("buyer_region") and n["buyer_region"] != UK_WIDE):
         return [PORTAL_COUNTRY[n["source"]]], "portal"
     return names or ([n["buyer_region"]] if n.get("buyer_region") and not n.get("delivery_regions") else [UK_WIDE]), ""

@@ -40,12 +40,12 @@
       };
       var byRel = function (a, b) { var x = rel(a), y = rel(b); for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i]; return 0; };
       var sorts = { '': byRel, awards: function (a, b) { return b.awards - a.awards; }, open: function (a, b) { return BS.buyerOpen(b.id) - BS.buyerOpen(a.id); }, name: function (a, b) { return a.name.localeCompare(b.name); } };
-      rows = rows.slice().sort(function (a, b) { return (follow.indexOf(b.id) >= 0) - (follow.indexOf(a.id) >= 0) || (sorts[f.sort || ''] || byRel)(a, b); });
+      rows = rows.slice().sort(function (a, b) { return BS.follows(follow, b) - BS.follows(follow, a) || (sorts[f.sort || ''] || byRel)(a, b); });
       var pg = BS.page(rows, ctx, 25);
       var all = BS.data.buyers.length, filtered = rows.length < all;
       return head + '<div class="row metar"><span class="grow" id="bcount">' + rows.length.toLocaleString('en-GB') + ' buyer' + (rows.length === 1 ? '' : 's') + (filtered ? ' of ' + all.toLocaleString('en-GB') + (f.kind ? ' (' + esc(f.kind) + ' only: tap it again for all kinds)' : ' (filtered)') : '') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', areas.length || trades.length ? 'Sort: Your trade and area first' : 'Sort: Most awards and open tenders'], ['awards', 'Sort: Most awards'], ['open', 'Sort: Open tenders'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
         (rows.length ? pg.rows.map(function (b) {
-          return buyerCard({ go: '/buyer/' + BS.id(b.id), icon: KIND_ICON[b.kind], name: b.name, tag: follow.indexOf(b.id) >= 0 ? '<span class="tag yellow">Following</span>' : '',
+          return buyerCard({ go: '/buyer/' + BS.id(b.id), icon: KIND_ICON[b.kind], name: b.name, tag: BS.follows(follow, b) ? '<span class="tag yellow">Following</span>' : '',
             meta: 'Public sector • ' + KIND_WORD[b.kind] + ' • ' + b.awards + ' award' + (b.awards === 1 ? '' : 's') + (BS.buyerOpen(b.id) ? ' • <b>' + BS.buyerOpen(b.id) + ' open</b>' : ''), cats: b.trades.slice(0, 3).map(function (t) { return BS.shortTrade(t[0]); }).join(', ') || 'Not classified' });
         }).join('') + BS.pager(pg, '/buyers') : '<div class="empty"><b>No buyer matches.</b></div>');
     },
@@ -63,7 +63,7 @@
     view: function (ctx) {
       var b = BS.byId('buyers', ctx.params.id);
       if (!b) return BS.back('/buyers', 'Buyers') + '<div class="empty"><b>This buyer is not in the list.</b></div>';
-      var view = /^(tenders|awards|costs)$/.test(ctx.query.v || '') ? ctx.query.v : 'overview', base = '/buyer/' + BS.id(ctx.params.id), follow = BS.get('follow', []) || [], on = follow.indexOf(b.id) >= 0;
+      var view = /^(tenders|awards|costs)$/.test(ctx.query.v || '') ? ctx.query.v : 'overview', base = '/buyer/' + BS.id(ctx.params.id), follow = BS.get('follow', []) || [], on = BS.follows(follow, b);
       var title = function (icon, name, tag, sub) { return '<div class="byhead"><span class="itile round big">' + I(icon) + '</span><div class="grow"><div class="row top-align"><h1 class="grow">' + esc(name) + '</h1>' + tag + '</div><p class="small" style="margin:4px 0 10px">' + sub + '</p>' +
         '<button class="btn ' + (on ? 'line-y' : 'y') + ' s" id="follow" aria-pressed="' + on + '">' + I(on ? 'check' : 'plus') + (on ? 'Following' : 'Follow buyer') + '</button></div></div>'; };
       var tabs = '<div class="seg four ptabs">' + [['overview', 'Overview'], ['tenders', 'Tenders'], ['awards', 'Awards'], ['costs', 'Costs']].map(function (t) { return '<a data-replace href="#' + base + '?v=' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join('') + '</div>';
@@ -108,9 +108,9 @@
     mount: function (el, ctx) {
       var b = el.querySelector('#follow'); if (!b) return;
       b.addEventListener('click', function () {
-        var f = BS.get('follow', []) || [], i = f.indexOf(ctx.params.id);
+        var f = BS.get('follow', []) || [], by = BS.byId('buyers', ctx.params.id), ids = by ? BS.buyerIds(by) : [ctx.params.id], i = BS.follows(f, by || { id: ctx.params.id }) ? 0 : -1;
         if (i < 0 && !BS.billing.isPro()) { BS.ui.lock('follow'); return; }   // batch J: following a buyer is Pro (unfollowing never is)
-        if (i >= 0) f.splice(i, 1); else f.push(ctx.params.id);
+        if (i >= 0) f = f.filter(function (x) { return ids.indexOf(x) < 0; }); else f.push(ids[0]);
         BS.set('follow', f); BS.toast(i >= 0 ? 'No longer following' : 'Following. They show first in Buyers.'); BS.redraw();
       });
     }

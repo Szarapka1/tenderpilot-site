@@ -52,7 +52,7 @@
       var buyers = topBy(scoped, function (a) { return [a.buyer_id]; }, function (a) { return a.buyer; }).slice(0, 6);
       // the value line in words: a total of single-contract values, or why there is none (never a dash)
       var money = function (x) { return x.v ? ' \u00b7 ' + BS.moneyShort(x.v) + ' published value' : x.ceil ? ' \u00b7 framework ceilings only' : ' \u00b7 no value published'; };
-      var follow = (BS.get('follow', []) || []).map(function (id) { return BS.byId('buyers', id); }).filter(Boolean);
+      var follow = (BS.get('follow', []) || []).map(function (id) { return BS.byId('buyers', id); }).filter(function (b, i, all) { return b && all.indexOf(b) === i; });
       var stats = '<div class="istats"><div class="stat"><span><span class="l">Award notices</span><b>' + scoped.length.toLocaleString('en-GB') + '</b></span></div>' +
         '<div class="stat"><span><span class="l">With a published value</span><b>' + vals.length.toLocaleString('en-GB') + '</b></span></div>' +
         '<div class="stat"><span><span class="l">Middle award value</span><b>' + (med != null ? BS.moneyShort(med) : 'Too few') + '</b></span></div></div>' +

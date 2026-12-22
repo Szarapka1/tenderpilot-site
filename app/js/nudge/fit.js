@@ -26,9 +26,32 @@
   N.days = function (t) { return t && t.deadline ? BS.daysTo(t.deadline) : null; };
   N.daysText = function (d) { return d == null ? '' : d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'; };
 
+  // ── who may bid (batch P) ──
+  /* A notice can be kept for some firms only: t.reserved = { kind, quote, regions } (the service finds it in the notice's own
+     words). "Ashton Library Scaffolding" was "any firm can send a bid" and a Bid; its text keeps it for firms in Greater Manchester.
+     Bidly does not know where a firm is based, how big it is or what it has joined, so such a tender is never a Bid. */
+  var LIMIT = {
+    area: { short: 'Local firms only', why: 'The buyer has reserved this for firms based in one area', check: 'that your firm is based in the area it is reserved for' },
+    uk: { short: 'UK firms only', why: 'The buyer has reserved this for firms in the UK', check: 'that your firm is registered in the UK' },
+    small: { short: 'Small firms only', why: 'The buyer has reserved this for small firms or charities', check: 'that your firm is of the kind it is reserved for' },
+    supported: { short: 'Supported businesses only', why: 'The buyer has reserved this for supported businesses or public service mutuals', check: 'that your firm is of the kind it is reserved for' },
+    invited: { short: 'Invited firms only', why: 'Only firms the buyer has invited can bid', no: true },
+    members: { short: 'Framework members only', why: 'Only firms already on the buyer\u2019s framework can bid', no: true },
+    market: { short: 'Join the purchasing system first', why: 'Only firms on the buyer\u2019s dynamic market can bid, and any firm can apply to join one: join it first', check: 'how to join the purchasing system', join: true },
+    body: { short: 'Members of a trade body only', why: 'The notice says bidders must belong to a named body', check: 'that your firm belongs to the body it names' },
+    part: { short: 'Some lots are reserved', why: 'The buyer has reserved some of the lots for certain firms', check: 'which lots your firm can bid for' },
+    other: { short: 'Reserved contract', why: 'The notice says it is reserved, so not every firm can bid', check: 'who it is reserved for' }
+  };
+  N.limit = function (t) {
+    var r = t && t.reserved; if (!r) return null;
+    var k = r.part ? 'part' : r.kind === 'members' && /dynamic|\bdps\b/i.test(r.quote || '') ? 'market' : LIMIT[r.kind] ? r.kind : 'other', L = LIMIT[k];
+    return { kind: k, s: L.no ? 'no' : 'check', short: L.short, why: L.why + '.', check: L.check || '', join: !!L.join, regions: r.regions || [], quote: r.quote || '', full: L.why + '.' + (r.quote ? ' The notice says: \u201c' + r.quote + '\u201d' : '') };
+  };
+
   // ── how the buyer is choosing (from the published procedure) ──
   N.method = function (t) {
-    var m = String(t.method || '').toLowerCase();
+    var m = String(t.method || '').toLowerCase(), lim = N.limit(t);
+    if (lim && !/framework|call-off|call off/.test(m)) return { s: lim.s, short: lim.short, why: lim.full, limit: lim, join: lim.join };
     if (!m) return { s: 'check', short: 'Procedure not published', why: 'How the buyer is choosing is not published in Bidly\u2019s data. Check the notice.' };
     /* A dynamic purchasing system (or a dynamic market, its Procurement Act 2023 successor) stays open to new firms for its
        whole term: any firm can join and then bid, so it is "check", never "no". Only a framework call-off is closed. */
@@ -36,7 +59,7 @@
     if (/framework|call-off|call off/.test(m)) return { s: 'no', short: 'Framework call-off', why: 'The buyer is choosing from firms already on a framework or purchasing system (' + t.method + '). If you are not already on it, you cannot bid.' };
     if (/single tender|direct award|without (?:prior )?publication|negotiated without/.test(m)) return { s: 'check', short: 'Single supplier', why: 'The procedure is "' + t.method + '": the buyer may already be talking to one firm. Read the notice before spending time on it.' };
     if (/restricted|negotiat|dialogue|innovation partnership|competitive flexible/.test(m)) return { s: 'check', short: 'Shortlist first', why: 'The procedure is "' + t.method + '": the buyer shortlists from a questionnaire first, and only shortlisted firms price the job.' };
-    if (/open/.test(m)) return { s: 'ok', short: 'Anyone can bid', why: 'Open procedure: any firm can send a bid.' };
+    if (/open/.test(m)) return { s: 'ok', short: 'Anyone can bid', why: 'Open procedure: any firm can send a bid, unless the tender pack limits who can.' };
     return { s: 'check', short: t.method, why: 'The procedure is "' + t.method + '". Check what it asks of bidders in the notice.' };
   };
 
@@ -140,6 +163,7 @@
         : 'A framework or call-off' + (s.ng ? ' with no work guaranteed' : '') + ': work comes later as orders, not one job to price.';
       case 'not-works': return 'It reads as ' + (CLASS[s['class']] || 'something else') + ', not building work.';
       case 'spread': return 'Similar awards vary too much to say what this job pays.';
+      case 'unlike': return 'The title does not name a kind of work, so no award can be called similar to it.';
       case 'no-ratio': return s.est ? 'Too few similar awards give an estimate to check this one\u2019s price against.' : 'The buyer gives no estimate, so the price cannot be checked against similar awards.';
       case 'tight-budget': return 'The buyer\u2019s estimate looks low next to what similar work was won for: check the scope.';
       case 'few-awards': return n >= 3 ? 'Only ' + plural(n, 'similar award') + ': too few to check the price.' : 'Almost no similar awards to check the price against.';
@@ -226,6 +250,7 @@
     // facts that rule it out for everyone
     if (!BS.isOpen(t)) return V('no-go', 'It has closed.', s);
     if (t.overseas || (s && s.tier === 'abroad')) return V('no-go', 'The work appears to be outside the UK.', s);
+    if (m.limit && m.s === 'no') return V('no-go', m.limit.why, s);   // batch P
     if (m.s === 'no') return V('no-go', 'A call-off from an existing framework: only firms already on it can bid.', s);
     if (d === 0) return V('no-go', N.closesToday(t), s);
     if (s && s.verdict === 'no-go') return V('no-go', N.cardWhy(s), s);
@@ -235,6 +260,8 @@
     if (kind === 'no') return V('no-go', notWork + (hasT ? ', and not one of your trades.' : '.'), s);
     if (hasT && tags.length && !N.inTrades(t, p.trades)) return V('no-go', 'It reads as ' + list(tags.slice(0, 2).map(lowTrade)) + ' work, not one of your trades.', s);
     if (hasA && reg.length && !t.place_buyer && !p.areas.some(function (a) { return BS.inRegion(t, a); })) return V('no-go', N.list(reg) + (reg.length > 1 ? ' are' : ' is') + ' outside your area' + (t.regions_listed ? ' (the buyer\u2019s region: the notice lists ' + t.regions_listed + ')' : buyersPlace(t) ? ' (the buyer\u2019s region: the notice names none)' : '') + '.', s);
+    // batch P: kept for firms based in one area, and the visitor's own region is another
+    if (m.limit && m.limit.kind === 'area' && m.limit.regions.length && p && p.home && p.home !== 'England' && m.limit.regions.indexOf(p.home) < 0) return V('no-go', 'Reserved for firms based in ' + list(m.limit.regions.map(N.place)) + ', and your region is ' + N.place(p.home) + '.', s);
     if (size === 'out') return V('no-go', BS.moneyShort(t.value) + ' is outside your job size (' + (p.min ? BS.moneyShort(+p.min) : '\u00a30') + ' to ' + (p.max ? BS.moneyShort(+p.max) : 'any size') + ').', s);
     // one contract, not split into lots, for another trade, with the visitor's only a part of it: not a job they can bid for alone
     if (N.partOnly(t, s, p))
@@ -242,7 +269,8 @@
     // what is missing or needs reading: [the line of why, the same in a few words, say what fits first]
     var open = [], ask = function (why, few, lead) { open.push({ why: why, few: few, lead: !!lead }); };
     var mine = hasT ? mineOf(t, p) : [], sure = kind === 'ok' && !sureOf(t, s, p).length ? mine : hasT ? sureOf(t, s, p) : [], others = s && s.fits ? s.fits.filter(function (x) { return mine.indexOf(x) < 0; }) : [];
-    if (m.join) ask('Only firms on the buyer\u2019s purchasing system can bid, and any firm can apply to join it: join the purchasing system first.', 'how to join the purchasing system');
+    if (m.limit) ask(m.limit.why.replace(/\.$/, '') + ': check ' + m.limit.check + '.', m.limit.check);
+    else if (m.join) ask('Only firms on the buyer\u2019s purchasing system can bid, and any firm can apply to join it: join the purchasing system first.', 'how to join the purchasing system');
     if (m.short === 'Single supplier') ask('The buyer may already be talking to one firm (' + t.method + '): check that others can bid.', 'that others can bid');
     if (!s && !BS.ex) ask('No similar-award signals for this tender yet: judge it on the notice.', 'what it asks for');   // no card: Bidly has not read its kind or shape
     if (kind === 'part' || kind === 'unset') ask(notWork + ': check it is work you do.', 'the kind of work');
@@ -265,7 +293,7 @@
     if (unset.length) {
       var facts = (tags.length ? cap1(list(tags.slice(0, 2).map(lowTrade).concat(tags.length > 2 ? ['other'] : []))) + ' work' : 'Work') + (reg.length === 1 ? ' in ' + N.place(reg[0]) : reg.length ? ' in ' + reg.length + ' regions' : '') + (d != null ? ', closes ' + N.daysText(d) : '') + '.';
       var soon = open.filter(function (o) { return /^the time left/.test(o.few); })[0];   // closing in a day or two is said first
-      return ret(V('maybe', (soon ? soon.why : open.length ? open[0].why : facts) + ' Your ' + list(unset) + (unset.length > 1 ? ' decide' : ' decides') + ' the rest: set ' + (unset.length > 1 || unset[0] === 'trades' ? 'them' : 'it') + ' for a Bid or Skip.', s));
+      return ret(V('maybe', (soon ? soon.why : open.length ? open[0].why : facts) + (m.limit ? ' It is never shown as a Bid; set your ' + list(unset) + ' to see if it is a Skip.' : ' Your ' + list(unset) + (unset.length > 1 ? ' decide' : ' decides') + ' the rest: set ' + (unset.length > 1 || unset[0] === 'trades' ? 'them' : 'it') + ' for a Bid or Skip.'), s));
     }
     var fits = ['trade', uk || (reg.length && reg.length <= MANY && !t.place_buyer) || (reg.length && !open.some(function (o) { return o.few === 'where the work is'; })) ? 'area' : '', size === 'ok' ? 'job size' : ''].filter(Boolean);
     if (!sure.length || (kind !== 'works' && kind !== 'ok')) fits.shift();
@@ -310,11 +338,13 @@
     if (d != null && d >= 7) out.push('it closes on ' + BS.date(t.deadline, true) + ', ' + d + ' days away, so there is time to prepare');
     else if (d != null) out.push('it closes ' + N.daysText(d) + ', so move fast');
     if (m.s === 'ok') out.push('anyone can bid (open procedure)');
+    if (m.limit) m = { short: '', s: m.s };   // batch P: said under Check first, in its own words
     /* Batch O: "Check first: value not published and Shortlist first." strung labels together; each is now a thing to check. */
     var CHECK = { 'value not published': 'the size of the job (the notice gives no value)', 'no region named': 'where the work is (the notice names no region)', 'place of work not clear': 'where the work is',
       'no closing date published': 'the closing date (none is published)', 'trade not stated': 'which trade it needs', 'Shortlist first': 'the questionnaire (the buyer shortlists firms before asking for prices)',
       'Single supplier': 'that other firms can bid (the buyer may already be talking to one)', 'Join the purchasing system first': 'how to join the buyer\u2019s purchasing system', 'Procedure not published': 'how to bid (the procedure is not published)',
       'not building work': 'the kind of work (it does not read as building work)', 'job size not set': 'the size of the job (you have not set yours)', 'area not set': 'where the work is (you have not set your area)', 'trades not set': 'the trade (you have not set yours)' };
+    Object.keys(LIMIT).forEach(function (k) { if (LIMIT[k].check && !CHECK[LIMIT[k].short]) CHECK[LIMIT[k].short] = LIMIT[k].check; });
     var checks = w.unsure.filter(function (x) { return !/^closes/.test(x); }).map(function (x) {
       return CHECK[x] || (/^reads as /.test(x) ? 'the trade (it ' + x + ')' : / is outside your range$/.test(x) ? 'the size of one job (' + x.replace(/ is outside your range$/, '') + ' may cover more than one)' : x === m.short ? 'the procedure (' + x + ')' : x); });
     return { because: out, check: checks };
