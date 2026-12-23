@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 92972,
-  "newest_notice": "2026-12-22T21:34:55Z",
-  "open_tenders": 563,
-  "planning": 1685,
-  "pruned": 1,
-  "stored": 97518
+  "awards": 93198,
+  "newest_notice": "2026-12-23T12:31:32Z",
+  "open_tenders": 559,
+  "planning": 1692,
+  "pruned": 35,
+  "stored": 97818
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 92972,
-  "open_tenders": 563,
-  "run_at": "2026-12-23T06:14:07Z",
-  "stored": 97518
+  "awards": 93198,
+  "open_tenders": 559,
+  "run_at": "2026-12-23T12:33:50Z",
+  "stored": 97818
  },
- "mode": "dry-run",
+ "mode": "normal",
  "problems": [],
- "run_at": "2026-12-23T06:14:07Z",
- "seconds": 1121.9,
+ "run_at": "2026-12-23T12:33:50Z",
+ "seconds": 1092.1,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -38,63 +38,65 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 297,
-     "pages_used": 103
+     "pages_left": 295,
+     "pages_used": 105
     },
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 93,
-     "rows_waiting": 29804
+     "rows_filled": 56,
+     "rows_waiting": 29696
     },
     "_tidy": {
      "chain_rows_merged": 0,
-     "estimates_filled": 0,
-     "estimates_known": 2189,
+     "estimates_filled": 1,
+     "estimates_known": 2198,
      "private_text_scrubbed": 0
     },
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-23T06:14:07Z",
-     "kept": 0,
+     "high": "2026-12-23T12:33:50Z",
+     "kept": 2,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
+     "releases": 20,
+     "skipped": 18,
+     "written": 2
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-23T06:14:07Z",
+     "high": "2026-12-23T12:33:50Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 0,
-     "skipped": 0,
+     "releases": 1,
+     "skipped": 1,
      "written": 0
     },
     "fts:all": {
      "backfill": "done",
+     "cancelled": 0,
      "errors": [],
-     "high": "2026-12-23T06:14:07Z",
-     "kept": 0,
+     "high": "2026-12-23T12:33:50Z",
+     "kept": 58,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "pages": 1,
-     "releases": 0,
-     "skipped": 0,
-     "written": 0
+     "other_type": 6,
+     "pages": 3,
+     "releases": 222,
+     "skipped": 158,
+     "written": 56
     },
     "pcs:notices": {
      "available": true,
-     "backfill": "13 of 24 months done",
+     "backfill": "15 of 24 months done",
      "empty_answer_keys": [
       "extensions",
       "license",
@@ -104,23 +106,23 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-23T06:14:07Z",
-     "kept": 659,
-     "last_refreshed": "2026-12-23T06:14:07Z",
+     "high": "2026-12-23T12:33:50Z",
+     "kept": 671,
+     "last_refreshed": "2026-12-23T12:33:50Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
       "2026-11",
-      "2026-01",
-      "2025-12"
+      "2025-11",
+      "2025-10"
      ],
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 3002,
-     "skipped": 2343,
+     "releases": 3115,
+     "skipped": 2444,
      "source": "Public Contracts Scotland",
-     "written": 294
+     "written": 484
     },
     "s2w:notices": {
      "available": false,
@@ -148,15 +150,28 @@
   },
   "members": {
    "awards": 300,
+   "awards_sent": 150,
    "briefs": 7,
-   "jobs": 563,
-   "no_pin": 10,
+   "chunks": 12,
+   "geocode": {
+    "asked": 9,
+    "errors": [],
+    "found": 9,
+    "left_for_next_run": 0,
+    "requests": 1,
+    "unknown": 0
+   },
+   "jobs": 559,
+   "jobs_sent": 559,
+   "no_pin": 9,
    "ok": true,
-   "pins_area": 41,
+   "packed_chars": 92676,
+   "pins_area": 38,
    "pins_postcode": 512,
-   "published": false,
-   "total": 563,
-   "why": "dry run"
+   "published": true,
+   "storage_bytes": 132993,
+   "storage_limit": 450000,
+   "total": 559
   },
   "send": {
    "carried_over": 0,
@@ -164,7 +179,7 @@
    "dry_run": 1,
    "due": 1,
    "failed": 0,
-   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
+   "gate": "closed: SEND_ENABLED is not 'true'",
    "live": false,
    "sent": 0,
    "skipped_nothing_new": 0,
