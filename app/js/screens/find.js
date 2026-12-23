@@ -48,7 +48,8 @@
     var slugs = tradeSlugs(), pk = picked(q, slugs), chose = pk.all || pk.list.length > 0;
     var mineT = chose ? false : q.t != null ? q.t === '1' : (!ask && p.trades.length > 0), mineA = q.a != null ? q.a === '1' : (!ask && p.areas.length > 0), soon = q.s === '1';
     if (!open) { mineT = false; mineA = false; }
-    var f = useAsk ? Object.assign({}, parsed.f) : { trades: [], regions: [], q: words.toLowerCase() };
+    var fell = useAsk ? N.fallback(all(), parsed, p) : null;   // batch S
+    var f = useAsk ? Object.assign({}, fell || parsed.f) : { trades: [], regions: [], q: words.toLowerCase() };
     // batch G: My trades and My area are applied by N.mine, the one function Home's briefing counts with (in place of
     // any trade or place typed, as before)
     var useT = mineT && p.trades.length > 0, useA = mineA && p.areas.length > 0;
@@ -79,12 +80,12 @@
       '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1', tr: '' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (ask || soon || chose || size ? '<a class="schip clear" href="#/find?t=0&a=0' + (own ? '&z=any' : '') + '">Clear</a>' : '') + '</div>';
     if (parsed) {
       var bits = N.readAs(parsed);
-      html += '<div class="readas" id="readas">' + nmark() + '<div><p><b>' + (useAsk ? 'Nudge read this as:' : 'Nudge searched the words:') + '</b> ' + esc(useAsk ? bits.join(' \u00b7 ') : '\u201c' + ask + '\u201d') + '</p>' +
-        parsed.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') +
+      html += '<div class="readas" id="readas">' + nmark() + '<div><p><b>' + (useAsk && !fell ? 'Nudge read this as:' : 'Nudge searched the words:') + '</b> ' + esc(fell ? N.quoted(fell.words) : useAsk ? bits.join(' \u00b7 ') : '\u201c' + ask + '\u201d') + '</p>' +
+        (fell ? '<p class="small" id="fellback">' + esc(N.fellBack(parsed)) + '</p>' : parsed.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('')) +
         (parsed.unknown.length ? '<p class="tiny muted">Not used: ' + esc(parsed.unknown.join('; ')) + '.</p>' : '') +
         (!useAsk ? '<p class="tiny muted">' + N.SMARTER + ': for now Nudge turns trades, places, sizes and dates into filters, and searches any other words in the notice text.</p>' : '') +
         ((mineT || mineA) && useAsk ? '<p class="tiny muted">Your own trades or area are also applied. Tap them above to turn them off.</p>' : '') +
-        (chose && useAsk && parsed.f.trades.length ? '<p class="tiny muted">The trades picked above are used in place of the trade typed.</p>' : '') +
+        (chose && useAsk && !fell && parsed.f.trades.length ? '<p class="tiny muted">The trades picked above are used in place of the trade typed.</p>' : '') +
         (size && useAsk && (parsed.f.min || parsed.f.max) ? '<p class="tiny muted">The job size picked above is used in place of the size typed.</p>' : '') + '</div></div>';
     }
     if (!open && !ask) html += '<p class="small muted">Searching is free without an account. <a class="link y" href="#/signup?next=' + encodeURIComponent('#/find') + '">Sign up free</a> and Nudge puts the work that fits you first.</p>';

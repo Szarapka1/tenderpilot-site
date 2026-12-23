@@ -47,9 +47,9 @@
   function answer(text) {
     var route = N.route(text, BS.data.meta), p = route.parsed;
     if (route.route === 'search') {
-      var rows = N.rank(N.filter(all(), p.f), BS.prefs());
-      return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>' +
-        p.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') + (p.unknown.length ? '<p class="tiny muted">Not used: ' + esc(p.unknown.join('; ')) + '.</p>' : '') +
+      var fell = N.fallback(all(), p, BS.prefs()), rows = N.rank(N.filter(all(), fell || p.f), BS.prefs());   // batch S
+      return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> ' + (fell ? 'Searched the words ' + esc(N.quoted(fell.words)) + '.</p><p class="small">' + esc(N.fellBack(p)) + '</p>' : 'Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>') +
+        (fell ? [] : p.notes).map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') + (p.unknown.length ? '<p class="tiny muted">Not used: ' + esc(p.unknown.join('; ')) + '.</p>' : '') +
         (rows.length ? '<ul class="alist">' + rows.slice(0, 3).map(function (x) { return '<li><a href="' + tlink(x.t) + '">' + esc(x.t.title) + '</a><span class="tiny muted">' + esc(valueText(x.t)) + ' \u00b7 ' + esc(closesLine(x.t)) + '</span></li>'; }).join('') + '</ul>' : '') +
         '<a class="btn y block" href="#/find?ask=' + encodeURIComponent(text) + '">Show ' + (rows.length > 3 ? 'all ' + rows.length : 'them') + ' in Find work</a>');
     }

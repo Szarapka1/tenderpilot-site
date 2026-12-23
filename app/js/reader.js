@@ -39,6 +39,37 @@
   /* Words that never narrow a search by themselves (batch M f.words): question and filler words, and the words the other
      rules read without removing them (sizes, dates, sorting, small firms, my area). */
   var FILLER = /^(the|and|for|with|all|any|some|show|find|list|give|get|see|what|which|where|who|whom|how|many|much|are|is|was|were|there|that|this|these|those|please|can|could|would|you|your|me|my|mine|our|i'm|im|need|want|looking|look|jobs?|work|works|tenders?|contracts?|opportunit(?:y|ies)|projects?|notices?|bids?|bidding|open|live|current|available|new|newly|published|just|added|fresh|this|next|last|past|week|weeks|month|months|year|years|today|tomorrow|days?|soon|soonest|closing|closes|close|deadline|deadlines|due|ending|ends|left|before|within|over|under|above|below|less|more|than|between|from|into|near|around|about|roughly|approximately|circa|least|most|max|maximum|min|minimum|value|worth|valued|budget|size|sized|small|big|large|larger|bigger|biggest|largest|highest|smallest|lowest|newest|latest|recent|recently|earliest|first|top|by|firms?|business(?:es)?|sme|smes|suitable|area|region|regions|local|uk|wide|national|nationally|across|country|brief|briefed|has|have|had|order|sorted|sort|also|only|just|via|not|any|each|every|other|off|out|per|grand|thousand|million|area's|match|matches|matching|fit|fits|suit|suits|profile|trade|trades|kind|type|types|sector|public|sector)$/;
+  /* Batch S: a street or place name ("Stanley Road", "Castle Hill", "Bridge Street") is a name, not a trade: "road" in it
+     must not filter by Civils, nor "school" in "School Road" by Education. Its words are searched in the notice like any
+     other. A word that only says what sort of road it is ("access road", "road bridge") names nothing, and after a region
+     or buyer word a word for road works ("London road resurfacing") keeps the old reading. */
+  var SUFFIX = /^(road|rd|street|lane|avenue|crescent|terrace|hill|park|bridge|square|court|gardens|grove|parade|drive|close)$/;
+  var STREETISH = /^(road|rd|street|lane|avenue|crescent|terrace|hill|drive|close)$/;   // what may follow a region or buyer word
+  var GENERIC = /^(access|haul|private|public|main|rural|urban|local|ring|slip|trunk|link|service|estate|estates|forest|farm|track|unadopted|adopted|borough|village|town|city|residential|classified|minor|major|damaged|existing|temporary|permanent|dual|single|approach|entrance|internal|external|accommodation|car|cattle|motorway|canal|rail|railway|river|foot|footway|cycle|pedestrian|steel|timber|concrete|tarmac|asphalt|gravel|stone|rubber|unsurfaced|surface|surfacing|resurface|gritting|winter|emergency|reactive|planned|annual|framework|swing|lift|suspension|arch|weigh|deck|speed|pothole|potholes|bus|busway|guided|toll|level|underground|overhead|renew|replace|rebuild|construct|reconstruct|widen|widening|maintain|improve|upgrade|inspect|inspection|sweep|sweeping|mark|marking|clean|cleaning|closure|traffic|safety|street|improvement|improvements|construction|replacement|renewal)$/;
+  var ROADWORK = /^\s*(?:and\s+(?:footway\s+)?)?(resurfacing|surfacing|surface|repairs?|maintenance|marking|markings|works?|schemes?|safety|improvements?|lighting|sweeping|gritting|reconstruction|construction|tenders|contracts|jobs|projects|framework)(?![a-z])/;
+  R.streets = function (s, isArea) {
+    var out = [], re = /[a-z0-9][a-z0-9'-]*/g, prev = null, m;
+    while ((m = re.exec(s))) {
+      var w = m[0], p = prev; prev = { w: w, at: m.index, end: re.lastIndex, before: p && p.w };
+      if (!p || !SUFFIX.test(w) || !/^\s+$/.test(s.slice(p.end, m.index))) continue;
+      var n = p.w, rest = s.slice(re.lastIndex);
+      if (n.length < 3 || /\d/.test(n) || GENERIC.test(n)) continue;
+      if (FILLER.test(n) && !(n === 'new' && /^(street|lane)$/.test(w))) continue;
+      if (p.before && REGION_WORDS.some(function (r) { return any(r[0], p.before + ' ' + n) && !any(r[0], n); })) continue;   // "North West road"
+      if (w === 'close' && /^\s*(this|next|today|tomorrow|soon|in|within|on|before|date|$)/.test(rest)) continue;
+      if (n !== 'bridge' && TRADE_WORDS.some(function (t) { return any(t[0], n); })) continue;
+      if (REGION_WORDS.concat(KIND_WORDS).some(function (r) { return any(r[0], n); }) || (isArea && isArea(n))) {
+        if (!STREETISH.test(w) || ROADWORK.test(rest)) continue;
+      }
+      out.push({ at: p.at, end: re.lastIndex, name: s.slice(p.at, re.lastIndex) });
+    }
+    return out;
+  };
+  /* The words typed, with nothing read into them: what a search falls back on when its reading finds nothing. */
+  R.plainWords = function (text) {
+    return norm(text).split(/[^a-z0-9&'-]+/).filter(function (w) { return w.length >= 3 && !/\d/.test(w) && w !== 'greater' && !FILLER.test(w); })
+      .filter(function (w, i, a) { return a.indexOf(w) === i; }).slice(0, 8);
+  };
   var STAT = [['median|middle|typical', 'median'], ['average|mean|avg', 'mean'], ['total|sum|combined|altogether', 'total'], ['largest|biggest|highest|maximum|max|most expensive', 'max'], ['smallest|lowest|minimum|min|cheapest', 'min']];
 
   function norm(text) { return String(text == null ? '' : text).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim(); }
@@ -115,6 +146,11 @@
 
     // trades, regions, buyer kind
     var rest = s;
+    // batch S: street names are set aside first (a pair that shares a word, "Victoria Park Road", is one name)
+    var names = [];
+    R.streets(s).forEach(function (x) { var l = names[names.length - 1]; if (l && x.at < l.end) l.end = x.end; else names.push({ at: x.at, end: x.end }); });
+    for (var i = names.length - 1; i >= 0; i--) { names[i].name = s.slice(names[i].at, names[i].end); rest = rest.slice(0, names[i].at) + '\u0001' + i + '\u0001' + rest.slice(names[i].end); }
+    if (names.length) f.street = true;
     TRADE_WORDS.forEach(function (t) { if (any(t[0], rest)) { if (f.trades.indexOf(t[1]) < 0) f.trades.push(t[1]); rest = strip(t[0], rest); } });
     // a trade written out as Bidly names it ("Roofing", "Asbestos")
     (meta && meta.trades || []).forEach(function (t) { var w = t[1].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); if (any(w, rest) && f.trades.indexOf(t[0]) < 0) { f.trades.push(t[0]); rest = strip(w, rest); } });
@@ -130,7 +166,7 @@
     if (quoted) f.q = quoted[1].trim(); else if (mention) f.q = mention[1].trim();
     /* Batch M: the other words that are not a trade, a place, a buyer kind, a size, a date or a filler word (the "kitchen"
        of "kitchen refurbishment") narrow the search: each must be in the notice's title, buyer or text (they were dropped). */
-    if (!quoted && !mention) f.words = rest.replace(MONEY_G, ' ').split(/[^a-z0-9&'-]+/).filter(function (w) { return w.length >= 3 && !/\d/.test(w) && !FILLER.test(w); })
+    if (!quoted && !mention) f.words = rest.replace(/\u0001(\d+)\u0001/g, function (x, i) { return ' ' + names[+i].name + ' '; }).replace(MONEY_G, ' ').split(/[^a-z0-9&'-]+/).filter(function (w) { return w.length >= 3 && !/\d/.test(w) && !FILLER.test(w); })
       .filter(function (w, i, a) { return a.indexOf(w) === i; }).slice(0, 6);
 
     // value
@@ -171,9 +207,9 @@
 
     // place names Bidly cannot place: regions only (no towns, no counties)
     var plm, PL = /\b(?:in|near|around|at)\s+([a-z][a-z'-]+)/g, SKIP = /^(the|a|an|my|this|next|last|past|scotland|wales|london|england|northern|north|south|east|west|yorkshire|total|value|plain|order|full|which|days?|weeks?|months?|each|every|all|any|it|them|there|time|stock|between|over|under|least|most|once|risk|our|your|their|one|two|three|least|value|uk|britain|great|gb|public|private|progress)$/;
-    while ((plm = PL.exec(s))) { var w = plm[1]; if (!SKIP.test(w) && !TRADE_WORDS.some(function (t) { return any(t[0], w); }) && !REGION_WORDS.some(function (r) { return any(r[0], w); }) && !KIND_WORDS.some(function (k) { return any(k[0], w); }) && !/\d/.test(w)) out.unknown.push('"' + w + '" is not a region Bidly knows (notices give regions such as South West, not towns)'); }
+    while ((plm = PL.exec(s))) { var w = plm[1]; if (!SKIP.test(w) && !names.some(function (n) { return n.name.split(/\s+/).indexOf(w) >= 0; }) && !TRADE_WORDS.some(function (t) { return any(t[0], w); }) && !REGION_WORDS.some(function (r) { return any(r[0], w); }) && !KIND_WORDS.some(function (k) { return any(k[0], w); }) && !/\d/.test(w)) out.unknown.push('"' + w + '" is not a region Bidly knows (notices give regions such as South West, not towns)'); }
 
-    var anyFilter = f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.hasBrief || f.q || f.mine || f.sort;
+    var anyFilter = f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.hasBrief || f.q || f.mine || f.sort || f.street;
     if (!anyFilter) f.words = [];   // words alone are a plain text search (Find work), not a filter on top of nothing
 
     // 4. Reminders, alert emails, the visitor's own bids, help
@@ -199,6 +235,13 @@
     out.route = 'ai'; out.intent = 'unknown';
     out.why = 'This is not a filter, a count, a statistic, a reminder or a sum that Bidly can work out in plain code, so it would need the AI assistant.';
     return out;
+  };
+
+  var parseWords = R.parse;
+  R.parse = function (text, meta) {
+    var p = parseWords(text, meta);
+    if (p.f.street && /^(awards|winners|buyers)$/.test(p.subject)) p.unknown.push('the street name (award figures are not narrowed by it)');
+    return p;
   };
 
   // ── answers, in the browser, on the loaded data ──

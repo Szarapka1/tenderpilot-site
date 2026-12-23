@@ -23,8 +23,11 @@
   };
   N.parseAsk = function (text, meta) {
     var raw = String(text == null ? '' : text), s = raw, notes = [];
+    var towns = Object.keys(PLACES).map(function (r) { return PLACES[r]; }).join('|'), town = new RegExp('^(?:' + towns + ')$', 'i');
+    s = s.replace(new RegExp('\\bgreater (?=(?:london|' + towns + ')\\b)', 'gi'), '');   // batch S: "Greater Manchester" asks no notice for "greater"
     Object.keys(PLACES).forEach(function (region) {
-      s = s.replace(new RegExp('\\b(' + PLACES[region] + ')\\b', 'gi'), function (w) { notes.push('\u201c' + w + '\u201d read as ' + region + ': notices give regions, not towns.'); return region; });
+      var streets = BS.reader.streets(s.toLowerCase(), function (w) { return town.test(w); });   // batch S: "York Road" is a street
+      s = s.replace(new RegExp('\\b(' + PLACES[region] + ')\\b', 'gi'), function (w, g, at) { if (streets.some(function (x) { return at >= x.at && at < x.end; })) return w; notes.push('\u201c' + w + '\u201d read as ' + region + ': notices give regions, not towns.'); return region; });
     });
     s = s.replace(/\bsmall jobs?\b/gi, function () { notes.push('\u201csmall jobs\u201d read as up to £50k.'); return 'jobs under £50k'; });
     s = s.replace(/\bbig jobs?\b|\blarge jobs?\b/gi, function () { notes.push('\u201cbig jobs\u201d read as over £1m.'); return 'jobs over £1m'; });
@@ -52,8 +55,21 @@
   };
   N.isSearch = function (p) {
     if (p.route !== 'code' || p.subject !== 'tenders' || p.intent !== 'list') return false;
-    var f = p.f; return !!(f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.q || f.mine || f.sort);
+    var f = p.f; return !!(f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.q || f.mine || f.sort || (f.street && f.words.length));
   };
+  /* Batch S: when the reading of a search (a trade, a place, a kind of buyer) finds nothing open and the words typed would
+     find something, the words are searched instead. Size and date still apply. Returns the filters to use, or null; the
+     screen that uses them says so. */
+  N.fallback = function (tenders, p, prefs) {
+    var f = p.f;
+    if (f.mine || !(f.trades.length || f.regions.length || f.kind)) return null;
+    var words = BS.reader.plainWords(p.raw);
+    if (!words.length || N.filter(tenders, f, prefs).length) return null;
+    var plain = Object.assign({}, f, { trades: [], regions: [], kind: '', q: '', words: words });
+    return N.filter(tenders, plain, prefs).length ? plain : null;
+  };
+  N.fellBack = function (p) { return 'Read as ' + N.readAs(p).join(' \u00b7 ') + ', nothing open matched. These have your words in the notice instead; trade, place and buyer type are not used to filter them.'; };
+  N.quoted = function (words) { return N.list(words.map(function (w) { return '\u201c' + w + '\u201d'; })); };
   /* Open tenders for a parsed request (same rules as Find work in the full app). Typed words (f.q, and batch M's f.words,
      the words the reader did not turn into a filter) must each be in the notice: every word, in any order. */
   N.textHas = function (t, words) {
