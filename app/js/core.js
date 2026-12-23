@@ -430,7 +430,7 @@
   BS.GLOSS = {
     cpv: ['CPV code', 'The EU\u2019s Common Procurement Vocabulary: a number for the kind of work, goods or service. Buyers pick one; Bidly uses it to match trades.'],
     calloff: ['Framework call-off', 'Work given out only to firms already on a framework or purchasing system (approved earlier). A firm not on it cannot bid for this one.'],
-    open: ['Open procedure', 'Any firm can send a full bid by the closing date, unless the notice limits who can; there is no shortlist stage first.'],
+    open: ['Open procedure', 'Firms send a full bid by the closing date, with no shortlist stage first. The notice may still limit who can bid.'],
     framework: ['Framework', 'An agreement that sets up approved suppliers for a period. The value is a ceiling for all the work that may follow, not one job.']
   };
   BS.gloss = function (key, label) {

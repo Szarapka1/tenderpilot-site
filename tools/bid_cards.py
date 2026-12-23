@@ -63,6 +63,10 @@ description when the title names none). The others are counted and said, never p
 no band and the card says why; a tender whose own words name no kind of work gets none; one whose title names only general work
 (repairs, refurbishment: a ward, a crane, a lighthouse) or none is given a middle at low confidence, never a band.
 Independent review of batch P: specialist work (SPECIAL), new building, surveys, upkeep and advice are only like their own kind.
+Batch Q (22 Dec 2026): awards that are not somebody's price for a job are never "similar": agency staff, Network Rail asset protection agreements,
+diversions paid to the network's own owner, work given to another council (NOT_A_JOB, OWNER; their own class, counted and said); design, support
+and advice filed under a building code (DESIGN_ONLY), and what a consultancy won (its name says so, or most of its awards are consultancy), are
+consultancy. A longer path is not a house extension; sustainable drainage is its own kind; the likely incumbent did the same work and no other.
 """
 from __future__ import annotations
 
@@ -143,9 +147,10 @@ SUBJECTS = [(k, re.compile(rx, re.I)) for k, rx in [
     ("water services", r"\bplumb|\bpipe(?:work|line)|\bwater (?:hygiene|tanks?|mains?|heaters?|safety|treatment|services?|pumps?)|\bhot water|\blegionella|\bpump(?:s|ing)\b"),
     ("kitchens", r"\bkitchens?\b"), ("bathrooms and toilets", r"\bbathrooms?\b|\bshowers?\b|\bwashrooms?\b|\btoilets?\b|\bWCs?\b|\bwet ?rooms?\b|\bpublic conveniences?\b"),
     ("flooring", r"\bfloor(?:ing|s| cover)|\bcarpets?\b|\bvinyl\b|\btiling\b"), ("painting", r"\bpaint|\b(?:re-?)?decorat"), ("plastering", r"\bplaster|\bdry ?lin|\bceilings?\b|\bpartition"),
-    ("drainage", r"\bdrain(?:s|age)?\b|\bsewers?\b|\bsewage\b|\bgull(?:y|ies)\b|\bmanholes?\b|\bSuDS\b|\bseptic"), ("culverts", r"\bculverts?\b"),
+    ("drainage", r"\bdrain(?:s|age)?\b|\bsewers?\b|\bsewage\b|\bgull(?:y|ies)\b|\bmanholes?\b|\bseptic"), ("sustainable drainage", r"\bSuDS\b|\bsustainable (?:urban )?drainage|\brain ?gardens?\b|\bswales?\b|\battenuation\b"), ("culverts", r"\bculverts?\b"),
     ("rivers and coast", r"\bflood|\bweirs?\b|\briver|\bsluices?\b|\btidal\b|\bcoast(?:al)?\b|\bsea ?walls?\b|\bgroynes?\b|\bharbour|\bquays?\b|\bpiers?\b|\bslipways?\b|\bcanal|\brevetment|\bdredg"),
-    ("bridges and structures", r"(?<!menai )(?<!acle )(?<!bridge )\bbridges?\b(?! (?:end|street|road|house|lane|school|primary|farm|hall|toilet|library|centre|surgery|community|estate|court|close|public|medical|park)\b)|\bfootbridges?\b|\bviaducts?\b|\bparapets?\b|\bretaining walls?\b|\bunderpass|\bsubways?\b|\btunnels?\b"),
+    ("bridges and structures", r"(?<!menai )(?<!acle )(?<!bridge )\bbridges?\b(?! (?:end|street|road|house|lane|school|primary|farm|hall|toilet|library|centre|surgery|community|estate|court|close|public|medical|park)\b)|\bfootbridges?\b|\bviaducts?\b|\bparapets?\b|\bunderpass|\bsubways?\b|\btunnels?\b"),
+    ("retaining walls", r"\b(?:retaining|gabion|wing) walls?\b"),
     ("roads", r"\bre-?surfac|\bsurfacing\b|\bsurface (?:dressing|treatment)|\bcarriageways?\b|\bhighways?\b(?! england)|\bfootways?\b|\bpotholes?\b|\bpatching\b|\bjunctions?\b|\broundabouts?\b|\bkerb|\btraffic\b|\bcrossings?\b|\broad ?(?:markings?|works?|improvements?)|\bpublic realm\b"),
     ("paths", r"\bfoot ?paths?\b|\bpaths?\b|\bpathways?\b|\btow ?paths?\b|\bpaving\b|\bcycle ?(?:ways?|paths?|tracks?|routes?)\b|\bboardwalks?\b|\btrails?\b"),
     ("car parks", r"\bcar[- ]?parks?\b|\bcar[- ]?parking\b|\bparking\b"),
@@ -158,8 +163,9 @@ SUBJECTS = [(k, re.compile(rx, re.I)) for k, rx in [
     ("lifts", r"\blifts?\b|\belevators?\b|\bescalators?\b|\bhoists?\b"), ("security", r"\bCCTV\b|\baccess control|\bintruder|\bsecurity\b|\bdoor entry|\balarms?\b(?<!fire alarm)(?<!fire alarms)"),
     ("adaptations", r"\badapt(?:at)?ions?\b|\blevel[- ]access|\bdisabled\b|\bDFG\b"), ("signs", r"\bsign(?:s|age)\b"), ("trees", r"\btrees?\b|\barboricult|\bwoodland|\bforestry\b"), ("swimming pools", r"\bswimming|\bpools?\b"),
     ("cleaning", r"\bclean(?:ing|sing)?\b"), ("catering equipment", r"\bcatering\b"), ("furniture", r"\bfurniture\b"),
-    ("new building", r"\bnew[- ]build|\bextensions?\b(?! (?:of|to) (?:contract|term))|\bmodular\b|\berection\b|\bconstruction of (?:a |an |the |\d+ )?(?:\w+ ){0,4}?(?:homes?|houses?|dwellings?|flats|apartments|bungalows|building|school|centre|facility|unit|block|studio|hall|hub)|\b\d+ (?:\w+ ){0,3}?(?:homes|houses|dwellings|flats|apartments|bungalows)\b|\bnew (?:\w+ ){0,3}?(?:homes|houses|building|school|centre|facility|block|hall|classrooms?|pavilion)\b|\bhousing development|\bdevelopment of\b"),
-    ("ground investigation", r"\b(?:ground|site|geotechnical|geo-?environmental) investigat|\bboreholes?\b"), ("land surveys", r"\btopograph|\bGPR\b|\butilit(?:y|ies) (?:\w+ )?survey|\bgeophysic"), ("surveys", r"\bsurveys?\b|(?<!quantity )\bsurveying\b|\binspections?\b|\b(?:building|condition|structural|fabric) assessments?\b"), ("ecology", r"\becolog|\bhabitat|\bbiodivers|\bwildlife"), ("archaeology", r"\barchaeolog"),
+    ("new building", r"\bnew[- ]build|(?<!path )(?<!way )(?<!cemetery )(?<!drainage )(?<!cable )(?<!network )(?<!pot )(?<!line )(?<!route )(?<!track )(?<!trail )(?<!contract )(?<!month )(?<!year )(?<!term )(?<!interim )(?<!slab )\bextensions?\b(?! (?:of|to) (?:contract|term|(?:a |the )?(?:foot|cycle)?(?:path|way))|(?: \w+)? services?\b)|\bmodular\b|\berection\b|\bconstruction of (?:a |an |the |\d+ )?(?:\w+ ){0,4}?(?:homes?|houses?|dwellings?|flats|apartments|bungalows|building|school|centre|facility|unit|block|studio|hall|hub)|\b\d+ (?:\w+ ){0,3}?(?:homes|houses|dwellings|flats|apartments|bungalows)\b|\bnew (?:\w+ ){0,3}?(?:homes|houses|building|school|centre|facility|block|hall|classrooms?|pavilion)\b|\bhousing development|\bdevelopment of\b"),
+    ("ground investigation", r"\b(?:ground|site|geotechnical|geo-?environmental) investigat|\bboreholes?\b"), ("land surveys", r"\btopograph|\bGPR\b|\butilit(?:y|ies) (?:\w+ )?survey|\bgeophysic"), ("stock surveys", r"\bstock (?:condition )?surveys?\b|\bstock conditions?\b|\bdisrepair\b|\bdilapidation"), ("marine surveys", r"\b(?:marine|subtidal|benthic|bathymetr\w*|seismic|vessel|reef|intertidal|seabed|hydrographic)\b(?=.{0,60}\b(?:surveys?|monitoring)\b)"),
+    ("surveys", r"\bsurveys?\b|(?<!quantity )\bsurveying\b|\binspections?\b|\b(?:building|condition|structural|fabric) assessments?\b"), ("ecology", r"\becolog|\bhabitat|\bbiodivers|\bwildlife"), ("archaeology", r"\barchaeolog"),
     ("architecture", r"\barchitect"), ("project management", r"\bproject manage|\bemployer.?s agent|\bclerk of works|\bcontract administ|\bquantity survey|\bcost (?:consult|manage)|\bQS\b|\bprincipal designer|\bCDM\b"),
     ("engineering design", r"\bengineering (?:services|design|consult)|\bstructural engineer|\bcivil engineer|\bdetailed design|\bmulti-?disciplin"), ("planning studies", r"\bmaster ?plan|\bfeasibility|\bplanning (?:advice|consult|services)|\blocal plan|\bviability|\bstrateg(?:y|ic)\b|\btransport (?:model|assess|study)|\bflood risk"),
     ("valuation", r"\bvaluations?\b|\bvaluer"), ("testing", r"\btest(?:s|ing)\b"), ("training", r"\btraining\b"), ("software and data", r"\bsoftware\b|\bdata\b|\bdigital\b|\bmodelling\b|\bIT\b"),
@@ -171,14 +177,14 @@ SUBJECTS = [(k, re.compile(rx, re.I)) for k, rx in [
 # SPECIAL: work a specialist does. When either title names one, the two must share one. BOTH: when one title names it, the other must too.
 SPECIAL = frozenset({"solar", "EV charging", "demolition", "asbestos", "lifts", "trees", "play areas", "sports pitches", "swimming pools", "fire doors", "fire alarms", "fire suppression", "dampers",
                      "fire risk assessment", "fire safety", "high voltage", "district heating", "street lighting", "powered doors", "security", "cleaning", "scaffolding", "ecology", "archaeology", "land surveys",
-                     "ground investigation", "catering equipment", "furniture", "signs", "software and data", "training", "testing", "valuation", "adaptations", "bathrooms and toilets", "kitchens", "damp and mould"})
+                     "ground investigation", "catering equipment", "furniture", "signs", "software and data", "training", "testing", "valuation", "adaptations", "bathrooms and toilets", "kitchens", "damp and mould", "sustainable drainage", "retaining walls", "stock surveys", "marine surveys"})
 UPKEEP, ADVICE = "~upkeep", "~advice"
 BOTH = frozenset({"new building", "surveys", UPKEEP, ADVICE})
 # looking after something that is there (servicing, planned maintenance) and not also putting a new one in; and advising on a job, not doing it
-_UPKEEP = re.compile(r"\bservicing\b|\bmaint(?:enance|ain)\b|\bPPM\b|\bpreventati?ve\b|\binspections?\b|\bservice (?:contract|and repair)|\bheating support\b|\bgrass cutting\b", re.I)
+_UPKEEP = re.compile(r"\bservicing\b|\bmaint(?:enance|ain)\b|\bPPM\b|\bpreventati?ve\b|\binspections?\b|\bservice (?:contract|and repair)|\bheating support\b|\bgrass cutting\b|\bqtr\b|\bquarter(?:ly)?\b|\binterim\b(?=.*\b(?:contract|repairs?|works)\b)", re.I)
 _NEW_ONE = re.compile(r"\breplac|\binstall|\brefurb|\bupgrad|\brenew|\bnew\b|\bconstruct|\bresurfac|\bimprovement|\bplanned maintenance\b(?! prevent)|\bcyclical\b|\bcapital\b", re.I)
 _ADVICE = re.compile(r"\bconsultan|\bdesign team|\barchitect|\bsurveyor|\bquantity survey|\bemployer.?s agent|\bproject manage|\bengineering (?:services|consult|team)|\b(?:design|professional|advisory) services|\bfeasibility|\bmaster ?plan|\bdetailed design\b(?! (?:and|&) (?:build|construct))|\bRIBA\b", re.I)
-GENERAL_SUBJECTS = frozenset({"refurbishment", "repairs and maintenance", UPKEEP, ADVICE})   # they say how much is done, not what to
+GENERAL_SUBJECTS = frozenset({"refurbishment", "repairs and maintenance", "planning studies", UPKEEP, ADVICE})   # they say how much is done, not what to
 
 
 def subjects(title: str, desc: str = "") -> frozenset:
@@ -201,6 +207,10 @@ def alike(f: dict, r: dict) -> bool:
     if (a ^ b) & BOTH:
         return False
     if a - GENERAL_SUBJECTS:
+        # review of batch Q: a package of three or more named kinds ("flat roof replacement, thermal insulation upgrades, windows replacement and ... solar")
+        # is not like an award for one of them alone (it was priced from solar panels only)
+        if len(a - GENERAL_SUBJECTS - BOTH) >= 3 and len(a & b - GENERAL_SUBJECTS - BOTH) < 2:
+            return False
         if (a | b) & SPECIAL:
             return bool(a & b & SPECIAL)
         return bool((a & b) - GENERAL_SUBJECTS)
@@ -244,11 +254,28 @@ NOT_BORNE = {"design-surveying": ("71314", "71316", "71317", "71356"), "civils":
              "fencing": ("45343",), "repairs-maintenance": ("50710", "50711", "50712", "50720", "50730", "50800"), "groundworks": ("45112450",)}
 # "refurbishment" of these is not a fit-out ("D60 Crane Refurbishment", "Refurbishment of Eight Wooden Groynes")
 NOT_FIT_OUT = re.compile(r"\b(?:cranes?|groynes?|white goods?|pump(?:ing)? stations?|bridges?|fountains?|play (?:areas?|parks?|grounds?)|playgrounds?|pitch(?:es)?|MUGA|courts? resurfac\w*)\b", re.I)
+# Batch Q: design or advice whatever its code and whatever job it is for ("Elsecar Heritage Design Support for Drainage Works", "Support services for
+# Priory Drive footbridge removal", "Bell Weir Refurbishment - ECC PM"); never "Design and Build" or "design, supply and install".
+DESIGN_ONLY = re.compile(r"\bgraphic design\b|\bfees\b|\bdesigns?\s+(?:support|services?|advice|works?|team|consult\w*|fees?|commission|stage|review|specialist|requirements?|requirment|note|replacement)\b(?!\s*(?:and|&|,)\s*(?:build|construct|install|enabling))|"
+                         r"\bdesigns?\s*(?:(?:-\s*)?20\d\d|only|to RIBA|\(phase|$)|\bdetailed designs?\b(?!\s*(?:and|&|,|/))|\bpost[- ]FBC\b|\b(?:SOC|OBC)[- ](?:OBC|FBC)\b|\b(?:construction stage|construction design|technical) support\b|"
+                         r"\bsupport(?:ing)? services (?:for|to)\b|\bservices related to (?:the )?|\btechnical approval\b|\bconsultation for\b|\bECC PM\b|\bcost manager\b|\bprincipal designer\b|\bCDM\b|\bQS\b|\bRIBA stages?\b|\bconsultancy\b(?!.*\band (?:\w+ )?(?:works?|remed\w+|install\w*|repairs?)\b)|\bretrofit (?:assessor|coordinator)", re.I)
+GI_TITLE = re.compile(r"(?:^|- )GI\b|\bGI (?:works?|survey)\b")   # ground investigation, as National Highways writes it
+CONSULT_FIRM = re.compile(r"\bconsult(?:ants?|ing|ancy)\b|\barchitects?\b|\barchitecture\b|\bsurveyors?\b", re.I)
+FIRM_MIN, FIRM_SHARE = 5, 0.7   # a winner is a consultancy when at least this many of its awards are consultancy, and this share of them
+# Batch Q: an award nobody priced against others: people hired, an agreement, a fee, a diversion its owner does itself
+AGENCY = re.compile(r"\bagency (?:staff|workers?|labour)\b", re.I)
+AGENCY_SHARE = 0.3   # a winner that supplies agency staff (FIRM_MIN awards say so, and this share of all it won): its "Project Manager" is a person too
+NOT_A_JOB = re.compile(r"\bagency (?:staff|workers?|labour)\b|\blabour(?:[- ]only)? resource\b|\bprovision of labour\b|\bsecond(?:ment|ee)s?\b|\brecruitment\b|\btemporary (?:staff|workers)\b|\bstaffing\b|\basset protection\b|\b(?-i:B?APA)\b|"
+                       r"\b(?:diversion|connection|costs?|service level|hosting|licen[cs]e|overage|development|funding|grant|adoption|pre-?construction services?) agreement\b|\bPCSA\b|\beasement\b|\bwayleaves?\b|^contribut|\bcontribution (?:to|towards)\b|"
+                       r"\bpayment for\b|\babortive\b|\butility (?:diversions?|divisions?)\b|\bDCO (?:interface|consultation|examination|application)\b|\bdevelopment consent order\b", re.I)
+OWNER = re.compile(r"^(?:the )?(?:network rail|national grid|uk power networks|northern powergrid|sp energy|scottish ?power|electricity north west|western power distribution|cadent|sgn\b|southern gas network|scotland gas network|northern gas networks|wales (?:&|and) west util|"
+                   r"(?:bt )?openreach|british telecom|virgin media|vodafone|c\.? ?a\.? telecom|thames water|yorkshire water|united utilities water|severn trent water|anglian water|southern water|south west water|wessex water|northumbrian water|affinity water|"
+                   r"d[wr\u0175]+ cymru|welsh water|scottish water|(?:the )?environment agency)|\bcouncil\b(?!.*\b(?:ltd|limited)\b)", re.I)
 CONSULT_DIVS = {"71", "72", "73", "79"}
 WORKS_DIVS = {"45", "50", "51"}
-COUNT_WORDS = {"works": "building work awards", "land": "land or property purchases", "consultancy": "consultancy or survey awards",
+COUNT_WORDS = {"notjob": "agreements, fees and agency staff", "works": "building work awards", "land": "land or property purchases", "consultancy": "consultancy or survey awards",
                "supplies": "supply contracts", "services": "service contracts"}
-CLASS_WORDS = {"works": "building work", "land": "land or property purchase", "consultancy": "consultancy, design or surveys",
+CLASS_WORDS = {"notjob": "an agreement or staff, not a job", "works": "building work", "land": "land or property purchase", "consultancy": "consultancy, design or surveys",
                "supplies": "supplies (goods, not work)", "services": "services, not building work"}
 
 
@@ -261,6 +288,8 @@ def work_class(title: str, desc: str, cpvs: list) -> str:
     works, consult = bool(WORKS_WORDS.search(t)), bool(CONSULT.search(t))
     if div == "70" or LAND.search(t):
         return "land"
+    if DESIGN_ONLY.search(t) or GI_TITLE.search(t):   # batch Q
+        return "consultancy"
     if SERVICE_TITLE.search(t) and not WORKS_WORDS.search(SERVICE_TITLE.sub(" ", t)):
         return "services"
     if div in CONSULT_DIVS:
@@ -376,6 +405,15 @@ def years_between(a: str, b: str) -> int | None:
         return None
 
 
+def consultancies(rows: list) -> set:
+    """Batch Q: the winners whose own awards are mostly consultancy (Mason Clark, Ove Arup: their names do not say it, their awards do)."""
+    seen: dict = collections.defaultdict(collections.Counter)
+    for r in rows:
+        if r["winner"]:
+            seen[norm(r["winner"])][r["cls"] == "consultancy"] += 1
+    return {w for w, c in seen.items() if c[True] >= FIRM_MIN and c[True] >= FIRM_SHARE * sum(c.values())}
+
+
 def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
     """Award rows as the suggester reads them, each with its class, shape and features; plus counts of what was left out.
     Rows: exported awards.json rows (main() adds _cpvs and _lots from the stored notice; a test row may lack them)."""
@@ -416,6 +454,14 @@ def prepare(awards: list, today: str, abroad, tax: dict) -> tuple[list, dict]:
                 r["est"] = est
         r["size"] = r["est"] or v
         rows.append(r)
+    firms = consultancies(rows)   # batch Q
+    staff, all_won = collections.Counter(norm(r["winner"]) for r in rows if AGENCY.search(r["title"])), collections.Counter(norm(r["winner"]) for r in rows)
+    staff = {w for w, k in staff.items() if w and k >= FIRM_MIN and k >= AGENCY_SHARE * all_won[w]}
+    for r in rows:
+        if NOT_A_JOB.search(r["title"]) or OWNER.search(r["winner"]) or norm(r["winner"]) in staff:
+            r["cls"] = "notjob"
+        elif r["cls"] in ("works", "services") and (CONSULT_FIRM.search(r["winner"]) or norm(r["winner"]) in firms) and not LAND.search(r["title"]):
+            r["cls"] = "consultancy"
     # one row per award: the same ocid and value, or the same buyer, title and value (UK6 + UK7, old and new rows).
     # Batch G: a value under GBP 1,000 is no value (tools/export_data.py MIN_CONTRACT_VALUE), but the published figure
     # (value_published) still tells rows apart here, as before: the 17 lots of one framework notice (Dalmuir Park Housing
@@ -896,7 +942,8 @@ def incumbent(f: dict, work_all: list) -> dict | None:
     buyer, or None. "Likely": an award notice never says the work is being re-let."""
     if not f["bnorm"]:
         return None
-    r = next((r for r in work_all if r["bnorm"] == f["bnorm"] and r["winner"]), None)
+    more = lambda r: (r.get("subj") or frozenset()) - f["subj"] - GENERAL_SUBJECTS   # noqa: E731  batch Q: taking ceiling panels down at a depot, with its scaffold, is not a library's scaffold
+    r = next((r for r in work_all if r["bnorm"] == f["bnorm"] and r["winner"] and not more(r)), None)
     return {"winner": r["winner"], "title": r["title"][:TITLE_MAX], "date": r["date"], "url": r["url"], "id": r["id"]} if r else None
 
 

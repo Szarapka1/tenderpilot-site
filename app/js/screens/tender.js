@@ -75,7 +75,7 @@
   function explainPanel(t) {
     var x = N.explain(t);
     return '<h3 class="s-h3">What the notice asks for</h3><dl class="exp">' + x.items.map(function (i) { return '<div><dt>' + esc(i.k) + '</dt><dd>' + esc(i.text) + '</dd></div>'; }).join('') + '</dl>' +
-      (x.missing ? '<p class="warnline" id="notext">' + esc(x.missing) + '</p>' : x.flags.length ? '<h4 class="s-h4">Mentioned in the notice text</h4><ul class="flags">' + x.flags.map(function (f) { return '<li><b>' + esc(cap(f.what)) + '.</b> <q>' + esc(f.quote) + '</q></li>'; }).join('') + '</ul>' : '<p class="small">The notice text names no certificates, insurance or questionnaires. The tender pack may still ask for them.</p>') +
+      (x.missing ? '<p class="warnline" id="notext">' + esc(x.missing) + '</p>' : x.flags.length ? '<h4 class="s-h4">Mentioned in the notice text</h4><ul class="flags">' + x.flags.map(function (f) { return '<li><b>' + esc(cap(f.what)) + '.</b> <q>' + esc(f.quote) + '</q></li>'; }).join('') + '</ul>' : '<p class="small">' + esc(x.noFlags) + '</p>') +
       '<p class="small muted">' + esc(x.never) + '</p><div class="aibox" aria-live="polite"></div>';
   }
   function checkPanel(t) {

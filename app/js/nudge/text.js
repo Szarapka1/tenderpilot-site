@@ -138,6 +138,7 @@
   N.explain = function (t) {
     var items = [], m = N.method(t);
     if (m.limit) items.push({ k: 'Who can bid', text: m.limit.full });   // batch P
+    else if (N.unread(t) && !m.unread) items.push({ k: 'Who can bid', text: N.UNREAD + ': check it in the official notice.' });   // batch Q
     items.push({ k: 'How the buyer chooses', text: m.limit ? (t.method ? 'The procedure is "' + t.method + '".' : 'The procedure is not published in Bidly\u2019s data.') : m.why });
     items.push({ k: 'Value', text: !t.value ? (t.value_published ? 'Not published: the notice gives \u00a3' + t.value_published + ', which is a placeholder, not a price.' : 'Not published.') : N.isFramework(t) ? BS.money(t.value) + ' is the ceiling for all the work under the framework, shared by every firm on it. It is not what one job is worth and not a promise of work.' : t.lots > 1 ? 'The buyer estimates ' + BS.money(t.value) + ' for all ' + t.lots + ' lots together. Check what one lot is worth.' : 'The buyer estimates ' + BS.money(t.value) + '. That is an estimate, not a promise of work.' });
     /* Lines the notice gives nothing for are not drawn empty (batch C3): they are named once, in "Not in the notice". */
@@ -150,8 +151,10 @@
     return {
       items: items, flags: flags,
       noText: !String(t.description || '').trim(),
+      /* Batch Q: "The notice text names no certificates" stood under "Bidders must be Bauder approved contractors", and on texts Bidly keeps only the start of. */
+      noFlags: (/\u2026\s*$/.test(t.description || '') ? 'The start of the notice, which is all of its text Bidly keeps, names no ' : 'The notice text names no ') + (m.limit && m.limit.approval ? 'other ' : '') + 'certificates, insurance or questionnaires. ' + (/\u2026\s*$/.test(t.description || '') ? 'The rest of it and the tender pack may ask for them.' : 'The tender pack may still ask for them.'),
       missing: !String(t.description || '').trim() ? 'The notice text is not published in Bidly\u2019s data, so I cannot list what it asks for. Open the official notice.' : '',
-      never: 'Bidly does not check insurance, accreditations, experience or turnover. Those are set in the tender pack.'
+      never: 'Bidly does not check whether your firm has the insurance, accreditations, experience or turnover asked for. The tender pack sets those.'
     };
   };
 
@@ -172,6 +175,7 @@
     out.push({ id: 'questions', text: 'Find the deadline for questions in the tender pack (it is not in Bidly\u2019s data).' });
     if (m.s === 'check' && /shortlist/i.test(m.short)) out.push({ id: 'sq', text: 'Fill in the selection questionnaire first: the buyer shortlists before asking for prices.' });
     if (m.s === 'no' && !m.limit) out.push({ id: 'fw', text: 'Check you are on the framework. If not, you cannot bid on this one.' });
+    if (N.unread(t) && !m.limit) out.push({ id: 'who', text: 'Check who may bid in the official notice: Bidly has not read the whole of it yet.' });   // batch Q
     if (m.limit) out.push({ id: 'limit', text: (m.s === 'no' ? 'Check you can bid at all. ' : 'Check you qualify. ') + m.limit.full });
     else if (m.join) out.push({ id: 'dps', text: 'Check you are on the buyer\u2019s purchasing system (' + t.method + '). If not, apply to join it first (the notice says where): joining can take some days.' });
     if (t.lots > 1) out.push({ id: 'lots', text: 'Choose which of the ' + t.lots + ' lots you will bid for.' });

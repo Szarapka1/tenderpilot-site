@@ -486,7 +486,7 @@ srv.listen(0, '127.0.0.1', async () => {
     contrastAll.push(...await contrast(pg, [{ sel: '.ncard', kind: 'border' }, { sel: '#verdict .vchip', kind: 'text' }, { sel: '.crows li.ok .ci', kind: 'text' }, { sel: '.hbtn svg', kind: 'text' }]));
     await pg.click('[data-panel=explain]'); await W(pg);
     let ex = await text(pg, '#p-explain');
-    ok('Explain requirements uses the notice fields', /How the buyer chooses/.test(ex) && /Open procedure: any firm can send a bid/.test(ex) && /no guaranteed amount of work|guarantee/i.test(ex), ex.slice(0, 300));
+    ok('Explain requirements uses the notice fields', /How the buyer chooses/.test(ex) && /Open procedure(?:: any firm can send a bid|\. Bidly has not read the whole of this notice yet)/.test(ex) && /no guaranteed amount of work|guarantee/i.test(ex), ex.slice(0, 300));
     await pg.click('[data-panel=check]'); await W(pg);
     const chk = await text(pg, '#p-check');
     ok('bid checklist filled from real dates', /Submit on the buyer’s portal before Mon 11 Jan 2027, 12:00/.test(chk) && /Aim for 08 Jan 2027/.test(chk), chk.slice(-300));
@@ -788,7 +788,7 @@ srv.listen(0, '127.0.0.1', async () => {
     // ════════ card names, Nudge tab signed out, slim used-equipment row on Find work, placeholder fit ════════
     {
       const FUT = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) + 'T12:00:00Z';
-      const mk = (id, title, trades, description, buyer) => ({ id, title, buyer: buyer || 'Test Council', buyer_id: 'test-council', buyer_kind: 'Councils', regions: ['Scotland'], trades, value: 60000, deadline: FUT, published: new Date().toISOString().slice(0, 10), method: 'Open procedure', sme: null, lots: null, description, url: 'https://example.test/x', source: 'fts' });
+      const mk = (id, title, trades, description, buyer) => ({ id, title, buyer: buyer || 'Test Council', buyer_id: 'test-council', buyer_kind: 'Councils', regions: ['Scotland'], trades, value: 60000, deadline: FUT, published: new Date().toISOString().slice(0, 10), method: 'Open procedure', sme: null, lots: null, description, url: 'https://example.test/x', source: 'fts', read_whole: true });
       const EXTRA = [
         mk('fts:tender:ocds-zzzzzz-s1', 'The object of the contract is to plant trees on land at Hill Park, Glasgow and maintain them for five years', [], '', 'Glasgow Test Council'),
         mk('fts:tender:ocds-zzzzzz-s2', 'The Council wishes to upgrade the central heating systems in its sheltered housing stock', [], '', 'Fife Test Council'),
@@ -2001,7 +2001,7 @@ srv.listen(0, '127.0.0.1', async () => {
     if (openT) {
       await go(pg, '#/t/' + encodeURIComponent(openT.id), 1500);
       await pg.locator('#nwords details[data-gloss="open"] summary').tap(); await W(pg, 300);
-      ok(M + 'notice page: tapping "Open procedure" shows its one-line meaning; the CPV code has one too', /Any firm can send a full bid/.test(await text(pg, '#nwords details[data-gloss="open"] .gtext')) && (await pg.$$('#nwords details[data-gloss="cpv"]')).length === 1);
+      ok(M + 'notice page: tapping "Open procedure" shows its one-line meaning; the CPV code has one too', /Firms send a full bid/.test(await text(pg, '#nwords details[data-gloss="open"] .gtext')) && (await pg.$$('#nwords details[data-gloss="cpv"]')).length === 1);
       await shot(pg, 'M2-notice-gloss-390x844');
     }
     // 10. Help: the sources from meta.json; the welcome page: the price, Nudge, alert emails
@@ -2177,6 +2177,23 @@ srv.listen(0, '127.0.0.1', async () => {
     const buyers = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8')), b = buyers.find(y => (y.also || []).length && y.awards > 20);
     if (!b) skipped.push(M + 'a buyer under several names (none in the data)');
     else { await go(pg, '#/buyer/' + encodeURIComponent(b.also[0]), 6000); const x = await text(pg, 'main'); ok(M + 'an old link opens the joined buyer: ' + b.name, x.includes(b.name) && x.includes(b.awards + ' past contract'), x.slice(0, 200)); }
+    await ctx.close();
+    ok(M + 'no console errors, refused requests or page errors on these screens', errors.length === errBefore, errors.slice(errBefore).join(' | '));
+  }
+
+  // ── batch Q (22 Dec 2026): who may bid is only said of notices read whole, on the data served ──
+  {
+    const M = 'Q ', errBefore = errors.length, tl = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8')), open = t => t.deadline && Date.parse(t.deadline) > Date.now() + 864e5;
+    const { ctx, pg } = await newPage(390, 844), ANY = /any firm can|anyone can bid|open to any firm/i;
+    await signIn(pg, PREFS);
+    const see = async (name, t, want) => {
+      if (!t) { skipped.push(M + name + ' (none open in the data)'); return; }
+      await go(pg, '#/t/' + encodeURIComponent(t.id), 1500); await pg.click('[data-panel=explain]'); await W(pg); const x = await text(pg, 'main');
+      ok(M + name + ': ' + t.title.slice(0, 50), want(x) && !ANY.test(x) && !(await pg.$('main [data-verdict="go"]')), (x.match(/.{0,80}(?:any firm|anyone can).{0,80}/i) || [x.slice(0, 200)])[0]);
+      await shot(pg, 'Q-' + name.replace(/[^a-z]+/gi, '-').slice(0, 30) + '-390x844');
+    };
+    await see('a notice that asks for a named approval quotes it and is not a Bid', tl.find(t => t.reserved && t.reserved.kind === 'accredited' && open(t)), x => /who can bid/i.test(x) && /approval|accreditation|holds it/i.test(x));
+    await see('a notice not read whole says so and is not a Bid', tl.find(t => !t.read_whole && !t.reserved && /^open|open competition/i.test(t.method) && open(t)), x => /Not checked yet: Bidly has not read the whole of this notice/.test(x));
     await ctx.close();
     ok(M + 'no console errors, refused requests or page errors on these screens', errors.length === errBefore, errors.slice(errBefore).join(' | '));
   }

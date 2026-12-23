@@ -129,7 +129,7 @@
   }
   /* Batch O: where the region comes from when it is not simply the notice's own list (tools/places.py). */
   function placeWords(a) {
-    return a.overseas ? '' : a.place_from === 'buyer' ? 'The notice names no one place: this is the region of its buyer, a council.' : a.place_from === 'title' ? 'Read from this award\u2019s own title.' : a.place_from === 'portal' ? 'The notice names no region; it is on this country\u2019s own notice service.' : '';
+    return a.overseas ? '' : a.place_from === 'buyer' ? 'The notice names no one place: this is the region of its buyer.' : a.place_from === 'client' ? 'The notice names no region: the body its text says the work is for works here, by its other notices.' : a.place_from === 'project' ? 'The notice names no region: another notice of the same project is here.' : a.place_from === 'title' ? 'Read from this award\u2019s own title.' : a.place_from === 'portal' ? 'The notice names no region; it is on this country\u2019s own notice service.' : '';
   }
   function fillText(el, a) {
     var pl = el.querySelector('#aplace');

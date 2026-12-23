@@ -20,6 +20,15 @@ Bradford Academy Trust), and two Peak District jobs with a full address stood in
             a text that says the work is nationwide. When the notice lists regions, the answer must be one of them.
 6. buyer    not only councils: a college, a school, a university, a hospital trust, a national park, a police or fire body, or a buyer whose own
             name names a place in its own region. Never a group of academies, a national body, a framework or several lots.
+
+Batch Q (22 Dec 2026): a notice that names no region, answered from Bidly's other stored notices (Known), never from outside knowledge:
+7. client   the text says which body the work is for, and it is not the notice's buyer: "Bron Afon Community Housing intends to establish ..." on a
+            notice of Barcud Shared Services (UK-wide). Bron Afon's own stored notices are all in Wales.
+8. project  the title begins with a project's name that another stored notice's title begins with too, and that notice names its place: "M6 Lune
+            Gorge - Lawtland Structural Investigation Works" is where "M6 Lune Gorge - Ground Investigation" is.
+9. record   the buyer's own notices that name a place all name one region (at least TRACK_MIN of them): Transport for Wales.
+10. wales   "South East Wales Led ..." names Wales, not the South East.
+"Raindale Beck Weir Removal" stays without a region: no stored notice says where the beck is.
 """
 from __future__ import annotations
 
@@ -55,6 +64,7 @@ COUNTIES = {
     "Yorkshire and the Humber": "(?:north|south|west|east) yorkshire|east riding|north(?:[- ]east)? lincolnshire", "East Midlands": "derbyshire|nottinghamshire|leicestershire|(?<!north )(?<!north-east )(?<!north east )lincolnshire|northamptonshire|rutland|cranwell",
     "West Midlands": "staffordshire|shropshire|worcestershire|herefordshire|warwickshire", "East of England": "norfolk|suffolk|essex|cambridgeshire|hertfordshire|bedfordshire",
     "South East": "kent|surrey|(?:east |west )?sussex|hampshire|berkshire|buckinghamshire|oxfordshire|isle of wight",
+    "Wales": "(?<!university of )(?<!new )(?:south[- ](?:east|west)|south|mid|north) wales",
     "South West": "cornwall|devon|somerset|dorset|wiltshire|gloucestershire|swindon"}
 _BEFORE = r"(?:^|\.\s+|[-\u2013\u2014:,(/|;]\s*|\b(?:in|across|covering|region|lot \d+\w?|and)\s+|&\s*)"
 _AFTER = r"(?=\s*$|\s*[-\u2013\u2014:,;)(/|&]|\s+(?:regions?|areas?|and|lots?|only|\d{1,2})\b|\s*\.\s|\s*\.$)"
@@ -305,6 +315,88 @@ def _title(n: dict, names: list) -> list[str]:
     return [] if names and len(names) < LISTS_EVERYWHERE and not set(got) & set(names) else got
 
 
+# ── batch Q: what Bidly's other stored notices say about a place (rules 7 to 9) ──
+TRACK_MIN, TRACK_SHARE = 8, 0.95   # a buyer's record: this many of its notices name one region themselves, and this share of them the same one
+CLIENT_MIN = 3                     # a body named in a text: at least this many stored notices of its own, all in the region of its address
+_SAYS = r"(?:intends?|is seeking|are seeking|seeks?|is looking|are looking|wishes|wish|requires?|invites?|is inviting|are inviting|is procuring|has a requirement|is tendering)"
+CLIENT = re.compile(r"(?:^|[.!?]\s+)(?:The )?((?:[A-Z][\w'\u2019&.-]*|of|and|the|for|&)(?: (?:[A-Z][\w'\u2019&.-]*|of|and|the|for|&)){1,7}?)(?: (?:Ltd|Limited))?(?: \([^)]{1,40}\))? " + _SAYS + r"\b")
+MANY_BODIES = re.compile(r"\b(?:participating|other (?:contracting|public|eligible)|its members|member (?:organi[sz]ations|authorities)|on behalf of)\b", re.I)
+_NO_PROJECT = re.compile(r"\b(?:lots?|phase|framework|dynamic|DPS|contract|tender|award|package|programme|services?|supply|provision|various|project \d|stage|works?|maintenance|refurbishment|repairs?|replacement|NHS|fire|doors?|roofs?|roofing|windows?|lighting|heating|boilers?|council|trust|university|college|limited|ltd|housing|homes?)\b", re.I)
+
+
+def project(title: str) -> str:
+    """The name a title begins with, before " - " or ":" ("M6 Lune Gorge"): two words or more, at least two with a capital, none of them a
+    word for a kind of work, a contract or a body. "" when there is none. A name with a road's number in it is one place; any other name
+    ("Willow Park", in Wakefield and in Wales) only says where for the same buyer (Known.projects)."""
+    m = re.match(r"\s*([^:\u2013-]{6,60}?)\s*(?: [-\u2013] |:)\s*\S", _words(title))
+    s = m.group(1).strip() if m else ""
+    words = s.split()
+    return s.lower() if 2 <= len(words) <= 6 and sum(w[:1].isupper() and len(w) > 2 for w in words) >= 2 and not _NO_PROJECT.search(s) and (_ROAD.search(s) or not re.search(r"[\d(]", s)) else ""
+
+
+_ROAD = re.compile(r"\b[amb]\d{1,4}(?:\(m\))?\b", re.I)
+
+
+# Its award notices give a region that is not its titles' town in 83 of 233 cases ("Replacement ... at Chatham" is stored as the North West)
+_SLIPS = re.compile(r"\bnhs property services\b", re.I)
+
+
+def body(key, name) -> str:
+    """A buyer's key without its legal form: a text says "Bron Afon Community Housing", its notices "Bron Afon Community Housing Ltd"."""
+    return re.sub(r"-(?:ltd|limited|plc|llp|cyf)$", "", key(name or ""))
+
+
+class Known(dict):
+    """homes() with what the stored notices themselves say (it is still the same map of {buyer: address region}): record {buyer: region},
+    clients {buyer: region}, projects {(name, buyer or ""): region}. wide(row): the row's buyer works across the country."""
+
+    def __init__(self, rows: list, key, wide=None):
+        super().__init__(homes(rows, key))
+        self.key = key
+        own, projects, skip = collections.defaultdict(collections.Counter), collections.defaultdict(set), set()
+        for n in rows:
+            names = listed(n)
+            # the notice's own place: it says so (service v19), gives a sub-region, or its region is not its buyer's address (the service only falls back on that)
+            said = len(names) == 1 and (n.get("place_from") == "notice" or bool(n.get("delivery_subregions")) or names[0] != n.get("buyer_region"))
+            k = body(key, n.get("buyer"))
+            if wide and wide(n):
+                skip.add(k)
+            if said or len(names) > 1:
+                own[k][names[0] if said else "several"] += 1
+            p = project(n.get("title"))
+            if p and said and p != str(n.get("buyer") or "").lower() and not _SLIPS.search(str(n.get("buyer") or "")):
+                projects[(p, "" if _ROAD.search(p) else k)].add(names[0])
+        near = {body(key, k): r for k, r in self.items()}   # its address must agree: a buyer that only ever bought for one far site is not "from" there
+        tops = {k: (c.most_common(1)[0], sum(c.values())) for k, c in own.items() if k and k not in skip}
+        agreed = {k: (r, m) for k, ((r, m), total) in tops.items() if m >= TRACK_SHARE * total and near.get(k) == r}
+        self.record = {k: r for k, (r, m) in agreed.items() if m >= TRACK_MIN}
+        self.clients = {k: r for k, (r, m) in agreed.items() if m >= CLIENT_MIN}
+        self.projects = {p: next(iter(rs)) for p, rs in projects.items() if len(rs) == 1}
+
+
+def from_others(n: dict, names: list, known: dict, key, shared: bool = False) -> tuple[list[str], str]:
+    """Rules 7 to 9 for a tender or award that names no one region: ([region], "client", "project" or, from its record, "buyer"), else ([], ""). shared: a
+    framework or several lots, where the buyer's own record says nothing about the jobs."""
+    if not isinstance(known, Known) or names and len(names) < LISTS_EVERYWHERE:
+        return [], ""
+    title, desc = str(n.get("title") or ""), str(n.get("description") or "")
+    text = title + " . " + desc
+    p, me = project(title), body(key, n.get("buyer"))
+    if EVERYWHERE.search(text) or MANY_BODIES.search(desc):
+        return [], ""
+    r = known.projects.get((p, "")) or known.projects.get((p, me)) if p else None
+    if r:
+        return [r], "project"
+    for m in CLIENT.finditer(desc[:600]):
+        k = body(key, m.group(1))
+        if k != me and k in known.clients:
+            return [known.clients[k]], "client"
+    r = None if shared else known.record.get(me)
+    if r and not NOT_ONE_PLACE.search(title) and not place_regions(text):
+        return [r], "buyer"   # as rule 2: the app says the place is its buyer's
+    return [], ""
+
+
 YH = "Yorkshire and the Humber"
 BOROUGH = re.compile(r"\blondon borough of\b", re.I)
 
@@ -354,6 +446,8 @@ def award_place(n: dict, known: dict, key, framework: bool) -> tuple[list[str], 
         if not names and _title_county(n):   # review of batch O: tenders had this rule, awards did not
             return _title_county(n), "title"
         got, how = _batch_p(n, names, known, key, framework)
+        if not got:
+            got, how = from_others(n, names, known, key, framework)
         if got:
             return got, how
     if not names and n.get("source") in PORTAL_COUNTRY and not (n.get("buyer_region") and n["buyer_region"] != UK_WIDE):
@@ -373,6 +467,8 @@ def tender_place(n: dict, known: dict, key, wide_buyer) -> tuple[list[str], str]
             got, how = county_regions(n.get("description")), "text"
         if not got:   # batch P: a town or a full postcode says it too
             got, how = text_place(n, [])
+        if not got:   # batch Q
+            got, how = from_others(n, [], known, key, True)
         return (got, how) if len(got) == 1 else ([UK_WIDE], "unknown")
     if len(names) != 1:
         got = _title(n, names)
@@ -385,6 +481,8 @@ def tender_place(n: dict, known: dict, key, wide_buyer) -> tuple[list[str], str]
         if not names and _title_county(n):
             return _title_county(n), "title"
         got, how = _batch_p(n, names, known, key, (n.get("lots") or 0) > 1)
+        if not got:
+            got, how = from_others(n, names, known, key, (n.get("lots") or 0) > 1)
         if got:
             return got, how
     if not names and n.get("source") in PORTAL_COUNTRY and not (n.get("buyer_region") and n["buyer_region"] != UK_WIDE):

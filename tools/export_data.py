@@ -152,6 +152,11 @@ def place_is_buyers(n: dict) -> bool:
     return bool(own and own != "UK-wide" and regions in ([], [own]) and not n.get("delivery_subregions") and WIDE_BUYER.search(n.get("buyer") or ""))
 
 
+def works_everywhere(n: dict) -> bool:
+    """Batch Q: the buyer works across the country, whatever this row says of its place."""
+    return bool(WIDE_BUYER.search(n.get("buyer") or ""))
+
+
 def places_module():
     """tools/places.py, loaded by path as bid_module() loads bid_cards.py."""
     import importlib.util
@@ -224,13 +229,23 @@ def tender_limit(n: dict) -> dict | None:
         got = reserved.find(n.get("title"), n.get("description"))
     if not got:
         return None
-    out = {"kind": got["kind"], "quote": got["quote"], **({"part": True} if got.get("part") else {})}
+    out = {"kind": got["kind"], "quote": got["quote"], **({"part": True} if got.get("part") else {}), **({"more": got["more"]} if got.get("more") else {})}
     # review: "within 50 miles of York" or "and neighbouring counties" reaches into the next region, so no region is given to say Skip by
     if got["kind"] == "area" and not re.search(r"\bmiles?\b|\bkm\b|\bradius\b|\bminutes?\b|\bhours?\b|\bneighbo\w+|\bborder\w*|\badjoining\b|\badjacent\b|\bsurrounding\b|\bnearby\b", got["quote"], re.I):
         regions = places_module_once().place_regions(re.sub(r"\((?:England|Scotland|Wales)\)", " ", got["quote"]))
         if regions:
             out["regions"] = regions
     return out
+
+
+def read_whole(n: dict) -> bool:
+    """Batch Q: has the service read this notice from start to end for who may bid (v22, ingest.read_open)? A row stored before that has only
+    its first 600 characters, so the app must not say that anyone can bid until it is read again."""
+    try:
+        from bidscaffold.ingest import READ_RULE
+    except ImportError:   # an older service: it never read them whole
+        return False
+    return (n.get("text_read") or 0) >= READ_RULE
 
 
 def rank_trades(n: dict, trades: list) -> list:
@@ -916,7 +931,7 @@ def export_awards(awards: list[dict], today: str, known_homes: dict | None = Non
         n["trades"] = new
     # batch G: a value too small to be a contract total is not a value at all, for the outlier caps too
     PL = places_module_once()   # batch O: a lot's own region, a council's own region (tools/places.py)
-    known = known_homes if known_homes is not None else PL.homes(awards, buyer_key)
+    known = known_homes if known_homes is not None else PL.Known(awards, buyer_key, works_everywhere)
     where = collections.Counter()
     caps = awards_mod.outlier_caps([dict(a, award_value=award_value(a)[0]) for a in awards])
     inner = []
@@ -990,7 +1005,7 @@ def main(backtest_to: str = "") -> None:
             briefs.update(json.load(fh).get("briefs") or {})
 
     # ── awards ──
-    homes = places_module_once().homes(awards + tenders, buyer_key)   # batch O: each council's region, from every notice it published
+    homes = places_module_once().Known(awards + tenders, buyer_key, works_everywhere)   # batch Q: and what the stored notices say of a client, a project and a buyer's record; batch O: each council's region, from every notice it published
     ids = buyer_groups([a.get("buyer") for a in awards] + [n.get("buyer") for n in tenders], homes)   # batch P: one id per buyer, however it is written
     out_awards, inner, tidy = export_awards(awards, today, homes, ids)   # inner: the same rows plus the stored CPV list and lot count, for the bid suggester only
     print("batch M3 tidy:", json.dumps(tidy, sort_keys=True))
@@ -1057,6 +1072,8 @@ def main(backtest_to: str = "") -> None:
         limit = tender_limit(n)
         if limit:
             out_tenders[-1]["reserved"] = limit   # batch P: the notice limits who may bid
+        if read_whole(n):
+            out_tenders[-1]["read_whole"] = True   # batch Q
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
         inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})

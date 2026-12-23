@@ -106,6 +106,7 @@
     if (t.method) bits.push('<span class="gw"><span class="gk">Procedure</span>' + BS.methodGloss(t.method) + '</span>');
     var lim = N.limit(t);
     if (lim) bits.unshift('<span class="gw" id="wholimit"><span class="gk">Who can bid</span>' + esc(lim.full) + '</span>');   // batch P
+    else if (N.unread(t) && BS.isOpen(t)) bits.unshift('<span class="gw" id="whounread"><span class="gk">Who can bid</span>Not checked yet: Bidly has not read the whole of this notice. See the official notice.</span>');   // batch Q
     if (t.cpv) bits.push('<span class="gw"><span class="gk">Work code</span>' + BS.gloss('cpv', 'CPV ' + t.cpv) + '</span>');
     if (verdict(t).framework) bits.push('<span class="gw"><span class="gk">Kind</span>' + BS.gloss('framework', 'Framework') + '</span>');
     return bits.length ? '<div class="nwords" id="nwords" aria-label="Words in this notice">' + bits.join('') + '</div>' : '';

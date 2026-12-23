@@ -38,7 +38,7 @@
       var other = regions[(regions.indexOf(home) + 1) % regions.length] || 'Wales';
       return JOBS.map(function (j, i) {
         return { id: j[0], title: j[1] + ': ' + name + ' (example)', buyer: j[2], buyer_id: j[3], buyer_kind: j[4], regions: [i === 4 ? other : home], trades: [trade].concat(i === 1 && trade !== 'repairs-maintenance' ? ['repairs-maintenance'] : []),
-          value: j[5], deadline: at(j[6]), published: pub(j[7]), method: j[8], sme: j[9], lots: j[10], url: URL, description: j[11] };
+          value: j[5], deadline: at(j[6]), published: pub(j[7]), method: j[8], sme: j[9], lots: j[10], url: URL, description: j[11], read_whole: true };
       });
     },
     /* Used only when the real meta.json cannot load. */
