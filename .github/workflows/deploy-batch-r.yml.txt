@@ -1,0 +1,167 @@
+name: deploy-batch-r
+# Bidly batch R (22 Dec 2026): the bid brief small by default with sections that open on a tap, one 52px bottom bar, and the alert
+# email saying who can bid when the notice limits it. Works on main 82eb777 (batch P) and on main after batch Q.
+# Upload bidly-batch-r.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-r.yml, then run it once.
+# It MERGES: each file batch R changed is merged, three ways, from 82eb777 (what R was built on) with main as it is now, so a later
+# change such as batch Q's is kept. Any conflict stops the run with nothing changed. Then every test runs on the merged result.
+# service.tgz.b64.txt is main's own copy with two files and a version note added; it stops if alerts.py there is not as R expects.
+# The build number in index.html and unit.test.js becomes main's plus one. It never writes app/config.json. Sending stays off.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          A=bidly-batch-r.tgz.b64.txt; W=/tmp/br; BASE=82eb777983bc21d80a72e17d15d2eb23a1fba2a5
+          MERGE="app/css/base.css app/css/tokens.css app/css/tools.css app/js/screens/brief.js app/js/ui.js app/tests/e2e.js"
+          NEW="app/tests/brief.test.js app/tests/brief.e2e.js"
+          test -f $A || { echo "::error::upload $A to the repository root"; exit 1; }
+          echo "f72dd75f46bddebf8a5d8398961f7303a137f5a842f4ed9d16bb0999d37d1947  $A" | sha256sum -c - || { echo "::error::$A is not batch R's archive (size $(wc -c < $A) bytes, expected 159500)"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf $W && mkdir -p $W/in $W/base $W/merged
+          base64 -d $A | tar xz -C $W/in
+          (cd $W/in && sha256sum -c --quiet -) <<'SUMS'
+          f2888ac1b128cba6fa10f4e7566dab40a92c7bf9923c67659898e3c28535413c  repo/app/css/base.css
+          2b13eb3423dc8a90c75a688c6dd920e2ddbbbe7b42b06e676b25484f724c1a2f  repo/app/css/tokens.css
+          585340efa0c01ab11668b24075369841dc46ca963075e284f3c50495639b1188  repo/app/css/tools.css
+          96825937fa2c7064cb3061b71e779257a1a86d017f13539512b167731f608065  repo/app/js/screens/brief.js
+          7577cf9befaa6f935854bdaff041d366ffe91915f9912453cd8f02d45168d91b  repo/app/js/ui.js
+          cec628975922545683d05784ae61008b7c71d9102d538c11494f3fe938cae4f7  repo/app/tests/e2e.js
+          6aaf62c74e6c1fce96fb508d85eccf5580b59f900ef45940e1c32d618edbba40  repo/app/tests/brief.test.js
+          b3fe876ba3b4010addda171aa8e6f7195f57a861cca7f20ae445d5a9ca3b1a79  repo/app/tests/brief.e2e.js
+          7113c7d94470f53778b5a7f769ddc6174c9de9734a8abcf5fb3aad6c5eb53fbe  svc/bidscaffold/alerts.py
+          895bfef440abc13bb6acca128dabc267b8b019b1ee5ea32ab7cc3bd780517cf3  svc/tests/test_batch_r.py
+          SUMS
+          test "$(cd $W/in && find . -type f | wc -l)" = "10" || { echo "::error::the archive does not hold exactly 10 files"; exit 1; }
+          if test -e app/tests/brief.test.js || grep -q 'details class="bsec"' app/js/screens/brief.js; then echo "::error::batch R is already deployed: nothing to do"; exit 1; fi
+          python3 -c 'import json, sys; sys.exit(0 if json.load(open("app/config.json")).get("analysis_enabled") is False else "::error::analysis_enabled is not false on main: batch R does not deploy over that")'
+          CFG0="$(sha256sum app/config.json)"
+          # what R was built on, from the repository's own history, checked
+          for f in $MERGE; do mkdir -p "$W/base/$(dirname $f)" "$W/merged/$(dirname $f)"; git show "$BASE:$f" > "$W/base/$f"; done
+          (cd $W/base && sha256sum -c --quiet -) <<'PRE'
+          6909329c203917bea8320ce415c7ab4a53141f9e380fdf2acdcbb13f27d132a3  app/css/base.css
+          629bd496b22f12054c753d8a054a96dec4e588079d755eef7dee0484b9f05314  app/css/tokens.css
+          6ceaf9651d3e364e3e79f27e24be2acc7a75bbff03921f8401df850e9fbcb8e9  app/css/tools.css
+          1bc57abd546fd0f9dc1d7b60412b9017fa2b1c6e03e9595a8dbf1a64ecba5e22  app/js/screens/brief.js
+          cbdf6a128a0ca08733b88865b79a0ab2efd6460da5db405e1ccabe2aab560e14  app/js/ui.js
+          805c990f700d18e1c276e592035bc447c837c40196f38720d3102f9b15cbcda9  app/tests/e2e.js
+          PRE
+          # three-way merge, all of it outside the checkout: a conflict stops here with nothing changed
+          for f in $MERGE; do
+            git merge-file -p -L "main now" -L "82eb777" -L "batch R" "$f" "$W/base/$f" "$W/in/repo/$f" > "$W/merged/$f" || { echo "::error::not deployed, nothing changed: main's $f and batch R change the same lines. Rebuild R on what is live."; exit 1; }
+            if cmp -s "$f" "$W/base/$f"; then echo "as built on: $f"; else echo "merged with a later change on main: $f"; fi
+          done
+          cat > $W/repack.py <<'REPACK'
+          """main's service archive with batch R's alerts.py and its test, and a version note on top; everything else as it is.
+          usage: repack.py <in> <folder of R's files> <out>"""
+          import base64, copy, gzip, hashlib, io, os, re, sys, tarfile
+          src, new, out = sys.argv[1:4]
+          sha = lambda b: hashlib.sha256(b).hexdigest()
+          t0 = tarfile.open(fileobj=io.BytesIO(base64.b64decode(open(src, "rb").read())), mode="r:gz")
+          rows = [(m, t0.extractfile(m).read() if m.isfile() else None) for m in t0.getmembers()]
+          names = {os.path.normpath(m.name): (m, b) for m, b in rows}
+          ALERTS, TEST, VER, LIKE = "bidscaffold/alerts.py", "tests/test_batch_r.py", "VERSION.txt", "tests/test_batch_p.py"
+          if ALERTS not in names or LIKE not in names or sha(names[ALERTS][1]) != "73698b38c645a6271678d1fbe9ce5ad0c26bf822aaaf81a996a052d39d7f2b96":
+              sys.exit("::error::not deployed, nothing changed: alerts.py in main's service is not as batch R expects")
+          if TEST in names:
+              sys.exit("::error::batch R's service files are already in")
+          ver = names[VER][1].decode("utf-8")
+          n = int(re.match(r"Bidly service v(\d+)", ver).group(1))
+          if n not in (21, 22):
+              sys.exit("::error::not deployed, nothing changed: main's service is v%d, and batch R knows v21 and v22" % n)
+          note = ("Bidly service v23 (batch R, 22 Dec 2026), applied over the version below (v%d): bidscaffold/alerts.py says in the alert email who can bid, in the notice's own words, "
+                  "when the notice limits it; the email's bid brief stays the short one with its link, and never says Worth a bid when the notice limits who can bid. tests/test_batch_r.py. Nothing else changed: sending stays off.\n\n" % n)
+          read = lambda f: open(os.path.join(new, f), "rb").read()
+          swap = {ALERTS: read(ALERTS), VER: (note + ver).encode("utf-8")}
+          buf = io.BytesIO()
+          with tarfile.open(fileobj=buf, mode="w", format=t0.format) as t:
+              def put(m, b, name=None):
+                  m = copy.copy(m); m.pax_headers = {}
+                  if name: m.name = name
+                  if b is None: t.addfile(m); return
+                  m.size = len(b); t.addfile(m, io.BytesIO(b))
+              for m, b in rows:
+                  put(m, swap.get(os.path.normpath(m.name), b))
+              like = names[LIKE][0]
+              put(like, read(TEST), like.name.replace("test_batch_p", "test_batch_r"))
+          open(out, "wb").write(base64.encodebytes(gzip.compress(buf.getvalue(), 9, mtime=0)))
+          t1 = tarfile.open(fileobj=io.BytesIO(base64.b64decode(open(out, "rb").read())), mode="r:gz")
+          got = {os.path.normpath(m.name): t1.extractfile(m).read() for m in t1.getmembers() if m.isfile()}
+          was = {k: v[1] for k, v in names.items() if v[1] is not None}
+          assert set(got) == set(was) | {TEST} and {k for k in was if got[k] != was[k]} == {ALERTS, VER} and sha(got[ALERTS]) == "7113c7d94470f53778b5a7f769ddc6174c9de9734a8abcf5fb3aad6c5eb53fbe"
+          print("service v%d + batch R = v23: %d files, 2 changed, 1 new" % (n, len(got)))
+          REPACK
+          python3 $W/repack.py service.tgz.b64.txt $W/in/svc $W/service-new.b64
+          V0="$(grep -oE 'data-version="[0-9]{8}-[0-9]+"' app/index.html | grep -oE '[0-9]{8}-[0-9]+')"
+          test -n "$V0" || { echo "::error::no build number in index.html"; exit 1; }
+          V1="${V0%-*}-$(( ${V0##*-} + 1 ))"
+          # main's own counts, to compare with after
+          rm -rf $W/svc0 $W/svc && mkdir -p $W/svc0 $W/svc
+          base64 -d service.tgz.b64.txt | tar xz -C $W/svc0
+          SERVICE_DIR=$W/svc0 node app/tests/unit.test.js > $W/unit0.txt || { grep '^FAIL' $W/unit0.txt; echo "::error::main's own unit tests fail before batch R: nothing changed"; exit 1; }
+          TAG=rollback-before-batch-r-2026-12-22
+          git tag -f "$TAG"; git push -f origin "refs/tags/$TAG"
+          for f in $MERGE; do cp "$W/merged/$f" "$f"; done
+          for f in $NEW; do cp "$W/in/repo/$f" "$f"; done
+          cp $W/service-new.b64 service.tgz.b64.txt
+          sed -i "s/$V0/$V1/g" app/index.html app/tests/unit.test.js
+          echo "build $V0 -> $V1"
+          base64 -d service.tgz.b64.txt | tar xz -C $W/svc
+          (cd $W/svc && python3 -m unittest discover -s tests -t . > $W/svc-tests.txt 2>&1) || { tail -60 $W/svc-tests.txt; exit 1; }
+          tail -3 $W/svc-tests.txt
+          (cd $W/svc && python3 -m unittest -v tests.test_batch_r > $W/svc-r.txt 2>&1) || { cat $W/svc-r.txt; exit 1; }
+          test "$(grep -c ' ok$' $W/svc-r.txt)" = "5" || { cat $W/svc-r.txt; echo "::error::the 5 batch R service tests did not all run and pass"; exit 1; }
+          SERVICE_DIR=$W/svc node app/tests/unit.test.js > $W/unit.txt || { grep '^FAIL' $W/unit.txt; tail -5 $W/unit.txt; exit 1; }
+          tail -1 $W/unit.txt
+          test "$(grep -c '^PASS' $W/unit.txt)" = "$(grep -c '^PASS' $W/unit0.txt)" || { echo "::error::fewer or more unit checks than on main"; exit 1; }
+          node app/tests/brief.test.js > $W/brief.txt || { grep '^FAIL' $W/brief.txt; tail -5 $W/brief.txt; exit 1; }
+          test "$(grep -c '^PASS batch R:' $W/brief.txt)" = "19" || { echo "::error::the 19 batch R unit checks did not all pass"; exit 1; }
+          SERVICE_DIR=$W/svc python3 -m unittest discover -s tools -p "test_*.py" > $W/tools.txt 2>&1 || { grep -E '^(FAIL|ERROR)' $W/tools.txt; tail -40 $W/tools.txt; exit 1; }
+          tail -3 $W/tools.txt
+          (env -u OPERATOR_PLACE PYTHONPATH=$W/svc python3 -P -c 'from bidscaffold.settings import load; assert not load().send_enabled')
+          rm -rf $W/check && mkdir -p $W/check && cp -a app tools state $W/check/
+          (cd $W/check && SERVICE_DIR=$W/svc python3 tools/export_data.py)
+          (cd $W/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out $W/check/site)
+          grep -q 'details class="bsec"' $W/check/site/js/screens/brief.js && grep -q -- '--nav-h: 52px' $W/check/site/css/tokens.css && grep -q "brief.js?v=$V1" $W/check/site/index.html || { echo "::error::the built site does not hold batch R"; exit 1; }
+          test ! -e $W/check/site/tests
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data $W/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          OURS="$MERGE $NEW app/index.html app/tests/unit.test.js service.tgz.b64.txt"
+          sha256sum $OURS > $W/ours.txt
+          git rm -q $A
+          git add -- $OURS
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          test "$(sha256sum app/config.json)" = "$CFG0" || { echo "::error::app/config.json changed"; exit 1; }
+          if git diff --cached --name-only | grep -qx 'app/config.json'; then echo "::error::batch R must not commit app/config.json"; exit 1; fi
+          git commit -q -m "Bidly batch R: the bid brief is small by default (verdict, closing time, value, place and who can bid in view; the rest opens on a tap), the title has the full width, one 52px bottom bar with Ask Nudge in it, links stay on their line; the alert email says who can bid when the notice limits it (service v23); build $V1; config.json untouched, sending stays off"
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch R does not rebase cleanly onto it"; exit 1; }
+            sha256sum -c --quiet $W/ours.txt || { echo "::error::main changed batch R's files while it ran"; exit 1; }
+            if git diff --name-only "refs/tags/$TAG" HEAD -- app tools | grep -vxF "$(printf '%s\n' $OURS)"; then echo "::error::main's app or tools changed while batch R ran, so what was tested is not what would be published: run it again"; exit 1; fi
+          done
+          echo "rollback, if ever needed (batch R's own files only; do this before any rollback of batch Q): git checkout $TAG -- $MERGE app/index.html app/tests/unit.test.js service.tgz.b64.txt && git rm -q $NEW"
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
