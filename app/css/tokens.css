@@ -72,7 +72,8 @@
   --chart-1: var(--accent); --chart-2: #b08600; --chart-3: var(--body); --chart-4: #9aa3ae; --axis: #5d7c99; --up: #8fe0a0;
   /* Shell */
   --header-h: 56px;
-  --nav-h: 64px;
+  --nav-h: 52px;
+  --ask-w: 76px;
   --rail: 0px;
   /* Plain */
   --white: #fff; --black: #000;

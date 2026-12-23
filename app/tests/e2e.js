@@ -111,7 +111,9 @@ srv.listen(0, '127.0.0.1', async () => {
     return { ctx, pg, st };
   }
   const W = (pg, ms) => pg.waitForTimeout(ms || 350);
-  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); }
+  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); if (/\/brief$/.test(hash)) await openBrief(pg); }
+  /* Batch R: the bid brief is small by default (tests/brief.e2e.js checks that); the checks here read what its sections hold, so they are opened. */
+  const openBrief = pg => pg.evaluate(() => document.querySelectorAll('details.bsec').forEach(d => { d.open = true; }));
   const shot = async (pg, name) => { await pg.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await pg.screenshot({ path: path.join(OUT, name + '.png') }); };
   const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
   const store = (pg, k) => pg.evaluate(k => JSON.parse(localStorage.getItem('bs:' + k) || 'null'), k);
@@ -745,7 +747,7 @@ srv.listen(0, '127.0.0.1', async () => {
         });
         if (!/welcome|start|nudge|signup|signin/.test(h)) {
           await pg.evaluate(() => window.scrollTo(0, 0)); await W(pg, 80);
-          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= nb.top && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f.closest('.askdock') || f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
+          const fab = await pg.evaluate(() => { const f = document.querySelector('#askfab'), n = document.querySelector('.nav5'); if (!f) return 'missing'; const b = f.getBoundingClientRect(), nb = n.getBoundingClientRect(); return b.top >= 0 && (b.bottom <= nb.top || b.left >= nb.right - 0.5) && b.left >= 0 && b.right <= innerWidth && getComputedStyle(f.closest('.askdock') || f).position === 'fixed' ? '' : 'at ' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height); });
           if (fab) bad.push(h + ' Ask Nudge button not on screen: ' + fab);
         }
         if (!/welcome|start|nudge|signup|signin/.test(h)) {
@@ -934,7 +936,7 @@ srv.listen(0, '127.0.0.1', async () => {
         await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert or reminder emails/.test($('main').textContent));
         await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
         const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
-        if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
+        if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); document.querySelectorAll('details.bsec').forEach(d => { d.open = true; }); await W(100); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare[^\n]*\n(?:[^\n]*\n){0,3}?\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
         const junk = [];
         for (const p of ['/intel', '/awards', '/companies', '/buyers', '/costs', '/costs/labour', '/costs/estimate', '/costs/used', '/find/map', '/plan', '/sources']) { await go(p, 600); if (/\[object Object\]|\bundefined\b|\bNaN\b/.test($('main').innerText)) junk.push(p); }
         ok('no "[object Object]", "undefined" or "NaN" on any tool screen', !junk.length, junk.join());

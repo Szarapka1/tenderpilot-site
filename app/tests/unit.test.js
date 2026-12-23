@@ -1431,7 +1431,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261222-3 (batch M2)', /js\/account\.js\?v=20261222-3"><\/script>\n<script defer src="js\/billing\.js\?v=20261222-3"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261222-3/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261222-4 (batch M2)', /js\/account\.js\?v=20261222-4"><\/script>\n<script defer src="js\/billing\.js\?v=20261222-4"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261222-4/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1542,7 +1542,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261222-3, batch M2) on every file address', /data-version="20261222-3"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261222-3/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261222-3/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261222-4, batch M2) on every file address', /data-version="20261222-4"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261222-4/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261222-4/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1826,7 +1826,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261222-3 on every file address in index.html', (read('index.html').match(/\?v=20261222-3"/g) || []).length > 40 && !/\?v=(?!20261222-3")/.test(read('index.html')) && /data-version="20261222-3"/.test(read('index.html')));
+      ok(M + 'build 20261222-4 on every file address in index.html', (read('index.html').match(/\?v=20261222-4"/g) || []).length > 40 && !/\?v=(?!20261222-4")/.test(read('index.html')) && /data-version="20261222-4"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1887,7 +1887,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261222-3' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261222-4' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -1967,7 +1967,7 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261222-3 on every file address in index.html', (read('index.html').match(/\?v=20261222-3"/g) || []).length > 40 && !/\?v=(?!20261222-3")/.test(read('index.html')) && /data-version="20261222-3"/.test(read('index.html')));
+      ok(M + 'build 20261222-4 on every file address in index.html', (read('index.html').match(/\?v=20261222-4"/g) || []).length > 40 && !/\?v=(?!20261222-4")/.test(read('index.html')) && /data-version="20261222-4"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;

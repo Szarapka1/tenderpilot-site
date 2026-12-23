@@ -19,10 +19,13 @@
      and the awards alone when signed out. Every screen asks here, so they all show the same label and reason. */
   function verdict(t) { return N.verdictOf(t, unlocked() ? BS.prefs() : null); }
   /* The verdict at the top of a notice and of its bid brief: the chip, the framework flag, the one line of why and its basis. */
-  U.verdictBlock = function (t) {
+  U.verdictBlock = function (t, short) {   // short (batch R, the bid brief): the chip, the flag and the why; its basis opens on a tap there (U.verdictBasis)
     var v = verdict(t);
     return '<section class="verdict" id="verdict" aria-label="Nudge\u2019s verdict" data-verdict="' + v.v + '"><div class="vtop">' + vchip(v, true) + (v.tag ? '<span class="tag outline fwtag" id="fwtag">' + esc(v.tag) + '</span>' : '') + '</div>' +
-      '<p class="vwhy" id="vwhy">' + esc(v.why) + '</p><p class="tiny muted vbasis">' + esc(N.VBASIS) + (unlocked() ? '' : ' Signed in, it also checks your trade, area and job size.') + '</p>' + U.setupAsk(t) + '</section>';
+      '<p class="vwhy" id="vwhy">' + esc(v.why) + '</p>' + (short ? '' : U.verdictBasis(t)) + '</section>';
+  };
+  U.verdictBasis = function (t) {
+    return '<p class="tiny muted vbasis">' + esc(N.VBASIS) + (unlocked() ? '' : ' Signed in, it also checks your trade, area and job size.') + '</p>' + U.setupAsk(t);
   };
   /* Batch N: with no trades or no area set there is no Bid; under the verdict, what decides it and where to set them. */
   U.setupAsk = function (t) {

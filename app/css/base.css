@@ -226,9 +226,9 @@ label.f, .flabel { display: block; font-size: 14px; font-weight: 700; margin: 0 
 .pane-list .is-sel { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pane-open { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin: 0 0 10px; }
 
-/* Shell. Phone (<700px): bottom bar of five tabs with the Ask Nudge strip docked above it. Tablet (700-1023px): a rail
+/* Shell. Phone (<700px): one bottom bar, the five tabs with Ask Nudge at its right end (batch R). Tablet (700-1023px): a rail
    of icons. Desktop (>=1024px): a rail with labels; wide screens (overview, tools) use up to 1100 px. */
-main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px var(--pad) calc(var(--nav-h) + 64px + 24px + env(safe-area-inset-bottom)); }
+main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px var(--pad) calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); }
 main.bare { padding-bottom: 40px; }
 main.wide { max-width: 1100px; }
 main.splash { padding-top: 0; }
@@ -347,28 +347,37 @@ button.mrow { cursor: pointer; }
 .won { list-style: none; margin: 0; padding: 0; } .won li { border-top: 1px solid var(--line); }
 .won a { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; text-decoration: none; min-height: 48px; }
 /* Ask Nudge: the button on every screen, and its sheet */
-/* The button lives in its own opaque strip above the tab bar, so it never sits on top of a card, a Save button or text; content scrolls behind the strip like it does behind the tab bar, and main has padding for both. */
-#app .askdock { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); height: 64px; z-index: 48; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; background: var(--bar); border-top: 1px solid var(--hair); }
-#app .askfab { position: static; z-index: 55; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 16px; box-shadow: 0 6px 18px var(--shadow-3); cursor: pointer; }
-.askfab svg { width: 22px; height: 22px; }
+/* Batch R: on a phone the button is the right end of the one bottom bar (52px where the bar and its own strip took 129px). It is still opaque and
+   beside the tabs, so it never sits on top of a card, a Save button or text; main has padding for the bar. */
+#app .askdock { position: fixed; right: 0; bottom: 0; width: var(--ask-w); height: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 51; display: flex; align-items: flex-start; justify-content: center; padding: 1px 6px 0 4px; background: var(--bar); border-top: 1px solid var(--hair); }
+#app .askdock ~ .nav5 { right: var(--ask-w); padding-right: 0; }
+#app .askfab { position: static; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 48px; padding: 0 2px; border-radius: 14px; border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 800; font-size: 11.5px; line-height: 1.1; white-space: nowrap; cursor: pointer; }
+.askfab svg { width: 20px; height: 20px; }
 .nsheet { position: fixed; inset: 0; z-index: 90; }
 .nsheet-bg { position: absolute; inset: 0; background: var(--scrim); }
 .nsheet-in { position: absolute; left: 0; right: 0; bottom: 0; max-height: 90vh; overflow: auto; background: var(--bg); border-top: 2px solid var(--accent); border-radius: 18px 18px 0 0; padding: 16px var(--pad) calc(20px + env(safe-area-inset-bottom)); }
 .nsheet-in .bhead h2 { flex: 1; }
 .nsheet-in form { display: grid; gap: 10px; }
 body.nsheet-open { overflow: hidden; }
-.toast { bottom: 150px; }
+.toast { bottom: 130px; }
 
 /* Example banner */
 .exbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px var(--pad); background: var(--check-bg); color: var(--check); font-size: 14px; border-bottom: 1px solid var(--check-line); }
 .exbar .link { min-height: 36px; margin-left: auto; }
-/* Bottom bar: five tabs, wide enough at 360 px */
+/* Bottom bar: five tabs and Ask Nudge, wide enough at 360 px */
 .nav5 .in { min-width: 0; padding: 6px 4px 5px; }
+@media (max-width: 699px) { .nav5 .in { padding: 4px 4px 3px; gap: 1px; } .nav5 svg { width: 22px; height: 22px; } }
 .nav5 .in span { font-size: 12px; }
+@media (max-width: 380px) { :root { --ask-w: 70px; } .nav5 { padding-left: 2px; } .nav5 .in { padding-left: 2px; padding-right: 2px; } .nav5 .in span { font-size: 11px; letter-spacing: -.1px; } #app .askdock { padding: 1px 4px 0 2px; } #app .askfab { font-size: 11px; letter-spacing: -.2px; } }
 .nav5 a { min-height: 48px; }
 @media (max-width: 380px) { .s-h1 { font-size: 30px; } .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .facts > div:last-child { grid-column: 1 / -1; } .rbtns { grid-template-columns: minmax(0, 1fr); } }
 /* Tablet and desktop: the same docked strip, along the bottom of the content area beside the rail (never over content). */
-@media (min-width: 700px) { #app .askdock { left: var(--rail); bottom: 0; padding: 0 24px; } }
+@media (min-width: 700px) {
+  #app .askdock { left: var(--rail); width: auto; height: 64px; align-items: center; justify-content: flex-end; padding: 0 24px; z-index: 48; }
+  #app .askdock ~ .nav5 { right: auto; padding-right: 8px; }
+  #app .askfab { flex-direction: row; gap: 8px; width: auto; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px; font-size: 16px; box-shadow: 0 6px 18px var(--shadow-3); }
+  .askfab svg { width: 22px; height: 22px; }
+}
 /* Locked screens: a plain reason, Sign up free, and a link to sign in */
 .lock { margin: 10px 0 4px; padding: 16px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: var(--accent-faint); }
 .lock .s-h3 { margin: 8px 0 6px; font-size: 18px; }
@@ -415,3 +424,5 @@ details.gloss > summary { cursor: pointer; list-style: none; color: var(--text);
 details.gloss > summary::-webkit-details-marker { display: none; }
 details.gloss .gq { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--accent-line); color: var(--accent-text); font-size: 12px; font-weight: 700; }
 details.gloss[open] .gtext { display: block; margin: 4px 0 2px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-faint); color: var(--body); font-size: 14px; line-height: 1.4; }
+/* Batch R: a link inside a sentence stays on its line (its 44px box used to push the lines around it apart) and is still 44px to tap. */
+#decides .link, #sbinc .link, main > p.small > a.link { display: inline; min-height: 0; padding: 14px 0; }
