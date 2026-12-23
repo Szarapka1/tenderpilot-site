@@ -1,0 +1,117 @@
+name: deploy-batch-s
+# Bidly batch S (22 Dec 2026): a street or place name in a search is no longer read as a trade ("Stanley Road Bootle" found nothing
+# because "road" was read as Civils), and a reading that finds nothing shows what the words find, and says so.
+# Upload bidly-batch-s.tgz.b64.txt to the repository root and this file as .github/workflows/deploy-batch-s.yml, then run it once.
+# It MERGES: each file batch S changed is merged, three ways, from the commit S was built on with main as it is now. Any conflict
+# stops the run with nothing changed. Then every test runs on the merged result. The service is not changed.
+# The build number in index.html and unit.test.js becomes main's plus one. It never writes app/config.json. Sending stays off.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: service
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check, test, commit, push
+        run: |
+          set -e
+          export PYTHONDONTWRITEBYTECODE=1
+          A=bidly-batch-s.tgz.b64.txt; W=/tmp/bs; BASE=bf13c5c1cb717709be15bf5a633a1f409bd8c6bb
+          MERGE="app/js/nudge/ask.js app/js/reader.js app/js/screens/chat.js app/js/screens/find.js"
+          NEW="app/tests/search.test.js"
+          test -f $A || { echo "::error::upload $A to the repository root"; exit 1; }
+          echo "653f98c838115830c6deffd74752344784eb4400931c602ab7f5aa246de8ba98  $A" | sha256sum -c - || { echo "::error::$A is not batch S's archive (size $(wc -c < $A) bytes, expected 37236)"; exit 1; }
+          git config user.name "bidly-bot"
+          git config user.email "bidly-bot@users.noreply.github.com"
+          rm -rf $W && mkdir -p $W/in $W/base $W/merged
+          base64 -d $A | tar xz -C $W/in
+          (cd $W/in && sha256sum -c --quiet -) <<'SUMS'
+          a723111ec885c66938a7fa5fcc9eda05dcef2c612c3f69d30bc17652c2690c31  repo/app/js/nudge/ask.js
+          f92a6e3c4473cb578190599122807a2df76ecbfa0854970e6a9862a54957f695  repo/app/js/reader.js
+          5fad35b448ec084ae26ec6145f53a95192f821a0176c524d03b0d59afea61ae8  repo/app/js/screens/chat.js
+          e0cbd5eb8f5fdf327aa5d30aaae7d3d30e5175d82a85600c0b649ca86b1d8904  repo/app/js/screens/find.js
+          aae9b61470a8e2aadfa79bddc7a185664c318608f4470e661f2bbf572d6565db  repo/app/tests/search.test.js
+          SUMS
+          test "$(cd $W/in && find . -type f | wc -l)" = "5" || { echo "::error::the archive does not hold exactly 5 files"; exit 1; }
+          if test -e app/tests/search.test.js || grep -q 'R.streets = function' app/js/reader.js; then echo "::error::batch S is already deployed: nothing to do"; exit 1; fi
+          python3 -c 'import json, sys; sys.exit(0 if json.load(open("app/config.json")).get("analysis_enabled") is False else "::error::analysis_enabled is not false on main: batch S does not deploy over that")'
+          CFG0="$(sha256sum app/config.json)"
+          # what S was built on, from the repository's own history, checked
+          for f in $MERGE; do mkdir -p "$W/base/$(dirname $f)" "$W/merged/$(dirname $f)"; git show "$BASE:$f" > "$W/base/$f"; done
+          (cd $W/base && sha256sum -c --quiet -) <<'PRE'
+          da6dd5303640c34c772bad1ec8a755a568a51d4bb376e6574e6b3548f08a7b7c  app/js/nudge/ask.js
+          373f303d827a985985e67ea7790c4b981eed31bffa01f00c861e8f3dd2526077  app/js/reader.js
+          8c10296638873fdff7dde0e0e3e20d9bbe40673d940d76dedd88a9cf5ea47635  app/js/screens/chat.js
+          855fccd7554f9ff4fe986d2e2648f4b4446f6e3a69b808a8a69511df5dd61a9c  app/js/screens/find.js
+          PRE
+          # three-way merge, all of it outside the checkout: a conflict stops here with nothing changed
+          for f in $MERGE; do
+            git merge-file -p -L "main now" -L "bf13c5c" -L "batch S" "$f" "$W/base/$f" "$W/in/repo/$f" > "$W/merged/$f" || { echo "::error::not deployed, nothing changed: main's $f and batch S change the same lines. Rebuild S on what is live."; exit 1; }
+            if cmp -s "$f" "$W/base/$f"; then echo "as built on: $f"; else echo "merged with a later change on main: $f"; fi
+          done
+          V0="$(grep -oE 'data-version="[0-9]{8}-[0-9]+"' app/index.html | grep -oE '[0-9]{8}-[0-9]+')"
+          test -n "$V0" || { echo "::error::no build number in index.html"; exit 1; }
+          V1="${V0%-*}-$(( ${V0##*-} + 1 ))"
+          # main's own counts, to compare with after; the service is run as it is and not changed
+          rm -rf $W/svc && mkdir -p $W/svc
+          base64 -d service.tgz.b64.txt | tar xz -C $W/svc
+          SERVICE_DIR=$W/svc node app/tests/unit.test.js > $W/unit0.txt || { grep '^FAIL' $W/unit0.txt; echo "::error::main's own unit tests fail before batch S: nothing changed"; exit 1; }
+          TAG=rollback-before-batch-s-2026-12-22
+          git tag -f "$TAG"; git push -f origin "refs/tags/$TAG"
+          for f in $MERGE; do cp "$W/merged/$f" "$f"; done
+          for f in $NEW; do cp "$W/in/repo/$f" "$f"; done
+          sed -i "s/$V0/$V1/g" app/index.html app/tests/unit.test.js
+          echo "build $V0 -> $V1"
+          (cd $W/svc && python3 -m unittest discover -s tests -t . > $W/svc-tests.txt 2>&1) || { tail -60 $W/svc-tests.txt; exit 1; }
+          tail -3 $W/svc-tests.txt
+          SERVICE_DIR=$W/svc node app/tests/unit.test.js > $W/unit.txt || { grep '^FAIL' $W/unit.txt; tail -5 $W/unit.txt; exit 1; }
+          tail -1 $W/unit.txt
+          test "$(grep -c '^PASS' $W/unit.txt)" = "$(grep -c '^PASS' $W/unit0.txt)" || { echo "::error::fewer or more unit checks than on main"; exit 1; }
+          node app/tests/brief.test.js > $W/brief.txt || { grep '^FAIL' $W/brief.txt; tail -5 $W/brief.txt; exit 1; }
+          tail -1 $W/brief.txt
+          node app/tests/search.test.js > $W/search.txt || { grep '^FAIL' $W/search.txt; tail -5 $W/search.txt; exit 1; }
+          test "$(grep -c '^PASS batch S:' $W/search.txt)" = "48" || { echo "::error::the 48 batch S checks did not all pass"; exit 1; }
+          tail -1 $W/search.txt
+          SERVICE_DIR=$W/svc python3 -m unittest discover -s tools -p "test_*.py" > $W/tools.txt 2>&1 || { grep -E '^(FAIL|ERROR)' $W/tools.txt; tail -40 $W/tools.txt; exit 1; }
+          tail -3 $W/tools.txt
+          (env -u OPERATOR_PLACE PYTHONPATH=$W/svc python3 -P -c 'from bidscaffold.settings import load; assert not load().send_enabled')
+          rm -rf $W/check && mkdir -p $W/check && cp -a app tools state $W/check/
+          (cd $W/check && SERVICE_DIR=$W/svc python3 tools/export_data.py)
+          (cd $W/check && mkdir -p svc_site && echo '{}' > svc_site/status.json && python3 tools/assemble.py --service-site svc_site --out $W/check/site)
+          grep -q 'R.streets = function' $W/check/site/js/reader.js && grep -q 'id="fellback"' $W/check/site/js/screens/find.js && grep -q "reader.js?v=$V1" $W/check/site/index.html || { echo "::error::the built site does not hold batch S"; exit 1; }
+          test ! -e $W/check/site/tests
+          if grep -rliE 'bid[ _-]?scaffold|tender[ _-]?pilot' --exclude-dir=data $W/check/site; then echo "::error::an old name is in the published app"; exit 1; fi
+          OURS="$MERGE $NEW app/index.html app/tests/unit.test.js"
+          sha256sum $OURS > $W/ours.txt
+          git rm -q $A
+          git add -- $OURS
+          git status --short
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^[MAD] ')"
+          test "$(sha256sum app/config.json)" = "$CFG0" || { echo "::error::app/config.json changed"; exit 1; }
+          if git diff --cached --name-only | grep -qx 'app/config.json'; then echo "::error::batch S must not commit app/config.json"; exit 1; fi
+          git commit -q -m "Bidly batch S: a street or place name in a search is a name, not a trade (\"Stanley Road Bootle\" found nothing, read as Civils); a reading that finds nothing shows what the words find and says so; build $V1; service and config.json untouched, sending stays off"
+          for i in 1 2 3; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then echo "pushed on try $i"; break; fi
+            test "$i" != 3 || { echo "::error::could not push after 3 tries"; exit 1; }
+            sleep $((i * 15))
+            git pull --rebase --no-edit origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::main moved and batch S does not rebase cleanly onto it"; exit 1; }
+            sha256sum -c --quiet $W/ours.txt || { echo "::error::main changed batch S's files while it ran"; exit 1; }
+            if git diff --name-only "refs/tags/$TAG" HEAD -- app tools | grep -vxF "$(printf '%s\n' $OURS)"; then echo "::error::main's app or tools changed while batch S ran, so what was tested is not what would be published: run it again"; exit 1; fi
+          done
+          echo "rollback, if ever needed (batch S's own files only; do this before any rollback of batch R or Q): git checkout $TAG -- $MERGE app/index.html app/tests/unit.test.js && git rm -q $NEW"
+      - name: Publish (service workflow, dry run, no email)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
