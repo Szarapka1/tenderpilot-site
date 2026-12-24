@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 93198,
-  "newest_notice": "2026-12-23T12:31:32Z",
-  "open_tenders": 559,
-  "planning": 1692,
-  "pruned": 35,
-  "stored": 97818
+  "awards": 93477,
+  "newest_notice": "2026-12-24T12:40:49Z",
+  "open_tenders": 561,
+  "planning": 1699,
+  "pruned": 33,
+  "stored": 98228
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 93198,
-  "open_tenders": 559,
-  "run_at": "2026-12-23T12:33:50Z",
-  "stored": 97818
+  "awards": 93477,
+  "open_tenders": 561,
+  "run_at": "2026-12-24T12:41:51Z",
+  "stored": 98228
  },
  "mode": "normal",
  "problems": [],
- "run_at": "2026-12-23T12:33:50Z",
- "seconds": 1092.1,
+ "run_at": "2026-12-24T12:41:51Z",
+ "seconds": 1070.8,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -38,65 +38,65 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 295,
-     "pages_used": 105
+     "pages_left": 292,
+     "pages_used": 108
     },
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 56,
-     "rows_waiting": 29696
+     "rows_filled": 44,
+     "rows_waiting": 29639
     },
     "_tidy": {
      "chain_rows_merged": 0,
      "estimates_filled": 1,
-     "estimates_known": 2198,
+     "estimates_known": 2212,
      "private_text_scrubbed": 0
     },
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-23T12:33:50Z",
-     "kept": 2,
+     "high": "2026-12-24T12:41:51Z",
+     "kept": 10,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 20,
-     "skipped": 18,
-     "written": 2
+     "releases": 59,
+     "skipped": 49,
+     "written": 9
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-23T12:33:50Z",
+     "high": "2026-12-24T12:41:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 1,
-     "skipped": 1,
+     "releases": 4,
+     "skipped": 4,
      "written": 0
     },
     "fts:all": {
      "backfill": "done",
      "cancelled": 0,
      "errors": [],
-     "high": "2026-12-23T12:33:50Z",
-     "kept": 58,
+     "high": "2026-12-24T12:41:51Z",
+     "kept": 122,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 6,
-     "pages": 3,
-     "releases": 222,
-     "skipped": 158,
-     "written": 56
+     "other_type": 14,
+     "pages": 6,
+     "releases": 559,
+     "skipped": 423,
+     "written": 114
     },
     "pcs:notices": {
      "available": true,
-     "backfill": "15 of 24 months done",
+     "backfill": "17 of 24 months done",
      "empty_answer_keys": [
       "extensions",
       "license",
@@ -106,23 +106,23 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-23T12:33:50Z",
-     "kept": 671,
-     "last_refreshed": "2026-12-23T12:33:50Z",
+     "high": "2026-12-24T12:41:51Z",
+     "kept": 696,
+     "last_refreshed": "2026-12-24T12:41:51Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
       "2026-11",
-      "2025-11",
-      "2025-10"
+      "2025-09",
+      "2025-08"
      ],
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 3115,
-     "skipped": 2444,
+     "releases": 3172,
+     "skipped": 2476,
      "source": "Public Contracts Scotland",
-     "written": 484
+     "written": 588
     },
     "s2w:notices": {
      "available": false,
@@ -154,24 +154,24 @@
    "briefs": 7,
    "chunks": 12,
    "geocode": {
-    "asked": 9,
+    "asked": 4,
     "errors": [],
-    "found": 9,
+    "found": 3,
     "left_for_next_run": 0,
     "requests": 1,
-    "unknown": 0
+    "unknown": 1
    },
-   "jobs": 559,
-   "jobs_sent": 559,
+   "jobs": 561,
+   "jobs_sent": 561,
    "no_pin": 9,
    "ok": true,
-   "packed_chars": 92676,
-   "pins_area": 38,
-   "pins_postcode": 512,
+   "packed_chars": 92212,
+   "pins_area": 39,
+   "pins_postcode": 513,
    "published": true,
-   "storage_bytes": 132993,
+   "storage_bytes": 132529,
    "storage_limit": 450000,
-   "total": 559
+   "total": 561
   },
   "send": {
    "carried_over": 0,
@@ -208,7 +208,7 @@
     "pending": 1,
     "purged": 0,
     "signups_today": 0,
-    "storage_bytes": 132669,
+    "storage_bytes": 132993,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
