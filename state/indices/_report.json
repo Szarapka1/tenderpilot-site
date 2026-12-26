@@ -1,5 +1,5 @@
 {
- "at": "2026-12-18",
+ "at": "2026-12-26",
  "errors": [],
  "series": {
   "CPI_D7BT": {
@@ -9,182 +9,182 @@
   "OPI": {
    "found": [
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All new work\nindex, (2015=100)"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All new work,\npercentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All new work, \npercentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All repair and maintenance, index (2015=100)"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All repair and maintenance percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All repair and maintenance percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All construction (new work and repair and maintenance) index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All construction (new work and repair and maintenance) percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "All construction",
      "title": "All construction (new work and repair and maintenance) percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Housing (public and private)  index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Housing (public and private) percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Housing (public and private) percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Infrastructure  index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Infrastructure percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Infrastructure percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Public (other than housing)  index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Public (other than housing) percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Public (other than housing) percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private industrial index  2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private industrial percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private industrial percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private commercial index  2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private commercial percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "Private commercial percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "All new work index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "All new work percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "New work",
      "title": "All new work percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Housing repair and maintenance index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Housing repair and maintenance percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Housing repair and maintenance percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Non-housing repair and maintenance index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Non-housing repair and maintenance percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "Non-housing repair and maintenance percentage change over 12 months"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "All repair and maintenance index 2015=100"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "All repair and maintenance percentage change over 1 month"
     },
     {
-     "points": 13,
+     "points": 153,
      "sheet": "Repair & maintenance",
      "title": "All repair and maintenance percentage change over 12 months"
     }

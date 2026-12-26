@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 93721,
+  "awards": 94016,
   "newest_notice": "2026-12-24T21:05:37Z",
-  "open_tenders": 560,
+  "open_tenders": 559,
   "planning": 1701,
-  "pruned": 23,
-  "stored": 98600
+  "pruned": 9,
+  "stored": 98988
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 93721,
-  "open_tenders": 560,
-  "run_at": "2026-12-25T12:28:14Z",
-  "stored": 98600
+  "awards": 94016,
+  "open_tenders": 559,
+  "run_at": "2026-12-26T11:49:58Z",
+  "stored": 98988
  },
  "mode": "normal",
  "problems": [],
- "run_at": "2026-12-25T12:28:14Z",
- "seconds": 851.0,
+ "run_at": "2026-12-26T11:49:58Z",
+ "seconds": 1075.3,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -30,25 +30,29 @@
    ]
   },
   "indices": {
+   "errors": [],
    "ok": true,
-   "skipped": "refreshed 2026-12-18"
+   "series": [
+    "CPI_D7BT",
+    "OPI"
+   ]
   },
   "ingest": {
    "ok": true,
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 296,
-     "pages_used": 104
+     "pages_left": 297,
+     "pages_used": 103
     },
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 50,
-     "rows_waiting": 29520
+     "rows_filled": 61,
+     "rows_waiting": 29381
     },
     "_tidy": {
-     "chain_rows_merged": 1,
+     "chain_rows_merged": 0,
      "estimates_filled": 0,
      "estimates_known": 2216,
      "private_text_scrubbed": 0
@@ -56,20 +60,20 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-25T12:28:14Z",
-     "kept": 1,
+     "high": "2026-12-26T11:49:58Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 20,
-     "skipped": 19,
+     "releases": 0,
+     "skipped": 0,
      "written": 0
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-25T12:28:14Z",
+     "high": "2026-12-26T11:49:58Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -82,20 +86,19 @@
     "fts:all": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-25T12:28:14Z",
-     "kept": 30,
+     "high": "2026-12-26T11:49:58Z",
+     "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 4,
-     "pages": 2,
-     "releases": 140,
-     "skipped": 106,
-     "written": 13
+     "pages": 1,
+     "releases": 0,
+     "skipped": 0,
+     "written": 0
     },
     "pcs:notices": {
      "available": true,
-     "backfill": "19 of 24 months done",
+     "backfill": "21 of 24 months done",
      "empty_answer_keys": [
       "extensions",
       "license",
@@ -105,23 +108,23 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-25T12:28:14Z",
-     "kept": 704,
-     "last_refreshed": "2026-12-25T12:28:14Z",
+     "high": "2026-12-26T11:49:58Z",
+     "kept": 720,
+     "last_refreshed": "2026-12-26T11:49:58Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
       "2026-11",
-      "2025-07",
-      "2025-06"
+      "2025-05",
+      "2025-04"
      ],
      "ok": true,
      "other_stage": 0,
      "pages": 60,
-     "releases": 3131,
-     "skipped": 2427,
+     "releases": 3361,
+     "skipped": 2641,
      "source": "Public Contracts Scotland",
-     "written": 403
+     "written": 429
     },
     "s2w:notices": {
      "available": false,
@@ -153,24 +156,24 @@
    "briefs": 7,
    "chunks": 12,
    "geocode": {
-    "asked": 2,
+    "asked": 0,
     "errors": [],
-    "found": 2,
+    "found": 0,
     "left_for_next_run": 0,
-    "requests": 1,
+    "requests": 0,
     "unknown": 0
    },
-   "jobs": 560,
-   "jobs_sent": 560,
+   "jobs": 559,
+   "jobs_sent": 559,
    "no_pin": 9,
    "ok": true,
-   "packed_chars": 92184,
+   "packed_chars": 91944,
    "pins_area": 39,
-   "pins_postcode": 512,
+   "pins_postcode": 511,
    "published": true,
-   "storage_bytes": 132162,
+   "storage_bytes": 131922,
    "storage_limit": 450000,
-   "total": 560
+   "total": 559
   },
   "send": {
    "carried_over": 0,
@@ -205,9 +208,9 @@
     "confirmed": 1,
     "mode": "allowlist",
     "pending": 0,
-    "purged": 1,
+    "purged": 0,
     "signups_today": 0,
-    "storage_bytes": 132529,
+    "storage_bytes": 132162,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
