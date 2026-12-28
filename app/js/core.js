@@ -450,7 +450,7 @@
     if (!t.deadline) return { text: BS.NO_CLOSING, cls: 'none' };
     var d = BS.daysTo(t.deadline);
     if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
-    return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
+    return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true) + (BS.atMidnight(t.deadline) ? ' at 00:00' : ''), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
   };
 
 })(typeof window !== 'undefined' ? window : globalThis);
