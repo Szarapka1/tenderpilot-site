@@ -103,7 +103,9 @@ def load(pattern: str) -> list[dict]:
     for r in rows:
         if isinstance(r, dict) and r.get("buyer"):
             r["buyer"] = clean_buyer(r["buyer"])
-    return [r for r in rows if isinstance(r, dict) and not r.get("sample")]
+    rows = [r for r in rows if isinstance(r, dict) and not r.get("sample")]
+    places_module_once().distrust(rows)   # batch T: a region a buyer gets wrong on nearly every notice
+    return rows
 
 
 def slug(text: str) -> str:

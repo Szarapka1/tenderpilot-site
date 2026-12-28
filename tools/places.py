@@ -455,6 +455,18 @@ def award_place(n: dict, known: dict, key, framework: bool) -> tuple[list[str], 
     return names or ([n["buyer_region"]] if n.get("buyer_region") and not n.get("delivery_regions") else [UK_WIDE]), ""
 
 
+def distrust(rows: list) -> int:
+    """Batch T (28 Dec 2026): NHS Property Services publishes its notices as North West wherever the building is (455 of 488 stored
+    awards, among them Edgware, Chatham, Falmouth and Dorking). That region is dropped before anything reads it; the rules above may
+    still place the row by its own title or text, and a real North West one by its town or postcode. Returns how many were dropped."""
+    n = 0
+    for r in rows:
+        if "nhs property services" in str(r.get("buyer") or "").lower() and listed(r) == ["North West"]:
+            r["delivery_regions"], r["delivery_subregions"], r["buyer_region"], r["buyer_postcode"] = [], [], None, None
+            n += 1
+    return n
+
+
 PORTAL_COUNTRY = {"pcs": "Scotland", "s2w": "Wales"}
 
 
