@@ -7,7 +7,7 @@
   "newest_notice": "2026-12-24T21:05:37Z",
   "open_tenders": 558,
   "planning": 1701,
-  "pruned": 16,
+  "pruned": 1,
   "stored": 99439
  },
  "exit_code": 2,
@@ -22,8 +22,8 @@
  "problems": [
   "ALARM: the newest notice is 4.1 days old (limit 3): the feeds may have stopped"
  ],
- "run_at": "2026-12-28T22:24:12Z",
- "seconds": 872.5,
+ "run_at": "2026-12-28T23:13:51Z",
+ "seconds": 814.3,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -48,8 +48,8 @@
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 82,
-     "rows_waiting": 28804
+     "rows_filled": 53,
+     "rows_waiting": 28681
     },
     "_tidy": {
      "chain_rows_merged": 0,
@@ -60,7 +60,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T22:24:12Z",
+     "high": "2026-12-28T23:13:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -73,7 +73,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T22:24:12Z",
+     "high": "2026-12-28T23:13:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -86,14 +86,14 @@
     "fts:all": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T22:24:12Z",
+     "high": "2026-12-28T23:13:51Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 2,
-     "skipped": 2,
+     "releases": 1,
+     "skipped": 1,
      "written": 0
     },
     "pcs:notices": {
@@ -108,9 +108,9 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-28T22:24:12Z",
+     "high": "2026-12-28T23:13:51Z",
      "kept": 433,
-     "last_refreshed": "2026-12-28T22:24:12Z",
+     "last_refreshed": "2026-12-28T23:13:51Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
@@ -122,7 +122,7 @@
      "releases": 1432,
      "skipped": 999,
      "source": "Public Contracts Scotland",
-     "written": 80
+     "written": 77
     },
     "s2w:notices": {
      "available": false,
