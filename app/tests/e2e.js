@@ -1602,7 +1602,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ({ ctx, pg, st } = await newPage(390, 844));
     await pg.goto(BASE + '#/plan'); await W(pg, 1200);
     let main = await text(pg, 'main');
-    ok(J + 'Plan, signed out: "Sign in to see your plan"; Pro at CAD 12.99 a month; Pro\u2019s button says "Not on sale yet", switched off, the reason beside it', /Sign in to see your plan/.test(main) && /CAD 12\.99 a month, billed in Canadian dollars, not on sale yet/.test(main) &&
+    ok(J + 'Plan, signed out: "Sign in to see your plan"; Pro at £7.99 a month; Pro\u2019s button says "Not on sale yet", switched off, the reason beside it', /Sign in to see your plan/.test(main) && /£7\.99 a month, not on sale yet/.test(main) &&
       (await pg.$eval('#upgrade', b => [b.tagName, b.disabled, b.innerText.trim()].join('|')).catch(() => '')) === 'BUTTON|true|Not on sale yet' && /Pro is not on sale yet\. Nothing is charged and no card is asked for\./.test(main) && !/to be confirmed/i.test(main), main.slice(0, 400));
     const cmp = await pg.$$eval('#compare tbody tr', rs => rs.map(r => [r.className, r.querySelector('th').firstChild.textContent, ...[...r.querySelectorAll('td')].map(td => td.className === 'y' ? 'Y' : td.className === 'n' ? 'N' : td.className === 'soon' ? 'SOON' : td.innerText.trim())]));
     const cr = n => (cmp.find(r => r[1].indexOf(n) === 0) || []).slice(2).join();
@@ -2066,7 +2066,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok(M + 'Help names every source in meta.json (' + names.length + '), never "the two official"', helpAll.indexOf(named) > 0 && !/the two official/.test(helpAll), named);
     await go(pg, '#/welcome', 1200);
     const wl = await text(pg, '#sppriceline');
-    ok(M + 'welcome page: "Free to use. Pro is planned at CAD 12.99 a month, billed in Canadian dollars; it is not on sale yet. See the plans", with a link to Plan; no £ price', /^Free to use\. Pro is planned at CAD 12\.99 a month, billed in Canadian dollars; it is not on sale yet\. See the plans\.$/.test(wl) && (await pg.$$('#sppriceline a[href="#/plan"]')).length === 1 && !/£/.test(wl), wl);
+    ok(M + 'welcome page: "Free to use. Pro is planned at £7.99 a month; it is not on sale yet. See the plans", with a link to Plan', /^Free to use\. Pro is planned at £7\.99 a month; it is not on sale yet\. See the plans\.$/.test(wl) && (await pg.$$('#sppriceline a[href="#/plan"]')).length === 1 && !/CAD|Canadian/.test(wl), wl);
     ok(M + 'welcome page: Nudge explained once; "No alert emails yet"', /^Nudge is Bidly’s helper: plain rules that read/.test(await text(pg, '#nudgeis')) && /^No alert emails yet/.test(await text(pg, '#noalerts')));
     await shot(pg, 'M2-welcome-price-390x844');
     // 11. example mode: the visitor picks a trade (Groundworks), sees made-up tenders of it and real awards, then real data
@@ -2098,7 +2098,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'M2-map-note-signed-in-390x844');
     await go(pg, '#/plan', 2000);
     const pt = await text(pg, 'main');
-    ok(M + 'Plan (Free): "Everything in the Free column is yours now"; "Coming soon" said once, under the table; the price "billed in Canadian dollars"', /Everything in the Free column is yours now/.test(pt) && (pt.match(/Coming soon/g) || []).length === 1 && /billed in Canadian dollars/.test(pt) && !/£\s?\d+\.\d\d/.test(pt));
+    ok(M + 'Plan (Free): "Everything in the Free column is yours now"; "Coming soon" said once, under the table; the price in pounds', /Everything in the Free column is yours now/.test(pt) && (pt.match(/Coming soon/g) || []).length === 1 && /£7\.99 a month/.test(pt) && !/CAD|Canadian/.test(pt));
     await shot(pg, 'M2-plan-390x844');
     await go(pg, '#/settings', 1200);
     ok(M + 'Settings: how to get a copy of your data (email, within one month)', /A copy of your data: there is no download button yet\. Email .+ and we answer within one month\./.test(await text(pg, '#getdata')));
@@ -2129,7 +2129,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await go(pg, '#/welcome', 1200);
     ok(M + 'welcome page: three short steps, not three taps', /Three short steps/.test(await text(pg, 'main')) && !/three taps/i.test(await text(pg, 'main')));
     await go(pg, '#/plan', 1500);
-    ok(M + 'Plan: why the price is in Canadian dollars', /^Why Canadian dollars\? Bidly is run from Canada/.test(await text(pg, '#whycad')));
+    ok(M + 'Plan: nothing about Canadian dollars', !(await pg.$('#whycad')) && !/Canadian dollars|\bCAD\b/.test(await pg.evaluate(() => document.body.innerText)));
     await ctx.close();
     // 2. two members: a Yorkshire roofer up to £50k, a South West groundworker
     const YH = 'Yorkshire and the Humber', PEOPLE = [

@@ -72,13 +72,6 @@
     error: 'Stripe can\u2019t be reached right now. Nothing was charged. Try again in a minute.'
   };
 
-  /* Batch N: why a UK service is priced in Canadian dollars: the operator is in Canada (config.json address, Terms). Only
-     that: no exchange rate, no pounds figure and nothing about tax is known here, so nothing is said. Another currency
-     says nothing. */
-  function whyMoney() {
-    var p = B.price();
-    return p && p.currency === 'CAD' ? '<p class="small muted" id="whycad">Why Canadian dollars? Bidly is run from Canada by ' + esc(BS.OPERATOR) + ', so its price is set in Canadian dollars.</p>' : '';
-  }
   BS.route('/plan', { title: 'Plan', tab: 'more', cls: 'plan', wide: true,
     view: function (ctx) {
       var pt = B.price(), on = B.on();
@@ -86,8 +79,8 @@
         '<p class="lede body">Two plans. Free has no time limit: it is how to try Bidly, so Pro has no free trial.</p>' +
         '<section class="card planstate" id="planstate" aria-live="polite">' + stateHtml(ctx.query) + '</section>' +
         compare() +
-        '<section class="card plan pro" id="pro-plan"><div class="row prow"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + ', ' + esc(B.billedIn()) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
-        '<p class="small muted pplus">Everything in Free, plus similar awards behind each tender, a price band where there are enough of them (about 1 tender in 10 today), the whole award record, saved bid briefs and estimates, and following buyers.</p>' + whyMoney() + '<div id="upbox">' + upHtml() + '</div></section>' +
+        '<section class="card plan pro" id="pro-plan"><div class="row prow"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(B.amountText()) + '</b> a ' + esc(pt.interval) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
+        '<p class="small muted pplus">Everything in Free, plus similar awards behind each tender, a price band where there are enough of them (about 1 tender in 10 today), the whole award record, saved bid briefs and estimates, and following buyers.</p>' + '<div id="upbox">' + upHtml() + '</div></section>' +
         '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>' + (on ? 'Payments are taken by Stripe, on Stripe\u2019s own pages. Bidly never sees your card number. ' : 'No payment details are taken anywhere in Bidly. ') +
         'We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +
         BS.infoRow('#/sources', 'Where the data comes from', '', { icon: 'doc' });

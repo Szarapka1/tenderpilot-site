@@ -19,14 +19,12 @@
     return real.sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); })[0] || null;
   }
   function srcName(url) { return N.portal({ url: url }) || 'the official'; }   // batch O: always followed by "notice" or "award notice"
-  /* Batch M2: what Bidly costs, on the first page a visitor sees: free to use; Pro's price from config.json (its currency
-     in words, and that it is not on sale while payments are off), with a link to the Plan page. No price in pounds: Bidly
-     has no exchange rate source. */
+  /* Batch M2: what Bidly costs, on the first page a visitor sees: free to use; Pro's price from config.json (and that it
+     is not on sale while payments are off), with a link to the Plan page. */
   function priceLine() {
     var B = BS.billing, p = B.price();
-    return '<p class="small sp-price" id="sppriceline">Free to use.' + (p ? ' Pro is planned at ' + esc(B.priceText()) + ', ' + esc(B.billedIn()) + (B.on() ? '.' : '; it is not on sale yet.') : '') +
-      ' <a class="link y" href="#/plan">See the plans</a>.</p>' +
-      (p && p.currency === 'CAD' ? '<p class="tiny muted" id="spwhycad">Bidly is run from Canada, so its price is in Canadian dollars. It shows no figure in pounds: that would need an exchange rate, and Bidly has no source for one.</p>' : '');   // batch O
+    return '<p class="small sp-price" id="sppriceline">Free to use.' + (p ? ' Pro is planned at ' + esc(B.priceText()) + (B.on() ? '.' : '; it is not on sale yet.') : '') +
+      ' <a class="link y" href="#/plan">See the plans</a>.</p>';
   }
   BS.route('/welcome', { cls: 'splash', bare: true, wide: true, splash: true, title: 'Win the work, not the paperwork', view: function () {
     var ready = BS.auth && BS.auth.ready(), inn = signedIn(), t = BS.ex ? null : exampleTender();

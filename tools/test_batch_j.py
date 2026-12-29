@@ -1,4 +1,4 @@
-"""Batch J (20 Dec 2026): two plans, Free and Pro. Shane (8:29 PM): Pro is CAD 12.99 a month, no trial (Free is the trial).
+"""Batch J (20 Dec 2026): two plans, Free and Pro. Shane (8:29 PM): Pro is GBP 7.99 a month, no trial (Free is the trial).
 
     SERVICE_DIR=<unpacked service code> python3 -m unittest discover -s tools -p "test_*.py"
 
@@ -39,13 +39,13 @@ class ThePlanSettings(unittest.TestCase):
     def test_settings(self):
         c = app_config()
         self.assertEqual(c["payments"], "off", "payments stay off until Shane says so")
-        self.assertEqual(c["pro_price"], {"amount": 12.99, "currency": "CAD", "interval": "month"})
+        self.assertEqual(c["pro_price"], {"amount": 7.99, "currency": "GBP", "interval": "month"})
         self.assertEqual(c["free_limits"], {"award_history_months": 12, "bid_suggestions_per_month": 3})
         self.assertIs(c["ai_enabled"], False)
 
     def test_price_written_once(self):
         hits = [os.path.relpath(p, ROOT) for p in app_files()
-                if re.search(rb"12\.99", open(p, "rb").read())]
+                if re.search(rb"7\.99", open(p, "rb").read())]
         self.assertEqual(hits, [os.path.join("app", "config.json")], "the Pro price is written only in app/config.json")
 
     def test_no_stripe_ids_or_keys_in_the_app(self):

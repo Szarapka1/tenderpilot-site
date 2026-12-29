@@ -29,15 +29,15 @@
     if (!p || typeof p.amount !== 'number' || !(p.amount > 0) || !/^[A-Z]{3}$/.test(String(p.currency || '')) || !/^(month|year)$/.test(String(p.interval || ''))) return null;
     return { amount: p.amount, currency: p.currency, interval: p.interval };
   };
-  /* "<currency> <amount> a <interval>", from config.json pro_price (the Terms quote it as it is) */
-  B.priceText = function () { var p = B.price(); return p ? p.currency + ' ' + p.amount.toFixed(2) + ' a ' + p.interval : ''; };
+  /* The amount in the customer's money, sign first (a currency with no sign here shows its code). Bidly's customers are
+     in the UK, so config.json prices Pro in GBP (Shane, 28 Dec 2026). No exchange rate is ever worked out. */
+  var SIGN = { GBP: '\u00a3' };
+  B.amountText = function () { var p = B.price(); return p ? (SIGN[p.currency] || p.currency + ' ') + p.amount.toFixed(2) : ''; };
+  /* "<amount> a <interval>", from config.json pro_price (the Terms quote it as it is) */
+  B.priceText = function () { var p = B.price(); return p ? B.amountText() + ' a ' + p.interval : ''; };
   /* The price where Pro is offered (the Plan page, every Pro gate): while payments are off it says so in the same breath
-     (the price, then ", not on sale yet"), so a price in Canadian dollars is never read as something on offer (batch M). */
-  /* Batch M2: the currency in words beside the code, so a UK builder is not left to guess what "CAD" is. No price in
-     another currency is shown: Bidly has no exchange rate source (a rate and its date would be needed first). */
-  var MONEY_NAME = { CAD: 'Canadian dollars', GBP: 'pounds sterling', USD: 'US dollars', EUR: 'euros' };
-  B.billedIn = function () { var p = B.price(); return p ? 'billed in ' + (MONEY_NAME[p.currency] || p.currency) : ''; };
-  B.priceLabel = function () { var t = B.priceText(); return t ? t + ', ' + B.billedIn() + (B.on() ? '' : ', not on sale yet') : t; };
+     (the price, then ", not on sale yet"), so it is never read as something on offer (batch M). */
+  B.priceLabel = function () { var t = B.priceText(); return t ? t + (B.on() ? '' : ', not on sale yet') : t; };
   function whole(n) { return typeof n === 'number' && n > 0 && Math.floor(n) === n ? n : null; }
   /* config.json free_limits. A missing limit is no limit (the gate is soft either way). */
   B.limits = function () { var l = cfg().free_limits || {}; return { months: whole(l.award_history_months) }; };

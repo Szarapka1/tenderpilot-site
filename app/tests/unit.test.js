@@ -1293,7 +1293,7 @@ const before = () => fetches;
     BS.auth = realAuth; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore; BS.data.tenders = [];
   }
 
-  // ── batch J (20 Dec 2026): two plans, Free and Pro (Shane, 8:29 PM: Pro CAD 12.99 a month, no trial). The price, Free's
+  // ── batch J (20 Dec 2026): two plans, Free and Pro (Shane, 8:29 PM: Pro £7.99 a month, no trial). The price, Free's
   //    limits and whether Pro is on sale are config.json settings; the plan is the member's own row (bidly_my_billing);
   //    Upgrade calls create-checkout only while payments is on; gating is in the browser (soft) ──
   {
@@ -1316,7 +1316,7 @@ const before = () => fetches;
     const view = (p, q) => R[p].view({ params: {}, query: q || {} });
     try {
       // 1. the settings
-      ok(J + 'config.json: payments off, pro_price { 12.99, CAD, month }, free_limits { 12 months of awards, and bid_suggestions_per_month 3, which batch M reads nowhere: it goes with the next change to config.json }; AI still off', cfg.payments === 'off' && JSON.stringify(cfg.pro_price) === '{"amount":12.99,"currency":"CAD","interval":"month"}' &&
+      ok(J + 'config.json: payments off, pro_price { 7.99, GBP, month }, free_limits { 12 months of awards, and bid_suggestions_per_month 3, which batch M reads nowhere: it goes with the next change to config.json }; AI still off', cfg.payments === 'off' && JSON.stringify(cfg.pro_price) === '{"amount":7.99,"currency":"GBP","interval":"month"}' &&
         JSON.stringify(cfg.free_limits) === '{"award_history_months":12,"bid_suggestions_per_month":3}' && cfg.ai_enabled === false, JSON.stringify([cfg.payments, cfg.pro_price, cfg.free_limits]));
       const shipped = allFiles().filter(f => /\.(js|css|html)$/.test(f)).map(f => [path.relative(APP, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')]);
       ok(J + 'the price is written only in config.json: no 12.99, CAD amount or Free limit number in any app file', !shipped.some(([, t]) => /12\.99|CAD ?\d|\$ ?\d+\.\d\d/.test(t)) && !/award_history_months: \d|bid_suggestions_per_month: \d/.test(shipped.map(x => x[1]).join('\n')), shipped.filter(([, t]) => /12\.99|CAD ?\d/.test(t)).map(x => x[0]).join());
@@ -1325,7 +1325,7 @@ const before = () => fetches;
       const pay = v => { BS.config.payments = v; return B.payments(); };
       ok(J + 'payments is off unless config.json says test or live (missing, "on", "yes", true, "LIVE now" are off)', [undefined, '', 'on', 'yes', true, 'LIVE now', 'off'].every(v => pay(v) === 'off') && pay('test') === 'test' && pay('live') === 'live' && pay('Live') === 'live');
       BS.config.payments = 'off';
-      ok(J + 'the price reads "CAD 12.99 a month" from config.json (batch M2: ", billed in Canadian dollars"; batch M: ", not on sale yet" while payments are off), and nothing when it is missing or not a price', B.priceText() === 'CAD 12.99 a month' && B.priceLabel() === 'CAD 12.99 a month, billed in Canadian dollars, not on sale yet' && (BS.config.payments = 'test', B.priceLabel() === 'CAD 12.99 a month, billed in Canadian dollars') && (BS.config.payments = 'off', true) &&
+      ok(J + 'the price reads "£7.99 a month" from config.json (batch M2: ", billed in Canadian dollars"; batch M: ", not on sale yet" while payments are off), and nothing when it is missing or not a price', B.priceText() === '£7.99 a month' && B.priceLabel() === '£7.99 a month, not on sale yet' && (BS.config.payments = 'test', B.priceLabel() === '£7.99 a month') && (BS.config.payments = 'off', true) &&
         [null, { amount: 0, currency: 'CAD', interval: 'month' }, { amount: '12.99', currency: 'CAD', interval: 'month' }, { amount: 12.99, currency: 'cad', interval: 'month' }, { amount: 12.99, currency: 'CAD', interval: 'week' }].every(p => { BS.config.pro_price = p; return B.priceText() === '' && B.price() === null; }) && (BS.config.pro_price = cfg.pro_price, true));
       BS.config.pro_price = null;
       ok(J + 'no price set: the Plan page says "Price not set" (never a made-up figure)', /id="proprice">Price not set/.test(view('/plan')));
@@ -1348,7 +1348,7 @@ const before = () => fetches;
       // 4. the Plan page with payments off (as shipped)
       asFree(); BS.config.payments = 'off'; seen = [];
       let pv = view('/plan');
-      ok(J + 'Plan, payments off: the price shows (CAD 12.99 a month), Pro\u2019s button says "Not on sale yet" and is switched off, the reason is beside it; never "pricing to be confirmed"', /id="proprice"><b>CAD 12\.99<\/b> a month, billed in Canadian dollars, not on sale yet/.test(pv) && /<button type="button" class="btn big block" id="upgrade" disabled aria-disabled="true">Not on sale yet<\/button>/.test(pv) && /id="notsale">Not on sale yet/.test(pv) && !/to be confirmed|TBC|coming price/i.test(pv) && !/Upgrade to Pro/.test(pv), pv.slice(0, 300));
+      ok(J + 'Plan, payments off: the price shows (£7.99 a month), Pro\u2019s button says "Not on sale yet" and is switched off, the reason is beside it; never "pricing to be confirmed"', /id="proprice"><b>£7\.99<\/b> a month, not on sale yet/.test(pv) && /<button type="button" class="btn big block" id="upgrade" disabled aria-disabled="true">Not on sale yet<\/button>/.test(pv) && /id="notsale">Not on sale yet/.test(pv) && !/to be confirmed|TBC|coming price/i.test(pv) && !/Upgrade to Pro/.test(pv), pv.slice(0, 300));
       let r = await B.upgrade();
       ok(J + 'Upgrade with payments off: nothing is called, it answers off', r.state === 'off' && seen.length === 0 && (await B.manage()).state === 'off' && seen.length === 0);
       // the comparison table: one row per feature, a Free cell and a Pro cell
@@ -1360,7 +1360,7 @@ const before = () => fetches;
         row('Save bid briefs').cells.join() === 'N,Y' && row('Follow buyers').cells.join() === 'N,Y' && /id="soonnote"><b>Coming soon<\/b> \(not built yet, and not part of what Pro gives today\): Today\u2019s shortlist, Follow rivals and Re-tender radar \(contracts coming up again\)\.<\/p>/.test(pv) && (pv.match(/Coming soon/g) || []).length === 1 && (pv.match(/not built yet/g) || []).length === 1, JSON.stringify(tr));
       ok(J + 'Free: search, notices, Labour rates, the Map and used equipment ticked; batch M: Nudge\u2019s verdict on every tender (Free and Pro), the price band and similar awards Pro only; awards for the last 12 months (from config.json); Pro the whole record', ['Search open tenders', 'Labour rates and materials prices', 'Map of open work'].every(n => row(n).cells.join() === 'Y,Y') && /every notice page/.test(pv) &&
         tr.some(r => /^Used equipment from early/.test(r.name) && r.cells.join() === 'Y,Y') && row('Nudge\u2019s verdict on every tender').cells.join() === 'Y,Y' && row('Price band and similar awards').cells.join() === 'N,Y' && !tr.some(r => r.name === 'Suggested bid') && row('Past awards search').cells.join() === 'Last 12 months,Whole record' && row('Estimator').cells.join() === 'Kept on this device,Saved to your account', JSON.stringify(tr.slice(0, 9)));
-      ok(J + 'the table heads say Free (No charge) and Pro (CAD 12.99 a month, billed in Canadian dollars, not on sale yet)', /<th scope="col">Free<span>No charge<\/span><\/th><th scope="col" class="pro">Pro<span>CAD 12\.99 a month, billed in Canadian dollars, not on sale yet<\/span>/.test(pv));
+      ok(J + 'the table heads say Free (No charge) and Pro (£7.99 a month, not on sale yet)', /<th scope="col">Free<span>No charge<\/span><\/th><th scope="col" class="pro">Pro<span>£7\.99 a month, not on sale yet<\/span>/.test(pv));
       BS.config.free_limits = { award_history_months: 6, bid_suggestions_per_month: 5 };
       ok(J + 'Free\u2019s award months follow the one setting (6 months); a monthly suggestion number is shown nowhere', /Last 6 months/.test(view('/plan')) && !/5 tenders a month|a month\)/.test(view('/plan').split('<tbody>')[1]));
       BS.config.free_limits = cfg.free_limits;
@@ -1411,7 +1411,7 @@ const before = () => fetches;
       const realCardFor = BS.ui.cardFor; BS.ui.cardFor = () => Promise.resolve({ state: 'ok', index: { today: BS.today(), coverage: {} }, card: CDJ });
       const sbox = () => ({ innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, querySelector: () => null });
       let bx = sbox(); const fr = await BS.ui.fillSuggest(bx, T({ id: 't7' }));
-      ok(J + 'Free: the price band box is the Pro gate ("Part of Pro", that the verdict above is free, the price with "not on sale yet", the way to the Plan page, which says "Upgrade" only when Pro is on sale): no range, and no verdict of its own', /Part of Pro/.test(bx.innerHTML) && /data-progate="suggest"/.test(bx.innerHTML) && /verdict above is free on every tender/.test(bx.innerHTML) && /href="#\/plan"[^>]*>See what Pro adds</.test(bx.innerHTML) && /Pro: CAD 12\.99 a month, billed in Canadian dollars, not on sale yet\./.test(bx.innerHTML) && !/sbverdict|sbrange/.test(bx.innerHTML) && fr.state === 'pro' && bx.attrs['data-state'] === 'pro', bx.innerHTML.slice(0, 300));
+      ok(J + 'Free: the price band box is the Pro gate ("Part of Pro", that the verdict above is free, the price with "not on sale yet", the way to the Plan page, which says "Upgrade" only when Pro is on sale): no range, and no verdict of its own', /Part of Pro/.test(bx.innerHTML) && /data-progate="suggest"/.test(bx.innerHTML) && /verdict above is free on every tender/.test(bx.innerHTML) && /href="#\/plan"[^>]*>See what Pro adds</.test(bx.innerHTML) && /Pro: £7\.99 a month, not on sale yet\./.test(bx.innerHTML) && !/sbverdict|sbrange/.test(bx.innerHTML) && fr.state === 'pro' && bx.attrs['data-state'] === 'pro', bx.innerHTML.slice(0, 300));
       signOut(); bx = sbox(); await BS.ui.fillSuggest(bx, T({ id: 't7' })); signIn();
       ok(J + 'signed out: the same Pro gate (never a verdict box: the verdict is at the top of the page, for everyone)', /data-progate="suggest"/.test(bx.innerHTML) && !/sbrange/.test(bx.innerHTML));
       asPro(); bx = sbox(); await BS.ui.fillSuggest(bx, T({ id: 't8' }));
@@ -1457,16 +1457,16 @@ const before = () => fetches;
       ok(J + 'the estimator says where the estimate is kept: Free "Kept on this device only" with a link to Pro; Pro "Saved to your account"', /id="estkept">Kept on this device only\. <a class="link y" href="#\/plan">Pro<\/a>/.test(ev) && (asPro(), /id="estkept">Saved to your account/.test(view('/costs/estimate'))) && (asFree(), true));
       delete store['bs:estimate'];
       // 11. the gate, the links, Settings
-      ok(J + 'the Pro gate with payments on drops "not on sale yet" and keeps the price', (BS.config.payments = 'test', /Pro: CAD 12\.99 a month, billed in Canadian dollars\.<\/p>/.test(BS.ui.lockHtml('brief'))) && (BS.config.payments = 'off', /Pro: CAD 12\.99 a month, billed in Canadian dollars, not on sale yet\.<\/p>/.test(BS.ui.lockHtml('brief'))));
+      ok(J + 'the Pro gate with payments on drops "not on sale yet" and keeps the price', (BS.config.payments = 'test', /Pro: £7\.99 a month\.<\/p>/.test(BS.ui.lockHtml('brief'))) && (BS.config.payments = 'off', /Pro: £7\.99 a month, not on sale yet\.<\/p>/.test(BS.ui.lockHtml('brief'))));
       const jsAll = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
       ok(J + 'More > Plan (#/plan) and Settings > Plan; no #/pricing screen or link left; Stripe comes back to #/plan', /\['star', 'Plan', 'Free and Pro', '#\/plan'\]/.test(read('js/screens/more.js')) && /id="toplan"/.test(view('/settings')) && !/#\/pricing|'\/pricing'/.test(jsAll) && !!R['/plan'] && !R['/pricing']);
       ok(J + 'Settings: a member Stripe would still charge is told to cancel in Manage billing before deleting the account', (asPro(), /id="delpay"/.test(view('/settings'))) && (asFree(), !/id="delpay"/.test(view('/settings'))));
       // 12. Privacy and Terms name Stripe and the plans (wording for Shane to read)
       const priv = view('/privacy'), terms = view('/terms');
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
-      ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
+      ok(J + 'Terms: two plans, Free and Pro at £7.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at £7\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-2 (batch M2)', /js\/account\.js\?v=20261228-2"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-2"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-2/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-3 (batch M2)', /js\/account\.js\?v=20261228-3"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-3"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-3/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1577,7 +1577,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261228-2, batch M2) on every file address', /data-version="20261228-2"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-2/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-2/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261228-3, batch M2) on every file address', /data-version="20261228-3"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-3/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-3/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1734,7 +1734,7 @@ const before = () => fetches;
         (typeof BS.canGoBack !== 'function' || (canBack(null) === false && canBack({ bidly: 1 }) === false && canBack({ bidly: 2 }) === true)));
       global.history = hist;
       // 11. the price, Free and Pro
-      ok(M + 'the Pro price says "not on sale yet" beside it while payments are off (CAD kept: Shane\u2019s price), from config.json only', BS.billing.priceLabel() === 'CAD 12.99 a month, billed in Canadian dollars, not on sale yet' && /B\.priceLabel\(\)/.test(read('js/screens/plan.js')) && /pt = B\.priceLabel\(\)/.test(read('js/billing.js')));
+      ok(M + 'the Pro price says "not on sale yet" beside it while payments are off (CAD kept: Shane\u2019s price), from config.json only', BS.billing.priceLabel() === '£7.99 a month, not on sale yet' && /B\.priceLabel\(\)/.test(read('js/screens/plan.js')) && /pt = B\.priceLabel\(\)/.test(read('js/billing.js')));
       // 12. tokens only
       const css = read('css/base.css');
       ok(M + 'the verdict chip, its line, the framework flag and the skeletons use tokens only (state colours for Bid, Maybe, Skip)', /\.vchip\.go \{ color: var\(--ok\); background: var\(--ok-bg\); border-color: var\(--ok-line\); \}/.test(css) && /\.vchip\.maybe \{ color: var\(--check\)/.test(css) && /\.vchip\.no-go \{ color: var\(--no\)/.test(css) &&
@@ -1861,7 +1861,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261228-2 on every file address in index.html', (read('index.html').match(/\?v=20261228-2"/g) || []).length > 40 && !/\?v=(?!20261228-2")/.test(read('index.html')) && /data-version="20261228-2"/.test(read('index.html')));
+      ok(M + 'build 20261228-3 on every file address in index.html', (read('index.html').match(/\?v=20261228-3"/g) || []).length > 40 && !/\?v=(?!20261228-3")/.test(read('index.html')) && /data-version="20261228-3"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1922,7 +1922,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-2' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-3' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -1954,15 +1954,15 @@ const before = () => fetches;
       ok(M + 'Help explains CPV, framework call-off and open procedure in one line each (the same lines as the taps)', /What do CPV, framework call-off and open procedure mean\?/.test(help) && /<b>CPV code:<\/b> The EU\u2019s Common Procurement Vocabulary/.test(help) && /<b>Framework call-off:<\/b>/.test(help) && /<b>Open procedure:<\/b>/.test(help));
       // 8. the welcome page: what it costs, what Nudge is, no alert emails yet
       BS.data.tenders = []; const sp = view('/welcome');
-      ok(M + 'welcome page: "Free to use. Pro is planned at CAD 12.99 a month, billed in Canadian dollars; it is not on sale yet. See the plans" (the price from config.json, no £ figure)',
-        /id="sppriceline">Free to use\. Pro is planned at CAD 12\.99 a month, billed in Canadian dollars; it is not on sale yet\. <a class="link y" href="#\/plan">See the plans<\/a>\.<\/p>/.test(sp) && !/£\s?\d/.test((sp.match(/id="sppriceline">[^]*?<\/p>/) || [''])[0]) && !/12\.99/.test(read('js/screens/splash.js')));
+      ok(M + 'welcome page: "Free to use. Pro is planned at £7.99 a month; it is not on sale yet. See the plans" (the price from config.json, in pounds)',
+        /id="sppriceline">Free to use\. Pro is planned at £7\.99 a month; it is not on sale yet\. <a class="link y" href="#\/plan">See the plans<\/a>\.<\/p>/.test(sp) && !/7\.99/.test(read('js/screens/splash.js')));
       ok(M + 'welcome page: Nudge is explained once (plain rules; "no AI" is not said while AI reads notices); "No alert emails yet ... no start date"; the sources in the footer', (sp.match(/id="nudgeis"/g) || []).length === 1 && /Nudge is Bidly\u2019s helper: plain rules that read/.test(sp) && !/no AI,/.test(sp) && /id="noalerts">No alert emails yet: Bidly sends none, and there is no start date\./.test(sp) && /id="spsrc">Source-linked data from Find a Tender, Contracts Finder and Public Contracts Scotland\./.test(sp));
       ok(M + 'Help says the same about alert emails (BS.NO_ALERTS, one sentence for every page)', /No alert emails yet: Bidly sends none, and there is no start date/.test(help));
-      // 9. the price's currency in words, never a £ figure
-      ok(M + 'the Pro price names its currency: "billed in Canadian dollars" (pounds sterling, US dollars, euros named too); no GBP figure is worked out anywhere', BS.billing.billedIn() === 'billed in Canadian dollars' &&
-        (BS.config.pro_price = { amount: 9, currency: 'GBP', interval: 'month' }, BS.billing.billedIn() === 'billed in pounds sterling') && (BS.config.pro_price = { amount: 9, currency: 'NZD', interval: 'month' }, BS.billing.billedIn() === 'billed in NZD') &&
-        (BS.config.pro_price = JSON.parse(read('config.json')).pro_price, true) && !/toGBP|GBP\s*\d|£\s*\d|\*\s*rate\b|exchangeRate|fxRate/i.test(read('js/billing.js') + read('js/screens/plan.js') + read('js/screens/splash.js')));
-      ok(M + 'the price label everywhere Pro is offered (Plan, every Pro gate): "CAD 12.99 a month, billed in Canadian dollars, not on sale yet"', BS.billing.priceLabel() === 'CAD 12.99 a month, billed in Canadian dollars, not on sale yet' && /Pro: CAD 12\.99 a month, billed in Canadian dollars, not on sale yet\./.test(BS.billing.gateHtml('brief')));
+      // 9. the price is in the customer's money (Shane, 28 Dec 2026): pounds for the UK, never Canadian dollars
+      ok(M + 'the Pro price reads in pounds sign and figures; another currency shows its code; no exchange rate is worked out anywhere', BS.billing.amountText() === '\u00a37.99' &&
+        (BS.config.pro_price = { amount: 9, currency: 'NZD', interval: 'month' }, BS.billing.priceText() === 'NZD 9.00 a month') &&
+        (BS.config.pro_price = JSON.parse(read('config.json')).pro_price, true) && !/toGBP|\*\s*rate\b|exchangeRate|fxRate/i.test(read('js/billing.js') + read('js/screens/plan.js') + read('js/screens/splash.js')));
+      ok(M + 'the price label everywhere Pro is offered (Plan, every Pro gate): "£7.99 a month, not on sale yet"', BS.billing.priceLabel() === '£7.99 a month, not on sale yet' && /Pro: £7\.99 a month, not on sale yet\./.test(BS.billing.gateHtml('brief')));
       // 10. the Plan page: the Free column, said plainly
       signed = true; BS.billing.cached = () => ({ plan_key: 'free', entitled: false, status: 'none' });
       const pl = view('/plan', {}, {});
@@ -2002,7 +2002,7 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261228-2 on every file address in index.html', (read('index.html').match(/\?v=20261228-2"/g) || []).length > 40 && !/\?v=(?!20261228-2")/.test(read('index.html')) && /data-version="20261228-2"/.test(read('index.html')));
+      ok(M + 'build 20261228-3 on every file address in index.html', (read('index.html').match(/\?v=20261228-3"/g) || []).length > 40 && !/\?v=(?!20261228-3")/.test(read('index.html')) && /data-version="20261228-3"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2120,7 +2120,7 @@ const before = () => fetches;
       ok(E + 'set-up is three short steps, never "three taps"', !allJs().some(f => /three taps/i.test(fs.readFileSync(f, 'utf8'))) && /Three short steps/.test(sp) && /of 3<\/p>/.test(view('/start', {}, { s: '1' })));
       // J
       const pl = view('/plan');
-      ok(E + 'Plan says why the price is in Canadian dollars, and nothing about VAT, tax or a pounds figure; another currency says nothing', /id="whycad">Why Canadian dollars\? Bidly is run from Canada by earlyburd Corp, so its price is set in Canadian dollars\.<\/p>/.test(pl) && !/\bVAT\b|\btax\b|£\s?\d/i.test(pl) && (BS.config.pro_price = { amount: 9, currency: 'GBP', interval: 'month' }, !/whycad/.test(view('/plan'))));
+      ok(E + 'Plan shows the price in pounds and says nothing about Canadian dollars, VAT or tax', /\u00a37\.99/.test(pl) && !/whycad|Canadian dollars|\bCAD\b|\bVAT\b|\btax\b/i.test(pl));
       BS.config = JSON.parse(read('config.json'));
       // K
       const words = () => [view('/welcome'), view('/privacy'), BS.nudgeIs(), view('/help')]; BS.config = Object.assign({}, BS.config, { analysis_enabled: false }); const off = words();
@@ -2213,7 +2213,7 @@ const before = () => fetches;
       ok(E + '19: "Source: the official award notice." when the service is not known', /\|\| 'the official';/.test(src) && !/the official notice award/.test(src));
       ok(E + '20: the welcome page says the box is ticked, as sign-up and the Terms do', /Before an account is made you are asked to tick/.test(sp) && !/By signing up you agree/.test(sp));
       ok(E + '21: published award values are not called payments', !/what they were paid/.test(sp) && /the contract values published/.test(sp) && !/What this buyer pays/.test(read('js/screens/buyers.js')));
-      ok(E + '22: the welcome page says why the price is in Canadian dollars and why there is none in pounds', /id="spwhycad">Bidly is run from Canada/.test(sp) && /no source for one/.test(sp) && !/\u00a3\d/.test(sp.slice(sp.indexOf('sppriceline'), sp.indexOf('sp-art'))));
+      ok(E + '22: the welcome page prices Pro in pounds and says nothing about Canadian dollars', /\u00a37\.99/.test(sp) && !/spwhycad|Canadian dollars|\bCAD\b/.test(sp));
       const off = view('/terms'); BS.config = Object.assign({}, BS.config, { payments: 'live' }); const on = view('/terms'); BS.config = JSON.parse(read('config.json'));
       ok(E + '23: while Pro is not on sale the Terms say its payment terms do not apply yet; on sale they stand alone', /Paying for Pro \(not on sale yet\)/.test(off) && /id="payfuture"/.test(off) && !/payfuture|not on sale yet/.test(on) && /You can cancel at any time/.test(on));
       ok(E + '24: Help asks about the words the app shows', /Why does a value say \u201cNot published\u201d\?/.test(view('/help')) && !/show as a dash/.test(view('/help')));
