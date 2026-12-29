@@ -22,8 +22,8 @@
  "problems": [
   "ALARM: the newest notice is 4.2 days old (limit 3): the feeds may have stopped"
  ],
- "run_at": "2026-12-29T02:17:48Z",
- "seconds": 2385.1,
+ "run_at": "2026-12-29T03:03:45Z",
+ "seconds": 1559.0,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -42,22 +42,22 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 47,
-     "pages_used": 353
+     "pages_left": 182,
+     "pages_used": 218
     },
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 53,
-     "rows_waiting": 28360
+     "rows_filled": 54,
+     "rows_waiting": 28143
     },
     "_open_read": {
-     "asked": 250,
+     "asked": 115,
      "closing_date_found": 0,
      "failed": 0,
-     "read": 250,
-     "still_waiting": 115,
-     "with_a_limit": 8
+     "read": 115,
+     "still_waiting": 0,
+     "with_a_limit": 7
     },
     "_tidy": {
      "chain_rows_merged": 0,
@@ -70,7 +70,7 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-29T02:17:48Z",
+     "high": "2026-12-29T03:03:45Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -83,7 +83,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-29T02:17:48Z",
+     "high": "2026-12-29T03:03:45Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -96,14 +96,14 @@
     "fts:all": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-29T02:17:48Z",
+     "high": "2026-12-29T03:03:45Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 3,
-     "skipped": 3,
+     "releases": 0,
+     "skipped": 0,
      "written": 0
     },
     "pcs:notices": {
@@ -118,9 +118,9 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-29T02:17:48Z",
+     "high": "2026-12-29T03:03:45Z",
      "kept": 433,
-     "last_refreshed": "2026-12-29T02:17:48Z",
+     "last_refreshed": "2026-12-29T03:03:45Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
@@ -132,7 +132,7 @@
      "releases": 1432,
      "skipped": 999,
      "source": "Public Contracts Scotland",
-     "written": 48
+     "written": 72
     },
     "s2w:notices": {
      "available": false,
