@@ -293,6 +293,29 @@ def share_briefs(rows: list[dict]) -> int:
     return n
 
 
+def share_readings(rows: list[dict], notes: dict) -> int:
+    """29 Dec 2026: marks every card row whose tender has a reading of the full notice (notes: tools/analysis.py
+    card_notes) and gives it the notice's award criteria. The app shows one card for the copies of a tender and finds the
+    reading under any of them (app/js/data.js BS.dedupe), so copies (the same ocid, or the same buyer and title) share
+    it. Returns how many rows were marked."""
+    def keys(t):
+        ocid = re.search(r"ocds-[a-z0-9]+-[a-z0-9-]+", str(t.get("id") or ""), re.I)
+        ti = title_key(t.get("title") or "")
+        return ([("o", ocid.group(0).lower())] if ocid else []) + ([("t", title_key(t.get("buyer") or ""), ti)] if ti else [])
+
+    found: dict = {}
+    for t in sorted((t for t in rows if t.get("id") in notes), key=lambda t: bool(notes[t["id"]])):   # one with criteria wins
+        for k in keys(t):
+            found[k] = notes[t["id"]]
+    n = 0
+    for t in rows:
+        crit = notes[t["id"]] if t.get("id") in notes else next((found[k] for k in keys(t) if k in found), None)
+        if crit is not None:
+            t["_ai_read"], t["_criteria"] = True, crit
+            n += 1
+    return n
+
+
 def rank_trades(n: dict, trades: list) -> list:
     """Batch O: a tender's trades, the job's own first: those its title names, then its main work code's, then its other codes', then
     those only the description mentions ("Repairs to roof as necessary" put Roofing first on a toilet block's conversion to a store).
@@ -1198,6 +1221,7 @@ def main(backtest_to: str = "") -> None:
     publish_awards(out_awards, OUT, abroad, updated, today)   # batch G: app/data/awards/, not one 31 MB awards.json
     B = bid_module()
     tax = B.taxonomy(TRADES)
+    print("bid cards given their reading's award criteria:", share_readings(inner_t, analysis_module().card_notes(os.path.join(STATE, "analysis"))))
     write_cards(*B.build(inner_t, inner, today, abroad, tax, coverage, updated))
     # batch L: the shared tender analysis (tools/analysis.py keeps it in state/analysis/), published for these notices only
     analysis_module().publish(os.path.join(STATE, "analysis"), OUT, [t["id"] for t in out_tenders], updated)

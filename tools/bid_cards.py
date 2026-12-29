@@ -357,6 +357,21 @@ def notice_facts(title: str, desc: str) -> dict:
     return f
 
 
+def stated_split(criteria: list) -> dict | None:
+    """29 Dec 2026: the price and quality split from the notice's own list of award criteria, or None when the list does
+    not make one: every criterion is price, cost or quality with a weight, both sides are there and they add up to 100.
+    Anything else (lots weighted differently, an order of importance, one criterion named "60:40") is not guessed at."""
+    total = {"price": 0.0, "quality": 0.0}
+    for c in criteria or []:
+        kind, w = str(c.get("type") or "").lower(), c.get("weight")
+        if kind not in ("price", "cost", "quality") or not isinstance(w, (int, float)) or w <= 0:
+            return None
+        total["quality" if kind == "quality" else "price"] += w
+    if not (total["price"] and total["quality"]) or abs(total["price"] + total["quality"] - 100) > 0.01:
+        return None
+    return {k: round(v, 2) for k, v in total.items()}
+
+
 # ── preparing award rows ──
 def sig(code: str) -> str:
     """A CPV code without its trailing zeros (45261910 -> 4526191, 45000000 -> 45): how specific it really is."""
@@ -510,6 +525,10 @@ def tender_features(t: dict, tax: dict) -> dict:
         named_fits = {tr for tr in tags if any(borne(tr, c) for c in codes[1:])}
     fits = [tr for tr in tags if not tax or tr in named_fits]
     facts = notice_facts(t.get("title") or "", t.get("description") or "")
+    split = stated_split(t.get("_criteria"))   # the notice's own criteria list, when the full notice was read, comes first
+    if split:
+        facts["weights"] = split
+    facts["criteria_listed"], facts["ai_read"] = bool(t.get("_criteria")), bool(t.get("_ai_read"))
     v = t.get("value") if isinstance(t.get("value"), (int, float)) and t.get("value", 0) > 0 else None
     shape = "framework" if facts["framework"] or facts.get("job_cap") else "term" if facts["term"] else "job"
     return {"codes": codes, "c5": sig(main)[:5] if len(sig(main)) >= 5 else "", "div": main[:2], "core": core, "fits": fits, "regions": named,
@@ -777,8 +796,12 @@ def notice_part(c: Card, abroad) -> None:
         say["proves"].append("The notice scores bids on " + " and ".join(parts) + ".")
         if w.get("quality", 0) > w.get("price", 100):
             say["suggests"].append("Quality outweighs price here: the cheapest bid does not win by itself, so put the effort into the method statement.")
-    else:
-        say["check"].append("The award criteria and their weighting (price against quality): the notice text Bidly reads does not give them.")
+    elif facts.get("criteria_listed"):
+        say["check"].append("The award criteria and their weighting: the notice lists them, but not as one price and quality split. Check how bids are scored.")
+    elif facts.get("ai_read"):
+        say["check"].append("The award criteria and their weighting (price against quality): see \u201cWhat the full notice says\u201d and check the notice.")
+    else:   # this card reads a shortened description only, so it never says what the whole notice leaves out
+        say["check"].append("The award criteria and their weighting (price against quality): not found in the summary Bidly\u2019s card reads. Check the notice.")
 
 
 def price_part(c: Card, work: list, division: list, note: dict | None) -> None:

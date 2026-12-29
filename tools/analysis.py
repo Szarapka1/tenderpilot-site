@@ -707,6 +707,7 @@ def facts_of(notice: dict, row: dict, export_row: dict | None, card: dict | None
         if (c.get("name") or c.get("type")) and key not in seen:
             seen.add(key)
             crit.append(drop_empty({"name": c.get("name"), "type": c.get("type"), "weight": c.get("weight")}))
+    crit = crit or written_split(notice)
     sel = [s.get("description") or s.get("minimum") for s in (notice.get("selection_criteria") or []) +
            [s for l in notice.get("lots") or [] for s in l.get("selection_criteria") or []]]
     if notice.get("eligibility"):
@@ -745,16 +746,44 @@ def load_card(data_dir: str, tid: str) -> dict | None:
 _BID_CARDS = []
 
 
-def fill(text: str, ledger: list) -> str:
-    """{stat:id} -> the card ledger's value in words (tools/bid_cards.py fill, the one place it is written)."""
+def bid_cards_module():
+    """tools/bid_cards.py, loaded by path, once."""
     if not _BID_CARDS:
         import importlib.util
         spec = importlib.util.spec_from_file_location("bid_cards", os.path.join(TOOLS, "bid_cards.py"))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         _BID_CARDS.append(m)
+    return _BID_CARDS[0]
+
+
+def written_split(notice: dict) -> list:
+    """29 Dec 2026: a split the notice gives only in words ("40% price and 60% quality" as the criteria's description),
+    as two criteria; [] unless every such text agrees and it adds up to 100."""
+    texts = []
+    for ac in [notice.get("award_criteria")] + [l.get("award_criteria") for l in notice.get("lots") or []]:
+        if isinstance(ac, str):
+            texts.append(ac)
+        else:
+            texts += [c["description"] for c in ac or [] if c.get("description") and not (c.get("name") or c.get("type"))]
+    splits = set()
+    for t in texts:
+        w = bid_cards_module().notice_facts("", t).get("weights") or {}
+        if w.get("price") and w.get("quality") and abs(w["price"] + w["quality"] - 100) < 0.01:
+            splits.add((w["price"], w["quality"]))
+        else:
+            return []
+    if len(splits) != 1:
+        return []
+    price, quality = splits.pop()
+    return [{"name": "Price", "type": "price", "weight": price}, {"name": "Quality", "type": "quality", "weight": quality}]
+
+
+def fill(text: str, ledger: list) -> str:
+    """{stat:id} -> the card ledger's value in words (tools/bid_cards.py fill, the one place it is written)."""
+    cards = bid_cards_module()
     try:
-        return _BID_CARDS[0].fill(text or "", ledger or [])
+        return cards.fill(text or "", ledger or [])
     except (KeyError, ValueError):
         return ""
 
@@ -1709,6 +1738,14 @@ def publish(state_analysis: str, out: str, ids, updated: str = "") -> dict:
     size = sum(os.path.getsize(os.path.join(folder, f)) for f in os.listdir(folder))
     print("analysis/: %d notices in %d files, %d KB%s" % (len(items), len(by) + 1, size // 1024, ("; %d held back (private details)" % len(held)) if held else ""))
     return {"n": len(items), "files": len(by) + 1, "bytes": size, "held": held}
+
+
+def card_notes(state_analysis: str) -> dict:
+    """29 Dec 2026: {notice id: its award criteria} for every notice with a stored reading, so the bid card and the
+    reading say the same about how bids are scored (tools/export_data.py)."""
+    if not os.path.isdir(state_analysis):
+        return {}
+    return {tid: (e.get("facts") or {}).get("award_criteria") or [] for tid, e in Store(state_analysis).items.items()}
 
 
 def size_report(state_dir: str) -> dict:
