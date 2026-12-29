@@ -5,16 +5,16 @@ name: analysis
 # in code (every number must appear in what it was given; no win probability; no contact details) and keeps the
 # results in state/analysis/ (small shards). The daily service run publishes them as data/analysis/.
 #
-# OFF unless BOTH hold:
-#   1. app/config.json "analysis_enabled": true   (shipped false)
-#   2. the repository secrets NUDGE_AI_KEY, NUDGE_AI_ACCOUNT and NUDGE_AI_URL are set
-#      (Settings > Secrets and variables > Actions; how: design/bidly/BATCH-L-REPORT.md). No key is in any file.
-# When off, the scheduled run is ONE small job (the gate: a sparse checkout of app/config.json and tools/analysis.py
-# only, about 10 to 20 seconds) and the read job is skipped: 24 such runs a day show in the Actions list, and change
-# nothing. A manual "dry run" fetches and picks the notices but calls no AI and commits nothing (it proves the sources
-# answer from here); it runs even when off.
-# Limits (app/config.json): analysis_per_run (default 300 notices a run since batch L3; the run's 40 minutes usually
-# bind first) and analysis_lane_share (default 0.67 of the lane's 3 jobs at once and 60 requests a minute: 2 and 40).
+# ON only while app/config.json has "analysis_enabled": true. NO GitHub secret is used: the read job asks GitHub for its own
+# short-lived identity token (permission id-token: write) and Bidly's server function (config.json "analysis_url",
+# supabase/functions/analysis-lane) takes only this workflow, on main; the function holds the lane's key and account.
+# ONLY the newest "analysis_newest" (20) open notices are ever read: picked once, kept in state/analysis/_picked.json. A later
+# run never goes on to the next ones. More are read only when that number is raised, which is Shane's to say.
+# When there is nothing to read the hourly run is the small gate job and a minute of the read job. A manual "dry run" fetches
+# the picked notices and says how long each text is and how long it took; it calls no AI and commits nothing, and runs even when off.
+# The gate also makes one tiny request to the Supabase project each hour, so the free project is not paused as unused.
+# Limits (app/config.json): analysis_per_run (default 300 notices a run; 20 is set) and analysis_lane_share (default 0.67 of
+# the lane's 3 jobs at once and 60 requests a minute: 2 and 40).
 # Anything but a checked "done" answer stores nothing.
 # batch L2: a notice that cannot be fetched or read is set aside (6 h, 24 h, then 7 days; sooner if its row changes), so
 # it never blocks the others and is not "pending"; the store is saved every 10 answers and committed even when the read
@@ -22,7 +22,7 @@ name: analysis
 # batch L3: every step of the read job has its own time limit and together they fit inside the job's (so the job is
 # never cancelled before the save step); the read stops starting work at 40 minutes and no job polls past 50, inside
 # its step's 58; python is exec'd so the step's stop signal reaches it, and it saves what it read before it ends. A
-# notice that cannot be prepared is set aside on its own; an error of the lane itself (wrong NUDGE_AI_URL, a refused
+# notice that cannot be prepared is set aside on its own; an error of the lane itself (not set up, a refused
 # key or account) stops the read with a red step and sets nothing aside.
 on:
   schedule:
@@ -35,7 +35,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: analysis
@@ -58,14 +58,17 @@ jobs:
             tools/analysis.py
           sparse-checkout-cone-mode: false
 
-      - name: Is it on? (config.json analysis_enabled and the three secrets)
-        id: gate
-        env:
-          NUDGE_AI_KEY: ${{ secrets.NUDGE_AI_KEY }}
-          NUDGE_AI_ACCOUNT: ${{ secrets.NUDGE_AI_ACCOUNT }}
-          NUDGE_AI_URL: ${{ secrets.NUDGE_AI_URL }}
+      - name: Keep the Supabase project awake (one tiny request with the public key; never fails the run)
+        timeout-minutes: 2
         run: |
-          if [ -f tools/analysis.py ]; then python3 -P tools/analysis.py gate > /tmp/gate.txt; else printf 'on=false\n[analysis] off: batch L (tools/analysis.py) is not deployed yet\n' > /tmp/gate.txt; fi
+          url=$(jq -r '.supabase_url // ""' app/config.json); key=$(jq -r '.supabase_key // ""' app/config.json)
+          code=$(curl -sS -m 20 --retry 2 -o /tmp/alive.txt -w '%{http_code}' -X POST "$url/rest/v1/rpc/bidly_alive" -H "apikey: $key" -H 'Content-Type: application/json' -d '{}') || true
+          if [ "$code" = "200" ]; then echo "Supabase answered; last sign of life $(cat /tmp/alive.txt)"; else echo "::warning::Supabase did not take the sign of life (HTTP ${code:-none})"; fi
+
+      - name: Is it on? (config.json analysis_enabled)
+        id: gate
+        run: |
+          if [ -f tools/analysis.py ]; then python3 -P tools/analysis.py gate --identity > /tmp/gate.txt; else printf 'on=false\n[analysis] off: batch L (tools/analysis.py) is not deployed yet\n' > /tmp/gate.txt; fi
           cat /tmp/gate.txt
           on=$(grep -m1 '^on=' /tmp/gate.txt | cut -d= -f2)
           if [ "$on" = "true" ] || [ "$DRY" = "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
@@ -74,6 +77,9 @@ jobs:
     needs: gate
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # to keep state/analysis
+      id-token: write        # GitHub's identity token for the server function; nothing else uses it
     timeout-minutes: 120      # more than its steps' own limits together (5+5+5+5+20+58+10 = 108)
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -94,7 +100,8 @@ jobs:
         timeout-minutes: 5
         env:
           SERVICE_DIR: ${{ runner.temp }}/svc
-        run: python3 -P tools/analysis.py pending --state state | tee -a "$GITHUB_OUTPUT"
+        run: |
+          if [ "$DRY" = "true" ]; then echo "pending=dry" | tee -a "$GITHUB_OUTPUT"; else python3 -P tools/analysis.py pending --state state | tee -a "$GITHUB_OUTPUT"; fi
 
       - uses: actions/setup-node@v4
         if: steps.pending.outputs.pending != '0'
@@ -118,9 +125,6 @@ jobs:
         timeout-minutes: 58
         env:
           SERVICE_DIR: ${{ runner.temp }}/svc
-          NUDGE_AI_KEY: ${{ secrets.NUDGE_AI_KEY }}
-          NUDGE_AI_ACCOUNT: ${{ secrets.NUDGE_AI_ACCOUNT }}
-          NUDGE_AI_URL: ${{ secrets.NUDGE_AI_URL }}
         run: exec python3 -P tools/analysis.py run --data /tmp/x/app/data --state state --minutes 40 $( [ "$DRY" = "true" ] && echo --dry-run )
 
       # runs even when the read step failed or ran out of time (it saves every 10 answers), never on a dry run
