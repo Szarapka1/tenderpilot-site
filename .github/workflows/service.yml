@@ -20,9 +20,9 @@ name: service
 on:
   schedule:
     - cron: "30 5 * * *"   # 05:30 UTC daily; weekly digests go on Mondays
-  push:                    # a change to the Bidly app publishes it straight away (as a dry run: no email is sent)
+  push:                    # a change to the data tools runs it (dry run: no email). App-only changes: pages.yml
     branches: [main]
-    paths: ["app/**", "tools/**", ".github/workflows/service.yml"]
+    paths: ["tools/**"]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -128,6 +128,7 @@ jobs:
         env:
           SERVICE_DIR: /home/runner/work/_temp/svc
         run: |
+          git fetch -q origin "${GITHUB_REF_NAME}" && git checkout -q "origin/${GITHUB_REF_NAME}" -- app || echo "::warning::could not take the newest app; building the one checked out"
           python3 tools/fetch_materials.py || echo "::warning::materials prices not refreshed; the last good figures are kept"
           python3 tools/export_data.py
           python3 tools/assemble.py --service-site "$SITE_OUT" --out "$RUNNER_TEMP/bidly"
@@ -141,6 +142,7 @@ jobs:
         if: steps.run.outputs.site == 'ok'
         with:
           path: _site
+          retention-days: 7
 
       # GitHub sometimes cannot find the upload it has just accepted (run #61, 22 Dec 2026): one more try.
       - id: deploy
