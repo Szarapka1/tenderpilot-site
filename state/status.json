@@ -5,10 +5,10 @@
  "data": {
   "awards": 94432,
   "newest_notice": "2026-12-24T21:05:37Z",
-  "open_tenders": 558,
+  "open_tenders": 552,
   "planning": 1701,
-  "pruned": 1,
-  "stored": 99439
+  "pruned": 11,
+  "stored": 99429
  },
  "exit_code": 2,
  "fixtures": false,
@@ -22,8 +22,8 @@
  "problems": [
   "ALARM: the newest notice is 4.1 days old (limit 3): the feeds may have stopped"
  ],
- "run_at": "2026-12-28T23:13:51Z",
- "seconds": 814.3,
+ "run_at": "2026-12-29T00:40:56Z",
+ "seconds": 2266.0,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -42,25 +42,35 @@
    "streams": {
     "_budget": {
      "limit": 400,
-     "pages_left": 297,
-     "pages_used": 103
+     "pages_left": 47,
+     "pages_used": 353
     },
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 53,
-     "rows_waiting": 28681
+     "rows_filled": 57,
+     "rows_waiting": 28548
+    },
+    "_open_read": {
+     "asked": 250,
+     "closing_date_found": 89,
+     "failed": 0,
+     "read": 251,
+     "still_waiting": 366,
+     "with_a_limit": 45
     },
     "_tidy": {
      "chain_rows_merged": 0,
      "estimates_filled": 0,
-     "estimates_known": 2216,
+     "estimates_known": 2223,
+     "limits_corrected": 0,
+     "orders_not_frameworks": 740,
      "private_text_scrubbed": 0
     },
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T23:13:51Z",
+     "high": "2026-12-29T00:40:56Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -73,7 +83,7 @@
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T23:13:51Z",
+     "high": "2026-12-29T00:40:56Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -86,14 +96,14 @@
     "fts:all": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-28T23:13:51Z",
+     "high": "2026-12-29T00:40:56Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 1,
-     "skipped": 1,
+     "releases": 3,
+     "skipped": 3,
      "written": 0
     },
     "pcs:notices": {
@@ -108,21 +118,22 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-28T23:13:51Z",
-     "kept": 433,
-     "last_refreshed": "2026-12-28T23:13:51Z",
+     "high": "2026-12-29T00:40:56Z",
+     "kept": 629,
+     "last_refreshed": "2026-12-29T00:40:56Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
-      "2026-11"
+      "2026-11",
+      "2026-10"
      ],
      "ok": true,
      "other_stage": 0,
-     "pages": 30,
-     "releases": 1432,
-     "skipped": 999,
+     "pages": 45,
+     "releases": 2241,
+     "skipped": 1612,
      "source": "Public Contracts Scotland",
-     "written": 77
+     "written": 88
     },
     "s2w:notices": {
      "available": false,
@@ -151,13 +162,13 @@
   "members": {
    "awards": 300,
    "briefs": 7,
-   "jobs": 558,
+   "jobs": 552,
    "no_pin": 9,
    "ok": true,
-   "pins_area": 39,
-   "pins_postcode": 510,
+   "pins_area": 40,
+   "pins_postcode": 503,
    "published": false,
-   "total": 558,
+   "total": 552,
    "why": "dry run"
   },
   "send": {
