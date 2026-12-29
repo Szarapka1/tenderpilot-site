@@ -6,7 +6,7 @@
 
 
   /* The section bar over Intelligence, Awards, Companies, Buyers and Compare. */
-  BS.intelTabs = function (cur) { return BS.topTabs([['/intel', 'Overview'], ['/awards', 'Awards'], ['/companies', 'Winners'], ['/buyers', 'Buyers'], ['/awards/compare', 'Compare']], cur); };
+  BS.intelTabs = function (cur) { return BS.topTabs([['/intel', 'Overview'], ['/awards', 'Awards'], ['/companies', 'Companies'], ['/buyers', 'Buyers'], ['/awards/compare', 'Compare']], cur); };
   var DETAIL = [/^\/award\/[^/]+$/, /^\/company\/[^/]+$/, /^\/buyer\/[^/]+$/];
 
   function topBy(list, keyFn, nameFn) {
