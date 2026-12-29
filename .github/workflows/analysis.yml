@@ -10,9 +10,9 @@ name: analysis
 # supabase/functions/analysis-lane) takes only this workflow, on main; the function holds the lane's key and account.
 # ONLY the newest "analysis_newest" (20) open notices are ever read: picked once, kept in state/analysis/_picked.json. A later
 # run never goes on to the next ones. More are read only when that number is raised, which is Shane's to say.
-# When there is nothing to read the hourly run is the small gate job and a minute of the read job. A manual "dry run" fetches
+# When there is nothing to read a run is the small gate job and a minute of the read job. A manual "dry run" fetches
 # the picked notices and says how long each text is and how long it took; it calls no AI and commits nothing, and runs even when off.
-# The gate also makes one tiny request to the Supabase project each hour, so the free project is not paused as unused.
+# The gate also makes one tiny request to the Supabase project each run, so the free project is not paused as unused.
 # Limits (app/config.json): analysis_per_run (default 300 notices a run; 20 is set) and analysis_lane_share (default 0.67 of
 # the lane's 3 jobs at once and 60 requests a minute: 2 and 40).
 # Anything but a checked "done" answer stores nothing.
@@ -26,7 +26,7 @@ name: analysis
 # key or account) stops the read with a red step and sets nothing aside.
 on:
   schedule:
-    - cron: "40 * * * *"     # every hour at :40 (the daily service run starts at 05:30 UTC)
+    - cron: "10,25,40,55 * * * *"   # asked four times an hour: GitHub skipped most hourly starts (29 Dec 2026)
   workflow_dispatch:
     inputs:
       dry_run:
