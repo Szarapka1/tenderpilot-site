@@ -427,3 +427,22 @@ details.gloss .gq { display: inline-grid; place-items: center; width: 18px; heig
 details.gloss[open] .gtext { display: block; margin: 4px 0 2px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-faint); color: var(--body); font-size: 14px; line-height: 1.4; }
 /* Batch R: a link inside a sentence stays on its line (its 44px box used to push the lines around it apart) and is still 44px to tap. */
 #decides .link, #sbinc .link, main > p.small > a.link { display: inline; min-height: 0; padding: 14px 0; }
+
+/* The home page's tender card (U.richCard) */
+.scard.rich h3 { margin-bottom: 2px; }
+.rich .rleft { margin-left: auto; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.rich .rleft.urgent { color: var(--no); }
+.rich .rwho { margin: 0 0 8px; color: var(--muted); }
+.rnums { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 4px 16px; margin: 0 0 8px; }
+.rnums p { margin: 0; display: flex; flex-direction: column; }
+.rnums span { font-size: 12.5px; color: var(--muted); }
+.rval b { font-size: 34px; line-height: 1.05; }
+.rval b.none { font-size: 20px; }
+.rdue { text-align: right; }
+.rsim { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.rsimh { margin: 0 0 4px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; font-weight: 700; color: var(--muted); }
+.rsim ul { list-style: none; margin: 0; padding: 0; }
+.rsim li a { display: block; padding: 6px 0; text-decoration: none; min-height: 44px; }
+.rsw { display: flex; justify-content: space-between; gap: 10px; }
+.rsw b:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rsv { white-space: nowrap; }

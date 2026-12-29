@@ -117,7 +117,7 @@
       (why ? '<h3 class="sbh">Worth knowing</h3><ul class="dots sbl" id="areadwhy">' + why + '</ul>' : '') +
       (held ? '<p class="small muted" id="areadpro">' + (held === 1 ? 'One more point rests' : held + ' more points rest') + ' on similar awards: part of Pro.</p>' : '') +
       (facts.length ? '<h3 class="sbh">From the notice\u2019s own data</h3><dl class="exp" id="areadfacts">' + facts.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-      '<p class="tiny muted sbcav" id="areadby">Written by AI (Claude, by Anthropic) from the notice\u2019s text' + (on ? ' on ' + esc(on) : '') + ' and checked by code. It can be wrong: the official notice is the authority. It does not decide Bid, Maybe or Skip.</p>';
+      '<p class="tiny muted sbcav" id="areadby">Written by Nudge (AI) from the notice\u2019s text' + (on ? ' on ' + esc(on) : '') + ' and checked by code. It can be wrong: the official notice is the authority. It does not decide Bid, Maybe or Skip.</p>';
   }
   function explainPanel(t) {
     var x = N.explain(t);

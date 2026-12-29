@@ -128,6 +128,58 @@
       '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>' + (v.framework ? 'Ceiling' : 'Value') + '</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd' + (urgent(t) ? ' class="urgent"' : '') + '>' + esc(closes(t)) + '</dd></div></dl>' + (opts.note || '') +
       '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
   };
+  /* Three real, current tenders worth looking at (28 Dec 2026): one job (not a framework) with a published value in the size
+     a small firm can take on, one named region, days left to bid, the notice read whole and open to any firm, and a price
+     range from similar awards; a different trade each, newest first. */
+  U.strong = function (index) {
+    return openList().filter(function (t) {
+      var d = N.days(t), c = N.cardOf(t, index);
+      return !/^fixture:/i.test(t.id) && t.value >= 25000 && t.value <= 3000000 && (t.regions || []).length === 1 && t.regions[0] !== 'UK-wide' && d != null && d >= 5 &&
+        c && c.tier === 'range' && c.shape !== 'framework' && !N.limit(t) && !N.unread(t) && (t.trades || []).length && U.verdict(t).v !== 'no-go';
+    }).sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); });
+  };
+  /* The home page's tender card (28 Dec 2026): the value and days left at a glance, the verdict with its reason, and who
+     won similar work for how much (filled from the tender's own bid card: published awards only, "same work" rows only). */
+  U.richCard = function (t, opts) {
+    opts = opts || {};
+    var v = verdict(t), hd = cardHead(t), d = N.days(t);
+    var left = d == null ? 'No closing date' : d <= 0 ? 'Closes today' : d === 1 ? '1 day left' : d + ' days left';
+    return '<article class="scard rich v-' + v.v + (opts.light ? ' lt' : '') + '" data-verdict="' + v.v + '"' + (opts.id ? ' id="' + opts.id + '"' : '') + '><div class="sc-top">' + vchip(v) + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') +
+      '<span class="rleft' + (urgent(t) ? ' urgent' : '') + '">' + esc(left) + '</span></div>' +
+      '<h3><a href="' + tlink(t) + '" title="' + esc(t.title) + '">' + esc(hd.name) + '</a></h3>' + (v.tag ? '<p class="fwflag"><span class="tag outline fwtag">' + esc(v.tag) + '</span></p>' : '') +
+      '<p class="small rwho">' + esc(t.buyer || 'Buyer not published') + ' \u00b7 ' + esc(whereText(t)) + '</p>' +
+      '<div class="rnums"><p class="rval">' + (t.value ? '<b>' + esc(valueText(t)) + '</b><span>' + (v.framework ? 'ceiling for all work' : 'buyer\u2019s estimate') + '</span>' : '<b class="none">Not published</b><span>value</span>') + '</p>' +
+      (t.deadline ? '<p class="rdue"><b>' + esc(BS.date(BS.lastDay(t.deadline), true)) + '</b><span>closing date</span></p>' : '') + '</div>' +
+      '<p class="vwhy">' + esc(v.why) + '</p>' + (opts.note || '') +
+      '<div class="rsim wait" data-comps="' + esc(t.id) + '"><p class="rsimh">Who won similar work</p>' + U.skeleton(2) + '</div>' +
+      '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open tender<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
+  };
+  /* Up to two published awards for the same kind of work, newest first, one per winner, from a tender's bid card. */
+  U.similarWins = function (d) {
+    var f = {}, seen = {};
+    (d && d.fields || []).forEach(function (k, i) { f[k] = i; });
+    return ((d && d.evidence && d.evidence.used) || []).filter(function (a) { return a[a.length - 1] === 'same work' && a[f.winner] && a[f.value] > 0; })
+      .sort(function (a, b) { return String(b[f.date] || '').localeCompare(String(a[f.date] || '')); })
+      .filter(function (a) { if (seen[a[f.winner]]) return false; seen[a[f.winner]] = 1; return true; }).slice(0, 2)
+      .map(function (a) { return { id: a[f.id], title: a[f.title], buyer: a[f.buyer], winner: a[f.winner], value: a[f.value], date: a[f.date] }; });
+  };
+  U.similarHtml = function (rows) {
+    return '<p class="rsimh">Who won similar work</p>' + (rows.length ? '<ul>' + rows.map(function (w) {
+      return '<li><a href="#/award/' + encodeURIComponent(w.id) + '"><span class="rsw"><b>' + esc(w.winner) + '</b><b class="rsv">' + esc(BS.moneyShort(w.value)) + '</b></span><span class="small muted">' + esc(N.clip(w.title || 'Award', 60)) + (w.date ? ' \u00b7 ' + esc(BS.date(w.date, true)) : '') + '</span></a></li>';
+    }).join('') + '</ul>' : '<p class="small muted">No close match with a named winner in the published awards.</p>');
+  };
+  U.fillComps = function (el) {
+    [].forEach.call(el.querySelectorAll('[data-comps].wait'), function (box) {
+      var t = BS.byId('tenders', box.getAttribute('data-comps'));
+      U.whenSeen(box, function () {
+        if (!t) return;
+        U.cardFor(t).then(function (r) {
+          box.classList.remove('wait');
+          if (r.state === 'ok') box.innerHTML = U.similarHtml(U.similarWins(r.card)); else box.hidden = true;
+        });
+      }, U.IDLE_LOAD_MS);
+    });
+  };
   /* Card heading and one-line summary: the notice's name (never a sentence), then the buyer and trade. */
   function cardHead(t) {
     var cn = N.cardName(t);

@@ -14,9 +14,16 @@
   var STEPS = [['Tell us what work you do', 'Your trade, where you work and the size of job you go for. Three short steps, about a minute.'],
     ['Get matched', 'Nudge picks the open tenders that fit and says why, in plain words.'],
     ['Research and prepare your bid', 'See past winners and prices, then work through the bid checklist before the deadline.']];
-  function exampleTender() {
-    var real = openList().filter(function (t) { var d = N.days(t); return t.source !== 'fixture' && !/^fixture:/i.test(t.id) && !/^Fixture:/i.test(t.title || '') && t.value && (t.regions || []).some(function (r) { return r !== 'UK-wide'; }) && (d == null || d >= 3); });
-    return real.sort(function (a, b) { return (b.published || '').localeCompare(a.published || '') || (a.deadline || '9999').localeCompare(b.deadline || '9999'); })[0] || null;
+  /* Of the candidates, the first three of different trades whose bid card names winners of the same work; then, if fewer
+     than three, the next candidates. */
+  function pickExamples(index) {
+    var list = U.strong(index), trades = {}, first = [], rest = [];
+    list.forEach(function (t) { var k = t.trades[0]; if (!trades[k]) { trades[k] = 1; first.push(t); } else rest.push(t); });
+    var queue = first.concat(rest).slice(0, 14);
+    return Promise.all(queue.map(function (t) { return U.cardFor(t).then(function (r) { return { t: t, rows: r.state === 'ok' ? U.similarWins(r.card) : [] }; }); })).then(function (all) {
+      var two = all.filter(function (x) { return x.rows.length > 1; }), one = all.filter(function (x) { return x.rows.length === 1; });
+      return two.concat(one).slice(0, 3);
+    });
   }
   function srcName(url) { return N.portal({ url: url }) || 'the official'; }   // batch O: always followed by "notice" or "award notice"
   /* Batch M2: what Bidly costs, on the first page a visitor sees: free to use; Pro's price from config.json (and that it
@@ -27,7 +34,7 @@
       ' <a class="link y" href="#/plan">See the plans</a>.</p>';
   }
   BS.route('/welcome', { cls: 'splash', bare: true, wide: true, splash: true, title: 'Win the work, not the paperwork', view: function () {
-    var ready = BS.auth && BS.auth.ready(), inn = signedIn(), t = BS.ex ? null : exampleTender();
+    var ready = BS.auth && BS.auth.ready(), inn = signedIn();
     var html = '<section class="sp-hero"><div class="sp-copy"><h1 class="sp-h1">Win the work, not the <span class="ul">paperwork.' + SWOOSH + '</span></h1>' +
       '<p class="sp-lead">Find construction contracts that fit your business, see who won similar jobs and know what the work is worth.</p>' +
       '<div class="sp-btns"><a class="btn y big" href="#/" id="findwork">' + I('search') + '<span>Find work</span></a>' +
@@ -39,15 +46,9 @@
     html += '<section class="sp-sec" aria-labelledby="steph"><h2 class="sp-h2" id="steph">How it works</h2><ol class="sp-steps">' + STEPS.map(function (x, i) {
       return '<li><span class="sp-num" aria-hidden="true">' + (i + 1) + '</span><span><b>' + x[0] + '</b><span class="small muted">' + x[1] + '</span></span></li>'; }).join('') + '</ol>' +
       '<p class="small sp-nudge" id="nudgeis">' + esc(BS.nudgeIs()) + '</p></section>';
-    html += '<section class="sp-sec" aria-labelledby="realh"><h2 class="sp-h2" id="realh">Real examples from Bidly\u2019s data</h2><p class="small muted">Taken from published notices today. Nothing here is made up.</p><div class="sp-ex">';
-    html += '<article class="sp-card lt" id="ex-tender"><p class="sp-k">An open tender</p>' + (t ? '<h3><a href="' + tlink(t) + '">' + esc(cardHead(t).name) + '</a></h3><p class="small">' + esc(t.buyer || 'Buyer not published') + '</p>' +
-      '<dl class="facts"><div><dt>Where</dt><dd>' + esc(whereText(t)) + '</dd></div><div><dt>Value</dt><dd>' + esc(valueText(t)) + '</dd></div><div><dt>Closes</dt><dd>' + esc(closes(t)) + '</dd></div></dl>' +
-      '<p class="tiny muted sp-src">Source: ' + esc(srcName(t.url)) + ' notice' + (t.published ? ', published ' + esc(BS.date(t.published, true)) : '') + '. Value is the buyer\u2019s estimate.</p>'
-      : '<p class="small">' + (BS.ex ? 'Example mode shows no real tenders.' : 'No open tender with a published value is in Bidly\u2019s data just now.') + '</p>') + '</article>';
-    // "wait": the two award cards keep about their filled-in height while they load, so nothing below them (the sign-up
-    // and Google buttons) jumps down when they fill in (batch C2: a tap aimed at Google landed on what moved in)
-    html += '<article class="sp-card wait" id="ex-award"><p class="sp-k">A recent award</p>' + U.skeleton(5) + '</article>';
-    html += '<article class="sp-card lt wait" id="ex-price"><p class="sp-k">What the work is worth</p>' + U.skeleton(5) + '</article></div></section>';
+    html += '<section class="sp-sec" aria-labelledby="realh"><h2 class="sp-h2" id="realh">Open tenders you could look at today</h2><p class="small muted">Real notices and real past awards, with their sources. Nothing here is made up.</p>' +
+      '<div class="sp-ex" id="spex">' + [0, 1, 2].map(function () { return '<article class="sp-card wait">' + U.skeleton(7) + '</article>'; }).join('') + '</div>' +
+      '<a class="btn line-y big block more" href="#/find?t=0&a=0">See all open tenders</a></section>';
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
         : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">Before an account is made you are asked to tick that you agree to the <a class="link y" href="#/terms">Terms</a> and the <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
@@ -59,18 +60,12 @@
   }, mount: function (el) {
     if (BS.auth) BS.auth.rememberPlace('#/');
     el.addEventListener('click', function (e) { if (!BS.ex && e.target.closest('#findwork, #getalerts, #getstarted')) BS.set('seen', true); });
-    var aw = el.querySelector('#ex-award'), pr = el.querySelector('#ex-price');
-    var put = function (box, html) { var k = box.querySelector('.sp-k'); box.innerHTML = k.outerHTML + html; box.classList.remove('wait'); };
-    U.whenSeen(aw, function () { BS.need(['awards-summary']).then(function () {   // the award tiles' small file: on screen, or ~2 s after opening
-      if (!document.body.contains(aw)) return;
-      var w = N.recentWins(BS.data['awards-summary'] || [], null, 1), a = w.list[0];
-      put(aw, a ? '<h3><a href="#/award/' + encodeURIComponent(a.id) + '">' + esc(N.clip(a.title || 'Award', 70)) + '</a></h3><p class="sp-win">Won by <b>' + esc(a.suppliers[0]) + '</b></p>' +
-        '<dl class="facts two"><div><dt>Value</dt><dd>' + esc(a.value ? BS.awardMoney(a, true) : 'Not published') + '</dd></div><div><dt>Awarded</dt><dd>' + esc(BS.date(N.awardDay(a), true)) + '</dd></div><div><dt>Buyer</dt><dd>' + esc(a.buyer || 'Not named') + '</dd></div></dl>' +
-        '<p class="tiny muted sp-src">Source: ' + esc(srcName(a.url)) + ' award notice.</p>' : '<p class="small">No published award with a named winner is in Bidly\u2019s data just now.</p>');
-      put(pr, BS.priceHtml(N.priceScope(BS.data['awards-summary'] || [], null), true));
-    }).catch(function () {
-      if (!document.body.contains(aw)) return;
-      put(aw, '<p class="small">The award notices could not load just now.</p>'); put(pr, '<p class="small">The award notices could not load just now.</p>');
-    }); }, U.IDLE_LOAD_MS);
+    var box = el.querySelector('#spex');
+    if (BS.ex) { box.innerHTML = '<p class="small">Example mode shows no real tenders.</p>'; return; }
+    U.whenSeen(box, function () { BS.need(['bid-cards']).then(function () { return pickExamples(BS.data['bid-cards']); }).then(function (picks) {
+      if (!document.body.contains(box)) return;
+      box.innerHTML = picks.length ? picks.map(function (x, i) { return U.richCard(x.t, { light: i % 2 === 0, id: 'ex-' + (i + 1) }); }).join('') : '<p class="small">No tender stands out today. See all open tenders below.</p>';
+      U.fillComps(box);
+    }).catch(function () { if (document.body.contains(box)) box.innerHTML = '<p class="small">The examples could not load just now.</p>'; }); }, U.IDLE_LOAD_MS);
   } });
 })();

@@ -446,7 +446,7 @@
      plain rules either way (N.verdict). */
   BS.analysisOn = function () { return !!(BS.config && BS.config.analysis_enabled === true); };
   BS.noAI = function () { var c = BS.config; return !!c && c.analysis_enabled !== true && c.ai_enabled !== true && typeof c.site === 'string'; };
-  BS.AI_READS = 'AI (Claude, by Anthropic) reads the full text of some of the newest public tender notices and writes a short summary, marked as AI on the tender\u2019s page.';
+  BS.AI_READS = 'Nudge also uses AI to read the full text of some of the newest public tender notices and write a short summary, marked as AI on the tender\u2019s page.';
   BS.nudgeIs = function () {
     return 'Nudge is Bidly\u2019s helper: plain rules' + (BS.noAI() ? ', no AI,' : '') + ' that read the published notices and past awards and say which tenders fit you, and why.' +
       (BS.analysisOn() ? ' ' + BS.AI_READS + ' It does not decide Bid, Maybe or Skip' + (BS.config.ai_enabled === true ? '.' : ', and nothing about you is sent to it.') : '');

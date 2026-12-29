@@ -22,11 +22,12 @@
       '<section class="ovc wait" id="ov-price" aria-labelledby="priceh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('barchart') + '</span><h2 id="priceh">What the work is worth</h2></div>' + U.skeleton(5) + '</section></div>';
     html += lookFirst(b, prof);
     return html + BS.usedBonus();
-  }, mount: function (el) { fillAwards(el); } });
+  }, mount: function (el) { fillAwards(el); U.fillComps(el); } });
   function briefingCard(b) {
     var when = BS.ex ? 'Example briefing' : 'Worked out from today\u2019s notices' + (BS.data.meta && BS.data.meta.updated ? ' (data of ' + BS.date(BS.data.meta.updated, true) + ', UK time)' : '');
     return '<section class="brief ovc lt sandy ovwide" id="briefing" aria-labelledby="bh"><div class="bhead">' + nmark() + '<div><h2 id="bh">Nudge\u2019s briefing</h2><span class="tiny muted">' + esc(when) + '</span></div></div>' +
       b.lines.map(function (l) { return '<p class="bline">' + esc(l) + '</p>'; }).join('') +
+      (!b.noProfile && b.matches.length < 15 ? '<p class="small" id="widen">Seeing little? Your trade and area leave ' + b.matches.length + ' of ' + openList().length + ' open tenders. <a class="link" href="#/start?s=2">Add areas</a> or <a class="link" href="#/start?s=1">add trades</a> to see more.</p>' : '') +
       (b.noProfile ? '<a class="btn y big block" href="#/start?s=1">Tell Nudge what you do</a>' : '') +
       (b.pick ? '<p class="small bfirst" id="firstpick">First pick: <a class="link" href="' + tlink(b.pick.t) + '">' + esc(cardHead(b.pick.t).name) + '</a> (' + esc(b.pick.v.label) + '), ' + esc(valueText(b.pick.t)) + ', ' + esc(closesLine(b.pick.t)) + '.</p>' +
         '<div class="row2"><a class="btn y big" href="' + tlink(b.pick.t) + '">Open it</a><a class="btn big" href="#/find">All matches</a></div>' : '') + '</section>';
@@ -95,15 +96,19 @@
       sub = 'Picked by Nudge from your matches, best fit first.';
       more = b.matches.length > list.length ? '<a class="btn line-y big block more" href="#/find">See all ' + b.matches.length + ' matches' + (b.matches.length > b.fits.length ? ' (' + (b.matches.length - b.fits.length) + (b.matches.length - b.fits.length === 1 ? ' is a Skip)' : ' are Skips)') : '') + '</a>' : '';
     } else {
-      list = openList().filter(function (t) { var d = N.days(t); return d == null || d >= 3; }).sort(function (x, y) { return (y.value ? 1 : 0) - (x.value ? 1 : 0) || (x.deadline || '9999').localeCompare(y.deadline || '9999'); }).slice(0, 3).map(function (t) { return { t: t }; });
-      sub = unlocked() ? 'Open now with time to prepare. Tell Nudge your trade and area and it picks the ones that fit.' : 'Open now with time to prepare, closing soonest first. Sign up free and Nudge picks the ones that fit you.';
+      var seen = {}, first = [], rest = [];
+      U.strong(BS.data['bid-cards']).forEach(function (t) { var k = t.trades[0]; if (!seen[k]) { seen[k] = 1; first.push(t); } else rest.push(t); });
+      list = first.concat(rest);
+      if (list.length < 3) list = list.concat(openList().filter(function (t) { var d = N.days(t); return list.indexOf(t) < 0 && (d == null || d >= 3); }).sort(function (x, y) { return (y.value ? 1 : 0) - (x.value ? 1 : 0) || (x.deadline || '9999').localeCompare(y.deadline || '9999'); }));
+      list = list.slice(0, 3).map(function (t) { return { t: t }; });
+      sub = unlocked() ? 'One-off jobs with time to prepare. Tell Nudge your trade and area and it picks the ones that fit.' : 'One-off jobs with time to prepare, newest first. Sign up free and Nudge picks the ones that fit you.';
       more = '<a class="btn line-y big block more" href="#/find?t=0&a=0">Look through all open work</a>';
     }
     var html = '<section class="ovlook" aria-labelledby="lookh"><h2 class="s-h2" id="lookh">Look at first</h2><p class="small muted">' + sub + '</p>';
     if (!list.length) return html + '<p class="empty small">' + (prof ? 'Nothing open fits your work today. ' : 'No open tender just now. ') + '<a class="link y" href="#/find?t=0&a=0">Look through all work</a></p></section>';
     html += '<div class="ovcards">' + list.map(function (x, i) {
       var note = i === 0 && prof && x.why ? '<div class="bpick"><p class="plabel">Here is the one I would look at first, and why</p>' + (x.why.because.length ? '<p class="pwhy">' + esc(N.pickText(x.why)) + '</p>' : '') + (x.why.check.length ? '<p class="pcheck">Check first: ' + esc(N.list(x.why.check)) + '.</p>' : '') + '</div>' : '';
-      return U.card(x.t, { light: i % 2 === 0, note: note });
+      return U.richCard(x.t, { light: i % 2 === 0, note: note });
     }).join('') + '</div>' + more;
     if (prof === false && unlocked() && !BS.ex) html += '<a class="btn y big block more" href="#/start?s=1">Tell Nudge what you do</a>';
     return html + '</section>';
