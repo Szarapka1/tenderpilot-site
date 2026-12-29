@@ -383,8 +383,7 @@ body.nsheet-open { overflow: hidden; }
 .lock { margin: 10px 0 4px; padding: 16px; border: 1.5px dashed var(--accent-line); border-radius: 14px; background: var(--accent-faint); }
 .lock .s-h3 { margin: 8px 0 6px; font-size: 18px; }
 .lock .btn { margin-top: 12px; }
-.lock .lk2 { margin: 8px 0 0; }
-.lock .lk2 .link { display: inline-flex; }
+.lock .lk2 { margin: 8px 0 0; padding: 8px 0 12px; }
 .lki { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .lki svg { width: 22px; height: 22px; }
 .brief .lock { margin-top: 14px; }
@@ -427,6 +426,8 @@ details.gloss .gq { display: inline-grid; place-items: center; width: 18px; heig
 details.gloss[open] .gtext { display: block; margin: 4px 0 2px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-faint); color: var(--body); font-size: 14px; line-height: 1.4; }
 /* Batch R: a link inside a sentence stays on its line (its 44px box used to push the lines around it apart) and is still 44px to tap. */
 #decides .link, #sbinc .link, main > p.small > a.link { display: inline; min-height: 0; padding: 14px 0; }
+/* The same for the Home cards, the welcome page, the map and the other sentences that hold a link. */
+.lock .lk2 a.link, .ovc p.small > a.link, #sppriceline > a.link, #spterms > a.link, #whoruns > a.link, #sheet p > a.link, #offmap p > a.link, #iunnamed > a.link, #estkept > a.link { display: inline; min-height: 0; padding: 14px 0; }
 
 /* The home page's tender card (U.richCard) */
 .scard.rich h3 { margin-bottom: 2px; }
