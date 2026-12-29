@@ -1,5 +1,5 @@
 name: deploy-release
-# Bidly release 20261228-4 (28 Dec 2026): home page tender cards with real similar winners; the assistant is named Nudge.
+# Bidly release 20261228-5 (28 Dec 2026): home page picker and live counts, Free and Pro, sources, fuller cards, Nudge fixes.
 # Unpacks bidly-release.tgz.b64.txt (repository root), only if main's copies of those files are still what it was built on.
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
   actions: write
 concurrency:
-  group: service
+  group: release
   cancel-in-progress: false
 jobs:
   deploy:
@@ -25,11 +25,11 @@ jobs:
       - name: Check, unpack, test, commit
         run: |
           set -e
-          A=bidly-release.tgz.b64.txt; BASE=2d312fdf40
-          echo "b005464d65c8b0180e09f699d0bca7cd42fecd42d20144aad1acca0d7c9fe573  $A" | sha256sum -c -
+          A=bidly-release.tgz.b64.txt; BASE=f47af302de
+          echo "8fb0c5dcc620b4450ce371e55983c61232e374e5930308dd45fc514e39d867be  $A" | sha256sum -c -
           mkdir -p /tmp/in && base64 -d $A | tar xz -C /tmp/in
           (cd /tmp/in && find . -type f | sed 's|^\./||' | sort) > /tmp/files.txt
-          test "$(wc -l < /tmp/files.txt)" = "9"
+          test "$(wc -l < /tmp/files.txt)" = "21"
           git diff --quiet $BASE HEAD -- $(cat /tmp/files.txt) || { echo "::error::main changed these files since the build"; git diff --stat $BASE HEAD -- $(cat /tmp/files.txt); exit 1; }
           cp -a /tmp/in/. .
           mkdir -p /tmp/svc && base64 -d service.tgz.b64.txt | tar xz -C /tmp/svc
@@ -39,10 +39,10 @@ jobs:
           git config user.email "bidly-bot@users.noreply.github.com"
           git rm -q $A
           git add -- $(cat /tmp/files.txt)
-          git commit -q -m "Bidly release 20261228-4: home page cards, assistant named Nudge"
+          git commit -q -m "Bidly release 20261228-5: home page picker, plans, sources, fuller cards"
           git pull --rebase -q origin "${GITHUB_REF_NAME}"
           git push -q origin "HEAD:${GITHUB_REF_NAME}"
-      - name: Publish (service workflow, dry run, no email)
+      - name: Publish (pages workflow, the app over the site published last)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run service.yml --ref "${GITHUB_REF_NAME}" -f dry_run=true
+        run: gh workflow run pages.yml --ref "${GITHUB_REF_NAME}"
