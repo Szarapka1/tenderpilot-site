@@ -1,0 +1,50 @@
+# Publishes a change to the pages (app/) in a minute or two, without the daily data run (28 Dec 2026).
+# It takes the site published last (data and the email pages included), lays main's app/ over it and deploys.
+# It also runs after every "service" run, so a long data run can never put an older app back on the site.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "tools/assemble.py"]
+  workflow_run:
+    workflows: ["service"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-quick
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Take the site published last and lay the app over it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=30" --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .id')
+          test -n "$id" && test "$id" != "null" || { echo "::error::no published site to start from: run the service workflow"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/a.zip
+          mkdir -p /tmp/art /tmp/last && unzip -q -o /tmp/a.zip -d /tmp/art && tar -xf /tmp/art/artifact.tar -C /tmp/last
+          rm -rf app/data && cp -a /tmp/last/data app/data
+          python3 tools/assemble.py --service-site /tmp/last --out /tmp/site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+          retention-days: 7
+      - id: deploy
+        uses: actions/deploy-pages@v4
