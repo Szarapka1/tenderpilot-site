@@ -1,25 +1,25 @@
 {
  "alarms": [],
  "data": {
-  "awards": 94419,
-  "newest_notice": "2026-12-29T12:04:13Z",
-  "open_tenders": 550,
-  "planning": 1702,
-  "pruned": 3,
-  "stored": 99417
+  "awards": 94413,
+  "newest_notice": "2026-12-29T18:56:53Z",
+  "open_tenders": 549,
+  "planning": 1703,
+  "pruned": 15,
+  "stored": 99412
  },
  "exit_code": 0,
  "fixtures": false,
  "last_good": {
-  "awards": 94419,
-  "open_tenders": 550,
-  "run_at": "2026-12-29T13:48:53Z",
-  "stored": 99417
+  "awards": 94413,
+  "open_tenders": 549,
+  "run_at": "2026-12-29T23:09:35Z",
+  "stored": 99412
  },
- "mode": "normal",
+ "mode": "dry-run",
  "problems": [],
- "run_at": "2026-12-29T13:48:53Z",
- "seconds": 906.6,
+ "run_at": "2026-12-29T23:09:35Z",
+ "seconds": 898.0,
  "signup_mode": "allowlist",
  "steps": {
   "briefs": {
@@ -44,13 +44,13 @@
     "_estimates": {
      "failed": 0,
      "procurements_asked": 100,
-     "rows_filled": 35,
-     "rows_waiting": 27767
+     "rows_filled": 68,
+     "rows_waiting": 27318
     },
     "_tidy": {
      "chain_rows_merged": 0,
      "estimates_filled": 0,
-     "estimates_known": 2224,
+     "estimates_known": 2225,
      "limits_corrected": 0,
      "orders_not_frameworks": 0,
      "private_text_scrubbed": 0
@@ -58,20 +58,20 @@
     "cf:award": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-29T13:48:53Z",
+     "high": "2026-12-29T23:09:35Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
      "pages": 1,
-     "releases": 5,
-     "skipped": 5,
+     "releases": 26,
+     "skipped": 26,
      "written": 0
     },
     "cf:tender": {
      "backfill": "done",
      "errors": [],
-     "high": "2026-12-29T13:48:53Z",
+     "high": "2026-12-29T23:09:35Z",
      "kept": 0,
      "malformed": 0,
      "ok": true,
@@ -85,16 +85,16 @@
      "backfill": "done",
      "cancelled": 0,
      "errors": [],
-     "high": "2026-12-29T13:48:53Z",
-     "kept": 2,
+     "high": "2026-12-29T23:09:35Z",
+     "kept": 11,
      "malformed": 0,
      "ok": true,
      "other_stage": 0,
-     "other_type": 2,
+     "other_type": 3,
      "pages": 1,
-     "releases": 40,
-     "skipped": 36,
-     "written": 0
+     "releases": 92,
+     "skipped": 78,
+     "written": 11
     },
     "pcs:notices": {
      "available": true,
@@ -108,9 +108,9 @@
       "version"
      ],
      "errors": [],
-     "high": "2026-12-29T13:48:53Z",
+     "high": "2026-12-29T23:09:35Z",
      "kept": 433,
-     "last_refreshed": "2026-12-29T13:48:53Z",
+     "last_refreshed": "2026-12-29T23:09:35Z",
      "malformed": 0,
      "months_read": [
       "2026-12",
@@ -119,10 +119,10 @@
      "ok": true,
      "other_stage": 0,
      "pages": 30,
-     "releases": 1435,
-     "skipped": 1002,
+     "releases": 1436,
+     "skipped": 1003,
      "source": "Public Contracts Scotland",
-     "written": 46
+     "written": 98
     },
     "s2w:notices": {
      "available": false,
@@ -150,28 +150,15 @@
   },
   "members": {
    "awards": 300,
-   "awards_sent": 150,
    "briefs": 7,
-   "chunks": 12,
-   "geocode": {
-    "asked": 1,
-    "errors": [],
-    "found": 1,
-    "left_for_next_run": 0,
-    "requests": 1,
-    "unknown": 0
-   },
-   "jobs": 550,
-   "jobs_sent": 550,
+   "jobs": 549,
    "no_pin": 9,
    "ok": true,
-   "packed_chars": 91100,
    "pins_area": 39,
-   "pins_postcode": 502,
-   "published": true,
-   "storage_bytes": 131078,
-   "storage_limit": 450000,
-   "total": 550
+   "pins_postcode": 501,
+   "published": false,
+   "total": 549,
+   "why": "dry run"
   },
   "send": {
    "carried_over": 0,
@@ -179,7 +166,7 @@
    "dry_run": 1,
    "due": 1,
    "failed": 0,
-   "gate": "closed: SEND_ENABLED is not 'true'",
+   "gate": "closed: dry run requested (--dry-run); SEND_ENABLED is not 'true'",
    "live": false,
    "sent": 0,
    "skipped_nothing_new": 0,
@@ -208,7 +195,7 @@
     "pending": 0,
     "purged": 0,
     "signups_today": 0,
-    "storage_bytes": 131934,
+    "storage_bytes": 131078,
     "storage_limit": 450000,
     "unsubscribed": 0
    },
