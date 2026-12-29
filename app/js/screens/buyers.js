@@ -19,7 +19,7 @@
       if (ctx.query.q != null) { f = { q: ctx.query.q, kind: '' }; BS.set('buyerFilters', f); BS.go('/buyers'); return null; }
       if (f.kind == null) f.kind = '';   // 28 Dec 2026: every kind to start with (Councils was on, so searching "NHS" found no one)
       var head = BS.head('Buyers', BS.dataTag()) + '<p class="lede">Find and analyse public-sector buyers of construction and trade work.</p>' +
-        '<form id="bs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search buyers (e.g. council, NHS, school)" value="' + esc(f.q || '') + '" aria-label="Search buyers"></div><button class="btn y" type="submit">Search</button></form>' +
+        '<form id="bs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search buyers" value="' + esc(f.q || '') + '" aria-label="Search buyers"></div><button class="btn y" type="submit">Search</button></form>' +
         '<div class="kinds">' + ['Councils', 'NHS', 'Education', 'Housing'].map(function (k) { return '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + k + '</button>'; }).join('') + '</div>' +
         '<div class="grid-2 bfil"><div><label class="f">Region</label><select class="field' + (f.area ? ' set' : '') + '" data-f="area">' + BS.regionOptions(f.area, 'All regions') + '</select></div><div><label class="f">Trade</label><select class="field' + (f.trade ? ' set' : '') + '" data-f="trade">' + BS.tradeOptions(f.trade, 'All trades') + '</select></div></div>';
       var q = (f.q || '').trim().toLowerCase(), follow = BS.get('follow', []) || [];

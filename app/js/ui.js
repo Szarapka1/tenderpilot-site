@@ -97,7 +97,7 @@
     var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });
     return named.length ? named.join(', ') : 'No region named';
   }
-  function valueText(t) { return t.value ? BS.moneyShort(t.value) : 'Not published'; }
+  function valueText(t) { return t.value >= 1000 ? BS.moneyShort(t.value) : 'Not published'; }   // under \u00a31,000 is a placeholder, not a price
   /* Batch M2: a framework's figure is the ceiling for all the work that may follow, not one job's value: its card and
      notice page call it "Ceiling" (as the award pages do since batch M3), and its flag gives the per-job figure the
      notice states or says it is not published. */
@@ -146,12 +146,15 @@
     var left = d == null ? 'No closing date' : d <= 0 ? 'Closes today' : d === 1 ? '1 day left' : d + ' days left';
     return '<article class="scard rich v-' + v.v + (opts.light ? ' lt' : '') + '" data-verdict="' + v.v + '"' + (opts.id ? ' id="' + opts.id + '"' : '') + '><div class="sc-top">' + vchip(v) + (BS.isNew(t) ? '<span class="tag new">NEW</span>' : '') + (BS.ex ? '<span class="tag grey">Example</span>' : '') +
       '<span class="rleft' + (urgent(t) ? ' urgent' : '') + '">' + esc(left) + '</span></div>' +
+      '<p class="vwhy">' + esc(v.why) + '</p>' +
       '<h3><a href="' + tlink(t) + '" title="' + esc(t.title) + '">' + esc(hd.name) + '</a></h3>' + (v.tag ? '<p class="fwflag"><span class="tag outline fwtag">' + esc(v.tag) + '</span></p>' : '') +
       '<p class="small rwho">' + esc(t.buyer || 'Buyer not published') + ' \u00b7 ' + esc(whereText(t)) + '</p>' +
-      '<div class="rnums"><p class="rval">' + (t.value ? '<b>' + esc(valueText(t)) + '</b><span>' + (v.framework ? 'ceiling for all work' : 'buyer\u2019s estimate') + '</span>' : '<b class="none">Not published</b><span>value</span>') + '</p>' +
+      '<div class="rnums"><p class="rval">' + (t.value >= 1000 ? '<b>' + esc(valueText(t)) + '</b><span>' + (v.framework ? 'ceiling for all work' : 'buyer\u2019s estimate') + '</span>' : '<b class="none">Not published</b><span>value</span>') + '</p>' +
       (t.deadline ? '<p class="rdue"><b>' + esc(BS.date(BS.lastDay(t.deadline), true)) + '</b><span>closing date</span></p>' : '') + '</div>' +
-      '<p class="vwhy">' + esc(v.why) + '</p>' + (opts.note || '') +
+      (opts.note || '') +
       '<div class="rsim wait" data-comps="' + esc(t.id) + '"><p class="rsimh">Who won similar work</p>' + U.skeleton(2) + '</div>' +
+      '<div class="rchk" data-check="' + esc(t.id) + '"></div>' +
+      (BS.isExt(t.url) ? '<p class="small rsrc"><a class="link y" href="' + BS.href(t.url) + '" target="_blank" rel="noopener">Official notice on ' + esc(N.portal(t) || 'the source site') + '</a></p>' : '') +
       '<div class="sc-act"><a class="btn y" href="' + tlink(t) + '">Open tender<span class="sr"> ' + esc(hd.name) + '</span></a>' + saveBtn(t) + '</div></article>';
   };
   /* Up to two published awards for the same kind of work, newest first, one per winner, from a tender's bid card. */
@@ -161,12 +164,18 @@
     return ((d && d.evidence && d.evidence.used) || []).filter(function (a) { return a[a.length - 1] === 'same work' && a[f.winner] && a[f.value] > 0; })
       .sort(function (a, b) { return String(b[f.date] || '').localeCompare(String(a[f.date] || '')); })
       .filter(function (a) { if (seen[a[f.winner]]) return false; seen[a[f.winner]] = 1; return true; }).slice(0, 2)
-      .map(function (a) { return { id: a[f.id], title: a[f.title], buyer: a[f.buyer], winner: a[f.winner], value: a[f.value], date: a[f.date] }; });
+      .map(function (a) { return { id: a[f.id], url: a[f.url], title: a[f.title], buyer: a[f.buyer], winner: a[f.winner], value: a[f.value], date: a[f.date] }; });
   };
   U.similarHtml = function (rows) {
     return '<p class="rsimh">Who won similar work</p>' + (rows.length ? '<ul>' + rows.map(function (w) {
-      return '<li><a href="#/award/' + encodeURIComponent(w.id) + '"><span class="rsw"><b>' + esc(w.winner) + '</b><b class="rsv">' + esc(BS.moneyShort(w.value)) + '</b></span><span class="small muted">' + esc(N.clip(w.title || 'Award', 60)) + (w.date ? ' \u00b7 ' + esc(BS.date(w.date, true)) : '') + '</span></a></li>';
+      return '<li><a href="#/award/' + encodeURIComponent(w.id) + '"><span class="rsw"><b>' + esc(w.winner) + '</b><b class="rsv">' + esc(BS.moneyShort(w.value)) + '</b></span><span class="small muted">' + esc(N.clip(w.title || 'Award', 60)) + (w.date ? ' \u00b7 ' + esc(BS.date(w.date, true)) : '') + (N.portal(w) ? ' \u00b7 ' + esc(N.portal(w)) : '') + '</span></a></li>';
     }).join('') + '</ul>' : '<p class="small muted">No close match with a named winner in the published awards.</p>');
+  };
+  /* What to look for in the tender pack: what the tender's bid card says to check, then what a notice summary rarely gives. */
+  U.checkHtml = function (d) {
+    var list = ((d && d.say && d.say.check) || []).map(function (x) { return N.fillStat(x, d.ledger || {}); }).filter(Boolean).slice(0, 2);
+    list.push('Insurance and accreditations needed, and any site visit.');
+    return '<p class="rsimh">Check in the tender pack</p><ul>' + list.map(function (x) { return '<li class="small">' + esc(x) + '</li>'; }).join('') + '</ul>';
   };
   U.fillComps = function (el) {
     [].forEach.call(el.querySelectorAll('[data-comps].wait'), function (box) {
@@ -175,7 +184,9 @@
         if (!t) return;
         U.cardFor(t).then(function (r) {
           box.classList.remove('wait');
-          if (r.state === 'ok') box.innerHTML = U.similarHtml(U.similarWins(r.card)); else box.hidden = true;
+          if (r.state === 'ok') box.innerHTML = U.similarHtml(U.similarWins(r.card)); else box.innerHTML = U.similarHtml([]);
+          var chk = box.parentNode.querySelector('.rchk');
+          if (chk) chk.innerHTML = U.checkHtml(r.state === 'ok' ? r.card : null);
         });
       }, U.IDLE_LOAD_MS);
     });
@@ -348,7 +359,7 @@
     d.id = 'asksheet'; d.className = 'nsheet'; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'askh');
     d.innerHTML = '<div class="nsheet-bg" data-close></div><div class="nsheet-in"><div class="bhead">' + nmark() + '<h2 id="askh">Ask Nudge</h2><button type="button" class="icon-btn sclose" data-close aria-label="Close">' + I('x') + '</button></div>' +
       '<form id="askform"><label class="sr" for="askq">Search tenders or ask a question</label><input class="field big" id="askq" type="text" maxlength="200" autocomplete="off" placeholder="Search tenders or ask a question"><button class="btn y big block" type="submit">Ask</button></form>' +
-      '<div id="askout" aria-live="polite"></div><p class="tiny muted">Searches, counts, reminders and sums are worked out in plain code from Bidly\u2019s data.</p><div class="sugg">' + EXAMPLES.slice(0, 4).map(function (x) { return '<button type="button" class="schip" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
+      '<div id="askout" aria-live="polite"></div><p class="tiny muted">Searches, counts, reminders and sums are worked out in plain code from Bidly\u2019s data.</p><div class="sugg">' + EXAMPLES.filter(U.answers).slice(0, 4).map(function (x) { return '<button type="button" class="schip" data-q="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) U.closeAsk(); var b = e.target.closest('[data-q]'); if (b) U.ask(b.getAttribute('data-q')); });
     d.querySelector('#askform').addEventListener('submit', function (e) { e.preventDefault(); var v = d.querySelector('#askq').value.trim(); if (v) U.ask(v); });
@@ -410,5 +421,12 @@
 
   U.all = all; U.openList = openList; U.tlink = tlink; U.vchip = vchip; U.verdict = verdict; U.nmark = nmark; U.saveBtn = saveBtn; U.isSaved = isSaved;
   U.signedIn = signedIn; U.unlocked = unlocked; U.lockHtml = lockHtml; U.closes = closes; U.closesLine = closesLine; U.whereText = whereText; U.valueText = valueText; U.urgent = urgent;
+  /* A suggested question is offered only when it finds something (a search that finds nothing is left out). */
+  U.answers = function (x) {
+    var r = N.route(x, BS.data.meta), p = r.parsed;
+    if (r.route !== 'search') return true;
+    var fell = N.fallback(all(), p, BS.prefs());
+    return N.filter(all(), fell || p.f).length > 0;
+  };
   U.cardHead = cardHead; U.cap = cap; U.wonItem = wonItem; U.EXAMPLES = EXAMPLES; U.sbHead = sbHead;
 })();

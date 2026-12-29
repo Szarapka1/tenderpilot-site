@@ -65,7 +65,7 @@
       var f = BS.awardFilters(), rows = awardRows(f), pg = BS.page(rows, ctx, 25), since = BS.billing.awardSince();
       var o = BS.options;
       var out = BS.head('Award history', BS.dataTag({ cls: 'outline' })) + '<p class="lede">Past public contract award notices for construction and trade work, as published.</p>' +
-        '<form id="as" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards (e.g. school, roof, scaffold)" value="' + esc(f.q || '') + '" aria-label="Search awards" autocomplete="off"></div><button class="btn y" type="submit" id="asgo">Search</button></form>' +
+        '<form id="as" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search awards" value="' + esc(f.q || '') + '" aria-label="Search awards" autocomplete="off"></div><button class="btn y" type="submit" id="asgo">Search</button></form>' +
         '<div class="grid-3 afil">' + fsel('Trade', 'data-f="trade"', o(BS.data.meta.trades, f.trade, 'All trades'), f.trade, 1) + fsel('Area', 'data-f="area"', o(BS.data.meta.regions.concat([['UK-wide', 'No region named']]), f.area, 'All areas'), f.area, 1) +
         fsel('Buyer', 'data-f="kind"', o([['Councils', 'Councils'], ['NHS', 'NHS'], ['Education', 'Education'], ['Housing', 'Housing'], ['Other', 'Other']], f.kind, 'All buyers'), f.kind, 1) + '</div>' +
         '<div class="grid-2 afil">' + fsel('Date', 'data-f="date"', o([['90', 'Last 3 months'], ['365', 'Last 12 months'], ['730', 'Last 2 years']], f.date, 'Any time'), f.date, 1) +

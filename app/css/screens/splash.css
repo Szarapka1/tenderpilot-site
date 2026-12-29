@@ -67,3 +67,20 @@
 .brief .lock > p.small:not(.lk2) { display: none; }
 .brief .lock .s-h3 { margin-top: 0; font-size: 17px; }
 .brief .lock .btn { margin-top: 8px; }
+
+.sp-h1 { text-wrap: balance; }
+@media (max-width: 700px) { .sp-h1 { font-size: 36px; } }
+.sp-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.sp-pick label { display: block; min-width: 0; }
+.sp-pick select { width: 100%; min-height: 48px; }
+.sp-pcount { font-size: 18px; margin: 10px 0; }
+.sp-pcount b { font-size: 34px; }
+.sp-plans { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.sp-amt { margin: 0; }
+.sp-amt b { font-size: 28px; }
+.sp-plans ul { padding-left: 16px; }
+.rchk ul { margin: 0; padding-left: 18px; }
+.rchk .rsimh { margin-top: 8px; }
+.rsrc a { display: inline-block; min-height: 44px; line-height: 44px; }
+.sp-pick select { background: var(--paper); color: var(--bg); border: 1px solid var(--line-2); border-radius: 10px; padding: 0 10px; font-size: 16px; }
+@media (max-width: 700px) { .sp-ex .sp-card.wait { min-height: 780px; } }   /* holds the room a filled example card takes, so the page below does not jump */

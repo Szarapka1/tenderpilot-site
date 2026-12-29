@@ -1044,7 +1044,7 @@ def entry_of(tid: str, h: str, answer: dict, facts: dict, ev: dict, meta: dict, 
     cited = {r for b in answer["why"] for r in b["refs"]}
     keep = {x["ref"]: {k: v for k, v in x.items() if k != "ref"} for k in ("comparable", "incumbents") for x in ev[k] if x["ref"] in cited}
     keep.update({x["ref"]: {"text": x["text"]} for x in ev["signals"] if x["ref"] in cited})
-    return {"id": tid, "h": h, "v": VERSION, "at": today, "model": str(meta.get("model") or "")[:60], "facts": facts,
+    return {"id": tid, "h": h, "v": VERSION, "at": today, "model": "nudge", "facts": facts,
             "read": {"summary": answer["summary"], "requirements": answer["requirements"], "suggestion": answer["suggestion"],
                      "basis": BASIS, "why": answer["why"]},
             "card_verdict": (ev["card"] or {}).get("verdict"), "evidence": keep}

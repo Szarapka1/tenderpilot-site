@@ -758,7 +758,7 @@ const before = () => fetches;
     const idx = read('index.html');
     ok('the page title and share preview say Bidly', /<title>Bidly<\/title>/.test(idx) && /property="og:title" content="Bidly[:"]/.test(idx));
     const sp = read('js/screens/splash.js');
-    ok('splash: both sign-up buttons say "Sign up free"; "Get free tender alerts" and "Get free alerts" are gone from the app', (sp.match(/<span>Sign up free<\/span><\/a>|id="getstarted">Sign up free<\/a>/g) || []).length === 2 &&
+    ok('splash: the sign-up buttons say "Start free, no card"; "Get free tender alerts" and "Get free alerts" are gone from the app', (sp.match(/<span>Start free, no card<\/span><\/a>|id="getstarted">Start free, no card<\/a>/g) || []).length === 2 &&
       !allJs().some(f => /Get free (tender )?alerts/i.test(fs.readFileSync(f, 'utf8'))));
   }
 
@@ -1466,7 +1466,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at £7.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at £7\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-4 (batch M2)', /js\/account\.js\?v=20261228-4"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-4"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-4/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-5 (batch M2)', /js\/account\.js\?v=20261228-5"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-5"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-5/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1577,7 +1577,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261228-4, batch M2) on every file address', /data-version="20261228-4"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-4/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-4/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261228-5, batch M2) on every file address', /data-version="20261228-5"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-5/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-5/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1664,7 +1664,7 @@ const before = () => fetches;
       const home = R['/'].view({ params: {}, query: {}, path: '/' }), bids = R['/bids'].view({ params: {}, query: {} });
       const tile = {}; for (const m of home.matchAll(/<li data-verdict="([^"]+)"><a href="#\/t\/([^"]+)">[\s\S]*?<span class="vlabel">([^<]+)<\/span>[\s\S]*?<span class="small vwhy">([^<]*)<\/span>/g)) tile[decodeURIComponent(m[2])] = [m[1], m[3], m[4]];
       const myb = {}; for (const m of bids.matchAll(/<article class="scard bid[^"]*" data-verdict="([^"]+)">[\s\S]*?<span class="vlabel">([^<]+)<\/span>[\s\S]*?<p class="vwhy">([^<]*)<\/p><h3><a href="#\/t\/([^"]+)"/g)) myb[decodeURIComponent(m[4])] = [m[1], m[2], m[3]];
-      const look = {}; for (const m of (home.split('id="lookh"')[1] || '').matchAll(/<article class="scard rich[^"]*" data-verdict="([^"]+)"[\s\S]*?<span class="vlabel">([^<]+)<\/span>[\s\S]*?<a href="#\/t\/([^"]+)"[\s\S]*?<p class="vwhy">([^<]*)<\/p>/g)) look[decodeURIComponent(m[3])] = [m[1], m[2], m[4]];
+      const look = onCard(home.split('id="lookh"')[1] || '');
       ok(M + 'Home (the verdict tile and Look at first) and My bids show the same label and reason as the card and the notice', Object.keys(tile).length === 3 && Object.keys(tile).every(id => JSON.stringify(tile[id]) === JSON.stringify(want(id, P()))) &&
         Object.keys(myb).length === 4 && Object.keys(myb).every(id => JSON.stringify(myb[id]) === JSON.stringify(want(id, P()))) && Object.keys(look).length >= 1 && Object.keys(look).every(id => JSON.stringify(look[id]) === JSON.stringify(want(id, P()))), JSON.stringify([tile, myb, look]).slice(0, 400));
       ok(M + 'no second label anywhere: no "Matches", "Needs checking", "Doesn\u2019t look like a fit", "Worth a bid" or "Probably skip" in the app (the AI advisor\u2019s own wording aside)', !allJs().some(f => !/advisor\.js$/.test(f) && /\bMatches\b(?! the)|'Needs checking'|look like a fit|Worth a bid|Probably skip/.test(fs.readFileSync(f, 'utf8'))) && !/N\.STATE|verdictFor|sstate/.test(allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n')), allJs().filter(f => /Worth a bid|Probably skip|look like a fit/.test(fs.readFileSync(f, 'utf8'))).join());
@@ -1861,7 +1861,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261228-4 on every file address in index.html', (read('index.html').match(/\?v=20261228-4"/g) || []).length > 40 && !/\?v=(?!20261228-4")/.test(read('index.html')) && /data-version="20261228-4"/.test(read('index.html')));
+      ok(M + 'build 20261228-5 on every file address in index.html', (read('index.html').match(/\?v=20261228-5"/g) || []).length > 40 && !/\?v=(?!20261228-5")/.test(read('index.html')) && /data-version="20261228-5"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1922,7 +1922,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-4' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-5' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -2002,7 +2002,7 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261228-4 on every file address in index.html', (read('index.html').match(/\?v=20261228-4"/g) || []).length > 40 && !/\?v=(?!20261228-4")/.test(read('index.html')) && /data-version="20261228-4"/.test(read('index.html')));
+      ok(M + 'build 20261228-5 on every file address in index.html', (read('index.html').match(/\?v=20261228-5"/g) || []).length > 40 && !/\?v=(?!20261228-5")/.test(read('index.html')) && /data-version="20261228-5"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2124,11 +2124,12 @@ const before = () => fetches;
       BS.config = JSON.parse(read('config.json'));
       // K
       const words = () => [view('/welcome'), view('/privacy'), BS.nudgeIs(), view('/help')]; BS.config = Object.assign({}, BS.config, { analysis_enabled: false }); const off = words();
-      BS.config = Object.assign({}, BS.config, { analysis_enabled: true }); const on = words();
+      BS.config = Object.assign({}, BS.config, { analysis_enabled: true }); const before = BS.data.meta.analysis_n; BS.data.meta.analysis_n = 0; const nothing = words(); BS.data.meta.analysis_n = 3; const on = words();
+      ok(E + 'no tender has a summary yet: the welcome page and Help claim none', !/short summary/.test(nothing[0]) && !/What the full notice says/.test(nothing[3]));
       BS.config = {}; const lost = words(); BS.config = JSON.parse(read('config.json'));
       ok(E + 'analysis off: "plain rules, no AI" on the welcome page, and no word of AI reading notices in the Privacy Notice', BS.config.analysis_enabled === true && /plain rules, no AI, that read/.test(off[0]) && !/aianalysis/.test(off[1]));
       ok(E + 'analysis on, by config.json alone: the welcome page drops "no AI" and says Nudge uses AI to read some of the newest notices, does not decide the verdict and is sent nothing about you; the Privacy Notice says the same', !/no AI/.test(on[2]) && /Nudge also uses AI to read the full text of some of the newest public tender notices and write a short summary, marked as AI on the tender\u2019s page\. It does not decide Bid, Maybe or Skip, and nothing about you is sent to it\./.test(on[0]) && /id="aianalysis">/.test(on[1]) && /Nudge also uses AI to read the full text/.test(on[1]) && /Claude, by Anthropic/.test(on[1]) && !/Claude|Anthropic/.test(on[0] + on[3]) && /can still be wrong/.test(on[1]) && /The official notice is the authority|official notice is the authority/.test(on[3]) && !/not been read by AI/.test(off[3]) && /still decided by plain rules/.test(on[1]));
-      BS.config = Object.assign({}, BS.config, { analysis_enabled: true, ai_enabled: true }); const both = BS.nudgeIs(); BS.config = JSON.parse(read('config.json'));
+      BS.config = Object.assign({}, BS.config, { analysis_enabled: true, ai_enabled: true }); const both = BS.nudgeIs(); BS.data.meta.analysis_n = before; BS.config = JSON.parse(read('config.json'));
       ok(E + 'review: with the assistant (ai_enabled) on as well, which is sent a tester\u2019s email address, "nothing about you is sent" is not said; the Privacy Notice names the winners and values of past awards the AI is given', !/nothing about you/.test(both) && !/no AI/.test(both) && /what past award notices published about similar work \(who won, and for how much\)/.test(on[1]));
       ok(E + 'config.json did not load: "no AI" is not claimed', !/no AI/.test(lost[2]));
       { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'analysis.py'), 'utf8'); ok(E + 'and it is true: the analysis job never touches the accounts database or a member\u2019s settings, and no app file sends it anything', !/user_state|\bprofiles\b|rest\/v1|auth\/v1|supabase_key|bs:prefs|bidly_my_/i.test(py) && !allJs().some(f => /NUDGE_AI_URL|\/v1\/jobs/.test(fs.readFileSync(f, 'utf8')))); }

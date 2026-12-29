@@ -32,7 +32,7 @@
      Bidly does not know where a firm is based, how big it is or what it has joined, so such a tender is never a Bid. */
   var LIMIT = {
     area: { short: 'Local firms only', why: 'The buyer has reserved this for firms based in one area', check: 'that your firm is based in the area it is reserved for' },
-    uk: { short: 'UK firms only', why: 'The buyer has reserved this for firms in the UK', check: 'that your firm is registered in the UK' },
+    uk: { short: 'UK firms only', why: 'The buyer has reserved this for firms in the UK', check: 'that your firm is UK registered' },
     small: { short: 'Small and medium firms', why: 'Kept for small and medium firms and community bodies. Most trade firms qualify', check: 'that yours does in the notice' },
     supported: { short: 'Supported businesses only', why: 'The buyer has reserved this for supported businesses or public service mutuals', check: 'that your firm is of the kind it is reserved for' },
     invited: { short: 'Invited firms only', why: 'Only firms the buyer has invited can bid', no: true },

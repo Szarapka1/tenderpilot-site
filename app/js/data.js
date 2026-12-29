@@ -66,8 +66,16 @@
     return out;
   };
   BS.aliases = {};
+  /* Faults in what notices and the tagger give, put right as the tenders load (28 Dec 2026): a UK area code shown raw,
+     and a kitchen fire suppression job tagged joinery because of the word kitchen. */
+  function tidy(t) {
+    var r = t.reserved;
+    if (r && /^area codes? /i.test(r.place || '')) r.place = '';   // K02000001 is the whole UK, which the reason already says; other codes mean nothing to a reader
+    if (/suppression/i.test(t.title || '') && !/joiner|carpent/i.test((t.title || '') + ' ' + (t.description || ''))) t.trades = (t.trades || []).filter(function (x) { return x !== 'joinery'; });
+  }
   function useTenders(list) {
     list.forEach(BS.markAbroad);
+    list.forEach(tidy);
     var d = BS.dedupe(list);
     BS.aliases = d.aliases;
     BS.data.tenders = d;

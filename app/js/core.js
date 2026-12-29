@@ -445,11 +445,13 @@
      the assistant are both off, and only once config.json has loaded; switching one on needs no change here. The verdict is
      plain rules either way (N.verdict). */
   BS.analysisOn = function () { return !!(BS.config && BS.config.analysis_enabled === true); };
+  /* Summaries are only spoken of once some tender really has one (meta.analysis_n, written by tools/export_data.py). */
+  BS.analysisShown = function () { return BS.analysisOn() && !!(BS.data.meta && BS.data.meta.analysis_n > 0); };
   BS.noAI = function () { var c = BS.config; return !!c && c.analysis_enabled !== true && c.ai_enabled !== true && typeof c.site === 'string'; };
   BS.AI_READS = 'Nudge also uses AI to read the full text of some of the newest public tender notices and write a short summary, marked as AI on the tender\u2019s page.';
   BS.nudgeIs = function () {
     return 'Nudge is Bidly\u2019s helper: plain rules' + (BS.noAI() ? ', no AI,' : '') + ' that read the published notices and past awards and say which tenders fit you, and why.' +
-      (BS.analysisOn() ? ' ' + BS.AI_READS + ' It does not decide Bid, Maybe or Skip' + (BS.config.ai_enabled === true ? '.' : ', and nothing about you is sent to it.') : '');
+      (BS.analysisShown() ? ' ' + BS.AI_READS + ' It does not decide Bid, Maybe or Skip' + (BS.config.ai_enabled === true ? '.' : ', and nothing about you is sent to it.') : '');
   };
   /* One-line meanings for words in the notices, opened with a tap (a <details>: no script, works with a keyboard and a
      screen reader). */

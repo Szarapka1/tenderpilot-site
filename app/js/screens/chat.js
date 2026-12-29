@@ -15,13 +15,13 @@
       var pb = N.publicBriefing(all());
       var firstOut = '<div class="msg nudge" id="pubbrief">' + nmark() + '<div class="bubble">' + pb.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '<p class="tiny muted">Counted from today\u2019s notices in plain code. Tap a question to try it.</p></div></div>';
       return '<h1 class="s-h1">Nudge</h1><div class="chat" id="chat" aria-live="polite">' + firstOut + chat().map(msgHtml).join('') + '</div>' +
-        '<div class="sugg" id="pubsugg" aria-label="Things to ask">' + PUB_EXAMPLES.map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+        '<div class="sugg" id="pubsugg" aria-label="Things to ask">' + PUB_EXAMPLES.filter(U.answers).map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
         lockHtml('nudge', '#/nudge');
     }
     var b = N.briefing(all(), BS.prefs(), BS.saved());
     var first = '<div class="msg nudge">' + nmark() + '<div class="bubble"><p>' + b.lines.map(esc).join(' ') + '</p>' + (b.pick ? '<p>First pick: <a class="link y" href="' + tlink(b.pick.t) + '">' + esc(b.pick.t.title) + '</a>.</p>' : '') + '<p class="tiny muted">Ask me for work in plain words, a count, a reminder or a sum. I work these out in plain code from Bidly\u2019s data.</p></div></div>';
     return '<h1 class="s-h1">Nudge</h1><div class="chat" id="chat" aria-live="polite">' + first + chat().map(msgHtml).join('') + '</div>' +
-      '<div class="sugg" aria-label="Things to ask">' + EXAMPLES.map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+      '<div class="sugg" aria-label="Things to ask">' + EXAMPLES.filter(U.answers).map(function (x) { return '<button type="button" class="schip" data-ask="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
       '<form class="askbar" id="askbar"><label class="sr" for="askin">Ask Nudge</label><input class="field big" id="askin" type="text" maxlength="200" autocomplete="off" placeholder="Ask Nudge in plain words"><button class="btn y big" type="submit" aria-label="Send">' + I('send') + '</button></form>';
   }, mount: function (el, ctx) {
     var form = el.querySelector('#askbar');
@@ -51,7 +51,7 @@
       return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> ' + (fell ? (fell.unfound ? '' : 'Searched the words ' + esc(N.quoted(fell.words)) + '.') + '</p><p class="small">' + esc(N.fellBack(p, fell)) + '</p>' : 'Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>') +
         (fell ? [] : p.notes).map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') + (p.unknown.length ? '<p class="tiny muted">Not used: ' + esc(p.unknown.join('; ')) + '.</p>' : '') +
         (rows.length ? '<ul class="alist">' + rows.slice(0, 3).map(function (x) { return '<li><a href="' + tlink(x.t) + '">' + esc(x.t.title) + '</a><span class="tiny muted">' + esc(valueText(x.t)) + ' \u00b7 ' + esc(closesLine(x.t)) + '</span></li>'; }).join('') + '</ul>' : '') +
-        '<a class="btn y block" href="#/find?ask=' + encodeURIComponent(text) + '">Show ' + (rows.length > 3 ? 'all ' + rows.length : 'them') + ' in Find work</a>');
+        (rows.length ? '<a class="btn y block" href="#/find?ask=' + encodeURIComponent(text) + '">Show ' + (rows.length > 3 ? 'all ' + rows.length : 'them') + ' in Find work</a>' : '<a class="btn y block" href="#/find?t=0&a=0">Look through all open work</a>'));
     }
     return R.answer(text, p).then(function (A) {
       if (route.route === 'ai' || A.route === 'ai') {

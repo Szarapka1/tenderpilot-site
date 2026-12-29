@@ -1201,6 +1201,12 @@ def main(backtest_to: str = "") -> None:
     write_cards(*B.build(inner_t, inner, today, abroad, tax, coverage, updated))
     # batch L: the shared tender analysis (tools/analysis.py keeps it in state/analysis/), published for these notices only
     analysis_module().publish(os.path.join(STATE, "analysis"), OUT, [t["id"] for t in out_tenders], updated)
+    try:   # how many tenders have a published summary: the app claims summaries only when this is above 0
+        with open(os.path.join(OUT, "analysis", "index.json"), encoding="utf-8") as fh:
+            meta["analysis_n"] = int(json.load(fh).get("n") or 0)
+    except (OSError, ValueError):
+        meta["analysis_n"] = 0
+    write_json("meta", meta)
 
 
 def main_cpv(n: dict) -> str:

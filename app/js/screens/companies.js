@@ -58,7 +58,7 @@
     view: function (ctx) {
       var f = state('companyFilters'), q = (f.q || '').trim().toLowerCase();
       var head = BS.head('Companies', BS.dataTag()) + '<p class="lede">Directory of contract-winning suppliers from public award notices.</p>' +
-        '<form id="cs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search suppliers, trades or regions" value="' + esc(f.q || '') + '" aria-label="Search suppliers"></div><button class="btn y" type="submit">Search</button></form>' +
+        '<form id="cs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search winners" value="' + esc(f.q || '') + '" aria-label="Search suppliers"></div><button class="btn y" type="submit">Search</button></form>' +
         '<div class="grid-3 cfil"><select class="field slim' + (f.trade ? ' set' : '') + '" data-f="trade" aria-label="Trade">' + BS.tradeOptions(f.trade, 'Trade') + '</select><select class="field slim' + (f.area ? ' set' : '') + '" data-f="area" aria-label="Region">' + BS.regionOptions(f.area, 'Region') + '</select>' +
         '<select class="field slim' + (f.min ? ' set' : '') + '" data-f="min" aria-label="Awards count">' + BS.options([['2', '2 or more'], ['5', '5 or more'], ['10', '10 or more']], f.min, 'Awards count') + '</select></div>';
       var trades = BS.data.meta.trades;

@@ -72,7 +72,7 @@
       var sc = BS.mapScope(ctx.query), trade = sc.trade, all = BS.applyTenderFilters({ trades: sc.trades, regions: [], deadline: '' }), counts = {}, region, here;
       var rows = all.filter(function (t) { return t.trades.length; }), untagged = all.length - rows.length;
       var head = BS.head('Open tenders by region', BS.dataTag({ i: true })) + '<p class="lede">Regional totals, not sites. A tender that names several regions is counted in each of them.</p>' +
-        '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search a region, town or county (e.g. Glasgow)" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form><p class="small" id="mqmsg" role="status" aria-live="polite"></p>' +
+        '<form id="ms" class="srow" role="search"><div class="search grow">' + I('pin') + '<input class="field" id="mq" type="search" placeholder="Search region or town" aria-label="Search area"></div><button class="btn y" type="submit">Search</button></form><p class="small" id="mqmsg" role="status" aria-live="polite"></p>' +
         '<div class="row mtool"><select class="field slim" id="m-trade" aria-label="Trade">' + BS.options((BS.prefs().trades.length ? [['mine', 'Your trades']] : []).concat([['all', 'All trades']], BS.data.meta.trades), trade) + '</select><a class="btn thin s right" id="maplist" href="' + BS.mapList(sc) + '">' + I('list') + 'List view</a></div>';
       var count = function (r) { return rows.filter(function (t) { return t.regions.indexOf(r) >= 0; }).length; };
       BS.data.meta.regions.forEach(function (r) { counts[r] = count(r); });

@@ -46,9 +46,10 @@
   }
   function newTile(b, prof) {
     var list = prof ? b.fresh.map(function (x) { return x.t; }) : openNew(), n = list.length;
+    var shown = prof ? list[0] : list.filter(function (t) { return U.verdict(t).v !== 'no-go' && t.value >= 1000; })[0] || list[0];
     var html = '<section class="ovc lt tile" id="ov-new" aria-labelledby="newh"><div class="ovt"><span class="ovi" aria-hidden="true">' + I('bell') + '</span><h2 id="newh">New</h2></div>' +
       '<p class="big-n"><b id="newcount">' + n + '</b> <span>' + (prof ? (n === 1 ? 'new match' : 'new matches') + ' for you this week' : (n === 1 ? 'new tender' : 'new tenders') + ' this week') + '</span></p>';
-    html += n ? '<p class="tiny muted ovlab">' + (prof ? 'Top new match' : 'Newest') + '</p>' + miniT(list[0]) : '<p class="small">' + (prof ? 'No new matches this week.' : 'No new tenders this week.') + '</p>';
+    html += n ? '<p class="tiny muted ovlab">' + (prof ? 'Top new match' : 'Newest') + '</p>' + miniT(shown) : '<p class="small">' + (prof ? 'No new matches this week.' : 'No new tenders this week.') + '</p>';
     html += '<a class="link y ovmore" href="' + (prof ? '#/find' : '#/find?t=0&a=0') + '">' + (prof ? 'All my matches' : 'Look through all work') + '</a>';
     if (!unlocked()) html += '<p class="small ovsign"><a class="link y" href="#/signup?next=' + encodeURIComponent('#/') + '">Sign up free</a> to see only the new work that fits your trade and area.</p>';
     return html + '</section>';

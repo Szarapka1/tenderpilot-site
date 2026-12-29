@@ -25,7 +25,7 @@ const draw = async t => { const box = { hidden: true, innerHTML: '' }; await BS.
 (async () => {
   BS.config = { analysis_enabled: true, site: 'x' }; publish(READ);
   let b = await draw(), h = b.innerHTML;
-  ok('drawn, escaped, marked as written by AI, with its date and the official notice as the authority', !b.hidden && h.includes('Re-roofing of 12 &lt;b&gt;blocks') && /Written by AI \(Claude, by Anthropic\) from the notice\u2019s text on 28 Dec/.test(h) && /can be wrong: the official notice is the authority/.test(h), h);
+  ok('drawn, escaped, marked as written by AI, with its date and the official notice as the authority', !b.hidden && h.includes('Re-roofing of 12 &lt;b&gt;blocks') && /Written by Nudge \(AI\) from the notice\u2019s text on 28 Dec/.test(h) && /can be wrong: the official notice is the authority/.test(h), h);
   ok('what you would need, the contract, the lots, how bids are scored (percentages) and the documents', ['CHAS or the same.', 'About 24 months', '<dd>3</dd>', 'Quality 60%, Price 40%', 'Probably on the buyer'].every(x => h.includes(x)), h);
   ok('the AI\u2019s own bid / maybe / skip is never shown, nor a point that only repeats the rules card', !/\bskip\b/i.test(h.replace(/It does not decide Bid, Maybe or Skip\./, '')) && !h.includes('rules card says'));
   ok('days left written on the day of reading are not shown later', !h.includes('9 days'));

@@ -446,3 +446,6 @@ details.gloss[open] .gtext { display: block; margin: 4px 0 2px; padding: 8px 10p
 .rsw { display: flex; justify-content: space-between; gap: 10px; }
 .rsw b:first-child { min-width: 0; overflow-wrap: anywhere; }
 .rsv { white-space: nowrap; }
+
+@media (max-width: 430px) { .tabs { flex-wrap: nowrap; gap: 0; padding-left: 6px; padding-right: 6px; } .tabs a { padding: 7px 7px; font-size: 13px; } .tabs .sep { margin: 0 2px; } }
+@media (max-width: 370px) { .tabs a { padding: 7px 5px; font-size: 12.5px; } .search input::placeholder { font-size: 14px; } }
