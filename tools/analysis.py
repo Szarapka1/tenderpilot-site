@@ -1506,6 +1506,8 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             except Busy as exc:
                 return tid, h, None, "busy:%s" % exc
             if answer is None:
+                if why == "failed" and attempt == 1:      # the lane's own "failed" is mostly passing: asked once more now
+                    continue
                 return tid, h, None, why
             answer = plain_answer(answer)                 # batch L3: what is checked is what is stored
             errors = validate(answer, body["data"], ev, names)

@@ -505,7 +505,7 @@ class TheLane(Base):
 
     def test_cloudflare_page_failed_job_and_timeout_store_nothing(self):
         for poll in ([(200, {"ok": True, "status": "working"}), (502, None)],
-                     [(502, {"ok": False, "status": "failed", "code": "failed"})],
+                     [(502, {"ok": False, "status": "failed", "code": "failed"})] * 2,     # asked twice (29 Dec 2026)
                      [(504, {"ok": False, "status": "failed", "code": "timeout"})],
                      [(200, {"ok": True, "status": "needs", "needs": [{"name": "x"}]})],
                      [(200, {"ok": True, "status": "done", "format": "text", "text": "hi"})],
@@ -878,6 +878,25 @@ class BatchL2SetAside(Base):
         self.assertNotIn("fails", q)
         self.assertNotIn("next", q)
         self.assertEqual(A.pending(self.state, later(1)), 1)
+
+    def test_the_lanes_own_failed_is_asked_once_more_in_the_same_run(self):
+        """29 Dec 2026: 8 of the lane's jobs came back "failed" and most were read on a later try, hours later."""
+        n = extra_rows(1)
+        self.world(n)
+        key = n[0][0]["key"]
+        lane = FakeLane(post=[(502, {"ok": False, "status": "failed", "code": "failed"})])
+        rep = self.go(n, lane=lane)
+        self.assertEqual((rep["stored"], rep["failed"], len(lane.bodies)), (1, 0, 2), rep)
+        self.assertNotEqual(lane.bodies[0]["client_id"], lane.bodies[1]["client_id"], "asked afresh, not the kept failure")
+        self.assertNotIn("fails", self.queue()[key])
+
+    def test_failed_twice_is_counted_once_and_set_aside(self):
+        n = extra_rows(1)
+        self.world(n)
+        lane = FakeLane(post=[(502, {"ok": False, "status": "failed", "code": "failed"})] * 2)
+        rep = self.go(n, lane=lane)
+        self.assertEqual((rep["stored"], rep["failed"], len(lane.bodies)), (0, 1, 2), rep)
+        self.assertEqual(self.queue()[n[0][0]["key"]]["fails"], 1)
 
     def test_the_schedule(self):
         q = {}
