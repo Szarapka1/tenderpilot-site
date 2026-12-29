@@ -73,7 +73,7 @@
         '<div class="row asort"><select class="field slim caret sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Latest first'], ['oldest', 'Sort: Oldest first'], ['value', 'Sort: Highest value (ceilings last)']], f.sort || '') + '</select><button class="link right" type="button" id="clear">Clear filters</button></div>' +
         '<p class="tiny muted" id="histnote">' + esc(BS.historyNote(BS.data.awards)) + '</p>' +
         (f.auto ? '<p class="tiny muted" id="autof">Showing your trade and area from your profile. Clear filters to see every award.</p>' : '') +
-        (since ? '<p class="small" id="freehist">Free plan: awards from ' + esc(BS.date(since)) + ' on (the last ' + BS.billing.limits().months + ' months). The Pro plan searches every award Bidly holds. <a class="link y" href="#/plan">See the plans</a>.</p>' : '');
+        (since ? '<p class="small" id="freehist">Free plan: awards from ' + esc(BS.date(since)) + ' on (the last ' + BS.billing.limits().months + ' months). The Pro plan searches every award Bidly holds. <a class="link y" href="#/plan">See the plans</a>.</p>' : BS.olderLine());
       /* Batch O: an area filter takes only awards that name the area; how many name none is said, as Find work says it. */
       if (f.area && f.area !== 'UK-wide') {
         var none = awardRows(Object.assign({}, f, { area: '' })).filter(BS.noRegion).length;
@@ -85,6 +85,7 @@
         }).join('') + BS.pager(pg, '/awards') : '<div class="empty"><b>No awards match.</b><br>Loosen a filter or clear them.</div>') + (since ? BS.ui.lockHtml('awards') : '');
     },
     mount: function (el) {
+      if (el.querySelector('#olderwait')) BS.addOlder(el);   // the whole record is Pro's (Free searches the last months, all in the first files)
       function keep() { var f = BS.awardFilters(); delete f.auto; f.q = el.querySelector('#q').value; el.querySelectorAll('[data-f]').forEach(function (s) { f[s.getAttribute('data-f')] = s.value; }); BS.set('awardFilters', f); BS.refilter('/awards'); }
       el.addEventListener('change', function (e) { if (e.target.hasAttribute('data-f')) keep(); });
       el.querySelector('#as').addEventListener('submit', function (e) { e.preventDefault(); keep(); });
@@ -109,7 +110,7 @@
      award's text file (data/awards/text/NN.json, BS.awardText), fetched when the award opens; until then they say Loading. */
   function detailValue(a) {
     var note = function (t, id) { return '<span class="tiny muted cur-note"' + (id ? ' id="' + id + '"' : '') + ' style="display:block">' + esc(t) + '</span>'; };
-    if (a.value) return esc(BS.awardValueText(a)) + (a.framework ? note('The most all the framework\u2019s contracts together may be worth, shared by every winner: not what any one firm was paid, so Bidly adds it to no total.', 'aceil') : '') + note(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE);
+    if (a.value) return esc(BS.awardValueText(a)) + (a.framework ? note('The most all the framework\u2019s contracts together may be worth, shared by every winner: not what any one firm was paid, so Bidly adds it to no total.', 'aceil') : '') + (a.currency === 'GBP' ? '' : note(a.foreign ? 'In ' + a.foreign + ', as published; left out of every £ figure.' : BS.CURRENCY_NOTE));
     if (a.value_published) return 'Value not published' + note('The notice gives \u00a3' + (a.value_published % 1 ? a.value_published.toFixed(2) : a.value_published.toLocaleString('en-GB')) + ', too small to be what the contract is worth (probably a rate, a score or a placeholder), so Bidly leaves it out of every figure.', 'avalnote');
     return 'Value not published';
   }
@@ -143,6 +144,7 @@
     title: 'Award details', needs: ['awards'], cls: 'award',
     view: function (ctx) {
       var a = BS.withText(BS.byId('awards', ctx.params.id));
+      if (!a && BS.olderCount()) return BS.back('/awards', 'Award history', '', 'chevl') + '<p class="small muted" id="olderwait" role="status">Looking in the older awards\u2026</p>' + BS.ui.skeleton(4);   // from before 2025: its file is on its way
       if (!a) return BS.back('/awards', 'Award history', '', 'chevl') + '<div class="empty"><b>This award is not in the list.</b></div>';
       var kv = function (icon, k, v) { return '<div class="kvr">' + I(icon) + '<span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; };
       var top = BS.back('/awards', 'Award history', BS.dataTag({ cls: 'outline' }), 'chevl') + '<h1>Award details</h1><p class="lede">Contract award notice information as published.</p>';
@@ -163,6 +165,7 @@
     },
     mount: function (el, ctx) {
       var a = BS.byId('awards', ctx.params.id);
+      if (!a) { BS.addOlder(el); return; }
       if (a && !a.textIn) BS.awardText([a]).then(function () { if (document.body.contains(el)) fillText(el, a); }, function () { var p = el.querySelector('#aproc'); if (p) p.textContent = 'Could not load: see the notice'; });
       var b = el.querySelector('#cmp'); if (!b) return;
       b.addEventListener('click', function () {
@@ -201,6 +204,7 @@
         var vals = chosen.filter(function (a) { return a.value && !a.framework; }).map(function (a) { return a.value; });
         if (vals.length >= 2) out += '<p class="small" style="margin:10px 2px 0">Spread: <b>' + BS.money(Math.min.apply(null, vals)) + '</b> to <b>' + BS.money(Math.max.apply(null, vals)) + '</b>. Average: <b>' + BS.money(vals.reduce(function (s, v) { return s + v; }, 0) / vals.length) + '</b>.</p>';
       }
+      if (chosen.length < picks.slice(0, slots).length) out += BS.olderLine();   // one picked is from before 2025
       out += strip('Figures as published in each award notice. Check the relevant source notices for full contract details.', chosen[0] ? chosen[0].url : '#/sources');
       if (chosen.length) out += '<div class="small cmp-srcs" id="cmp-srcs" style="margin-top:6px">' + chosen.map(function (a, i) { return '<a class="link" style="display:inline-block;margin:4px 12px 0 0" href="' + BS.href(a.url) + '" target="_blank" rel="noopener">Project ' + 'ABC'[i] + ': source notice</a>'; }).join('') + '</div>';
       return out;
@@ -214,6 +218,7 @@
         var first = to.querySelector('a'); if (first) first.focus();
       }, true);
       var st = state('compareState');
+      if (el.querySelector('#olderwait')) BS.addOlder(el);
       el.addEventListener('change', function (e) {
         var slot = e.target.getAttribute('data-slot'); if (slot == null) return;
         var picks = Array.prototype.map.call(el.querySelectorAll('[data-slot]'), function (s) { return s.value; });

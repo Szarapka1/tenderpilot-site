@@ -7,7 +7,7 @@
      become one (BS.dedupe); an old notice id still opens the tender it was merged into (BS.aliases).
    - Awards dated after today are left out on load (BS.futureAward). Batch G: the awards are data/awards/ (written by
      tools/export_data.py publish_awards), no longer one awards.json (31 MB on 20 Dec 2026): index.json, then the list
-     files it names (one a year from 2025, older ones in one), fetched together and only by the screens that list awards
+     files it names (one a year from 2025, older ones in one), fetched only by the screens that list awards
      ('awards'). Each award's description, procedure and facts are in data/awards/text/NN.json (BS.textFile: NN from the
      award id), fetched only for an award's own page or an Ask question that searches award text (BS.awardText).
      Home's and the splash's award tiles use awards-summary.json instead (BS.summaryAwards), and the verdicts
@@ -49,7 +49,7 @@
       var r = find(i), b = best[r];
       if (b == null) { best[r] = i; return; }
       var a = list[b], ka = String(a.published || '') + '|' + String(a.deadline || ''), kt = String(t.published || '') + '|' + String(t.deadline || '');
-      if (kt >= ka) best[r] = i;
+      if (kt > ka || (kt === ka && (t.brief || !a.brief))) best[r] = i;   // 28 Dec 2026: of two copies alike, the one with Bidly's brief
     });
     var keep = {}, aliases = {};
     Object.keys(best).forEach(function (r) { keep[best[r]] = true; });
@@ -59,6 +59,7 @@
       aliases[t.id] = k.id;
       // batch P, review: the copy left out may be the only one whose text says who can bid (the two services cut and word it differently)
       if (t.reserved && !k.reserved && String(t.deadline || '').slice(0, 10) === String(k.deadline || '').slice(0, 10)) k.reserved = t.reserved;
+      if (t.brief && !k.brief && String(t.deadline || '').slice(0, 10) === String(k.deadline || '').slice(0, 10)) k.brief = t.brief;   // 28 Dec 2026: "Our read" was lost with the copy
     });
     var out = list.filter(function (_, i) { return keep[i]; });
     out.aliases = aliases;
@@ -131,23 +132,54 @@
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 45000) : null;
     return fetch(url, ctl ? { signal: ctl.signal } : undefined).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
+  /* 28 Dec 2026: the awards come in two steps. 'awards' is the years from 2025 (what Free searches, and all Intelligence counts);
+     'awards-whole' adds awards/older.json (half of the whole download, 20 s on a phone) and is asked for only by Pro's search, a
+     company's or buyer's own page, an old award opened by its link, or a question about an earlier year. */
+  var OLDER = 'older';
+  function awardFiles(older) {
+    return (BS.data.awardsIndex ? Promise.resolve(BS.data.awardsIndex) : fetchJson('data/awards/index.json')).then(function (ix) {
+      BS.data.awardsIndex = ix;
+      return Promise.all((ix.files || []).filter(function (f) { return (f.name === OLDER) === older; }).map(function (f) { return fetchJson('data/awards/' + f.name + '.json'); }));
+    }).then(function (parts) {
+      var d = [].concat.apply([], parts.map(BS.awardsFrom)), all = d.length;
+      d = d.filter(function (a) { return !BS.futureAward(a); });   // dated after today: not awarded yet, left out everywhere
+      if (!older) BS.data.awardsLeftOut = all - d.length;
+      /* 28 Dec 2026: one award given twice, under two procurement numbers (DI23007, Old Man of Storr): the same address, title, value, day and winners is shown once. */
+      var seen = {};
+      d = d.filter(function (a) { var k = a.value && [a.url, a.title, a.value, a.date, a.suppliers.join('|')].join('#'); if (!k) return true; if (seen[k]) return false; seen[k] = true; return true; });
+      d.forEach(BS.markAbroad); d.forEach(BS.fixAward);
+      return d;
+    });
+  }
+  function newestFirst(x, y) { return (y.date || '0').localeCompare(x.date || '0'); }
+  /* How many older awards Bidly holds that are not loaded (0 when they are, or when there is no such file). */
+  BS.olderCount = function () {
+    if (BS.data['awards-whole']) return 0;
+    return ((BS.data.awardsIndex && BS.data.awardsIndex.files) || []).reduce(function (s, f) { return s + (f.name === OLDER ? f.n || 0 : 0); }, 0);
+  };
+  /* The line a screen shows while the older awards are on their way, and the call that fetches them and draws the screen again
+     (after the visitor has left the box they are typing in, so nothing typed is lost). */
+  BS.olderLine = function () { return BS.olderCount() ? '<p class="small muted" id="olderwait" role="status">Showing awards from 2025 on. Adding the older ones\u2026</p>' : ''; };
+  BS.addOlder = function (el) {
+    if (!BS.olderCount()) return Promise.resolve();
+    var draw = function () {
+      if (!document.body.contains(el)) return;
+      var f = document.activeElement;
+      if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) { f.addEventListener('blur', function () { setTimeout(draw, 400); }, { once: true }); return; }
+      BS.redraw();
+    };
+    return BS.load('awards-whole').then(draw, function () { var p = el.querySelector('#olderwait'); if (p) p.textContent = 'The awards before 2025 could not load, so only later ones are shown. Check your connection.'; });
+  };
   BS.load = function (name) {
     if (BS.data[name]) return Promise.resolve(BS.data[name]);
     if (!loading[name]) {
       var get = name === 'tenders' && BS.ex ? Promise.resolve(BS.example.tendersFor(BS.prefs())) :   // batch M2: of the trade and area the visitor picked
-        name === 'awards' ? fetchJson('data/awards/index.json').then(function (ix) {   // batch G: the index, then its list files together
-          BS.data.awardsIndex = ix;
-          return Promise.all((ix.files || []).map(function (f) { return fetchJson('data/awards/' + f.name + '.json'); }));
-        }).then(function (parts) { return [].concat.apply([], parts.map(BS.awardsFrom)); }) : fetchJson('data/' + name + '.json');
+        name === 'awards' ? awardFiles(false) : name === 'awards-whole' ? BS.load('awards').then(function () { return awardFiles(true); }) : fetchJson('data/' + name + '.json');
       if (name === 'meta' && BS.ex) get = get.catch(function () { return BS.example.meta; });
       loading[name] = get.then(function (d) {
         if (name === 'tenders') return useTenders(d);
-        if (name === 'awards') {
-          var all = d.length;
-          d = d.filter(function (a) { return !BS.futureAward(a); });   // dated after today: not awarded yet, left out everywhere
-          BS.data.awardsLeftOut = all - d.length;
-          d.forEach(BS.markAbroad); d.forEach(BS.fixAward); d.sort(function (x, y) { return (y.date || '0').localeCompare(x.date || '0'); });
-        }
+        if (name === 'awards-whole') d = BS.data.awards = BS.data.awards.concat(d);
+        if (name === 'awards' || name === 'awards-whole') d.sort(newestFirst);
         if (name === 'awards-summary') d = BS.summaryAwards(d);
         if (name === 'labour') BS.labourEdition(d);
         BS.data[name] = d;
@@ -158,7 +190,7 @@
   };
   BS.need = function (names) { return Promise.all(names.map(BS.load)); };
   /* Forget a loaded file, so the next BS.load fetches it again (the unit tests serve different files in one run). */
-  BS.forget = function (name) { delete BS.data[name]; delete loading[name]; };
+  BS.forget = function (name) { delete BS.data[name]; delete loading[name]; if (name === 'awards') { delete BS.data.awardsIndex; BS.forget('awards-whole'); } };
   /* An item by id. A tender id dropped as a duplicate opens the tender it was merged into. */
   BS.byId = function (name, id) {
     if (name === 'tenders') id = BS.aliases[id] || id;

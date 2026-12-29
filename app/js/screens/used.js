@@ -9,7 +9,7 @@
   var BASE = 'https://www.earlyburd.com/';
   /* Suggested searches by trade. Kit those trades commonly buy; no prices or savings are claimed anywhere. */
   var BY = {
-    scaffolding: ['scaffold boards', 'scaffold fittings', 'ladder', 'podium steps', 'tower scaffold'],
+    scaffolding: ['scaffold boards', 'scaffold fittings', 'extension ladder', 'podium steps', 'tower scaffold'],
     roofing: ['roof ladder', 'roofing tools', 'cement mixer', 'scissor lift', 'safety harness'],
     electrical: ['cable drum', 'SDS drill', 'multimeter', 'step ladder', 'work light'],
     mechanical: ['pipe threader', 'pipe bender', 'press tool', 'boiler tools', 'van racking'],
@@ -25,13 +25,13 @@
     fencing: ['post driver', 'fence panels', 'post hole auger', 'cement mixer', 'nail gun'],
     landscaping: ['turf cutter', 'mini digger', 'wheelbarrow', 'chainsaw', 'rotavator'],
     bricklaying: ['brick saw', 'cement mixer', 'scaffold boards', 'mortar mixer', 'brick trolley'],
-    building: ['cement mixer', 'site cabin', 'generator', 'ladder', 'scaffold tower'],
+    building: ['cement mixer', 'site cabin', 'generator', 'extension ladder', 'scaffold tower'],
     glazing: ['glass suction lifter', 'glazing trolley', 'van racking', 'step ladder', 'cutting tools'],
     insulation: ['insulation blower', 'dust extractor', 'scaffold tower', 'step ladder', 'work light'],
     'fit-out': ['site cabin', 'mitre saw', 'tower scaffold', 'dust extractor', 'laser level'],
-    'repairs-maintenance': ['ladder', 'power tools', 'generator', 'van racking', 'pressure washer']
+    'repairs-maintenance': ['extension ladder', 'power tools', 'generator', 'van racking', 'pressure washer']
   };
-  var PROVEN = ['ladder', 'cement mixer'];
+  var PROVEN = ['cement mixer'];   // 28 Dec 2026: "ladder" alone brought up Lego and DNA ladders
   var GENERAL = ['scaffold', 'generator', 'power tools', 'generator', 'site cabin'];
   var TERM = /[^\p{L}\p{N}\s'&.\-\/+"]/gu;
   BS.usedClean = function (s) { return String(s || '').replace(TERM, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); };
@@ -78,14 +78,14 @@
       var sug = BS.usedSuggestions(), q = ctx.query.q || '';
       return BS.back('/costs', 'Costs', '', 'chevl') + '<p class="eyebrow">Costs</p>' + BS.head('Used equipment', '', { caps: true }) +
         '<div class="ebhero"><img class="ebbird" src="img/earlyburd-bird.png" alt="earlyburd logo" width="64" height="64" decoding="async"><p class="lede">Kit is a big part of a job. Search used listings across the marketplaces earlyburd covers and see what is out there before you buy new.</p></div>' +
-        '<section class="card"><form id="uf" role="search"><label class="f" for="uq">What do you need?</label><div class="search">' + I('search') + '<input class="field it" id="uq" type="search" placeholder="e.g. scaffold tube, ladder, cement mixer" maxlength="80" value="' + esc(q) + '" aria-label="What used equipment do you need"></div>' +
+        '<section class="card"><form id="uf" role="search"><label class="f" for="uq">What do you need?</label><div class="search">' + I('search') + '<input class="field it" id="uq" type="search" placeholder="e.g. scaffold tube, step ladder, cement mixer" maxlength="80" value="' + esc(q) + '" aria-label="What used equipment do you need"></div>' +
         '<p class="err" id="uerr" role="alert"></p><button class="btn y big block" type="submit" style="margin-top:12px">' + I('search') + 'Search earlyburd</button><p style="margin:8px 0 0">' + OVERSEAS + '</p>' +
         '<p class="tiny muted" style="margin:8px 0 0">' + NOTE + ' earlyburd shows results near the place it already has for you. Nothing else from Bidly (your company, trades, tenders or estimates) is shared.</p></form></section>' +
-        '<h2 class="sec">Searches that have worked</h2><div class="chips" id="uproven">' +
+        '<h2 class="sec">A search that has worked</h2><div class="chips" id="uproven">' +
         PROVEN.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
         '<h2 class="sec">More ideas for ' + (BS.prefs().trades.length ? 'your trades' : 'most trades') + '</h2><p class="tiny muted" style="margin:0">Results depend on what is listed near you. Some words may show none.</p><div class="chips" id="usug">' +
         sug.map(function (w) { return '<a class="chip" target="_blank" rel="noopener noreferrer" data-used="' + esc(w) + '" href="' + BS.href(BS.usedUrl(w)) + '">' + esc(w) + '</a>'; }).join('') + '</div>' +
-        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place earlyburd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + BS.href(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="ladder" href="' + BS.href(BS.usedUrl('ladder')) + '">ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + BS.href(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
+        '<p class="small" style="margin:12px 0 4px"><b>No results?</b> The marketplaces show what is listed near the place earlyburd has for you. Try a shorter or broader word, for example <a class="link y" target="_blank" rel="noopener noreferrer" data-used="scaffold" href="' + BS.href(BS.usedUrl('scaffold')) + '">scaffold</a>, <a class="link y" target="_blank" rel="noopener noreferrer" data-used="step ladder" href="' + BS.href(BS.usedUrl('step ladder')) + '">step ladder</a> or <a class="link y" target="_blank" rel="noopener noreferrer" data-used="tools" href="' + BS.href(BS.usedUrl('tools')) + '">tools</a>. Bidly cannot see the results, so it cannot tell you how many there are.</p>' + '<div class="row cfootr">' + I('info', 'ico-s') + '<span class="grow tiny">' + CHECK + '</span></div>';
     },
     mount: function (el) {
       var f = el.querySelector('#uf'); if (!f) return;

@@ -6,20 +6,22 @@
   function plural(n, one, many) { return N.plural(n, one, many); }
 
   // ── Ask Nudge: the router's reader, plus towns and plain size words ──
-  /* Towns and counties to the region a notice would give. Notices give regions, not towns, so this is a lookup. */
-  var PLACES = {
-    'Scotland': 'glasgow|edinburgh|aberdeen|dundee|inverness|stirling|perth|fife|highlands|ayrshire|lanarkshire|dumfries|galloway|scottish borders|hebrides|orkney|shetland',
-    'Wales': 'cardiff|swansea|newport|wrexham|gwynedd|powys|pembrokeshire|carmarthenshire|ceredigion|anglesey|bangor',
-    'Northern Ireland': 'belfast|derry|londonderry|lisburn|newry|armagh|antrim|county down|tyrone|fermanagh',
-    'North East': 'newcastle|sunderland|durham|gateshead|middlesbrough|teesside|northumberland|darlington|hartlepool',
-    'North West': 'manchester|liverpool|preston|bolton|wigan|blackpool|lancashire|cumbria|carlisle|cheshire|chester|merseyside|warrington|stockport|salford',
-    'Yorkshire and the Humber': 'leeds|sheffield|bradford|york|hull|wakefield|doncaster|huddersfield|rotherham|barnsley|harrogate',
-    'East Midlands': 'nottingham|leicester|derby|lincoln|northampton|lincolnshire|derbyshire|nottinghamshire|leicestershire|northamptonshire',
-    'West Midlands': 'birmingham|coventry|wolverhampton|stoke|worcester|hereford|shropshire|staffordshire|warwickshire|walsall|dudley',
-    'East of England': 'norwich|cambridge|ipswich|colchester|peterborough|luton|chelmsford|norfolk|suffolk|essex|hertfordshire|bedfordshire|cambridgeshire',
-    'London': 'westminster|camden|hackney|islington|southwark|lambeth|croydon|greenwich|ealing|barnet',
-    'South East': 'brighton|southampton|portsmouth|oxford|kent|sussex|surrey|hampshire|berkshire|oxfordshire|buckinghamshire|milton keynes|canterbury|isle of wight',
-    'South West': 'bristol|plymouth|exeter|gloucester|cornwall|devon|somerset|dorset|wiltshire|gloucestershire|swindon|bournemouth|cheltenham'
+  /* Towns and counties to the region a notice would give. Notices give regions, not towns, so this is a lookup. 28 Dec 2026: the one
+     list, for the map too (it had its own, so "roofing in Oldham" found nothing here). Words that are also ordinary English or
+     surnames (reading, bath, down, borders, richmond) are in the map's box only (screens/map.js). */
+  var PLACES = N.PLACES = {
+    'Scotland': 'glasgow|edinburgh|aberdeen|dundee|inverness|stirling|perth|fife|highlands|ayrshire|lanarkshire|dumfries|galloway|scottish borders|hebrides|orkney|shetland|paisley|falkirk|livingston|ayr|kilmarnock|lothian|renfrewshire|moray|argyll|skye',
+    'Wales': 'cardiff|swansea|newport|wrexham|gwynedd|powys|pembrokeshire|carmarthenshire|ceredigion|anglesey|bangor|aberystwyth|carmarthen|llanelli|merthyr|bridgend|conwy|denbighshire|flintshire|monmouthshire',
+    'Northern Ireland': 'belfast|derry|londonderry|lisburn|newry|armagh|antrim|county down|tyrone|fermanagh|omagh|enniskillen|coleraine|ballymena',
+    'North East': 'newcastle|sunderland|durham|gateshead|middlesbrough|teesside|northumberland|darlington|hartlepool|stockton|tyneside',
+    'North West': 'manchester|liverpool|preston|bolton|wigan|blackpool|lancashire|cumbria|carlisle|cheshire|chester|merseyside|warrington|stockport|salford|blackburn|lancaster|oldham|rochdale|burnley|wirral',
+    'Yorkshire and the Humber': 'leeds|sheffield|bradford|york|hull|wakefield|doncaster|huddersfield|rotherham|barnsley|harrogate|halifax|scarborough|grimsby|humberside',
+    'East Midlands': 'nottingham|leicester|derby|lincoln|northampton|lincolnshire|derbyshire|nottinghamshire|leicestershire|northamptonshire|chesterfield|mansfield|loughborough|kettering|corby|rutland',
+    'West Midlands': 'birmingham|coventry|wolverhampton|stoke|worcester|hereford|shropshire|staffordshire|warwickshire|walsall|dudley|shrewsbury|telford|solihull|redditch|worcestershire|herefordshire',
+    'East of England': 'norwich|cambridge|ipswich|colchester|peterborough|luton|chelmsford|norfolk|suffolk|essex|hertfordshire|bedfordshire|cambridgeshire|southend|watford|stevenage|bedford',
+    'London': 'westminster|camden|hackney|islington|southwark|lambeth|croydon|greenwich|ealing|barnet|lewisham|brent|enfield|harrow|hounslow|wandsworth|bromley|haringey|newham',
+    'South East': 'brighton|southampton|portsmouth|oxford|kent|sussex|surrey|hampshire|berkshire|oxfordshire|buckinghamshire|milton keynes|canterbury|isle of wight|maidstone|guildford|crawley|slough|basingstoke|winchester|hastings|chichester',
+    'South West': 'bristol|plymouth|exeter|gloucester|cornwall|devon|somerset|dorset|wiltshire|gloucestershire|swindon|bournemouth|cheltenham|poole|taunton|truro|torquay|salisbury'
   };
   N.parseAsk = function (text, meta) {
     var raw = String(text == null ? '' : text), s = raw, notes = [];
@@ -39,7 +41,7 @@
   /* What the reader understood, in words. */
   N.readAs = function (p) {
     var f = p.f, bits = [];
-    if (f.mine) bits.push('your trades and area');
+    if (f.mine) bits.push(f.canBid ? (BS.hasProfile() ? 'open to you: your trades, area and job size, no Skips' : 'open to you (you have not set your trade, area or job size yet)') : 'your trades and area');
     if (f.trades.length) bits.push(f.trades.map(BS.shortTrade).join(' or '));
     if (f.regions.length) bits.push(f.regions.join(' or '));
     if (f.kind) bits.push(BS.buyerType(f.kind) + ' buyers');
@@ -66,9 +68,12 @@
     var words = BS.reader.plainWords(p.raw);
     if (!words.length || N.filter(tenders, f, prefs).length) return null;
     var plain = Object.assign({}, f, { trades: [], regions: [], kind: '', q: '', words: words });
-    return N.filter(tenders, plain, prefs).length ? plain : null;
+    if (N.filter(tenders, plain, prefs).length) return plain;
+    /* 28 Dec 2026: a trade or place Bidly knows, plus a word no notice has ("roofing in Blahtown"): what the trade and place find, saying so. */
+    var less = Object.assign({}, f, { words: [], q: '', unfound: (f.words || []).concat(f.q ? [f.q] : []) });
+    return less.unfound.length && N.filter(tenders, less, prefs).length ? less : null;
   };
-  N.fellBack = function (p) { return 'Read as ' + N.readAs(p).join(' \u00b7 ') + ', nothing open matched. These have your words in the notice instead; trade, place and buyer type are not used to filter them.'; };
+  N.fellBack = function (p, fell) { return fell && fell.unfound ? 'No open notice here says ' + N.quoted(fell.unfound) + ', so this is everything open for ' + N.readAs(Object.assign({}, p, { f: fell })).join(' \u00b7 ') + '.' : 'Read as ' + N.readAs(p).join(' \u00b7 ') + ', nothing open matched. These have your words in the notice instead; trade, place and buyer type are not used to filter them.'; };
   N.quoted = function (words) { return N.list(words.map(function (w) { return '\u201c' + w + '\u201d'; })); };
   /* Open tenders for a parsed request (same rules as Find work in the full app). Typed words (f.q, and batch M's f.words,
      the words the reader did not turn into a filter) must each be in the notice: every word, in any order. */
@@ -87,10 +92,11 @@
       if (f.min && (t.value == null || t.value < +f.min)) return false;
       if (f.max && (t.value == null || t.value > +f.max)) return false;
       if (f.days != null && f.days !== '') { var d = N.days(t); if (d == null || d > +f.days) return false; }
-      if (f.today && (!t.deadline || BS.dayOf(t.deadline) !== BS.today())) return false;
+      if (f.today && (!t.deadline || BS.lastDay(t.deadline) !== BS.today())) return false;
       if (f.kind && t.buyer_kind !== f.kind) return false;
       if (f.isNew && !BS.isNew(t)) return false;
       if (f.sme && t.sme !== true) return false;
+      if (f.canBid && N.verdictOf(t, p).v === 'no-go') return false;   // "what can I bid on": no Skips (their job size counts too)
       if (f.mine && !N.isMine(t, p)) return false;   // batch G: "your trades and area", the same test as Home and the chips
       return true;
     });

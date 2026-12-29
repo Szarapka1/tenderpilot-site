@@ -12,14 +12,18 @@
     return '<p class="small muted ovscope">' + esc(U.cap(x.scope.label)) + '. <span>Too few published ' + what + ' for your own trade and area, so this is wider.</span></p>';
   };
 
-  /* A yellow line over a fading yellow area. opts: h, w, dots, xlabels (array), ylabel, id, label, pad, flat (no axes). */
+  /* A round number at or a little over v (1, 1.5, 2, 3, 4, 5, 6 or 8 times a power of ten), for the top of a scale. */
+  function roundUp(v) { var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(function (x) { return x * p; }).filter(function (x) { return x >= v * 0.999; })[0]; }
+  /* A yellow line over a fading yellow area. opts: h, w, dots, xlabels (array), ylabel, id, label, pad, flat (no axes), zero (starts
+     at nothing, with a money scale of three lines: 28 Dec 2026, a buyer's chart had no scale and started part way up). */
   BS.lineChart = function (points, opts) {
     opts = opts || {};
-    var w = opts.w || 460, h = opts.h || 170, padL = opts.ylabel ? 30 : 6, padB = opts.xlabels ? 24 : 6, padT = opts.padT || 12, padR = opts.padR || 10;
+    var w = opts.w || 460, h = opts.h || 170, padL = opts.zero ? 66 : opts.ylabel ? 30 : 6, padB = opts.xlabels ? 24 : 6, padT = opts.padT || 12, padR = opts.padR || 10;
     if (!points.length) return '<div class="empty small">No figures to draw yet.</div>';
     var ys = points.map(function (p) { return p[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
     if (hi === lo) { hi += 1; lo -= 1; }
     var span = hi - lo; lo -= span * (opts.loPad != null ? opts.loPad : 0.15); hi += span * 0.1;
+    if (opts.zero) { lo = 0; hi = roundUp(Math.max.apply(null, ys)) || 1; }
     var X = function (i) { return padL + 8 + (points.length === 1 ? 0 : i * (w - padL - 8 - padR - 8) / (points.length - 1)); };
     var Yf = function (v) { return padT + (hi - v) * (h - padT - padB) / (hi - lo); };
     var line;
@@ -37,6 +41,7 @@
       '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="' + (opts.areaTop || '.42') + '"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".03"/></linearGradient></defs>';
     if (opts.ylabel) out += '<path d="M' + padL + ' ' + padT + 'V' + base + 'H' + (w - 4) + '" stroke="var(--axis)" fill="none" stroke-width="1"/><text x="12" y="' + ((padT + base) / 2) + '" fill="var(--muted)" font-size="12" text-anchor="middle" transform="rotate(-90 12 ' + ((padT + base) / 2) + ')">' + esc(opts.ylabel) + '</text>';
     else out += '<path d="M0 ' + (base + .5) + 'H' + w + '" stroke="var(--line-2)" stroke-width="1"/>';
+    if (opts.zero) [0, .5, 1].forEach(function (k) { var y = Yf(hi * k); out += (k ? '<path d="M' + padL + ' ' + y.toFixed(1) + 'H' + (w - 4) + '" stroke="var(--line-2)" stroke-dasharray="3 4" stroke-width="1"/>' : '') + '<text class="yt" x="' + (padL - 5) + '" y="' + (y + 4).toFixed(1) + '" fill="var(--muted)" font-size="11" text-anchor="end">' + (k ? esc(BS.moneyShort(hi * k)) : '\u00a30') + '</text>'; });
     if (opts.xlabels) opts.xlabels.forEach(function (l, i) { out += '<text x="' + X(i).toFixed(1) + '" y="' + (h - 6) + '" fill="var(--muted)" font-size="12" text-anchor="middle">' + esc(l) + '</text>'; });
     out += '<path d="' + area + '" fill="url(#' + gid + ')"/><path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="' + (opts.stroke || 2.6) + '" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
     if (opts.dots) points.forEach(function (p, i) { out += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Yf(p[1]).toFixed(1) + '" r="5" fill="var(--accent)"/>'; });

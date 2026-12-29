@@ -115,6 +115,6 @@
     return '<div class="lock progate" data-lockbox="' + esc(why) + '" data-progate="' + esc(why) + '"><span class="tag yellow">Part of Pro</span>' +
       '<h2 class="s-h3"' + (inSheet ? ' id="lockh"' : '') + '>' + esc(g[0]) + '</h2><p class="small">' + esc(g[1]()) + '</p>' +
       (pt ? '<p class="small muted gateprice">Pro: ' + esc(pt) + '.</p>' : '') +
-      '<a class="btn y big block" href="#/plan" data-lock-go>Upgrade</a></div>';
+      '<a class="btn y big block" href="#/plan" data-lock-go>' + (B.on() ? 'Upgrade' : 'See what Pro adds') + '</a></div>';
   };
 })();

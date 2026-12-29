@@ -373,7 +373,8 @@ body.nsheet-open { overflow: hidden; }
 @media (max-width: 380px) { .s-h1 { font-size: 30px; } .facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .facts > div:last-child { grid-column: 1 / -1; } .rbtns { grid-template-columns: minmax(0, 1fr); } }
 /* Tablet and desktop: the same docked strip, along the bottom of the content area beside the rail (never over content). */
 @media (min-width: 700px) {
-  #app .askdock { left: var(--rail); width: auto; height: 64px; align-items: center; justify-content: flex-end; padding: 0 24px; z-index: 48; }
+  #app .askdock { left: var(--rail); width: auto; height: 64px; align-items: center; justify-content: flex-end; padding: 0 24px; z-index: 48; background: none; border-top: 0; pointer-events: none; }
+  #app .askfab { pointer-events: auto; }
   #app .askdock ~ .nav5 { right: auto; padding-right: 8px; }
   #app .askfab { flex-direction: row; gap: 8px; width: auto; min-height: 52px; padding: 0 18px 0 14px; border-radius: 999px; font-size: 16px; box-shadow: 0 6px 18px var(--shadow-3); }
   .askfab svg { width: 22px; height: 22px; }

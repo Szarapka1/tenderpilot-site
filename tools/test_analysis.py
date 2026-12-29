@@ -15,6 +15,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -26,8 +28,13 @@ SERVICE = os.environ.get("SERVICE_DIR") or os.path.join(ROOT, "service")
 HAS_SERVICE = os.path.isfile(os.path.join(SERVICE, "bidscaffold", "ingest.py"))
 FX = os.path.join(TOOLS, "test_data", "analysis")
 NOW = "2026-12-21T06:00:00Z"
-ON_ENV = {"NUDGE_AI_KEY": "test-key-not-real", "NUDGE_AI_ACCOUNT": "tester@example.test", "NUDGE_AI_URL": "https://lane.example.test"}
-ON = {"analysis_enabled": True, "analysis_per_run": 300, "analysis_lane_share": 0.67}
+ON_ENV = {}
+URL = "https://project.example.test/functions/v1/analysis-lane"
+ON = {"analysis_enabled": True, "analysis_per_run": 300, "analysis_lane_share": 0.67, "analysis_newest": 300, "analysis_url": URL}
+
+
+def TOKEN(refused=""):
+    return "test-identity"
 
 
 def later(hours):
@@ -106,7 +113,7 @@ def extra_rows(n, published_base="2026-12-0", deadline="2027-02-01T12:00:00Z"):
     for i in range(n):
         row, rel, card = copy.deepcopy(t1())
         ocid = "ocds-test-%03d" % i
-        row.update(key="fts:tender:" + ocid, ocid=ocid, id="fts:%d-2026" % i, published="2026-12-%02dT10:00:00Z" % (1 + i % 28), deadline=deadline,
+        row.update(key="fts:tender:" + ocid, ocid=ocid, title="%s %d" % (row["title"], i), id="fts:%d-2026" % i, published="2026-12-%02dT10:00:00Z" % (1 + i % 28), deadline=deadline,
                    release_date="2026-12-%02dT10:00:00Z" % (1 + i % 28))
         rel = dict(rel, ocid=ocid)
         card = dict(card, id=row["key"])
@@ -227,8 +234,7 @@ class Base(unittest.TestCase):
         lane_obj = None
         if lane is not None:
             per_flight, per_min = A.lane_share(cfg["analysis_lane_share"])
-            lane_obj = A.Lane(env.get("NUDGE_AI_URL", ""), env.get("NUDGE_AI_KEY", ""), env.get("NUDGE_AI_ACCOUNT", ""),
-                              A.Limiter(per_min), http=lane, sleep=self.sleeps.append)
+            lane_obj = A.Lane(cfg["analysis_url"], TOKEN, A.Limiter(per_min), http=lane, sleep=self.sleeps.append)
         logs = []
         rep = A.run(self.state, self.data, cfg, env, now=now, lane=lane_obj, fetcher=fetcher, dry_run=dry_run, max_minutes=minutes,
                     clock=clock, log=logs.append)
@@ -240,14 +246,15 @@ class Base(unittest.TestCase):
 
 
 class TheSwitch(Base):
-    def test_shipped_config_is_off_with_the_defaults(self):
+    def test_shipped_config_is_on_for_the_newest_twenty(self):
         with open(os.path.join(ROOT, "app", "config.json"), encoding="utf-8") as fh:
             c = json.load(fh)
-        self.assertIs(c["analysis_enabled"], False, "the job ships OFF")
-        self.assertEqual((c["analysis_per_run"], c["analysis_lane_share"]), (300, 0.67), "batch L3: 300 a run, the lane share as it was")
+        self.assertIs(c["analysis_enabled"], True)
+        self.assertEqual((c["analysis_newest"], c["analysis_per_run"], c["analysis_lane_share"]), (20, 20, 0.67), "more only on Shane's word")
+        self.assertEqual(c["analysis_url"], c["supabase_url"] + "/functions/v1/analysis-lane")
         s = A.settings(os.path.join(ROOT, "app", "config.json"))
-        self.assertEqual(s, {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67})
-        self.assertEqual(A.DEFAULTS, {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67})
+        self.assertEqual(s, {k: c[k] for k in A.DEFAULTS})
+        self.assertEqual(A.DEFAULTS, {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67, "analysis_newest": 20, "analysis_url": ""})
 
     def test_odd_settings_fall_back(self):
         p = os.path.join(self.tmp, "c.json")
@@ -258,18 +265,17 @@ class TheSwitch(Base):
         self.assertEqual((A.settings(p)["analysis_per_run"], A.settings(p)["analysis_lane_share"]), (300, 0.67))
         open(p, "w").write(json.dumps({}))
         self.assertEqual(A.settings(p)["analysis_per_run"], 300, "batch L3: the default is 300 a run")
+        for odd in (0, -1, True, "all", None, 10 ** 6, 20.0):
+            open(p, "w").write(json.dumps({"analysis_newest": odd}))
+            self.assertEqual(A.settings(p)["analysis_newest"], 20, "never 'all': %r" % (odd,))
         open(p, "w").write(json.dumps({"analysis_per_run": 60}))
         self.assertEqual(A.settings(p)["analysis_per_run"], 60, "a smaller cap in config.json is kept")
 
-    def test_gate_needs_the_setting_and_all_three_secrets(self):
-        self.assertFalse(A.gate({"analysis_enabled": False}, ON_ENV)[0])
-        for k in ON_ENV:
-            env = dict(ON_ENV, **{k: ""})
-            on, why = A.gate(ON, env)
-            self.assertFalse(on)
-            self.assertIn(k, why)
-        self.assertFalse(A.gate(ON, dict(ON_ENV, NUDGE_AI_URL="http://lane.example.test"))[0])
-        self.assertEqual(A.gate(ON, ON_ENV), (True, "on"))
+    def test_gate_needs_the_setting_and_the_function_address(self):
+        self.assertFalse(A.gate({"analysis_enabled": False, "analysis_url": URL})[0])
+        self.assertFalse(A.gate(dict(ON, analysis_url=""))[0])
+        self.assertFalse(A.gate(dict(ON, analysis_url="http://project.example.test"))[0])
+        self.assertTrue(A.gate(ON)[0])
 
     def test_off_reads_nothing_and_calls_nothing(self):
         n = [t1()]
@@ -278,7 +284,7 @@ class TheSwitch(Base):
         rep = self.go(n, lane=lane, cfg={"analysis_enabled": False}, fetcher=f)
         self.assertEqual((rep["read"], lane.calls, f.calls), (0, [], []))
         self.assertFalse(os.path.exists(os.path.join(self.state, "analysis")))
-        rep = self.go(n, lane=lane, env={}, fetcher=f)
+        rep = self.go(n, lane=lane, cfg={"analysis_url": ""}, fetcher=f)
         self.assertEqual((rep["read"], lane.calls, f.calls), (0, [], []))
 
     def test_share_of_the_lane(self):
@@ -318,14 +324,14 @@ class TheRead(Base):
         lane = FakeLane()
         self.go(n, lane=lane)
         b = lane.bodies[0]
-        self.assertEqual(set(b), {"account", "input", "format", "schema", "functions", "client_id", "data"})
-        self.assertEqual((b["format"], b["functions"], b["account"]), ("json", [], "tester@example.test"))
+        self.assertEqual(set(b), {"input", "format", "schema", "functions", "client_id", "data"})
+        self.assertEqual((b["format"], b["functions"]), ("json", []))
         self.assertEqual(b["schema"], A.SCHEMA)
         self.assertLessEqual(len(b["input"]), 200000)
         self.assertLessEqual(len(json.dumps(b["data"])), 600000)
         self.assertLessEqual(len(json.dumps(b["schema"])), 8000)
-        self.assertEqual(lane.calls[0], ("POST", "https://lane.example.test/v1/jobs"))
-        self.assertTrue(all(h.get("x-ai-key") == "test-key-not-real" and "Origin" not in h for h in lane.headers))
+        self.assertEqual(lane.calls[0], ("POST", "%s/v1/jobs" % URL))
+        self.assertTrue(all(h.get("Authorization") == "Bearer test-identity" and "Origin" not in h and "x-ai-key" not in h for h in lane.headers))
         self.assertTrue(any(m == "GET" and "/v1/jobs/job-1?wait=25" in u for m, u in lane.calls))
 
     def test_go_card_allows_bid_and_the_incumbent_is_cited(self):
@@ -567,6 +573,12 @@ class TheQueue(Base):
                 {"key": "c", "stage": "tender", "deadline": "2027-01-01T00:00:00Z", "sample": True}, {"key": "d", "stage": "award", "deadline": "2027-01-01T00:00:00Z"},
                 {"key": "e", "stage": "tender", "deadline": ""}, {"key": "f", "stage": "tender", "deadline": "2027-01-01T00:00:00Z"}]
         self.assertEqual([r["key"] for r in A.candidates(rows, NOW)], ["e", "f"])
+
+    def test_notices_that_are_not_open_are_never_picked(self):
+        base = {"stage": "tender", "status": "active", "published": NOW[:10] + "T00:00:00Z", "title": "Roof repairs"}
+        rows = [{**base, "key": "open"}, {**base, "key": "planned", "status": "planned"}, {**base, "key": "old", "published": "2020-01-01T09:00:00Z"},
+                {**base, "key": "pin", "description": "This is a Prior Information Notice."}, {**base, "key": "dated", "published": "2020-01-01T09:00:00Z", "deadline": "2099-01-01T12:00:00Z"}]
+        self.assertEqual([r["key"] for r in A.candidates(rows, NOW)], ["open", "dated"])
 
     def test_read_once_and_again_only_when_the_text_changes(self):
         n = [t1()]
@@ -945,7 +957,7 @@ class BatchL2Saving(Base):
             "    if calls[0] >= 12: os._exit(9)\n"
             "    return T.good_answer(body)\n"
             "lane = T.FakeLane(answer=ans)\n"
-            "L = T.A.Lane('https://lane.example.test', 'k', 'a@example.test', T.A.Limiter(60), http=lane, sleep=lambda s: None)\n"
+            "L = T.A.Lane(T.URL, T.TOKEN, T.A.Limiter(60), http=lane, sleep=lambda s: None)\n"
             "T.A.run(%r, %r, dict(T.ON, analysis_lane_share=0.34), T.ON_ENV, now=T.NOW, lane=L, fetcher=T.FakeFetcher(n), log=lambda *a: None)\n"
             "print('not killed')\n") % (ROOT, self.state, self.data)
         p = subprocess.run([sys.executable, "-c", child], cwd=ROOT, capture_output=True, text=True, timeout=300,
@@ -1344,7 +1356,7 @@ class BatchL3Lane(Base):
             rep = self.go(n, lane=lane)
             self.assertEqual(rep["stored"], 0)
             self.assertTrue(rep.get("lane_error"), (post, ping, rep))
-            self.assertIn("NUDGE_AI_URL", rep["stop"])
+            self.assertIn("analysis_url is deployed", rep["stop"])
             self.assertIn("nothing was set aside", rep["stop"])
             self.assertLessEqual(len(self.posts(lane)), 2, "the run stops at once (at most the jobs already in flight)")
             self.assertFalse([k for k, q in self.queue().items() if q.get("fails")], (post, ping, self.queue()))
@@ -1360,7 +1372,7 @@ class BatchL3Lane(Base):
             lane = FakeLane(post=[post] * 8, ping=ping)
             rep = self.go(n, lane=lane, cfg={"analysis_lane_share": 0.34})
             self.assertTrue(rep.get("lane_error"), (post, rep))
-            self.assertIn("NUDGE_AI_URL", rep["stop"])
+            self.assertIn("analysis_url is deployed", rep["stop"])
             self.assertEqual(len(self.posts(lane)), A.LANE_ERRORS_IN_A_ROW, "it stops after a few, not after the whole queue")
             self.assertFalse([k for k, q in self.queue().items() if q.get("fails")])
         lane = FakeLane(post=[(0, None)] * 3, ping=(200, {"ok": True}))
@@ -1370,8 +1382,9 @@ class BatchL3Lane(Base):
         self.assertFalse([k for k, q in self.queue().items() if q.get("fails")], "a blip is never counted")
 
     def test_a_refused_key_or_account_is_a_lane_error_too(self):
-        for st, b, word in ((401, {"ok": False, "code": "bad_key"}, "NUDGE_AI_KEY"), (403, {"ok": False, "code": "not_allowed"}, "NUDGE_AI_ACCOUNT"),
-                            (401, None, "NUDGE_AI_KEY")):
+        for st, b, word in ((401, {"ok": False, "code": "bad_key"}, "the lane key kept in"), (403, {"ok": False, "code": "not_allowed"}, "the account kept in"),
+                            (401, None, "the lane key kept in"), (503, {"ok": False, "code": "not_configured"}, "nothing is stored yet"),
+                            (403, {"ok": False, "code": "wrong_caller"}, "who calls")):
             shutil.rmtree(os.path.join(self.state, "analysis"), ignore_errors=True)
             n = extra_rows(4)
             self.world(n)
@@ -1474,7 +1487,7 @@ class BatchL3Time(Base):
         def clock():
             c["now"] += 1
             return c["now"]
-        L = A.Lane("https://lane.example.test", "k", "a@example.test", A.Limiter(10 ** 6), http=http, sleep=lambda s: None, clock=clock)
+        L = A.Lane(URL, TOKEN, A.Limiter(10 ** 6), http=http, sleep=lambda s: None, clock=clock)
         L.past = lambda: t["polls"] >= 5
         ans, why, _m = L.job({"x": 1})
         self.assertEqual((ans, why), (None, "timeout"))
@@ -1506,7 +1519,7 @@ class BatchL3Time(Base):
             "    if calls[0] == 14: os.kill(os.getpid(), signal.SIGTERM)\n"
             "    return T.good_answer(body)\n"
             "lane = T.FakeLane(answer=ans)\n"
-            "L = T.A.Lane('https://lane.example.test', 'k', 'a@example.test', T.A.Limiter(600), http=lane, sleep=lambda s: None)\n"
+            "L = T.A.Lane(T.URL, T.TOKEN, T.A.Limiter(600), http=lane, sleep=lambda s: None)\n"
             "T.A.on_signals()\n"
             "try:\n"
             "    T.A.run(%r, %r, dict(T.ON, analysis_lane_share=0.34), T.ON_ENV, now=T.NOW, lane=L, fetcher=T.FakeFetcher(n), log=lambda *a: None)\n"
@@ -1519,12 +1532,223 @@ class BatchL3Time(Base):
         self.assertGreaterEqual(len(self.stored()), 13, "the 13 reads before the signal are on disk, not only the first 10")
 
 
+def identity(exp, name="t"):
+    """A token as GitHub's looks from here: only its end is read by the job."""
+    import base64
+    b = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")   # noqa: E731
+    return "%s.%s.sig-%s" % (b({"alg": "RS256"}), b({"exp": exp}), name)
+
+
+class NewestTwenty(Base):
+    """28 Dec 2026: only the newest N open notices, picked once; a later run never goes on to the next ones."""
+    TWENTY = {"analysis_newest": 20, "analysis_per_run": 20}
+
+    def picked(self):
+        with open(os.path.join(self.state, "analysis", "_picked.json"), encoding="utf-8") as fh:
+            return json.load(fh)["ids"]
+
+    def rows(self, n):
+        out = extra_rows(n)
+        for i, (row, _rel, _card) in enumerate(out):     # 000 is the newest
+            row["published"] = (dt.datetime(2026, 12, 20) - dt.timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return out
+
+    def test_the_newest_twenty_and_then_nothing_more(self):
+        n = self.rows(50)
+        self.world(n)
+        want = {row["key"] for row, _r, _c in n[:20]}
+        self.assertEqual(A.pending(self.state, NOW, 20), 20)
+        rep = self.go(n, lane=FakeLane(), cfg=self.TWENTY)
+        self.assertEqual((rep["stored"], set(self.stored()), set(self.picked())), (20, want, want))
+        for hour in range(1, 6):
+            lane, f = FakeLane(), FakeFetcher(n)
+            self.assertEqual(A.pending(self.state, later(hour), 20), 0, "the hourly run stops at the gate")
+            rep = self.go(n, lane=lane, fetcher=f, cfg=self.TWENTY, now=later(hour))
+            self.assertEqual((rep["read"], lane.calls, f.calls, len(self.stored())), (0, [], [], 20))
+
+    def test_newer_closed_failed_and_cut_short_never_bring_in_others(self):
+        n = self.rows(40)
+        self.world(n)
+        first = [row["key"] for row, _r, _c in n[:20]]
+        bad = {n[3][0]["ocid"]}
+        rep = self.go(n, lane=FakeLane(post=[None] * 5 + [(503, {"ok": False, "code": "home_offline"})] * 9), cfg=dict(self.TWENTY, analysis_lane_share=0.34), fetcher=FakeFetcher(n, fail=bad))
+        self.assertEqual(rep["stored"], 5)
+        self.assertEqual(sorted(self.picked()), sorted(first), "the pick is kept though the run was cut short")
+        new = [(dict(r, key=r["key"] + "-new", ocid=r["ocid"] + "-new", title="New " + r["title"], published="2026-12-21T05:00:00Z"), dict(rel, ocid=r["ocid"] + "-new"), c)
+               for r, rel, c in self.rows(3)]
+        n2 = new + n[2:]                       # three newer ones published, two of the picked withdrawn
+        self.world(n2)
+        for hour in (1, 7, 31, 200):
+            self.go(n2, lane=FakeLane(), cfg=self.TWENTY, now=later(hour), fetcher=FakeFetcher(n2, fail=bad))
+        self.assertLessEqual(set(self.stored()), set(first))
+        self.assertEqual(len(self.stored()), 17, "20 less the two withdrawn and the one its source never gave")
+
+    def test_a_changed_text_is_read_again_and_raising_the_number_adds_up_to_it(self):
+        n = self.rows(30)
+        self.world(n)
+        cfg = {"analysis_newest": 5}
+        self.go(n, lane=FakeLane(), cfg=cfg)
+        n[2][0]["description"] = "changed"
+        n[2][1]["tender"] = dict(n[2][1]["tender"], description="A changed scope of works for the same homes.")
+        self.world(n)
+        self.assertEqual(self.go(n, lane=FakeLane(), cfg=cfg, now=later(2))["stored"], 1)
+        rep = self.go(n, lane=FakeLane(), cfg={"analysis_newest": 8}, now=later(3))
+        self.assertEqual((rep["stored"], set(self.picked())), (3, {r["key"] for r, _x, _c in n[:8]}))
+        self.assertEqual(self.go(n, lane=FakeLane(), cfg=cfg, now=later(4))["read"], 0, "lowered: nothing new, nothing picked again")
+
+    def test_two_notices_of_one_tender_take_one_place(self):
+        n = self.rows(6)
+        n[1][0].update(title=n[0][0]["title"].upper())
+        self.world(n)
+        self.go(n, lane=FakeLane(), cfg={"analysis_newest": 3})
+        self.assertEqual(set(self.picked()), {n[i][0]["key"] for i in (0, 2, 3)})
+
+    def test_a_spoilt_pick_file_stops_the_run_and_never_the_site(self):
+        n = self.rows(4)
+        self.world(n)
+        self.go(n, lane=FakeLane(), cfg={"analysis_newest": 2})
+        with open(os.path.join(self.state, "analysis", "_picked.json"), "w") as fh:
+            fh.write("{")
+        with self.assertRaises(ValueError):
+            self.go(n, lane=FakeLane(), cfg={"analysis_newest": 2})
+        self.assertEqual(A.publish(os.path.join(self.state, "analysis"), self.data, [r["key"] for r, _x, _c in n])["n"], 2)
+
+    def test_a_dry_run_measures_all_twenty_even_when_read(self):
+        n = self.rows(30)
+        self.world(n)
+        self.go(n, lane=FakeLane(), cfg=self.TWENTY)
+        before = {f: open(os.path.join(self.state, "analysis", f)).read() for f in os.listdir(os.path.join(self.state, "analysis"))}
+        t = {"now": 0.0}
+
+        class Slow(FakeFetcher):
+            def release(self, row):
+                t["now"] += 2.5
+                return super().release(row)
+        rep = self.go(n, lane=None, dry_run=True, cfg=dict(self.TWENTY, analysis_enabled=False), fetcher=Slow(n), clock=lambda: t["now"])
+        self.assertEqual({x["id"] for x in rep["notices"]}, {r["key"] for r, _x, _c in n[:20]})
+        self.assertTrue(all(x["chars"] > 5000 and x["fetch_seconds"] == 2.5 and x["cut"] == 0 for x in rep["notices"]), rep["notices"])
+        self.assertEqual(len([x for x in self.logs if re.search(r"text \S+: \d+ characters, fetched in 2\.5 s", x)]), 20)
+        self.assertEqual({f: open(os.path.join(self.state, "analysis", f)).read() for f in before}, before)
+
+    def test_each_read_says_how_long_it_took(self):
+        n = self.rows(3)
+        self.world(n)
+        self.go(n, lane=FakeLane(), cfg=self.TWENTY)
+        self.assertEqual(len([x for x in self.logs if re.search(r"AI read \S+, try 1: \d+\.\d s, answered", x)]), 3, self.logs)
+
+    def test_the_whole_text_is_sent_and_a_cut_is_said(self):
+        row, rel, card = t2()
+        rel["tender"]["description"] = "Roof work to every block. " * 1500          # 39,000 characters
+        self.world([(row, rel, card)])
+        lane = FakeLane()
+        rep = self.go([(row, rel, card)], lane=lane)
+        self.assertEqual(lane.bodies[0]["data"]["notice"]["description"].count("Roof work"), 1500)
+        self.assertEqual(rep["notices"][0]["cut"], 0)
+        rel["tender"]["description"] = "Roof work to every block. " * 4000
+        rep = self.go([(row, rel, card)], lane=None, dry_run=True)
+        self.assertGreater(rep["notices"][0]["cut"], 0)
+        big = {"lots": [{"description": "x" * 59000} for _ in range(30)]}
+        self.assertLessEqual(len(A.dumps(A.ai_notice(big))), A.DATA_MAX)
+
+
+class GithubsToken(Base):
+    """The job's proof of who it is: GitHub's own token, asked for again before it ends and when it is refused."""
+    ENV = {"ACTIONS_ID_TOKEN_REQUEST_URL": "https://actions.example.test/token?v=1", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "ask-me"}
+
+    def make(self, life=300, env=None):
+        self.t, self.asked = 1000.0, []
+
+        def http(method, url, headers, body=None):
+            self.asked.append((method, url, headers))
+            return 200, {"value": identity(self.t + life, "n%d" % len(self.asked))}
+        return A.GithubIdentity(self.ENV if env is None else env, http=http, now=lambda: self.t, sleep=lambda s: None)
+
+    def test_asked_once_then_again_near_its_end_or_when_refused(self):
+        g = self.make()
+        a = g()
+        self.assertEqual(self.asked[0], ("GET", "https://actions.example.test/token?v=1&audience=bidly-analysis-lane", {"Authorization": "bearer ask-me"}))
+        self.t += 200
+        self.assertEqual((g(), len(self.asked)), (a, 1))
+        self.t += 20                                      # 80 s left
+        b = g()
+        self.assertNotEqual(a, b)
+        self.assertNotEqual(g(refused=b), b)
+        self.assertEqual(len(self.asked), 3)
+
+    def test_no_permission_stops_red_and_sets_nothing_aside(self):
+        n = [t1()]
+        self.world(n)
+        lane = FakeLane()
+        L = A.Lane(URL, self.make(env={}), A.Limiter(60), http=lane, sleep=lambda s: None)
+        rep = A.run(self.state, self.data, ON, {}, now=NOW, lane=L, fetcher=FakeFetcher(n), log=lambda *a: None)
+        self.assertEqual((rep["stored"], lane.calls, A.exit_code(rep)), (0, [], 2))
+        self.assertIn("id-token: write", rep["stop"])
+
+    def test_a_token_that_runs_out_mid_poll_is_replaced_and_the_job_goes_on(self):
+        n = [t1()]
+        self.world(n)
+        lane = FakeLane(poll=[(401, {"ok": False, "code": "bad_token"})])
+        g = self.make()
+        rep = A.run(self.state, self.data, ON, {}, now=NOW, lane=A.Lane(URL, g, A.Limiter(60), http=lane, sleep=lambda s: None),
+                    fetcher=FakeFetcher(n), log=lambda *a: None)
+        self.assertEqual((rep["stored"], len(self.asked)), (1, 2))
+        self.assertEqual(len({h["Authorization"] for h in lane.headers}), 2)
+        lane = FakeLane(post=[(401, {"ok": False, "code": "bad_token"})] * 9)
+        shutil.rmtree(os.path.join(self.state, "analysis"))
+        rep = A.run(self.state, self.data, ON, {}, now=NOW, lane=A.Lane(URL, self.make(), A.Limiter(60), http=lane, sleep=lambda s: None),
+                    fetcher=FakeFetcher(n), log=lambda *a: None)
+        self.assertEqual((rep["stored"], len(lane.calls), A.exit_code(rep)), (0, 2, 2), "refused twice: it stops, red")
+
+    def test_a_function_that_is_not_deployed_is_said_and_nothing_is_set_aside(self):
+        n = extra_rows(4)
+        self.world(n)
+        gone = (404, {"code": "NOT_FOUND", "message": "Requested function was not found"})
+        rep = self.go(n, lane=FakeLane(post=[gone] * 9, ping=gone))
+        self.assertIn("is deployed", rep["stop"])
+        self.assertFalse([q for q in A.Store(os.path.join(self.state, "analysis")).queue.values() if q.get("fails")])
+
+
+class SignOfLife(unittest.TestCase):
+    """The gate's one tiny request to Supabase: the public key only, and it can never fail the run."""
+
+    def go(self, curl):
+        import subprocess
+        import yaml
+        wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "analysis.yml"), encoding="utf-8"))
+        step = next(s for s in wf["jobs"]["gate"]["steps"] if "bidly_alive" in str(s.get("run")))
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "curl"), "w") as fh:
+                fh.write('#!/bin/bash\nprintf "%s\\n" "$@" > ' + d + "/args\n" + curl)
+            os.chmod(os.path.join(d, "curl"), 0o755)
+            p = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], cwd=ROOT, capture_output=True, text=True, env=dict(os.environ, PATH=d + ":" + os.environ["PATH"]))
+            return p, open(os.path.join(d, "args")).read()
+
+    def test_it_asks_with_the_public_key(self):
+        c = json.load(open(os.path.join(ROOT, "app", "config.json"), encoding="utf-8"))
+        p, args = self.go("printf 200")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(c["supabase_url"] + "/rest/v1/rpc/bidly_alive\n", args)
+        self.assertIn("apikey: " + c["supabase_key"], args)
+        self.assertNotIn("warning", p.stdout)
+
+    def test_it_never_fails_the_run(self):
+        for curl in ("printf 404", "printf 000; exit 6"):
+            p, _a = self.go(curl)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn("::warning::", p.stdout)
+
+
 class TheFiles(unittest.TestCase):
     def test_the_workflow_runs_only_when_on_and_holds_no_key(self):
         wf = open(os.path.join(ROOT, ".github", "workflows", "analysis.yml"), encoding="utf-8").read()
-        self.assertIn("python3 -P tools/analysis.py gate", wf)
+        self.assertIn("python3 -P tools/analysis.py gate --identity", wf)
+        old = subprocess.run([sys.executable, "-P", os.path.join(ROOT, "tools", "analysis.py"), "gate"], capture_output=True, text=True).stdout
+        self.assertIn("on=false", old)   # the older workflow file with these tools does nothing
         self.assertIn("if [ -f tools/analysis.py ]", wf, "uploaded before batch L is deployed, it stays off")
-        self.assertEqual(wf.count("${{ secrets.NUDGE_AI_KEY }}"), 2, "the key only reaches the gate and the read step")
+        self.assertNotRegex(wf, r"secrets\.|NUDGE_AI|x-ai-key", "no secret at all: GitHub's own identity token instead")
+        wf = re.sub(r"(?m)^#.*$", "", wf)
+        self.assertEqual(wf.count("id-token: write"), 1)
+        self.assertLess(wf.index("\n  read:\n"), wf.index("id-token: write"), "only the read job may ask for it")
         self.assertIn("group: analysis", wf)
         self.assertIn("git add state/analysis", wf)
         self.assertIn("check-state state", wf)

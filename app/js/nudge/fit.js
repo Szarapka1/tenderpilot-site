@@ -7,7 +7,7 @@
    Who answers what: counts, filters, matching, reminders, sums, checklists, summaries are plain code (nudge/*.js and
    reader.js). Only free text the reader cannot read, a plain-English explanation and checklist wording may go to the AI
    client (ai.js), which is OFF unless config.json says ai_enabled true with a gateway, and then only for signed-in
-   visitors on ai_allowlist. The plain-code answer is always shown. See design/bidly/NUDGE-AI-SPEC.md. */
+   accounts it is open to (Bidly's function decides). The plain-code answer is always shown. See design/bidly/NUDGE-AI-SPEC.md. */
 (function (root) {
   'use strict';
   var BS = root.BS, N = BS.nudge = {};
@@ -33,7 +33,7 @@
   var LIMIT = {
     area: { short: 'Local firms only', why: 'The buyer has reserved this for firms based in one area', check: 'that your firm is based in the area it is reserved for' },
     uk: { short: 'UK firms only', why: 'The buyer has reserved this for firms in the UK', check: 'that your firm is registered in the UK' },
-    small: { short: 'Small firms only', why: 'The buyer has reserved this for small firms or charities', check: 'that your firm is of the kind it is reserved for' },
+    small: { short: 'Small and medium firms', why: 'Kept for small and medium firms and community bodies. Most trade firms qualify', check: 'that yours does in the notice' },
     supported: { short: 'Supported businesses only', why: 'The buyer has reserved this for supported businesses or public service mutuals', check: 'that your firm is of the kind it is reserved for' },
     invited: { short: 'Invited firms only', why: 'Only firms the buyer has invited can bid', no: true },
     members: { short: 'Framework members only', why: 'Only firms already on the buyer\u2019s framework can bid', no: true },
@@ -41,13 +41,13 @@
     body: { short: 'Members of a trade body only', why: 'The notice says bidders must belong to a named body', check: 'that your firm belongs to the body it names' },
     accredited: { short: 'Approved firms only', why: 'The notice asks for a named approval, licence or accreditation', check: 'that your firm holds the approval it asks for' },   // batch Q: "Bidders must be Bauder approved contractors"
     part: { short: 'Some lots are reserved', why: 'The buyer has reserved some of the lots for certain firms', check: 'which lots your firm can bid for' },
-    other: { short: 'Reserved contract', why: 'The notice says it is reserved, so not every firm can bid', check: 'who it is reserved for' }
+    other: { short: 'Reserved contract', why: 'The notice says it is reserved, so not every firm can bid', check: 'which firms can bid' }
   };
   N.limit = function (t) {
     var r = t && t.reserved; if (!r) return null;
-    var also = r.more && r.more.quote ? ' It also says: \u201c' + r.more.quote + '\u201d' : '';   // batch Q: a second limit in the same notice
+    var also = r.more && r.more.kind === 'small' && !r.more.quote ? ' It is also kept for small and medium firms and community bodies.' : r.more && r.more.quote ? ' It also says: \u201c' + r.more.quote + '\u201d' : '';   // batch Q: a second limit in the same notice
     var k = r.part ? 'part' : r.kind === 'members' && /dynamic|\bdps\b/i.test(r.quote || '') ? 'market' : LIMIT[r.kind] ? r.kind : 'other', L = LIMIT[k];
-    return { kind: k, s: L.no ? 'no' : 'check', short: L.short, why: L.why + '.', check: L.check || '', join: !!L.join, regions: r.regions || [], quote: r.quote || '', full: L.why + '.' + (r.quote ? ' The notice says: \u201c' + r.quote + '\u201d' : '') + also,
+    return { kind: k, s: L.no ? 'no' : 'check', short: L.short, why: L.why + '.', check: L.check || '', join: !!L.join, regions: r.regions || [], quote: r.quote || '', full: L.why + '.' + (r.quote ? ' The notice says: \u201c' + r.quote + '\u201d' : '') + (r.place ? ' The area given is ' + r.place + '.' : '') + also,
       ask: k === 'accredited' && r.quote && r.quote.length <= 120 ? 'The notice says \u201c' + r.quote + '\u201d Check that your firm holds it.' : '',   // short enough to say on a card
       approval: k === 'accredited' || !!(r.more && r.more.kind === 'accredited') };
   };
@@ -234,7 +234,7 @@
   };
   N.closesToday = function (t) {
     var l = String(t.deadline || '').length > 15 ? BS.london(t.deadline) : null;
-    return 'It closes today' + (l ? ' at ' + l.time + ' (UK time)' : '') + ': too late to start a bid.';
+    return 'It closes today' + (l ? ' at ' + (l.time === '00:00' ? 'midnight' : l.time) + ' (UK time)' : '') + ': too late to start a bid.';
   };
   var PARTS = 3;       // more trades than this in one notice: a trade its title and main work code do not name is only a part
   var BIG = 1000000;   // with no job size set, a contract from this up is asked about, never a Bid ("Any size" chosen in set-up is an answer)
@@ -260,7 +260,7 @@
   N.verdict = function (t, s, p) {
     var m = N.method(t), d = N.days(t), fw = !!(s && s.shape === 'framework'), reg = named(t), tags = t.trades || [];
     // facts that rule it out for everyone
-    if (!BS.isOpen(t)) return V('no-go', 'It has closed.', s);
+    if (!BS.isOpen(t)) return V('no-go', BS.shutWhy(t), s);
     if (t.overseas || (s && s.tier === 'abroad')) return V('no-go', 'The work appears to be outside the UK.', s);
     if (m.limit && m.s === 'no') return V('no-go', m.limit.why, s);   // batch P
     if (m.s === 'no') return V('no-go', 'A call-off from an existing framework: only firms already on it can bid.', s);
@@ -295,7 +295,7 @@
     if (size === 'none' && !fw) ask(placeholder(t) ? 'The notice\u2019s value is a placeholder, not a price: check the size of the job.' : 'The notice gives no value: check the size of the job.', 'the size of the job', true);
     if (size === 'lots') ask(BS.moneyShort(t.value) + ' covers ' + t.lots + ' lots: check what one lot is worth.', 'what one lot is worth', true);
     if (size === 'unset' && !fw && p && !p.anySize && t.value >= BIG) ask('It is worth ' + BS.moneyShort(t.value) + ' and you have not set a job size: check it is a size you take on.', 'the size of the job', true);
-    if (d == null) ask('The notice gives no closing date: check it before you start.', 'the closing date', true);
+    if (d == null) ask('Bidly has found no closing date: check the notice before you start.', 'the closing date', true);
     else if (d <= 2) ask('It closes ' + N.daysText(d) + ': very little time to prepare a bid.', 'the time left (it closes ' + N.daysText(d) + ')');
     if (s && s.why === 'tight-budget') ask(N.cardWhy(s), 'the estimate, which looks low');
     if (!m.limit && N.unread(t)) ask(N.UNREAD + ': check the official notice.', 'who may bid (Bidly has not read the whole notice yet)', true);   // batch Q: never a Bid before it has been read
@@ -348,7 +348,7 @@
     var out = [], w = N.why(t, c), d = N.days(t), m = N.method(t);
     var order = function (g) { return / is your trade$/.test(g) ? 0 : / in your area$/.test(g) ? 1 : 2; };
     w.good.filter(function (g) { return g !== m.short; }).sort(function (a, b) { return order(a) - order(b); }).forEach(function (g) { out.push(g); });
-    if (d != null && d >= 7) out.push('it closes on ' + BS.date(t.deadline, true) + ', ' + d + ' days away, so there is time to prepare');
+    if (d != null && d >= 7) out.push('it closes ' + (BS.atMidnight(t.deadline) ? 'at ' : 'on ') + BS.closesOn(t.deadline, true) + ', ' + d + ' days away, so there is time to prepare');
     else if (d != null) out.push('it closes ' + N.daysText(d) + ', so move fast');
     if (m.s === 'ok') out.push('anyone can bid (open procedure)');
     if (m.limit) m = { short: '', s: m.s };   // batch P: said under Check first, in its own words

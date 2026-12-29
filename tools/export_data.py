@@ -223,18 +223,22 @@ def tender_limit(n: dict) -> dict | None:
     ingest; a row stored before that is read here, from its stored text (600 characters), with the same rules (bidscaffold.reserved).
     regions: for a limit to one area, the regions of the places the notice's own sentence names."""
     got = n.get("reserved")
-    if not got:
-        try:
-            from bidscaffold import reserved
-        except ImportError:   # an older service
+    try:
+        from bidscaffold import reserved
+    except ImportError:   # an older service
+        reserved = None
+    if got and reserved and hasattr(reserved, "settle") and not read_with_rule(n):
+        got = reserved.settle(got)   # 28 Dec 2026: stored before service v24: a small-firms code is not "supported businesses"
+        if not got:
             return None
+    if not got and reserved:
         got = reserved.find(n.get("title"), n.get("description"))
     if not got:
         return None
-    out = {"kind": got["kind"], "quote": got["quote"], **({"part": True} if got.get("part") else {}), **({"more": got["more"]} if got.get("more") else {})}
+    out = {"kind": got["kind"], "quote": got["quote"], **({"part": True} if got.get("part") else {}), **{k: got[k] for k in ("place", "more") if got.get(k)}}
     # review: "within 50 miles of York" or "and neighbouring counties" reaches into the next region, so no region is given to say Skip by
-    if got["kind"] == "area" and not re.search(r"\bmiles?\b|\bkm\b|\bradius\b|\bminutes?\b|\bhours?\b|\bneighbo\w+|\bborder\w*|\badjoining\b|\badjacent\b|\bsurrounding\b|\bnearby\b", got["quote"], re.I):
-        regions = places_module_once().place_regions(re.sub(r"\((?:England|Scotland|Wales)\)", " ", got["quote"]))
+    if got["kind"] == "area" and not re.search(r"\bmiles?\b|\bkm\b|\bradius\b|\bminutes?\b|\bhours?\b|\bneighbo\w+|\bborder\w*|\badjoining\b|\badjacent\b|\bsurrounding\b|\bnearby\b", got["quote"] or got.get("place") or "", re.I):
+        regions = places_module_once().place_regions(re.sub(r"\((?:England|Scotland|Wales)\)", " ", got["quote"] or got.get("place") or ""))
         if regions:
             out["regions"] = regions
     return out
@@ -243,11 +247,50 @@ def tender_limit(n: dict) -> dict | None:
 def read_whole(n: dict) -> bool:
     """Batch Q: has the service read this notice from start to end for who may bid (v22, ingest.read_open)? A row stored before that has only
     its first 600 characters, so the app must not say that anyone can bid until it is read again."""
+    from_rule = _ingest_number("WHOLE_RULE") or _ingest_number("READ_RULE")   # service v24: a newer rule asks for a notice again, but it was read whole
+    return bool(from_rule) and (n.get("text_read") or 0) >= from_rule
+
+
+def read_with_rule(n: dict) -> bool:
+    """Was this notice read with the service's rules of today?"""
+    rule = _ingest_number("READ_RULE")
+    return bool(rule) and (n.get("text_read") or 0) >= rule
+
+
+def _ingest_number(name: str) -> int:
     try:
-        from bidscaffold.ingest import READ_RULE
+        from bidscaffold import ingest
     except ImportError:   # an older service: it never read them whole
-        return False
-    return (n.get("text_read") or 0) >= READ_RULE
+        return 0
+    return getattr(ingest, name, 0)
+
+
+def tender_not_open(n: dict) -> str | None:
+    """28 Dec 2026: "closed", "planned" or "notice" when a stored notice asks for no bid (bidscaffold.ingest.not_open holds the rule), else None.
+    The app keeps such a tender (it may be saved) but never calls it open."""
+    try:
+        from bidscaffold.ingest import not_open
+    except ImportError:   # an older service
+        return None
+    return not_open(n)
+
+
+def share_briefs(rows: list[dict]) -> int:
+    """A tender published on two services is two rows here and one card in the app, which keeps one of them (app/js/data.js BS.dedupe): the
+    written bid brief of one is given to its twin, so it is there whichever is kept. Twins: the same buyer and title (case and punctuation
+    aside) and the same closing day. Returns how many rows took one."""
+    groups: dict = collections.defaultdict(list)
+    for t in rows:
+        if title_key(t["title"]) and t.get("deadline"):
+            groups[(title_key(t["buyer"]), title_key(t["title"]), t["deadline"][:10])].append(t)
+    n = 0
+    for g in groups.values():
+        brief = next((t["brief"] for t in g if t.get("brief")), None)
+        for t in g if brief else []:
+            if not t.get("brief"):
+                t["brief"] = brief
+                n += 1
+    return n
 
 
 def rank_trades(n: dict, trades: list) -> list:
@@ -995,7 +1038,13 @@ def main(backtest_to: str = "") -> None:
     os.makedirs(OUT, exist_ok=True)
     tenders = [n for n in load("tenders.json.gz") if n.get("stage") == "tender"]
     planning = load("planning.json.gz")
-    awards = ingest.dedupe_awards([n for n in load("awards-*.json.gz") if n.get("stage") == "award"])
+    stored_awards = [n for n in load("awards-*.json.gz") if n.get("stage") == "award"]
+    try:   # service v24: an order placed under a framework is a job, not the framework
+        from bidscaffold.awards import settle_orders
+        print("orders under a framework read as jobs:", settle_orders(stored_awards))
+    except ImportError:   # an older service
+        pass
+    awards = ingest.dedupe_awards(stored_awards)
     with open(os.path.join(STATE, "status.json"), encoding="utf-8") as fh:
         status = json.load(fh)
     updated = status.get("run_at") or status.get("at") or ""
@@ -1076,9 +1125,15 @@ def main(backtest_to: str = "") -> None:
             out_tenders[-1]["reserved"] = limit   # batch P: the notice limits who may bid
         if read_whole(n):
             out_tenders[-1]["read_whole"] = True   # batch Q
+        if n.get("deadline") and n.get("deadline_kind"):
+            out_tenders[-1]["deadline_kind"] = n["deadline_kind"]   # "take_part": the date to ask to take part by
+        shut = tender_not_open(n)
+        if shut:
+            out_tenders[-1]["not_open"] = shut
         if main_cpv(n):
             out_tenders[-1]["cpv"] = main_cpv(n)
         inner_t.append({**out_tenders[-1], "_cpvs": [str(c) for c in n.get("cpvs") or []]})
+    print("bid briefs given to the other copy of a tender:", share_briefs(out_tenders))
     out_tenders.sort(key=lambda t: t["published"], reverse=True)
 
     def top(counter, most=6):

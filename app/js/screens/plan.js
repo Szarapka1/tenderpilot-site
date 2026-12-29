@@ -13,7 +13,7 @@
   function rows() {
     var L = B.limits();
     return [   // what Pro changes first, then what both have, then what is not built yet
-      ['Price band and similar awards', 'What similar work was won for, the awards behind it, who wins it and the likely incumbent', N, Y],
+      ['Price band and similar awards', 'What similar work was won for, who wins it and the likely incumbent; a price band where enough awards are alike (about 1 tender in 10 today)', N, Y],
       ['Past awards search', '', L.months ? 'Last ' + L.months + ' months' : Y, 'Whole record'],
       ['Estimator', '', 'Kept on this device', 'Saved to your account'],
       ['Save bid briefs', 'Kept with the tender in My bids', N, Y],
@@ -21,11 +21,12 @@
       ['Nudge\u2019s verdict on every tender', 'Bid, Maybe or Skip, and why, from the published notice and what you set', Y, Y],
       ['Search open tenders', 'Find work, every notice page and Can I bid?', Y, Y],
       ['My bids, reminders and Nudge', '', Y, Y],
+    ].concat(BS.alertsOn() ? [['Alert emails', 'New tenders in your trades and area, daily or weekly', Y, Y]] : [], [
       ['Intelligence, companies and buyers', '', Y, Y],
       ['Labour rates and materials prices', '', Y, Y],
       ['Map of open work', '', Y, Y],
       ['Used equipment from earlyburd', '', Y, Y]
-    ];
+    ]);
   }
   /* Batch M2: what is planned but not built is not a row of the table (the table shows only what exists); it is named
      once, under it. */
@@ -85,8 +86,8 @@
         '<p class="lede body">Two plans. Free has no time limit: it is how to try Bidly, so Pro has no free trial.</p>' +
         '<section class="card planstate" id="planstate" aria-live="polite">' + stateHtml(ctx.query) + '</section>' +
         compare() +
-        '<section class="card plan pro" id="pro-plan"><div class="row"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + ', ' + esc(B.billedIn()) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
-        '<p class="small muted pplus">Everything in Free, plus the price band and similar awards on every tender, the whole award record, saved bid briefs and estimates, and following buyers.</p>' + whyMoney() + '<div id="upbox">' + upHtml() + '</div></section>' +
+        '<section class="card plan pro" id="pro-plan"><div class="row prow"><h2 class="grow">Pro</h2><p class="pprice" id="proprice">' + (pt ? '<b>' + esc(pt.currency + ' ' + pt.amount.toFixed(2)) + '</b> a ' + esc(pt.interval) + ', ' + esc(B.billedIn()) + (on ? '' : ', not on sale yet') : 'Price not set') + '</p></div>' +
+        '<p class="small muted pplus">Everything in Free, plus similar awards behind each tender, a price band where there are enough of them (about 1 tender in 10 today), the whole award record, saved bid briefs and estimates, and following buyers.</p>' + whyMoney() + '<div id="upbox">' + upHtml() + '</div></section>' +
         '<section class="card notice">' + I('info') + '<div><b>Important to know</b><p>' + (on ? 'Payments are taken by Stripe, on Stripe\u2019s own pages. Bidly never sees your card number. ' : 'No payment details are taken anywhere in Bidly. ') +
         'We do not guarantee contract awards, bid success or any specific business outcome.</p></div></section>' +
         BS.infoRow('#/sources', 'Where the data comes from', '', { icon: 'doc' });

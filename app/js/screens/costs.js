@@ -92,7 +92,7 @@
 
   // ── labour rates: official employee earnings beside the visitor's own rates ──
   var HOURS = 8;
-  function shortJob(n) { return n.split(/,| and | &/)[0].replace(/ n\.e\.c\.?$/, ''); }
+  function shortJob(n) { var s = n.split(/,| and | &/)[0].replace(/ n\.e\.c\.?$/, ''); return s === 'Construction' ? n.replace(/ n\.e\.c\.?$/, '') : s; }   // "Construction and building trades" and its supervisors were both "Construction"
   var JOB_ICON = { roofing: 'roof', electrical: 'bolt', groundworks: 'digger', bricklaying: 'bricks', joinery: 'plank', scaffolding: 'frame', glazing: 'building', mechanical: 'wrench', plastering: 'layers', painting: 'layers' };
   /* label: what the figure is (median employee pay, never a charge-out rate). */
   function rateCard(icon, title, desc, rate, mine, label) {

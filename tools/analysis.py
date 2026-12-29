@@ -26,8 +26,19 @@ Rules kept in code:
   - a per-run cap (config.json analysis_per_run, default 300 since batch L3), a share of the lane (analysis_lane_share of the lane's
     concurrency and requests a minute), back-off on 429/503 busy, and a full stop on lane_off / paused / home_offline /
     plan_limit / bad_key / not_allowed;
-  - it runs only when app/config.json analysis_enabled is true (default false) AND the secrets NUDGE_AI_KEY,
-    NUDGE_AI_ACCOUNT and NUDGE_AI_URL exist. No key is ever in a file.
+  - it runs only when app/config.json analysis_enabled is true (default false). No key is ever in a file.
+
+28 Dec 2026, switched on for the newest notices only, with no GitHub secret:
+  - the job speaks to Bidly's own server function (config.json analysis_url, supabase/functions/analysis-lane), which holds
+    the lane's key and account and passes the request on. The job proves who it is with GitHub's own identity token
+    (GithubIdentity: the workflow's permission id-token: write), which lives minutes and is asked for again when needed;
+  - ONLY the newest N open notices are read (config.json analysis_newest, 20). They are picked ONCE and kept in
+    state/analysis/_picked.json: a later run never goes on to the next ones, not when one closes, not when one fails and
+    not when newer ones are published. More are read only when the number in config.json is raised (the newest not picked
+    yet are added up to it); lowering it stops reading the ones picked last. A picked notice whose text changes is read again;
+  - the text sent is the whole published text (DATA_MAX is far above any notice seen; a cut is counted and said);
+  - a dry run fetches every picked notice and says how long its text is and how long it took; a real run says how long
+    each AI read took.
 
 Batch L2 (21 Dec 2026), from the independent review of L:
   - a notice that cannot be fetched, or that the lane refuses as too large / not found / malformed, is set aside (tried
@@ -64,6 +75,7 @@ usage (repository root; SERVICE_DIR = the unpacked service code):
 """
 from __future__ import annotations
 
+import base64
 import collections
 import datetime as dt
 import glob
@@ -95,8 +107,11 @@ LANE_CONCURRENCY = 3        # the lane's own limits (company_ai_config "get", 21
 LANE_RPM = 60
 # batch L3: 300 notices a run by default (Shane, 21 Dec 2026), the lane share as it was. With 2 jobs in flight the run's
 # minutes (the workflow gives 40) bind before 300 unless the lane answers in well under a minute.
-DEFAULTS = {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67}
+DEFAULTS = {"analysis_enabled": False, "analysis_per_run": 300, "analysis_lane_share": 0.67, "analysis_newest": 20, "analysis_url": ""}
 PER_RUN_MAX = 300
+NEWEST_MAX = 2000           # analysis_newest: anything odd in config.json falls back to 20, never to "all"
+AUDIENCE = "bidly-analysis-lane"   # what GitHub's identity token is asked for; the server function takes no other
+TOKEN_SPARE_SECONDS = 90    # a token this close to its end is not used: a new one is asked for
 SOON_DAYS = 14              # "soonest-closing" = closing within this many days
 MIN_HOURS_LEFT = 24         # a notice closing sooner than this is not worth a read (nobody can act on it)
 JOB_SECONDS = 480           # one AI job (with its polls) may take this long
@@ -122,18 +137,23 @@ LANE_DOUBT = ("not_found", "bad_request", "http_400", "http_404", "http_405")
 LANE_ERRORS_IN_A_ROW = 3    # held errors in a row (no answer between) before the lane is asked again, even after it answered
 # no answer at all, or a page that is not the lane's JSON, before the lane has taken a job in this run: after
 # LANE_ERRORS_IN_A_ROW of them the lane is pinged, and if it does not answer the run stops (a mistyped address). Never counted.
-LANE_AWAY = ("network", "not_json")
-# the lane refusing the key, the account or the caller: the secrets are wrong. The run stops, shows red, sets nothing aside.
-MISCONFIG = {"bad_key": "NUDGE_AI_KEY (the lane key; set it again after any new_key)",
-             "not_allowed": "NUDGE_AI_ACCOUNT (an account on the lane's allowlist)",
-             "bad_origin": "the request (an app key must not be sent with an Origin header)"}
+LANE_AWAY = ("network", "not_json", "lane_unreachable", "jwks_unreachable")
+# the key, the account or the caller refused: something is set up wrong. The run stops, shows red, sets nothing aside.
+MISCONFIG = {"bad_key": "the lane key kept in Supabase Vault (store it again after any new_key)",
+             "not_allowed": "the account kept in Supabase Vault (it must be on the lane's allowlist)",
+             "not_configured": "the lane key and account in Supabase Vault, and NUDGE_AI_URL in the function's secrets (nothing is stored yet)",
+             "bad_token": "GitHub's identity token (the function did not take it as GitHub's, for this audience and time)",
+             "wrong_caller": "who calls (the function takes only this repository's analysis workflow, on main)",
+             "no_identity": "the workflow's permission id-token: write (GitHub gave no identity token)",
+             "bad_origin": "the request (it must not carry an Origin header)"}
 HARD_EXTRA_MINUTES = 10     # batch L3: no job polls past the run's minutes + this; the workflow's step limit is above both
-DESC_MAX = 15000            # characters of one description sent to the AI (the hash covers the whole text)
+DESC_MAX = 60000            # characters of one text field sent to the AI (the hash covers the whole text)
+DATA_MAX = 400000           # characters of one whole notice sent (the lane takes 600,000 with the evidence): over it, fields are cut
 MAX_LOTS = 30
 MAX_COMPARABLE = 10
 MAX_INCUMBENTS = 3
 INCUMBENT_YEARS = 6
-STOP_CODES = {"lane_off", "paused", "home_offline", "plan_limit", "bad_key", "not_allowed", "bad_origin"}
+STOP_CODES = {"lane_off", "paused", "home_offline", "plan_limit"} | set(MISCONFIG)
 NOT_DOCS = {"tenderNotice", "contractNotice", "awardNotice", "conflictOfInterest", "notice", "contractGuarantees"}
 PORTAL_WORDS = re.compile(r"e-?tender|e-?sourcing|\bportal\b|tender documents?|procurement documents?|\bITT\b|invitation to tender|"
                           r"in-tend|proactis|delta|atamis|jaggaer|bravo|mytenders|pcs-tender|multiquote|register\b", re.I)
@@ -242,7 +262,7 @@ Hard rules:
 
 # ── settings and the gate ──
 def settings(path: str = CONFIG) -> dict:
-    """The job's three settings from app/config.json (the one settings file); anything odd falls back to the default."""
+    """The job's settings from app/config.json (the one settings file); anything odd falls back to the default."""
     try:
         with open(path, encoding="utf-8") as fh:
             c = json.load(fh)
@@ -256,6 +276,11 @@ def settings(path: str = CONFIG) -> dict:
     s = c.get("analysis_lane_share")
     if isinstance(s, (int, float)) and not isinstance(s, bool) and 0 < s <= 1:
         out["analysis_lane_share"] = float(s)
+    n = c.get("analysis_newest")
+    if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= NEWEST_MAX:
+        out["analysis_newest"] = n
+    if isinstance(c.get("analysis_url"), str):
+        out["analysis_url"] = c["analysis_url"].strip().rstrip("/")
     return out
 
 
@@ -264,15 +289,12 @@ def lane_share(share: float) -> tuple[int, int]:
     return max(1, math.floor(LANE_CONCURRENCY * share + 1e-9)), max(1, math.floor(LANE_RPM * share + 1e-9))
 
 
-def gate(cfg: dict, env) -> tuple[bool, str]:
+def gate(cfg: dict) -> tuple[bool, str]:
     if cfg.get("analysis_enabled") is not True:
         return False, "off: app/config.json analysis_enabled is not true"
-    missing = [k for k in ("NUDGE_AI_KEY", "NUDGE_AI_ACCOUNT", "NUDGE_AI_URL") if not (env.get(k) or "").strip()]
-    if missing:
-        return False, "off: the repository secret(s) " + ", ".join(missing) + " are not set"
-    if not env["NUDGE_AI_URL"].strip().startswith("https://"):
-        return False, "off: NUDGE_AI_URL is not an https address"
-    return True, "on"
+    if not str(cfg.get("analysis_url") or "").startswith("https://"):
+        return False, "off: app/config.json analysis_url is not an https address"
+    return True, "on: the newest %d open notices only" % cfg.get("analysis_newest", DEFAULTS["analysis_newest"])
 
 
 # ── the store: state/analysis/<xx>.json (xx = sha1(id)[:2], 256 small shards), index.json, _queue.json ──
@@ -298,6 +320,29 @@ class Store:
                 self.queue = json.load(fh).get("items") or {}
         except (OSError, ValueError):
             self.queue = {}
+        self.picked: list[str] = []          # read by pick()
+
+    def pick(self, rows: list, newest: int) -> list:
+        """The ids this job may read: picked once, newest published first, and kept. Never more than `newest` in all."""
+        try:
+            with open(os.path.join(self.folder, "_picked.json"), encoding="utf-8") as fh:
+                self.picked = [str(x) for x in json.load(fh)["ids"]]
+        except FileNotFoundError:
+            self.picked = []
+        # anything else wrong with the file is raised: picking again would read more notices than allowed
+        if len(self.picked) < newest:
+            known, seen = set(self.picked), set()
+            for r in rows:                          # another notice of a tender already picked is the same tender
+                if r.get("key") in known:
+                    seen |= same_tender(r)
+            for r in sorted(rows, key=lambda r: (str(r.get("published") or ""), str(r["key"])), reverse=True):
+                if len(self.picked) >= newest:
+                    break
+                if r["key"] in known or same_tender(r) & seen:
+                    continue
+                seen |= same_tender(r)
+                self.picked.append(r["key"])
+        return self.picked[:newest]
 
     def put(self, entry: dict) -> None:
         self.items[entry["id"]] = entry
@@ -348,6 +393,8 @@ class Store:
             was = None
         if not (isinstance(was, dict) and dict(was, updated="") == dict(ix, updated="")):
             changed |= self._write("index.json", dumps(ix) + "\n")
+        if self.picked:
+            changed |= self._write("_picked.json", dumps({"v": VERSION, "ids": self.picked}) + "\n")
         changed |= self._write("_queue.json", dumps({"v": VERSION, "items": self.queue}) + "\n")
         return changed
 
@@ -356,6 +403,12 @@ def index_of(items: dict, updated: str) -> dict:
     return {"v": VERSION, "updated": updated, "basis": BASIS, "read_from": READ_FROM, "files": "analysis/<f>.json", "n": len(items),
             "items": {tid: {"h": e["h"], "s": e["read"]["suggestion"], "at": e["at"], "docs": e["facts"].get("documents"), "f": shard(tid)}
                       for tid, e in sorted(items.items())}}
+
+
+def same_tender(row: dict) -> set:
+    """What two notices of one tender share: the ocid, or the buyer and the title (as the app's BS.dedupe reads them)."""
+    words = lambda x: re.sub(r"[^a-z0-9]+", " ", str(x or "").lower()).strip()   # noqa: E731
+    return {x for x in (row.get("ocid"), words(row.get("title")) and words(row.get("buyer")) + "|" + words(row.get("title"))) if x}
 
 
 # ── what changed: a cheap signature of the stored row, then the hash of the full text ──
@@ -369,12 +422,26 @@ def text_hash(notice: dict) -> str:
 
 
 # ── which notices, in which order ──
+def open_rules():
+    """What the service (v24, 28 Dec 2026) and the app call open: ingest.not_open (planned, or no tender at all) and how many days a
+    notice with no closing date is taken for open. So none of the newest 20 is spent on a notice Bidly does not list."""
+    if SERVICE not in sys.path:
+        sys.path.insert(0, SERVICE)
+    try:
+        from bidscaffold import ingest
+    except ImportError:
+        return (lambda r: None), 30
+    return getattr(ingest, "not_open", lambda r: None), getattr(ingest, "UNDATED_DAYS", 30)
+
+
 def candidates(rows: list[dict], now: str) -> list[dict]:
     """Open tender notices: stage tender, not cancelled or a sample, closing at least MIN_HOURS_LEFT from now (or no
-    closing date given)."""
+    closing date given and published in the last 30 days), and asking for bids (open_rules)."""
     cut = iso(parse(now) + dt.timedelta(hours=MIN_HOURS_LEFT))
+    shut, undated_days = open_rules()
+    old = iso(parse(now) - dt.timedelta(days=undated_days))
     return [r for r in rows if r.get("stage") == "tender" and not r.get("sample") and r.get("status") not in ("cancelled", "unsuccessful", "complete")
-            and r.get("key") and (not r.get("deadline") or str(r["deadline"]) >= cut)]
+            and r.get("key") and (str(r["deadline"]) >= cut if r.get("deadline") else not r.get("published") or str(r["published"]) >= old) and not shut(r)]
 
 
 def queue_order(rows: list[dict], now: str) -> list[dict]:
@@ -457,11 +524,14 @@ class Scrub:
             sys.path.insert(0, SERVICE)
         from bidscaffold import ingest   # noqa: E402 (the service code, unpacked; SERVICE_DIR)
         self.ing = ingest
+        self.cuts = 0                    # texts longer than their field's limit, since the last reset
 
     def text(self, s, n: int = 600) -> str:
+        self.cuts += isinstance(s, str) and len(s.strip()) > n
         return self.ing.scrub(s, n) if isinstance(s, str) and s.strip() else ""
 
     def private(self, s, n: int = 60000) -> str:
+        self.cuts += isinstance(s, str) and len(s.strip()) > n
         return self.ing.private_scrub(s, n) if isinstance(s, str) and s.strip() else ""
 
     def strings(self, v):
@@ -493,9 +563,9 @@ def criteria(ac, S: Scrub) -> list:
         nums = [_d(n) for n in _l(c.get("numbers"))]
         w = next((_num(n.get("number")) for n in nums if _num(n.get("number")) is not None), None)
         out.append(drop_empty({"type": c.get("type") if isinstance(c.get("type"), str) else None, "name": S.text(c.get("name"), 200),
-                               "description": S.private(c.get("description"), 1000), "weight": w,
+                               "description": S.private(c.get("description"), 10000), "weight": w,
                                "weight_kind": next((n.get("weight") for n in nums if isinstance(n.get("weight"), str)), None)}))
-    desc = S.private(_d(ac).get("description"), 2000)
+    desc = S.private(_d(ac).get("description"), 20000)
     if desc:
         out.append({"description": desc})
     return [x for x in out if x]
@@ -505,14 +575,14 @@ def selection(sc, S: Scrub) -> list:
     out = []
     for c in _l(_d(sc).get("criteria")):
         c = _d(c)
-        out.append(drop_empty({"type": c.get("type") if isinstance(c.get("type"), str) else None, "description": S.private(c.get("description"), 2000),
-                               "minimum": S.text(c.get("minimum"), 300)}))
+        out.append(drop_empty({"type": c.get("type") if isinstance(c.get("type"), str) else None, "description": S.private(c.get("description"), 20000),
+                               "minimum": S.text(c.get("minimum"), 5000)}))
     return [x for x in out if x]
 
 
 def renewal(r, S: Scrub) -> dict | None:
     r = _d(r)
-    out = drop_empty({"description": S.private(r.get("description"), 1000), "max_renewals": _num(r.get("maximumRenewals")),
+    out = drop_empty({"description": S.private(r.get("description"), 10000), "max_renewals": _num(r.get("maximumRenewals")),
                       "period_days": _num(_d(r.get("period")).get("durationInDays"))})
     return out or None
 
@@ -552,7 +622,7 @@ def notice_text(rel: dict, row: dict, S: Scrub) -> dict:
             "id": str(lot.get("id") or ""), "title": S.text(lot.get("title"), 300), "description": S.private(lot.get("description")),
             "value": money(lot.get("value")), "contract_period": period(lot.get("contractPeriod")),
             "renewal": renewal(lot.get("renewal"), S), "has_renewal": lot.get("hasRenewal") if isinstance(lot.get("hasRenewal"), bool) else None,
-            "options": S.private(_d(lot.get("options")).get("description"), 1000),
+            "options": S.private(_d(lot.get("options")).get("description"), 10000),
             "award_criteria": criteria(lot.get("awardCriteria"), S), "selection_criteria": selection(lot.get("selectionCriteria"), S),
             "sme_suitable": _d(lot.get("suitability")).get("sme") if isinstance(_d(lot.get("suitability")).get("sme"), bool) else None}))
     tech = _d(t.get("techniques"))
@@ -585,20 +655,20 @@ def notice_text(rel: dict, row: dict, S: Scrub) -> dict:
         "cpv": cpv[:12],
         "location": where[:12],
         "lots": lots,
-        "award_criteria": criteria(t.get("awardCriteria"), S) or S.private(t.get("awardCriteriaDetails"), 2000) or None,
+        "award_criteria": criteria(t.get("awardCriteria"), S) or S.private(t.get("awardCriteriaDetails"), 20000) or None,
         "selection_criteria": selection(t.get("selectionCriteria"), S),
-        "eligibility": S.private(t.get("eligibilityCriteria"), 4000),
-        "other_requirements": drop_empty({k: S.private(v, 1000) for k, v in other.items() if isinstance(v, str)}) or None,
+        "eligibility": S.private(t.get("eligibilityCriteria"), 20000),
+        "other_requirements": drop_empty({k: S.private(v, 10000) for k, v in other.items() if isinstance(v, str)}) or None,
         "framework": drop_empty({"is_framework": tech.get("hasFrameworkAgreement") if isinstance(tech.get("hasFrameworkAgreement"), bool) else None,
                                  "dynamic_purchasing": tech.get("hasDynamicPurchasingSystem") if isinstance(tech.get("hasDynamicPurchasingSystem"), bool) else None,
                                  "max_participants": _num(fa.get("maximumParticipants")), "type": fa.get("type") if isinstance(fa.get("type"), str) else None,
                                  "method": fa.get("method") if isinstance(fa.get("method"), str) else None,
-                                 "period_rationale": S.private(fa.get("periodRationale"), 1000),
-                                 "description": S.private(fa.get("description"), 3000)}) or None,
-        "procedure": S.private(_d(t.get("procedure")).get("features"), 6000),
-        "risks": S.private(t.get("riskDetails"), 4000),
+                                 "period_rationale": S.private(fa.get("periodRationale"), 10000),
+                                 "description": S.private(fa.get("description"), 20000)}) or None,
+        "procedure": S.private(_d(t.get("procedure")).get("features"), 20000),
+        "risks": S.private(t.get("riskDetails"), 20000),
         "sme_suitable": _d(t.get("suitability")).get("sme") if isinstance(_d(t.get("suitability")).get("sme"), bool) else row.get("sme_suitable"),
-        "submission": S.private(t.get("submissionMethodDetails"), 1000),
+        "submission": S.private(t.get("submissionMethodDetails"), 10000),
         "documents": docs[:20],
     })
     return S.strings(notice)
@@ -785,27 +855,37 @@ def refs_of(ev: dict) -> set:
 
 
 # ── the request and the checks ──
+def text_chars(notice: dict) -> int:
+    """How long the notice's published text is: the characters of every text in it."""
+    return sum(len(x) for _k, x in walk(notice) if isinstance(x, str))
+
+
 def ai_notice(notice: dict) -> dict:
-    """The notice as the AI is given it: long texts cut (the hash covers the whole)."""
-    def cut(v):
+    """The notice as the AI is given it: whole, unless a field is over DESC_MAX or all of it over DATA_MAX (the hash covers the whole)."""
+    def cut(v, n):
         if isinstance(v, str):
-            return v if len(v) <= DESC_MAX else v[:DESC_MAX] + " (cut)"
+            return v if len(v) <= n else v[:n] + " (cut)"
         if isinstance(v, list):
-            return [cut(x) for x in v]
+            return [cut(x, n) for x in v]
         if isinstance(v, dict):
-            return {k: cut(x) for k, x in v.items()}
+            return {k: cut(x, n) for k, x in v.items()}
         return v
-    return cut(notice)
+    n = DESC_MAX
+    out = cut(notice, n)
+    while len(dumps(out)) > DATA_MAX and n > 500:
+        n //= 2
+        out = cut(notice, n)
+    return out
 
 
-def build_request(account: str, tid: str, h: str, notice: dict, facts: dict, ev: dict, attempt: int, errors: list | None = None,
+def build_request(tid: str, h: str, notice: dict, facts: dict, ev: dict, attempt: int, errors: list | None = None,
                   run_id: str = "") -> dict:
     task = INSTRUCTIONS
     if errors:
         task += "\n\nYour last answer was refused by Bidly's checker. Fix these and answer again:\n" + "\n".join(
             "- %s%s" % (e.get("code"), (" in " + e["where"] if e.get("where") else "") + (": " + str(e.get("detail"))[:160] if e.get("detail") else ""))
             for e in errors[:8])
-    return {"account": account, "input": task, "format": "json", "schema": SCHEMA, "functions": [],
+    return {"input": task, "format": "json", "schema": SCHEMA, "functions": [],
             # the same id within a run (a resent start is the same job); a new run asks afresh (an answer is kept 15 minutes)
             "client_id": "bidly-analysis-%s-%s-%s-%d" % (card_file(tid), h, run_id, attempt),
             "data": {"notice": ai_notice(notice), "facts": {k: facts.get(k) for k in ("closing", "value", "contract", "lots", "documents", "framework")},
@@ -1021,9 +1101,51 @@ class Limiter:
             self.sleep(wait)
 
 
+class GithubIdentity:
+    """This workflow run's own identity token from GitHub (Actions OIDC; needs the job's permission id-token: write). It
+    lives a few minutes, so it is asked for again TOKEN_SPARE_SECONDS before its end, or when the function refused it.
+    It is never printed or kept."""
+
+    def __init__(self, env, http=default_http, now=time.time, sleep=time.sleep):
+        self.url, self.ask = (env.get("ACTIONS_ID_TOKEN_REQUEST_URL") or "").strip(), (env.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN") or "").strip()
+        self.http, self.now, self.sleep = http, now, sleep
+        self.token, self.end = "", 0.0
+        self.lock = threading.Lock()
+
+    def __call__(self, refused: str = "") -> str:
+        """A token good for a while yet. refused: one the function has just turned down, not to be used again."""
+        with self.lock:
+            if self.token and self.token != refused and self.now() < self.end - TOKEN_SPARE_SECONDS:
+                return self.token
+            for wait in (2, 5, 0):
+                got = self.fetch()
+                if got:
+                    self.token, self.end = got
+                    return self.token
+                if wait and self.url:
+                    self.sleep(wait)
+            raise Stop("no_identity")
+
+    def fetch(self):
+        import urllib.parse
+        if not self.url.startswith("https://") or not self.ask:
+            return None
+        status, b = self.http("GET", self.url + ("&" if "?" in self.url else "?") + "audience=" + urllib.parse.quote(AUDIENCE),
+                              {"Authorization": "bearer " + self.ask}, None)
+        tok = b.get("value") if status == 200 and isinstance(b, dict) else None
+        try:
+            mid = tok.split(".")[1]
+            return tok, float(json.loads(base64.urlsafe_b64decode(mid + "=" * (-len(mid) % 4)))["exp"])
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            return None
+
+
 class Lane:
-    def __init__(self, url: str, key: str, account: str, limiter: Limiter, http=default_http, sleep=time.sleep, clock=time.monotonic):
-        self.base, self.key, self.account = url.rstrip("/"), key, account
+    """The AI lane, through Bidly's server function (config.json analysis_url), which adds the key and the account.
+    token(refused="") gives the identity token (GithubIdentity)."""
+
+    def __init__(self, url: str, token, limiter: Limiter, http=default_http, sleep=time.sleep, clock=time.monotonic):
+        self.base, self.token = url.rstrip("/"), token
         self.limiter, self.http, self.sleep, self.clock = limiter, http, sleep, clock
         self.requests = 0
         self.busy_waits = 0
@@ -1031,9 +1153,16 @@ class Lane:
         self.past = lambda: False         # batch L3: run() sets it: True once the run's hard end has come
 
     def call(self, method: str, path: str, body=None):
-        self.limiter.take()
-        self.requests += 1
-        return self.http(method, self.base + path, {"x-ai-key": self.key, "Content-Type": "application/json"}, body)
+        tok = self.token()
+        for again in (True, False):
+            self.limiter.take()
+            self.requests += 1
+            status, b = self.http(method, self.base + path, {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, body)
+            if isinstance(b, dict) and "ok" not in b and "status" not in b:
+                b = None                      # not the lane's or our function's answer (Supabase's own "function not found", say)
+            if not (again and status == 401 and isinstance(b, dict) and b.get("code") == "bad_token"):
+                return status, b
+            tok = self.token(refused=tok)     # out of date on the way: once more with a new one
 
     @staticmethod
     def code_of(status: int, b) -> str:
@@ -1046,7 +1175,10 @@ class Lane:
     def ping(self) -> tuple[bool, str]:
         """batch L3: POST /v1/ping (the contract: whether this account may use the AI now, with no answer made). (True, "")
         when the lane answers 200 with JSON there, so its address and key are right; else (False, what it said)."""
-        status, b = self.call("POST", "/v1/ping", {"account": self.account})
+        try:
+            status, b = self.call("POST", "/v1/ping", {})
+        except Stop as exc:
+            return False, "ping " + exc.args[0]
         if status == 200 and isinstance(b, dict) and b.get("ok") is not False:
             return True, ""
         return False, "ping " + self.code_of(status, b)
@@ -1221,13 +1353,22 @@ def clear_failure(q: dict) -> None:
         q.pop(k, None)
 
 
-def pending(state_dir: str, now: str | None = None) -> int:
+def allowed(store: Store, rows: list, newest: int | None, now: str) -> list:
+    """The open notices this job may read now: of those picked (Store.pick), the ones still open. None: no limit."""
+    rows = candidates(rows, now)
+    if newest is None:
+        return rows
+    ids = set(store.pick([r for r in rows if str(r.get("published") or "")[:10] <= now[:10]], newest))
+    return [r for r in rows if r["key"] in ids]
+
+
+def pending(state_dir: str, now: str | None = None, newest: int | None = None) -> int:
     """Open notices the next run would fetch (no analysis, an older format, the stored row changed, or a failed one whose
     next try has come): 0 = nothing to do, and the workflow stops before the export. A notice that is set aside after a
     failure is not pending, so it cannot make every hourly run do the work again."""
     now = now or iso(dt.datetime.now(dt.timezone.utc))
     store = Store(os.path.join(state_dir, "analysis"))
-    return sum(1 for r in candidates(load_rows(state_dir), now)
+    return sum(1 for r in allowed(store, load_rows(state_dir), newest, now)
                if due(store.queue.get(r["key"]) or {}, store.items.get(r["key"]), row_sig(r), now)[0])
 
 
@@ -1241,10 +1382,10 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
         clock=time.monotonic, log=print) -> dict:
     now = now or iso(dt.datetime.now(dt.timezone.utc))
     today = now[:10]
-    on, why = gate(cfg, env)
+    on, why = gate(cfg)
     report = {"at": now, "gate": why, "read": 0, "stored": 0, "unchanged": 0, "failed": 0, "fetch_failed": 0, "prep_failed": 0,
               "skipped_gave_up": 0, "backing_off": 0, "source_skipped": 0, "saves": 0, "pruned": 0, "stop": "", "queue": 0,
-              "dry_run": dry_run, "failures": []}
+              "dry_run": dry_run, "failures": [], "notices": []}
     if not on and not dry_run:
         log("[analysis] " + why + ": nothing read, nothing changed")
         return report
@@ -1263,7 +1404,9 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             export = {t["id"]: t for t in json.load(fh)}
     except (OSError, ValueError):
         export = {}
-    order = queue_order(candidates(rows, now), now)
+    newest = cfg.get("analysis_newest", DEFAULTS["analysis_newest"])
+    order = queue_order(allowed(store, rows, newest, now), now)
+    report.update(newest=newest, picked=len(store.picked[:newest]))
     order = [r for r in order if not (store.queue.get(r["key"]) or {}).get("fails")] + \
             [r for r in order if (store.queue.get(r["key"]) or {}).get("fails")]    # a notice that failed before goes last
     report["queue"] = len(order)
@@ -1272,7 +1415,9 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     fetcher = fetcher or Fetcher()
     awards = awards or Awards(state_dir, today)
     if lane is None and not dry_run:
-        lane = Lane(env["NUDGE_AI_URL"].strip(), env["NUDGE_AI_KEY"].strip(), env["NUDGE_AI_ACCOUNT"].strip(), Limiter(per_minute))
+        lane = Lane(cfg["analysis_url"], GithubIdentity(env), Limiter(per_minute))
+    if not dry_run:
+        store.save(now)                                       # the pick is kept before anything is read
     end = clock() + max_minutes * 60
     hard_end = end + HARD_EXTRA_MINUTES * 60                  # batch L3: no job polls past this (the workflow's step limit is above it)
     if lane is not None:
@@ -1300,10 +1445,10 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
             return
         report["lane_error"] = code
         if code in MISCONFIG:
-            fix = "check the repository secret " + MISCONFIG[code]
+            fix = "check " + MISCONFIG[code]
         else:
-            fix = ("check the repository secret NUDGE_AI_URL: it must be the lane's base address (https://..., without /v1/jobs), "
-                   "and the lane must be on its contract (POST /v1/jobs, POST /v1/ping)")
+            fix = ("check that the function in app/config.json analysis_url is deployed, and that its NUDGE_AI_URL is the lane's base "
+                   "address (https://..., without /v1/jobs)")
         report["stop"] = "the AI lane itself refused the run (%s%s): %s. The run stopped and nothing was set aside" % (
             code, (", " + said) if said else "", fix)
 
@@ -1315,11 +1460,12 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 return tid, h, None, "stopped"
             if attempt == 2 and clock() >= end:
                 return tid, h, None, "stopped for time"    # batch L3: no retry starts after the run's minutes
-            body = build_request(lane.account, tid, h, notice, facts, ev, attempt, errors, run_id)
+            body = build_request(tid, h, notice, facts, ev, attempt, errors, run_id)
             try:
                 t0 = clock()
                 answer, why, meta = lane.job(body)
                 lat.append(clock() - t0)
+                log("[analysis] AI read %s, try %d: %.1f s, %s" % (tid, attempt, lat[-1], "answered" if answer is not None else "no answer: " + why))
             except Stop as exc:
                 stop.set()
                 code, status = exc.args[0], (exc.args[1] if len(exc.args) > 1 else 0)
@@ -1403,6 +1549,7 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
         if src in down:
             report["source_skipped"] += 1             # its source failed 5 times in a row this run: next run
             return None
+        t0 = clock()
         try:
             rel = fetcher.release(row)
             fetch_fails[src] = 0
@@ -1417,14 +1564,21 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                 down.add(src)
                 report["stop"] = report["stop"] or "%s: %d notice fetches failed in a row: its other notices wait for the next run" % (src, fetch_fails[src])
             return None
+        took = clock() - t0
+        scrub.cuts = 0
         notice = notice_text(rel, row, scrub)
         h = text_hash(notice)
+        chars, cut = text_chars(notice), scrub.cuts + (ai_notice(notice) != notice)
+        withheld = sum(1 for _k, x in walk(notice) if isinstance(x, str) and x.startswith("(Not kept"))
+        report["notices"].append({"id": tid, "chars": chars, "fetch_seconds": round(took, 1), "cut": cut, "withheld": withheld})
+        log("[analysis] text %s: %d characters, fetched in %.1f s%s%s" % (
+            tid, chars, took, ", %d field(s) CUT" % cut if cut else "", ", %d field(s) withheld (private contact details)" % withheld if withheld else ""))
         with lock:
             qq = store.queue.setdefault(tid, {})
             qq["checked"] = today
             if qq.get("fail_h") == "fetch":
                 clear_failure(qq)                     # fetched now: a fetch failure no longer counts
-        if old and old.get("v") == VERSION and old.get("h") == h:
+        if old and old.get("v") == VERSION and old.get("h") == h and not dry_run:
             with lock:
                 qq["sig"] = sig                       # the row changed but not the text: nothing to read
                 clear_failure(qq)
@@ -1459,7 +1613,7 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
                     q = dict(store.queue.get(tid) or {})
                 old = store.items.get(tid)
                 sig = row_sig(row)
-                if not due(q, old, sig, now)[0]:
+                if not dry_run and not due(q, old, sig, now)[0]:     # a dry run measures every picked notice
                     continue                              # read and unchanged, or set aside after a failure
                 todo = prepare(row, tid, sig, old)
             except Exception as exc:                      # batch L3 (D1): this notice cannot be prepared: set aside, go on
@@ -1500,9 +1654,10 @@ def run(state_dir: str, data_dir: str, cfg: dict, env, now: str | None = None, l
     if lat:
         s = sorted(lat)
         report["job_seconds_p50"] = round(s[len(s) // 2], 1)
+        report["job_seconds_max"] = round(s[-1], 1)
     report["store"] = len(store.items)
     report["failures"] = report["failures"][:20]
-    log("[analysis] " + json.dumps({k: v for k, v in report.items() if k != "failures"}))
+    log("[analysis] " + json.dumps({k: v for k, v in report.items() if k not in ("failures", "notices")}))
     for f in report["failures"][:10]:
         log("[analysis]   " + f)
     return report
@@ -1569,7 +1724,8 @@ def main(argv: list) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="analysis.py")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("gate")
+    p = sub.add_parser("gate")
+    p.add_argument("--identity", action="store_true", help="the workflow can ask GitHub for its identity token (28 Dec 2026)")
     p = sub.add_parser("run")
     p.add_argument("--data", required=True)
     p.add_argument("--state", default=os.path.join(ROOT, "state"))
@@ -1583,12 +1739,14 @@ def main(argv: list) -> int:
     a = ap.parse_args(argv)
     cfg = settings()
     if a.cmd == "gate":
-        on, why = gate(cfg, os.environ)
+        on, why = gate(cfg)
+        if on and not a.identity:   # the workflow file from before 28 Dec 2026 cannot call the lane, and must not pick the 20
+            on, why = False, "off: the new .github/workflows/analysis.yml is not uploaded yet"
         print("on=" + ("true" if on else "false"))
         print("[analysis] " + why)
         return 0
     if a.cmd == "pending":
-        print("pending=%d" % pending(a.state))
+        print("pending=%d" % pending(a.state, newest=cfg["analysis_newest"]))
         return 0
     if a.cmd == "size":
         print(json.dumps(size_report(a.state)))
@@ -1602,7 +1760,10 @@ def main(argv: list) -> int:
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:
         with open(summ, "a", encoding="utf-8") as fh:
-            fh.write("## Shared tender analysis\n\n" + "\n".join("- %s: %s" % (k, v) for k, v in rep.items() if k != "failures") + "\n")
+            fh.write("## Shared tender analysis\n\n" + "\n".join("- %s: %s" % (k, v) for k, v in rep.items() if k not in ("failures", "notices")) + "\n")
+            if rep["notices"]:
+                fh.write("\n| Notice | Text (characters) | Fetch (s) | Cut | Withheld |\n|---|---|---|---|---|\n" + "".join(
+                    "| %(id)s | %(chars)d | %(fetch_seconds)s | %(cut)d | %(withheld)d |\n" % n for n in rep["notices"]) + "\n")
             for f in rep["failures"][:10]:
                 fh.write("  - " + f + "\n")
     if rep.get("lane_error"):

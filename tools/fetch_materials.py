@@ -32,9 +32,33 @@ def get(url: str) -> bytes:
         return r.read()
 
 
+FULL_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+
+
+def edition(doc: dict) -> str:
+    """The month a bulletin is the edition of, from its title ("...: November 2026") or its address: "2026-11"; "" when neither says."""
+    for text in (str(doc.get("title") or ""), str(doc.get("base_path") or "").replace("-", " ")):
+        got = re.findall(r"\b(" + "|".join(FULL_MONTHS) + r")\s+(20\d\d)\b", text.lower())
+        if got:
+            return f"{got[-1][1]}-{FULL_MONTHS.index(got[-1][0]) + 1:02d}"
+    return ""
+
+
+def newest(docs: list) -> dict:
+    """The newest edition. Not the one GOV.UK touched last: on 23 Dec 2026 it touched the March 2025 page again, and the app went back from
+    October 2026 figures to January 2025 ones. The date only settles two pages of one edition."""
+    named = [d for d in docs if edition(d)]
+    if not named:
+        raise RuntimeError("no document of the collection names its month; nothing written")
+    return max(named, key=lambda d: (edition(d), d.get("public_updated_at") or ""))
+
+
+def last_month(out: dict) -> str:
+    return max((p[0] for w in out.get("work") or [] for p in w.get("points") or []), default="")
+
+
 def latest_release() -> dict:
-    docs = json.loads(get(COLLECTION))["links"]["documents"]
-    doc = max(docs, key=lambda d: d.get("public_updated_at", ""))
+    doc = newest(json.loads(get(COLLECTION))["links"]["documents"])
     page = json.loads(get("https://www.gov.uk/api/content" + doc["base_path"]))
     tables = [a for a in page["details"]["attachments"] if "tables" in a.get("title", "").lower() and str(a.get("url", "")).endswith(".xlsx")
               and "charts" not in a.get("title", "").lower()]
@@ -103,6 +127,13 @@ def main() -> None:
         out = parse(fh.read())
     if len(out["work"]) < 3 or len(out["items"]) < 10:
         raise RuntimeError("the tables did not read as expected; nothing written")
+    try:   # never step back: older figures than those already kept are a wrong file
+        with open(OUT, encoding="utf-8") as fh:
+            had = last_month(json.load(fh))
+    except (OSError, ValueError):
+        had = ""
+    if last_month(out) < had:
+        raise RuntimeError(f"the file read ends at {last_month(out)}, the figures kept end at {had}; nothing written")
     out.update(source="Department for Business and Trade, Monthly Statistics of Building Materials and Components", licence="Open Government Licence v3.0",
                release=meta["title"], url=meta["page"], published=meta["published"],
                note="Indices, not prices in pounds. Weighted averages of producer price indices; electrical and mechanical materials are not included.")

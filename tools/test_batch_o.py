@@ -129,7 +129,8 @@ class TenderPlace(unittest.TestCase):
 
     def test_raindale_beck(self):
         dale = self.n(title="Raindale Beck Weir Removal", description="Forestry England has commissioned feasibility work", buyer="Forestry Commission", buyer_region=SW, delivery_regions=[SW])
-        self.assertEqual(X.tender_where(dale), {"regions": ["UK-wide"], "place_from": "unknown", "place_buyer": SW})
+        self.assertEqual(X.tender_where(dale), {"regions": ["Yorkshire and the Humber"], "place_from": "title"})   # 28 Dec 2026: the beck is named in places.TOWNS
+        self.assertEqual(X.tender_where(dict(dale, title="Weir Removal")), {"regions": ["UK-wide"], "place_from": "unknown", "place_buyer": SW})
         self.assertEqual(X.tender_where(dict(dale, title="Roof Replacement Works - Bullers Hill Office, Haldon, Devon."))["regions"], [SW])
         self.assertEqual(X.tender_where(dict(dale, place_from="notice")), {"regions": [SW]})   # service v19: the notice itself names it
         self.assertEqual(X.tender_where(dict(dale, delivery_subregions=["Devon"])), {"regions": [SW]})

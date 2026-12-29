@@ -17,9 +17,9 @@
     view: function (ctx) {
       var f = state('buyerFilters');
       if (ctx.query.q != null) { f = { q: ctx.query.q, kind: '' }; BS.set('buyerFilters', f); BS.go('/buyers'); return null; }
-      if (f.kind == null) f.kind = 'Councils';
+      if (f.kind == null) f.kind = '';   // 28 Dec 2026: every kind to start with (Councils was on, so searching "NHS" found no one)
       var head = BS.head('Buyers', BS.dataTag()) + '<p class="lede">Find and analyse public-sector buyers of construction and trade work.</p>' +
-        '<form id="bs" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search buyers (e.g. council, NHS, school)" value="' + esc(f.q || '') + '" aria-label="Search buyers"></div></form>' +
+        '<form id="bs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search buyers (e.g. council, NHS, school)" value="' + esc(f.q || '') + '" aria-label="Search buyers"></div><button class="btn y" type="submit">Search</button></form>' +
         '<div class="kinds">' + ['Councils', 'NHS', 'Education', 'Housing'].map(function (k) { return '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + k + '</button>'; }).join('') + '</div>' +
         '<div class="grid-2 bfil"><div><label class="f">Region</label><select class="field' + (f.area ? ' set' : '') + '" data-f="area">' + BS.regionOptions(f.area, 'All regions') + '</select></div><div><label class="f">Trade</label><select class="field' + (f.trade ? ' set' : '') + '" data-f="trade">' + BS.tradeOptions(f.trade, 'All trades') + '</select></div></div>';
       var q = (f.q || '').trim().toLowerCase(), follow = BS.get('follow', []) || [];
@@ -50,7 +50,8 @@
         }).join('') + BS.pager(pg, '/buyers') : '<div class="empty"><b>No buyer matches.</b></div>');
     },
     mount: function (el) {
-      function keep(extra) { var f = state('buyerFilters'); if (f.kind == null) f.kind = 'Councils'; f.q = el.querySelector('#q').value; el.querySelectorAll('[data-f]').forEach(function (s) { f[s.getAttribute('data-f')] = s.value; }); if (extra) extra(f); BS.set('buyerFilters', f); BS.refilter('/buyers'); }
+      function keep(extra) { var f = state('buyerFilters'), was = f.q || ''; f.kind = f.kind || ''; f.q = el.querySelector('#q').value; if (f.q.trim() && f.q !== was) f.kind = '';   // new words search every kind
+        el.querySelectorAll('[data-f]').forEach(function (s) { f[s.getAttribute('data-f')] = s.value; }); if (extra) extra(f); BS.set('buyerFilters', f); BS.refilter('/buyers'); }
       el.addEventListener('change', function (e) { if (e.target.hasAttribute('data-f')) keep(); });
       el.addEventListener('click', function (e) { var k = e.target.closest('[data-kind]'); if (k) keep(function (f) { var v = k.getAttribute('data-kind'); f.kind = f.kind === v ? '' : v; }); });
       el.querySelector('#bs').addEventListener('submit', function (e) { e.preventDefault(); keep(); });
@@ -59,7 +60,7 @@
 
   // ── buyer profile ──
   BS.route('/buyer/:id', {
-    title: function (ctx) { var b = BS.byId('buyers', ctx.params.id); return b ? b.name : 'Buyer'; }, tab: 'more', needs: ['buyers', 'awards'], cls: 'buyer',
+    title: function (ctx) { var b = BS.byId('buyers', ctx.params.id); return b ? b.name : 'Buyer'; }, tab: 'more', needs: ['buyers', 'awards'], cls: 'buyer',   // the older awards follow (BS.addOlder)
     view: function (ctx) {
       var b = BS.byId('buyers', ctx.params.id);
       if (!b) return BS.back('/buyers', 'Buyers') + '<div class="empty"><b>This buyer is not in the list.</b></div>';
@@ -75,10 +76,10 @@
       var recent = function (rows, tag) { return '<section class="card recc"><div class="row"><h3 class="grow">Recent awards</h3>' + tag + '</div><table class="rtab"><thead><tr><th>Award (description)</th><th>Supplier</th><th>Value</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></section>'; };
       var rrow = function (href, t, d, sup, v, src) { return '<tr data-go="' + href + '"><td><a class="plain" href="#' + href + '"><b>' + esc(t) + '</b></a><span class="sub">' + esc(d) + '</span><a class="mini" href="' + BS.href(src) + '"' + (BS.isExt(src) ? ' target="_blank" rel="noopener"' : '') + '>Source notice</a></td><td>' + esc(sup) + '</td><td><b>' + esc(v) + '</b></td><td>' + I('chev', 'chev') + '</td></tr>'; };
       var awards = BS.data.awards.filter(function (a) { return a.buyer_id === b.id; }), open = BS.openTenders().filter(function (t) { return t.buyer_id === b.id; });
-      var out = BS.back('/buyers', 'Buyers') + title(KIND_ICON[b.kind], b.name, BS.dataTag(), 'Public sector • ' + KIND_WORD[b.kind]) + tabs;
+      var out = BS.back('/buyers', 'Buyers') + title(KIND_ICON[b.kind], b.name, BS.dataTag(), 'Public sector • ' + KIND_WORD[b.kind]) + tabs + (/^(overview|awards)$/.test(view) ? BS.olderLine() : '');
       var linksH = links(b.awards + ' past contract' + (b.awards === 1 ? '' : 's') + ' in public award notices.', open.length + ' open now' + (open.length ? '.' : '. Follow to see new ones first.'));
       var yNow = BS.today().slice(0, 4), futureY = b.by_year.filter(function (p) { return p[0] > yNow; }); if (futureY.length) b = Object.assign({}, b, { by_year: b.by_year.filter(function (p) { return p[0] <= yNow; }), futureNote: 'Left out: ' + futureY.map(function (p) { return BS.moneyShort(p[1]) + ' dated ' + p[0]; }).join(', ') + ' (a date in the future, so not reliable).' });
-      var chart = b.by_year.length >= 2 ? BS.lineChart(b.by_year, { h: 200, w: 340, dots: true, id: 'b', ylabel: 'Value (GBP)', xlabels: b.by_year.map(function (p) { return p[0]; }), label: 'Award value by year', loPad: 0.5 }) + '<p class="tiny muted" style="margin:4px 0 0">' + b.by_year.map(function (p) { return p[0] + ': ' + BS.moneyShort(p[1]); }).join(' · ') + '</p>'
+      var chart = b.by_year.length >= 2 ? BS.lineChart(b.by_year, { h: 200, w: 340, dots: true, id: 'b', zero: true, ylabel: 'Value (GBP)', xlabels: b.by_year.map(function (p, i, a) { return a.length > 6 && (a.length - 1 - i) % 2 ? '' : p[0]; }), label: 'Award value by year' }) + '<p class="tiny muted" style="margin:4px 0 0">' + b.by_year.map(function (p) { return p[0] + ': ' + BS.moneyShort(p[1]); }).join(' · ') + '</p>'
         : '<div class="empty small">' + (b.by_year.length ? 'One year of values so far: ' + BS.moneyShort(b.by_year[0][1]) + ' in ' + b.by_year[0][0] + '.' : 'No award values published.') + '</div>';
       if (b.futureNote) chart += '<p class="tiny muted fut-note" style="margin:4px 0 0">' + esc(b.futureNote) + '</p>';
       var charts = trend(chart, '<span class="tag live">By year</span>') + mix(BS.donut(b.trade_value.slice(0, 4).map(function (t) { return [BS.shortTrade(t[0]), t[1]]; })));
@@ -95,7 +96,7 @@
         (topW.length ? '<tr><th>Wins most often</th><td>' + topW.map(function (w) { return esc(w) + ' (' + wins[w] + ')'; }).join('<br>') + '</td></tr>' : '') + '</table></section>' +
         '<section class="card recc" id="awardall"><div class="row"><h3 class="grow">Every award, newest first</h3>' + BS.dataTag() + '</div><table class="rtab"><thead><tr><th>Award (description)</th><th>Supplier</th><th>Value</th><th></th></tr></thead><tbody>' + awards.slice(0, lim).map(arow).join('') + '</tbody></table></section>' +
         (awards.length > lim ? '<p class="tiny muted">Showing the latest ' + lim + ' of ' + awards.length + '.</p><a class="btn line-y big block more" data-replace href="#' + base + '?v=awards&n=' + (lim + 25) + '">Show more</a>' : '');
-      var tenderList = '<section class="card"><h3>Open tenders</h3>' + (open.length ? '<div class="list flat" style="margin-top:8px">' + open.map(function (t) { return '<a href="#/t/' + BS.id(t.id) + '"><span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub">' + esc(t.deadline ? 'Closes ' + BS.date(t.deadline) : BS.NO_CLOSING) + '</span></span><b>' + (t.value ? BS.moneyShort(t.value) : 'See notice') + '</b>' + I('chev', 'chev') + '</a>'; }).join('') + '</div>' : '<div class="empty small" style="margin-top:8px">Nothing open from this buyer today. Follow them to see it here first.</div>') + '</section>';
+      var tenderList = '<section class="card"><h3>Open tenders</h3>' + (open.length ? '<div class="list flat" style="margin-top:8px">' + open.map(function (t) { return '<a href="#/t/' + BS.id(t.id) + '"><span class="grow"><b class="clip">' + esc(t.title) + '</b><span class="sub">' + esc(t.deadline ? 'Closes ' + BS.closesOn(t.deadline) : BS.NO_CLOSING) + '</span></span><b>' + (t.value ? BS.moneyShort(t.value) : 'See notice') + '</b>' + I('chev', 'chev') + '</a>'; }).join('') + '</div>' : '<div class="empty small" style="margin-top:8px">Nothing open from this buyer today. Follow them to see it here first.</div>') + '</section>';
       var avg = b.counted ? b.total / b.counted : null;
       var costs = '<section class="card"><h3>What this buyer awards</h3><table class="kv2"><tr><th>Awards with a value</th><td>' + b.counted + ' of ' + b.awards + '</td></tr><tr><th>Total awarded</th><td>' + (b.counted ? BS.money(b.total) : 'No published value') + '</td></tr><tr><th>Average award</th><td>' + (avg ? BS.money(avg) : 'No published value') + '</td></tr></table>' +
         '<p class="tiny muted">Framework ceilings and one-off very large awards are left out of the totals.</p></section>';
@@ -106,6 +107,7 @@
       return out;
     },
     mount: function (el, ctx) {
+      if (el.querySelector('#olderwait')) BS.addOlder(el);
       var b = el.querySelector('#follow'); if (!b) return;
       b.addEventListener('click', function () {
         var f = BS.get('follow', []) || [], by = BS.byId('buyers', ctx.params.id), ids = by ? BS.buyerIds(by) : [ctx.params.id], i = BS.follows(f, by || { id: ctx.params.id }) ? 0 : -1;

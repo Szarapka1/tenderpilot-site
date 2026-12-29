@@ -212,7 +212,8 @@ class RealState(unittest.TestCase):
         for r in self.t:
             got = X.tender_limit(r)
             if got:
-                self.assertTrue(got["quote"].strip(), r["title"])   # review: the wording is the notice's, so no list of words can stop a deploy
+                self.assertTrue(got["quote"].strip() or got.get("place") or got["kind"] in ("small", "supported", "other"), r["title"])   # 28 Dec 2026: a published code has no words to quote
+                self.assertNotIn("marked as reserved", got["quote"])   # review: the wording is the notice's, so no list of words can stop a deploy
                 self.assertNotRegex(got["quote"], r"(?i)^[^.]*reserves? the right[^.]*\.?$")
 
 

@@ -95,7 +95,7 @@
     /* Batch O: a framework's figure is the ceiling for all the work under it, and a figure for several lots is not one job's: neither is
        "worth about ..." (Peterborough's solar framework, \u00a31.5m). */
     var fw = N.isFramework(t), val = !t.value ? 'value not published' : fw ? 'with a ceiling of ' + BS.moneyShort(t.value) + ' for all the work under it, not one job' : t.lots > 1 ? 'with ' + BS.moneyShort(t.value) + ' for its ' + t.lots + ' lots together' : 'worth about ' + BS.moneyShort(t.value) + ' by the buyer\u2019s estimate';
-    var close = !t.deadline ? 'No closing date is published.' : !open ? 'It closed on ' + BS.date(t.deadline) + '.' : 'Closes ' + BS.date(t.deadline, true) + ', ' + N.daysText(d) + '.';
+    var close = !t.deadline ? 'Bidly has found no closing date.' : !open ? 'It closed on ' + BS.date(BS.lastDay(t.deadline)) + '.' : (t.deadline_kind === 'take_part' ? 'Ask to take part by ' : 'Closes ') + BS.closesOn(t.deadline, true) + ', ' + N.daysText(d) + '.';
     var none = !(t.trades || []).length;   // batch P: "Trade not stated in Yorkshire and the Humber, worth about ..." ran two facts together
     return (none ? (t.buyer || 'A public buyer') + ' has work' : N.what(t)) + ' ' + N.where(t) + ', ' + val + '. ' + (none ? 'Trade not stated: read the scope. ' : '') + close;
   };
@@ -104,7 +104,7 @@
   N.nextStep = function (t, c, rec) {
     c = c || N.canBid(t); rec = rec || null;
     var d = N.days(t), st = rec && rec.status;
-    if (!BS.isOpen(t)) return 'It has closed. Nothing to do.';
+    if (!BS.isOpen(t)) return BS.shutWhy(t) + (t.deadline ? ' Nothing to do.' : '');
     if (st === 'submitted') return 'Bid sent. Wait for the buyer\u2019s decision and note the result here.';
     if (st === 'won' || st === 'lost' || st === 'passed') return 'Done. Nothing more to do on this one.';
     /* batch M: the next step follows the one verdict the screen shows (BS.ui.verdict: the profile only when signed in), so
@@ -113,7 +113,7 @@
     if (d === 0 && st === 'preparing') return 'Send your bid now if it is ready. ' + BS.dateTime(t.deadline) + ' is the closing time.';   // batch N: closing today is a Skip only for a bid not started
     if (v.v === 'no-go') return 'Skip it unless you know something the notice does not say. ' + v.why;
     if (d != null && d <= 2) return 'Very little time. Only go for it if your papers are ready today.';
-    if (st === 'preparing') return 'Work through the bid checklist, then submit on the buyer\u2019s portal before ' + BS.date(t.deadline, true) + '.';
+    if (st === 'preparing') return 'Work through the bid checklist, then submit on the buyer\u2019s portal before ' + BS.closesOn(t.deadline, true) + '.';
     if (!rec) return v.v === 'go' ? 'Save it to My bids, then read the full notice.' : (v.check || !(v.unset || []).length ? 'Read the full notice to check ' + (v.check || N.why(t, c).unsure[0] || 'the details') + ', then decide.' : 'Set your ' + N.list(v.unset) + ' first: then Nudge can say Bid or Skip.');
     return 'Read the notice and the tender pack, then decide whether to bid.';
   };
@@ -164,7 +164,7 @@
   /* The day to aim to submit by: two days before the deadline, moved back to a working day (Monday to Friday) when that
      falls on a weekend, so the advice never says "aim for Saturday" (batch C3). */
   N.aimDate = function (deadline) {
-    var d = new Date(Date.parse(BS.dayOf(deadline) + 'T12:00:00Z') - 2 * DAY);
+    var d = new Date(Date.parse(BS.lastDay(deadline) + 'T12:00:00Z') - 2 * DAY);
     while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() - DAY);
     return d.toISOString().slice(0, 10);
   };
@@ -190,12 +190,12 @@
   };
 
   // ── reminders: kept on this device; the calendar file does the reminding ──
-  N.reminders = function () { return BS.get('reminders', {}) || {}; };
+  N.reminders = function () { return BS.byShownId(BS.get('reminders', {}) || {}); };
   N.setReminder = function (t, daysBefore) {
     var r = N.reminders(); r[t.id] = { days: daysBefore, at: BS.today(), deadline: t.deadline || '' }; BS.set('reminders', r); return r[t.id];
   };
   N.clearReminder = function (id) { var r = N.reminders(); delete r[id]; BS.set('reminders', r); };
-  N.remindAt = function (t, daysBefore) { return t.deadline ? new Date(Date.parse(BS.dayOf(t.deadline) + 'T12:00:00Z') - daysBefore * DAY).toISOString().slice(0, 10) : ''; };   // UK days
+  N.remindAt = function (t, daysBefore) { return t.deadline ? new Date(Date.parse(BS.lastDay(t.deadline) + 'T12:00:00Z') - daysBefore * DAY).toISOString().slice(0, 10) : ''; };   // UK days
   /* Reminders whose day has come, for tenders still open. */
   N.dueReminders = function (tenders) {
     var r = N.reminders(), today = BS.today();

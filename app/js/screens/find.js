@@ -44,7 +44,7 @@
   BS.route('/find', { cls: 'find', tab: 'find', title: 'Find work', needs: ['bid-cards'], view: function (ctx) {
     var q = ctx.query, open = unlocked(), p = open ? BS.prefs() : { trades: [], areas: [], min: '', max: '', home: '', reach: '' }, ask = (q.ask || q.q || '').trim(), parsed = ask ? N.parseAsk(ask, BS.data.meta) : null;
     var useAsk = parsed && N.isSearch(parsed), words = ask && !useAsk ? ask : '';
-    if (useAsk && parsed.f.mine && !open) { parsed.unknown.push('\u201cmy area\u201d and \u201cmy trades\u201d need a free account'); parsed.f.mine = false; }
+    if (useAsk && parsed.f.mine && !open) { parsed.unknown.push('\u201cmy area\u201d and \u201cmy trades\u201d need a free account'); parsed.f.mine = false; parsed.f.canBid = false; }
     var slugs = tradeSlugs(), pk = picked(q, slugs), chose = pk.all || pk.list.length > 0;
     var mineT = chose ? false : q.t != null ? q.t === '1' : (!ask && p.trades.length > 0), mineA = q.a != null ? q.a === '1' : (!ask && p.areas.length > 0), soon = q.s === '1';
     if (!open) { mineT = false; mineA = false; }
@@ -56,32 +56,36 @@
     if (useT || chose) f.trades = pk.list;   // My trades or the chips stand in for a trade typed in the search
     if (useA) f.regions = [];
     if (soon) f.days = 14;
+    /* 28 Dec 2026: r= a region (or "none": no region named) and tg=1 (only notices with a trade tag): the map's links, so its list is what it counted. */
+    var reg = q.r === 'none' || ((BS.data.meta || {}).regions || []).indexOf(q.r) >= 0 ? q.r : '';
+    if (reg) { mineA = false; useA = false; f.regions = reg === 'none' ? [] : [reg]; }
+    var kept = function (rows) { return rows.filter(function (t) { return (reg !== 'none' || BS.noRegion(t)) && (!reg || q.tg !== '1' || t.trades.length > 0); }); };
     var size = sizeOf(q), own = open ? mySize(p) : null, plain = !ask && q.t == null && q.a == null && q.tr == null;
     var useS = !!own && !size && (q.z === 'mine' || (q.z == null && plain));
     if (size) { f.min = size[2]; f.max = size[3]; }
-    var found = N.mine(N.filter(all(), f, p), p, { trades: useT, areas: useA }), far = '9999';
+    var found = kept(N.mine(N.filter(all(), f, p), p, { trades: useT, areas: useA })), far = '9999';
     // batch K: each chip's number is the list with that trade alone picked (every other filter as it is now); All's, no trade
-    var base = N.mine(N.filter(all(), Object.assign({}, f, { trades: [] }), p), p, { trades: false, areas: useA }), counts = N.tradeCounts(base, slugs);
+    var base = kept(N.mine(N.filter(all(), Object.assign({}, f, { trades: [] }), p), p, { trades: false, areas: useA })), counts = N.tradeCounts(base, slugs);
     var anyTrade = useT || f.trades.length > 0;
     var rows = open ? N.rank(found, p) : found.map(function (t) { var d = N.days(t); return { t: t, last: U.verdict(t).v === 'no-go' ? 2 : d != null && d <= 2 ? 1 : 0 }; }).sort(function (a, b) { return a.last - b.last || (a.t.deadline || far).localeCompare(b.t.deadline || far); });   // batch N: work there is time to bid for first; closing in a day or two next; a Skip never tops the list
     var lim = Math.max(20, +q.n || 20);
-    var qs = function (o) { var x = Object.assign({ ask: ask, t: mineT ? '1' : '0', a: mineA ? '1' : '0', s: soon ? '1' : '0', tr: pk.all ? 'all' : pk.list.join(','), z: size ? size[0] : useS ? 'mine' : own && q.z === 'any' ? 'any' : '' }, o); return '#/find?' + Object.keys(x).filter(function (k) { return x[k] !== ''; }).map(function (k) { return k + '=' + encodeURIComponent(x[k]); }).join('&'); };
+    var qs = function (o) { var x = Object.assign({ ask: ask, t: mineT ? '1' : '0', a: mineA ? '1' : '0', s: soon ? '1' : '0', tr: pk.all ? 'all' : pk.list.join(','), z: size ? size[0] : useS ? 'mine' : own && q.z === 'any' ? 'any' : '', r: reg, tg: reg && q.tg === '1' ? '1' : '' }, o); return '#/find?' + Object.keys(x).filter(function (k) { return x[k] !== ''; }).map(function (k) { return k + '=' + encodeURIComponent(x[k]); }).join('&'); };
     var chip = function (on, label, link, dis) { return '<a class="schip' + (dis ? ' off' : '') + '" role="button" aria-pressed="' + on + '" href="' + link + '">' + (on ? I('check', 'ico-s') : '') + esc(label) + '</a>'; };
     var tchip = function (s) {
       var on = pk.list.indexOf(s) >= 0, next = on ? pk.list.filter(function (x) { return x !== s; }) : slugs.filter(function (x) { return x === s || pk.list.indexOf(x) >= 0; });
       return '<a class="schip tchip' + (!on && !counts[s] ? ' off' : '') + '" role="button" aria-pressed="' + on + '" href="' + qs({ tr: next.length ? next.join(',') : 'all', t: '0' }) + '" title="' + esc(BS.tradeName(s)) + '" data-trade="' + esc(s) + '">' + (on ? I('check', 'ico-s') : '') + esc(BS.shortTrade(s)) + '<span class="n">' + counts[s] + '</span></a>';
     };
-    var tradeRow = '<div class="schips tchips" id="tchips" role="group" aria-label="Trades"><a class="schip tchip all" role="button" aria-pressed="' + !anyTrade + '" href="' + qs({ tr: 'all', t: '0' }) + '">All<span class="n">' + base.length + '</span></a>' + slugs.map(tchip).join('') + '</div>';
+    var tradeRow = '<div class="schips tchips" id="tchips" role="group" aria-label="Trades"><a class="schip tchip all" role="button" aria-pressed="' + !anyTrade + '" href="' + qs({ tr: 'all', t: '0' }) + '">All trades<span class="n">' + base.length + '</span></a>' + slugs.map(tchip).join('') + '</div>';
     var sizeRow = '<div class="schips tchips zchips" id="zchips" role="group" aria-label="Job size"><a class="schip" role="button" aria-pressed="' + (!size && !useS) + '" href="' + qs({ z: own ? 'any' : '' }) + '">Any size</a>' +
       SIZES.concat(own && own[0] === 'own' ? [own] : []).map(function (z) { var isOwn = own && own[0] === z[0], on = size ? size[0] === z[0] : useS && isOwn; return '<a class="schip" role="button" aria-pressed="' + on + '" data-size="' + z[0] + '" href="' + qs({ z: on ? (own ? 'any' : '') : isOwn ? 'mine' : z[0] }) + '">' + (on ? I('check', 'ico-s') : '') + esc(z[1]) + '</a>'; }).join('') + '</div>';
     var lockChip = function (label) { return '<button type="button" class="schip locked" data-lock="mine">' + I('user', 'ico-s') + esc(label) + '</button>'; };
     var html = '<h1 class="s-h1">Find work</h1>' +
       '<form class="sfind" role="search" id="sfind"><label class="sr" for="fq">Search tenders</label><div class="search">' + I('search') + '<input class="field big" id="fq" name="ask" type="search" maxlength="200" autocomplete="off" placeholder="Search tenders" value="' + esc(ask) + '"></div><button class="btn y big" type="submit">Search</button></form>' + tradeRow + sizeRow +
-      '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1', tr: '' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (ask || soon || chose || size ? '<a class="schip clear" href="#/find?t=0&a=0' + (own ? '&z=any' : '') + '">Clear</a>' : '') + '</div>';
+      '<div class="schips" aria-label="Filters">' + (open ? chip(mineT, 'My trades', qs({ t: mineT ? '0' : '1', tr: '' }), !p.trades.length) + chip(mineA, 'My area', qs({ a: mineA ? '0' : '1' }), !p.areas.length) : lockChip('My trades') + lockChip('My area')) + chip(soon, 'Closing in 2 weeks', qs({ s: soon ? '0' : '1' })) + (reg ? chip(true, reg === 'none' ? 'No region named' : reg, qs({ r: '', tg: '' })) : '') + (ask || soon || chose || size || reg ? '<a class="schip clear" href="#/find?t=0&a=0' + (own ? '&z=any' : '') + '">Clear</a>' : '') + '</div>';
     if (parsed) {
       var bits = N.readAs(parsed);
-      html += '<div class="readas" id="readas">' + nmark() + '<div><p><b>' + (useAsk && !fell ? 'Nudge read this as:' : 'Nudge searched the words:') + '</b> ' + esc(fell ? N.quoted(fell.words) : useAsk ? bits.join(' \u00b7 ') : '\u201c' + ask + '\u201d') + '</p>' +
-        (fell ? '<p class="small" id="fellback">' + esc(N.fellBack(parsed)) + '</p>' : parsed.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('')) +
+      html += '<div class="readas" id="readas">' + nmark() + '<div><p><b>' + (useAsk && (!fell || fell.unfound) ? 'Nudge read this as:' : 'Nudge searched the words:') + '</b> ' + esc(fell && !fell.unfound ? N.quoted(fell.words) : useAsk ? bits.join(' \u00b7 ') || 'every open tender' : '\u201c' + ask + '\u201d') + '</p>' +
+        (fell ? '<p class="small" id="fellback">' + esc(N.fellBack(parsed, fell)) + '</p>' : parsed.notes.map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('')) +
         (parsed.unknown.length ? '<p class="tiny muted">Not used: ' + esc(parsed.unknown.join('; ')) + '.</p>' : '') +
         (!useAsk ? '<p class="tiny muted">' + N.SMARTER + ': for now Nudge turns trades, places, sizes and dates into filters, and searches any other words in the notice text.</p>' : '') +
         ((mineT || mineA) && useAsk ? '<p class="tiny muted">Your own trades or area are also applied. Tap them above to turn them off.</p>' : '') +
@@ -91,12 +95,12 @@
     if (!open && !ask) html += '<p class="small muted">Searching is free without an account. <a class="link y" href="#/signup?next=' + encodeURIComponent('#/find') + '">Sign up free</a> and Nudge puts the work that fits you first.</p>';
     else if (!p.trades.length && !p.areas.length && !ask) html += '<p class="small muted">Tip: <a class="link y" href="#/start?s=1">tell Nudge your trade and area</a> to see what fits first.</p>';
     // the filters that are on, in words (batch C2: "Closing in 2 weeks" says it is on here as well as on its chip)
-    var on = [mineT ? 'in your trades' : '', pk.list.length ? 'in ' + orWords(pk.list.map(N.lowTrade)) : '', mineA ? 'in your area' : '', size ? size[1].replace(/^Up/, 'up').replace(/^Over/, 'over') : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
+    var on = [mineT ? 'in your trades' : '', pk.list.length ? 'in ' + orWords(pk.list.map(N.lowTrade)) : '', mineA ? 'in your area' : '', reg ? (reg === 'none' ? 'naming no region' : 'in ' + N.place(reg)) : '', reg && q.tg === '1' ? 'with a trade tag' : '', size ? size[1].replace(/^Up/, 'up').replace(/^Over/, 'over') : '', soon ? 'closing in the next 2 weeks' : ''].filter(Boolean);
     var typed = !!ask, totalOpen = U.openList().length;   // batch P: a typed search is a filter too ("1 open tender in all, every trade and area" stood under "Roofing, Yorkshire")
       // batch F: say which count this is
     html += '<p class="count" id="count" role="status">' + N.plural(rows.length, 'open tender') + (on.length ? ' ' + N.list(on) + (rows.length !== totalOpen ? ' (of ' + totalOpen + ' open in all)' : '') : typed ? ' for this search (of ' + totalOpen + ' open in all)' : ' in all, every trade and area') + (rows.length > 1 ? (open ? ', best fit first' : ', closing soonest first (closing in a day or two, then Skip, come last)') : '') + '</p>';
     /* batch M: an area filter takes only notices that name the area; say how many name no region at all */
-    if (useA || f.regions.length) {
+    if (useA || (f.regions.length && !reg)) {
       var noReg = N.mine(N.filter(all(), Object.assign({}, f, { regions: [] }), p), p, { trades: useT, areas: false }).filter(BS.noRegion).length;
       if (noReg) html += '<p class="small muted" id="noregion">' + N.plural(noReg, 'more open tender names', 'more open tenders name') + ' no region, so ' + (useA ? 'My area' : 'a region search') + ' leaves ' + (noReg === 1 ? 'it' : 'them') + ' out.' + (useA ? ' <a class="link y" href="' + qs({ a: '0' }) + '">Turn off My area</a>' : '') + '</p>';
     }

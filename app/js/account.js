@@ -1,5 +1,6 @@
-/* Bidly accounts (Supabase): sign up or in with Google, with email and password, or by a link sent to the email; keep
-   what the member sets across devices (user_state); come back to the same place after Google; delete the account.
+/* Bidly accounts (Supabase): sign up or in with Google, the only way in (28 Dec 2026: passwords and emailed links are gone, the
+   account service could not email customers); keep what the member sets across devices (user_state); come back to the same
+   place after Google; alert emails on or off; delete the account.
    Talks to the Bidly database service directly. The key in config.json is the public one, made for browsers:
    every table behind it is closed except to the signed-in member's own rows. */
 (function () {
@@ -22,7 +23,7 @@
     opts = opts || {};
     var headers = Object.assign({ apikey: key(), 'Content-Type': 'application/json' }, opts.headers || {});
     if (token) headers.Authorization = 'Bearer ' + token;
-    return fetch(base() + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'omit' }).then(function (r) {
+    return fetch(base() + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'omit', keepalive: opts.keepalive === true }).then(function (r) {
       return r.text().then(function (t) {
         var data = null; try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
         if (!r.ok) { var err = new Error((data && (data.msg || data.message || data.error_description || data.error)) || ('Request failed (' + r.status + ')')); err.status = r.status; err.code = data && (data.error_code || data.code); err.data = data; throw err; }
@@ -31,7 +32,7 @@
     });
   }
   function keep(s) { BS.set('session', { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (+s.expires_in || 3600), user: s.user || (A.session() || {}).user || null }); }
-  /* Sign-in links and Google send the member back to this same page. */
+  /* Google sends the member back to this same page. */
   function back() { return location.origin + location.pathname; }
   function drop() { try { localStorage.removeItem('bs:session'); } catch (e) { /* nothing kept */ } }
 
@@ -42,25 +43,14 @@
     if (!s) return Promise.reject(new Error('not signed in'));
     if (s.expires_at - 60 > Date.now() / 1000) return Promise.resolve(s.access_token);
     if (!renewing) {
-      renewing = call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } }).then(function (n) { keep(n); renewing = null; return n.access_token; },
+      renewing = call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } }).then(function (n) { if (A.session()) keep(n); renewing = null; return n.access_token; },
         function (e) { renewing = null; if (e.status === 400 || e.status === 401) { drop(); BS.toast('Your sign-in ran out. Sign in again to keep saving.'); } throw e; });
     }
     return renewing;
   };
 
-  /* Sends a sign-in link to an existing account. It never makes an account: sign-up is its own screen, with the Terms line. */
-  A.sendLink = function (email) {
-    return call('/auth/v1/otp?redirect_to=' + encodeURIComponent(back()), { method: 'POST', body: { email: email, create_user: false } }).then(function () { return { ok: true, state: 'link' }; },
-      function (e) {
-        var m = String((e && e.message) || '') + ' ' + String((e && e.code) || '');
-        if (e.status === 429) return { ok: false, error: 'Too many sign-in emails just now. Wait a few minutes and try again.' };
-        if (/signups? not allowed|otp_disabled|user not found|not found/i.test(m)) return { ok: false, error: 'No Bidly account uses that email. Sign up free first.' };
-        return { ok: false, error: plain(e, 'That did not work. Try again.') };
-      });
-  };
-
   /* Sign in with Google, through the same account service. Google sends the member back here with the
-     session in the address, which boot() below reads exactly as it reads a sign-in link. */
+     session in the address, which boot() below reads. */
   A.google = function (hash) {
     if (!A.ready()) return false;
     var h = hash || location.hash || '#/';
@@ -70,49 +60,19 @@
   };
 
   A.signOut = function () {
-    var s = A.session(); drop();
-    if (!s) return Promise.resolve();
-    return call('/auth/v1/logout', { method: 'POST' }, s.access_token).catch(function () { /* the device is signed out either way */ });
-  };
-  /* A session from email + password: kept the same way, with the email remembered. */
-  function keepPassword(s) {
-    var u = s.user || {};
-    keep(Object.assign({}, s, { user: u.id ? { id: u.id, email: u.email } : null }));
-    if (u.email) BS.set('email', u.email);
-    BS.set('seen', true);
-  }
-  function plain(e, fallback) {
-    var m = String((e && e.message) || '');
-    if (e && e.status === 429) return 'Too many tries just now. Wait a few minutes and try again.';
-    if (/already registered|already been registered|user_already_exists/i.test(m + ' ' + (e && e.code))) return 'That email already has an account. Sign in instead.';
-    if (/invalid login credentials|invalid_credentials/i.test(m + ' ' + (e && e.code))) return 'That email and password do not match. Try again, or get a sign-in link by email.';
-    if (/email not confirmed|email_not_confirmed/i.test(m + ' ' + (e && e.code))) return 'Confirm your email first: open the link we sent you, then sign in.';
-    if (/password/i.test(m) && /(short|least|weak)/i.test(m)) return 'Choose a longer password: at least 8 characters.';
-    if (/fetch|network|failed/i.test(m) && !e.status) return 'Bidly could not reach the account service. Check your connection and try again.';
-    return m || fallback;
-  }
-
-  /* Make an account with email and password. Resolves { ok, state: 'in' | 'confirm', error }.
-     'confirm': the account service wants the email confirmed first (the link brings them back here, signed in). */
-  A.signUpPassword = function (email, password) {
-    if (!A.ready()) return Promise.resolve({ ok: false, error: 'Sign-up is not available just now.' });
-    return call('/auth/v1/signup?redirect_to=' + encodeURIComponent(back()), { method: 'POST', body: { email: email, password: password } }).then(function (d) {
-      if (d && d.access_token) { keepPassword(d); return A.pull().then(function () { A.applyConsent(); return { ok: true, state: 'in' }; }); }
-      return { ok: true, state: 'confirm' };
-    }, function (e) { return { ok: false, error: plain(e, 'That did not work. Try again.') }; });
-  };
-  /* Sign in with email and password. Resolves { ok, error }. */
-  A.signInPassword = function (email, password) {
-    if (!A.ready()) return Promise.resolve({ ok: false, error: 'Sign-in is not available just now.' });
-    return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(function (d) {
-      if (!d || !d.access_token) throw new Error('No session came back.');
-      keepPassword(d); return A.pull().then(function () { A.applyConsent(); return { ok: true }; });
-    }).catch(function (e) { return { ok: false, error: plain(e, 'That did not work. Try again.') }; });
+    var s = A.session();
+    if (!s) { forget([]); return Promise.resolve(); }
+    /* What is not in the account yet goes up first (5 s at most); then the device is cleared, whatever happened. .left: some of it was not sent. */
+    return Promise.race([flush(), new Promise(function (r) { setTimeout(r, A.SIGNOUT_MS); })]).then(function () {
+      var left = Object.keys(unsent()).some(syncs), tok = (A.session() || s).access_token;
+      forget([]);
+      return call('/auth/v1/logout', { method: 'POST' }, tok).catch(function () { /* the device is signed out either way */ }).then(function () { return { left: left }; });
+    });
   };
   A.email = function () { var s = A.session(); return (s && s.user && s.user.email) || BS.get('email', ''); };
 
-  // ── coming back to the same place after Google or an emailed link ──
-  /* Before leaving for Google (or sending a link), remember where the visitor was. After the account service sends
+  // ── coming back to the same place after Google ──
+  /* Before leaving for Google, remember where the visitor was. After the account service sends
      them back (boot() reads the session and sets the address to #/), the app goes back there (app.js start). */
   var NEXT = 'bs:next';
   A.rememberPlace = function (hash) {
@@ -131,14 +91,15 @@
   };
 
   // ── the member's agreement (batch E: CASL, PIPEDA, UK GDPR) ──
-  /* Making an account needs a tick: "I agree to the Terms and the Privacy Notice" (never ticked for them). News and alert
+  /* Making an account needs a tick: "I agree to the Terms and the Privacy Notice" (never ticked for them). News
      emails are a second, separate tick, also never ticked for them, and can be changed in Settings. What is kept is
      prefs.consent in the member's account (user_state "prefs", where their settings already are):
        { terms: the version agreed to (BS.LEGAL.version), at: when they ticked it, marketing: true or false,
          marketing_at: when that choice was made, how: 'signup' or 'first-use' }
      Before the account exists (sign-up page) the ticks wait on this device (consent_pending) and are written to the
      account as soon as it is signed in. A signed-in member without an agreement to the current version is asked on
-     their first use (app.js sends them to #/consent). The news tick sends nothing: Bidly sends no news or alert emails. */
+     their first use (app.js sends them to #/consent). The news tick sends nothing: Bidly sends no news emails yet, and alert emails have
+     their own switch in Settings (alerts, below). */
   var PENDING = 'consent_pending', PENDING_MS = 24 * 3600 * 1000;
   A.consent = function () { var p = BS.get('prefs', {}) || {}; return p.consent && typeof p.consent === 'object' ? p.consent : null; };
   A.consentOk = function () { var c = A.consent(); return !!(c && c.terms === BS.LEGAL.version && c.at); };
@@ -162,7 +123,7 @@
   };
   /* Ticked on the first-use screen (#/consent), signed in. */
   A.recordConsent = function (marketing) { return write(marketing, new Date().toISOString(), 'first-use'); };
-  /* Settings: news and alert emails on or off. Only the choice and its time change. */
+  /* Settings: news emails on or off. Only the choice and its time change. */
   A.setMarketing = function (on) {
     var c = A.consent(); if (!c) return null;
     var p = BS.get('prefs', {}) || {};
@@ -173,37 +134,75 @@
 
   A.deleteAccount = function () { return A.token().then(function (t) { return call('/rest/v1/rpc/delete_my_account', { method: 'POST', body: {} }, t); }).then(drop); };
 
+  /* Alert emails (supabase/002_alerts.sql): { on, frequency: 'daily' | 'weekly', last_sent_on }. The stop link in every email works
+     signed out: the code in it is the only thing sent. Resolves true when the code is a real one. */
+  A.alerts = function () { return A.rpc('my_alerts'); };
+  A.setAlerts = function (on, frequency) { return A.rpc('set_my_alerts', { p_on: on === true, p_frequency: frequency === 'daily' ? 'daily' : 'weekly' }); };
+  A.stopAlerts = function (code) { return A.ready() ? call('/rest/v1/rpc/stop_alerts', { method: 'POST', body: { p_code: String(code || '') } }).then(function (r) { return r === true; }) : Promise.reject(new Error('not available')); };
+
   /* Batch J: the member's own plan (a database call) and the billing functions, with a token that is still good. */
   A.rpc = function (name, body) { return A.token().then(function (t) { return call('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }, t); }); };
   A.fn = function (name, body) { return A.token().then(function (t) { return call('/functions/v1/' + name, { method: 'POST', body: body || {} }, t); }); };
 
   // ── keeping things across devices ──
-  function push(name) {
+  /* 28 Dec 2026. Two rules, both from faults the audit found:
+     1. What is kept on a device belongs to one member ("owner", their user id). Signing out clears it, and a different member
+        signing in clears what an earlier one left (their saved tenders, trades and agreement to the Terms went to the next
+        person's account). What a visitor set before any account existed has no owner and is still sent up.
+     2. A change stays marked "unsent" until the account has it. Every start sends marked items first and never overwrites one
+        with the account's older copy (a save made just before a reload, or while the service was down, was lost). */
+  A.SIGNOUT_MS = 5000;
+  function unsent() { return BS.get('unsent', null) || {}; }
+  function mark(name) { var u = unsent(); u[name] = Date.now() + '-' + Math.random().toString(36).slice(2, 8); BS.set('unsent', u); }
+  function sent(name, was) { var u = unsent(); if (u[name] === was) { delete u[name]; BS.set('unsent', u); } }   // changed again while it was on its way: still unsent
+  function flush(now) { return Promise.all(Object.keys(unsent()).map(function (n) { clearTimeout(timers[n]); return push(n, now); })); }
+  /* Clears what this browser keeps for a member (all but "seen", the welcome page), and the chat with Nudge. */
+  function forget(but) {
+    var stay = ['seen'].concat(but);
+    Object.keys(timers).forEach(function (n) { clearTimeout(timers[n]); });
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('bs:') === 0 && stay.indexOf(k.slice(3)) < 0) localStorage.removeItem(k); }); } catch (e) { /* nothing kept */ }
+    try { sessionStorage.removeItem('bs:chat'); } catch (e) { /* nothing kept */ }
+  }
+  /* The member signed in owns what is on this device; anything an earlier member left is cleared first. With no owner written
+     (before 28 Dec 2026), an agreement to the Terms on the device means a member left it: only a signed-in member has one. */
+  function own() {
+    var s = A.session(), id = s && s.user && s.user.id, was = BS.get('owner', '');
+    if (!id || was === id) return;
+    if (was || A.consent()) forget(['session', 'email', 'next', 'consent_pending']);
+    BS.set('owner', id);
+  }
+  function push(name, now) {
     if (!A.signedIn() || !syncs(name)) return Promise.resolve();
-    var value = BS.get(name, null), s = A.session();
-    if (value == null || !s.user) return Promise.resolve();
+    var value = BS.get(name, null), s = A.session(), was = unsent()[name], who = BS.get('owner', '');
+    if (value == null || !s.user || (who && who !== s.user.id)) return Promise.resolve();
     return A.token().then(function (t) {
-      return call('/rest/v1/user_state?on_conflict=user_id,key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: s.user.id, key: name, value: value, updated_at: new Date().toISOString() } }, t);
-    }).catch(function () { /* kept on the device; sent again at the next change */ });
+      return call('/rest/v1/user_state?on_conflict=user_id,key', { method: 'POST', keepalive: now === true, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: s.user.id, key: name, value: value, updated_at: new Date().toISOString() } }, t);
+    }).then(function () { sent(name, was); }, function () { /* kept on the device and still marked unsent: sent again at the next change or start */ });
   }
   /* Called by BS.set after every change. Waits a moment so a run of taps is one save. */
   A.changed = function (name) {
     if (quiet || !syncs(name) || !A.signedIn()) return;
+    mark(name);
     clearTimeout(timers[name]); timers[name] = setTimeout(function () { push(name); }, 600);
   };
-  /* What the account holds wins; anything only this device holds is sent up, so nothing set before joining is lost. */
+  /* The page is going away (closed, reloaded, left for another app): what is unsent goes now, not after the wait. */
+  window.addEventListener('pagehide', function () { flush(true); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(true); });
+  window.addEventListener('online', function () { flush(); });
+  /* What the account holds wins, except what is still unsent here; anything only this device holds is sent up, so nothing set before joining is lost. */
   A.pull = function () {
     if (!A.signedIn()) return Promise.resolve();
-    return A.token().then(function (t) { return call('/rest/v1/user_state?select=key,value', {}, t); }).then(function (rows) {
-      var have = {};
+    own();
+    return flush().then(A.token).then(function (t) { return call('/rest/v1/user_state?select=key,value', {}, t); }).then(function (rows) {
+      var have = {}, mine = unsent();
       quiet = true;
-      (rows || []).forEach(function (r) { if (syncs(r.key)) { have[r.key] = 1; BS.set(r.key, r.value); } });
+      (rows || []).forEach(function (r) { if (syncs(r.key)) { have[r.key] = 1; if (!mine[r.key]) BS.set(r.key, r.value); } });
       quiet = false;
       return Promise.all(SYNCED.filter(function (k) { return syncs(k) && !have[k]; }).map(push));
     }).catch(function () { quiet = false; });
   };
 
-  /* Runs before the first page is drawn. A sign-in link lands here with the session in the address. */
+  /* Runs before the first page is drawn. Google sends the member here with the session in the address. */
   A.boot = function () {
     if (!A.ready()) return Promise.resolve();
     var h = location.hash || '';
@@ -216,8 +215,10 @@
         var s = A.session(); s.user = { id: u.id, email: u.email }; BS.set('session', s);
         BS.set('email', u.email); BS.set('seen', true); BS.note = 'You are signed in as ' + u.email;
         return A.pull().then(function () { A.applyConsent(); });
-      }).catch(function () { drop(); BS.note = 'That sign-in link did not work. Ask for a new one.'; history.replaceState(null, '', location.pathname + '#/signin'); });
+      }).catch(function () { drop(); BS.note = 'Google sign-in did not finish. Try again.'; history.replaceState(null, '', location.pathname + '#/signin'); });
     }
+    var ses = A.session();   // signed in before owners were written: this member's own things
+    if (A.signedIn() && ses.user && !BS.get('owner', '')) BS.set('owner', ses.user.id);
     return A.signedIn() ? A.pull().then(function () { A.applyConsent(); }) : Promise.resolve();
   };
 })();

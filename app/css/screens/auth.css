@@ -27,16 +27,11 @@
 .start { padding-bottom: 210px; }
 #app .start .stbtns { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; padding: 18px var(--pad) calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--bg-end-clear), var(--bg-end) 18px); }
 @media (min-width: 560px) { #app .start .stbtns { left: 50%; width: 520px; margin-left: -260px; padding-left: 0; padding-right: 0; } }
-.or { display: flex; align-items: center; gap: 10px; color: var(--muted); margin: 16px 0; font-size: 14px; }
-.or i { flex: 1; height: 1px; background: var(--line-2); }
 .auth { max-width: 520px; margin: 0 auto; }
-.auth form { display: grid; gap: 6px; }
 .auth .flabel { font-weight: 700; margin-top: 8px; }
-.auth form .btn { margin-top: 10px; }
 .auth .err:empty { display: none; }
 .auth .err { color: var(--no); font-weight: 600; margin: 4px 0 0; }
 .auth .center .link { display: inline-flex; }
-.auth button.link.center-link { min-height: 48px; }
 .legal { margin: 14px 0 6px; }
 .legal .link { min-height: 0; display: inline; }
 .freepill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 14px; vertical-align: 2px; }

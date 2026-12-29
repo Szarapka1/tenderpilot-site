@@ -35,7 +35,7 @@ class WhoMayBid(unittest.TestCase):
     def test_only_a_notice_read_from_start_to_end_is_marked(self):
         from bidscaffold import ingest
         self.assertTrue(X.read_whole({"text_read": ingest.READ_RULE}))
-        for row in ({}, {"text_read": None}, {"text_read": ingest.READ_RULE - 1}, {"description": "short and whole", "reserved": {"kind": "uk"}}):
+        for row in ({}, {"text_read": None}, {"text_read": getattr(ingest, "WHOLE_RULE", ingest.READ_RULE) - 1}, {"description": "short and whole", "reserved": {"kind": "uk"}}):
             self.assertFalse(X.read_whole(row), row)
 
 
@@ -143,7 +143,7 @@ class Places(unittest.TestCase):
         self.assertEqual(self.place(n("South East Wales Led Technical & Professional Services 2", "", "Cardiff Council", ["UK-wide"]))[0], ["Wales"])
 
     def test_what_no_stored_notice_says_stays_unknown(self):
-        beck = n("Raindale Beck Weir Removal", "A contract for the full removal of Raindale beck weir.", "Forestry Commission", [SW], buyer_region=SW)
+        beck = n("Beck Weir Removal", "A contract for the full removal of the beck weir.", "Forestry Commission", [SW], buyer_region=SW)
         self.assertEqual(self.place(beck), (["UK-wide"], "unknown"))
         for row in (n("Willow Park - Wall insulation", "", "Wakefield Homes", ["UK-wide"]),                                             # the same name, another place
                     n("Studies", "The Corporation of Trinity House invites interested suppliers to survey six offshore stations", "Someone Else", ["UK-wide"]),  # works across the country

@@ -21,7 +21,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.goto(BASE + '#/find'); await pg.waitForSelector('main h1');
     if (who === 'signed-in') {
       await pg.evaluate(() => { localStorage.setItem('bs:session', JSON.stringify({ access_token: 'test', refresh_token: 'test', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u-test', email: 'tester@example.test' } })); localStorage.setItem('bs:seen', 'true');
-        localStorage.setItem('bs:prefs', JSON.stringify({ trades: ['roofing'], areas: ['North West'], home: 'North West', reach: 'region', min: '', max: '', consent: { terms: '2026-12-20', at: '2026-12-20T09:00:00.000Z', marketing: false, how: 'signup' } })); });
+        localStorage.setItem('bs:prefs', JSON.stringify({ trades: ['roofing'], areas: ['North West'], home: 'North West', reach: 'region', min: '', max: '', consent: { terms: '2026-12-28', at: '2026-12-20T09:00:00.000Z', marketing: false, how: 'signup' } })); });
       await pg.reload(); await pg.waitForSelector('main h1');
     }
     const go = async h => { await pg.evaluate(x => { location.hash = x; }, h); await pg.waitForTimeout(500); };

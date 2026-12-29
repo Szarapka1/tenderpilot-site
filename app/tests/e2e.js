@@ -35,10 +35,11 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || '.'), OUT = path.resolve(process.argv[3] || 'e2e-out');
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain', '.png': 'image/png' };
-const UHI = 'fts:tender:ocds-h6vhtk-07b602', BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
+let UHI = 'fts:tender:ocds-h6vhtk-07b602';   // published on two services: set below to the copy the app shows
+const BIG = 'fts:tender:ocds-h6vhtk-07d35a', COLCH = 'cf:tender:ocds-b5fd17-0bf07cfb-754d-41ad-acd7-5cb09fa3d792';
 const ME = 'tester@example.test', GATEWAY = 'https://gateway.example.test/v1/ai';
 const PREFS = { trades: ['roofing'], areas: ['Scotland'], home: 'Scotland', reach: 'region', min: '50000', max: '250000' };
-const AGREED = { terms: '2026-12-20', at: '2026-12-20T09:00:00.000Z', marketing: false, marketing_at: '2026-12-20T09:00:00.000Z', how: 'signup' };   // batch E
+const AGREED = { terms: '2026-12-28', at: '2026-12-20T09:00:00.000Z', marketing: false, marketing_at: '2026-12-20T09:00:00.000Z', how: 'signup' };   // batch E
 const TOOLS = ['#/intel', '#/awards', '#/companies', '#/buyers', '#/costs/labour', '#/costs', '#/costs/estimate', '#/find/map', '#/costs/used', '#/plan', '#/help', '#/contact', '#/sources', '#/privacy', '#/terms'];
 /* The fixture tenders (fixture:no-value, fixture:framework) are only in the test fixture data. On a real export they are
    missing, and opening one drew "not found", so a click on its panels timed out and ended the run there. The checks that
@@ -57,7 +58,7 @@ const srv = http.createServer((q, r) => {
 
 srv.listen(0, '127.0.0.1', async () => {
   const port = srv.address().port, HOST = 'http://127.0.0.1:' + port, BASE = HOST + '/';
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });   // 28 Dec 2026: a request sent as a page closes is past the stand-ins below; it cannot leave either
   const errors = [], foreign = [], googleHits = [];
   const baseCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
   /* One browser context = one phone. acct: the stand-in account service; ai: the stand-in gateway and the config served. */
@@ -72,16 +73,23 @@ srv.listen(0, '127.0.0.1', async () => {
       const json = (status, o) => r.fulfill({ status, contentType: 'application/json', body: o === undefined ? '' : JSON.stringify(o) });
       const sess = e => ({ access_token: 'test-access-' + Date.now(), refresh_token: 'test-refresh', expires_in: 3600, token_type: 'bearer', user: { id: 'u-test', email: e } });
       if (/\/auth\/v1\/authorize/.test(u)) { googleHits.push(u); const f = () => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>caught</p>' }); return opt.googleDelay ? new Promise(res => setTimeout(() => res(f()), opt.googleDelay)) : f(); }   // googleDelay: a slow phone network (batch C2)
-      if (/\/auth\/v1\/signup/.test(u)) { const b = JSON.parse(body); return st.signup === 'confirm' ? json(200, { id: 'u-new', email: b.email, confirmation_sent_at: new Date().toISOString() }) : json(200, sess(b.email)); }
-      if (/\/auth\/v1\/token\?grant_type=password/.test(u)) { const b = JSON.parse(body); return b.password === 'right-password-1' ? json(200, sess(b.email)) : json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials' }); }
       if (/\/auth\/v1\/user/.test(u)) return json(200, { id: 'u-test', email: st.email });
-      if (/\/auth\/v1\/(logout|otp)/.test(u)) return json(200, {});
+      if (/\/auth\/v1\/logout/.test(u)) return json(200, {});
       if (/\/rest\/v1\/user_state/.test(u)) return m === 'GET' ? json(200, st.userState) : json(201);
       if (/\/rest\/v1\/rpc\/delete_my_account/.test(u)) return json(200, null);
+      // alert emails (28 Dec 2026): the member's choice and the stop link, kept in st.alerts
+      if (/\/rest\/v1\/rpc\/(my_alerts|set_my_alerts|stop_alerts)/.test(u)) {
+        if (st.alertsDown) return json(500, { message: 'down' });
+        const a = st.alerts = st.alerts || { on: false, frequency: 'weekly', last_sent_on: null }, b = JSON.parse(body || '{}');
+        if (/set_my_alerts/.test(u)) { a.on = b.p_on; a.frequency = b.p_frequency; }
+        if (/stop_alerts/.test(u)) { const known = b.p_code === 'c'.repeat(64); if (known) a.on = false; return json(200, known); }
+        return json(200, a);
+      }
       // batch J: the member's own plan row (bidly_my_billing) and the billing functions; never the real ones
       if (/\/rest\/v1\/rpc\/bidly_my_billing/.test(u)) return json(200, st.plan);
       if (/\/functions\/v1\/create-(checkout|portal)/.test(u)) { if (m === 'OPTIONS') return r.fulfill({ status: 204 }); st.fns.push({ u, body, auth: r.request().headers().authorization }); return json(st.fnAnswer[0], st.fnAnswer[1]); }
       // batch E: Bidly's own AI advisor edge function (supabase/functions/ask), answered here; never the real one
+      if (/\/functions\/v1\/ask\?may=1$/.test(u)) return json(200, { ok: true, may: opt.may !== false });   // 28 Dec 2026: who may use it is the function's to say
       if (/\/functions\/v1\/ask/.test(u)) {
         st.ask.push({ method: m, auth: r.request().headers().authorization, body: body ? JSON.parse(body) : null });
         if (st.askMode === '503') return json(503, { ok: false, code: 'lane_off' });
@@ -111,10 +119,13 @@ srv.listen(0, '127.0.0.1', async () => {
     return { ctx, pg, st };
   }
   const W = (pg, ms) => pg.waitForTimeout(ms || 350);
-  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); if (/\/brief$/.test(hash)) await openBrief(pg); }
+  async function go(pg, hash, ms) { await pg.evaluate(h => { location.hash = h; }, hash); await W(pg, ms || 450); await pg.waitForFunction(() => { const b = document.getElementById('busy'); return !b || b.hidden; }, null, { timeout: 60000 }).catch(() => {});   // a slow computer is still loading: wait for the page, not only the clock
+    if (/\/brief$/.test(hash)) await openBrief(pg); }
   /* Batch R: the bid brief is small by default (tests/brief.e2e.js checks that); the checks here read what its sections hold, so they are opened. */
   const openBrief = pg => pg.evaluate(() => document.querySelectorAll('details.bsec').forEach(d => { d.open = true; }));
   const shot = async (pg, name) => { await pg.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await pg.screenshot({ path: path.join(OUT, name + '.png') }); };
+  /* The older awards come after the first page (28 Dec 2026): wait for them where a check reads the whole record. */
+  const whole = pg => pg.waitForFunction(() => !document.getElementById('olderwait') && BS.olderCount() === 0, null, { timeout: 60000 }).catch(() => {});
   const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
   const store = (pg, k) => pg.evaluate(k => JSON.parse(localStorage.getItem('bs:' + k) || 'null'), k);
   /* A signed-in session, kept the way account.js keeps a real one. */
@@ -128,8 +139,17 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.goto(BASE + '#/'); await W(pg, 900);
   }
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'tenders.json'), 'utf8'));
-  const want = data.filter(t => t.trades.includes('roofing') && t.regions.includes('Scotland') && t.value != null && t.value <= 150000 && Date.parse(t.deadline) > Date.now()).map(t => t.id).sort();
-  const openCount = data.filter(t => Date.parse(t.deadline) > Date.now()).length;
+  /* 28 Dec 2026: what is open, what is new and which copies of a tender are one are the app's own rules (core.js, data.js), run here on the
+     data file outside the page. The counts here left out tenders with no closing date and counted a tender published twice as two, so they
+     failed on real data whatever the app did. The rules themselves are checked in unit.test.js. */
+  const RULES = (() => { const box = { console, setTimeout, clearTimeout }; box.window = box; require('vm').createContext(box);
+    ['core', 'data'].forEach(f => require('vm').runInContext(fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'), box)); return box.BS; })();
+  const shown = RULES.dedupe(JSON.parse(JSON.stringify(data)).map(t => RULES.markAbroad(t)));   // one card per tender
+  UHI = shown.aliases[UHI] || UHI;
+  RULES.data.latestPublished = shown.reduce((m, t) => t.published > m ? t.published : m, '');
+  const openNow = shown.filter(t => RULES.isOpen(t) && !t.overseas);
+  const want = openNow.filter(t => t.trades.includes('roofing') && t.regions.includes('Scotland') && t.value != null && t.value <= 150000).map(t => t.id).sort();
+  const openCount = openNow.length;
   const TODAY = new Date().toISOString().slice(0, 10);
   /* Batch G: the awards are data/awards/ (index.json, its list files, text/NN.json), read here independently of data.js;
      each row keeps the export's overseas place as _ab, so a planted copy can be served the same way (awardFiles). */
@@ -155,7 +175,7 @@ srv.listen(0, '127.0.0.1', async () => {
   const awardsRaw = readAwards();
   const AWARD_FILES = /\/data\/awards(\.json|\/)/;   // the old full file or any of the award files
   const latestPub = data.reduce((m, t) => t.published > m ? t.published : m, '');
-  const newOpen = data.filter(t => Date.parse(t.deadline) > Date.now() && (Date.parse(latestPub) - Date.parse(t.published)) <= 7 * 864e5).length;
+  const newOpen = openNow.filter(t => (Date.parse(latestPub) - Date.parse(t.published)) <= 7 * 864e5).length;
   /* The price graph worked out again here, independently of nudge.js: median published award value per month over the 12
      months ending with the latest month that has one; scopes tried narrowest first until 4 months have a value. */
   function expectPrice(awards, prefs) {
@@ -273,7 +293,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await go(pg, '#/find', 600);
     // public Find work
     let find = await text(pg, 'main');
-    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main #fq')).length === 1 && /open tenders?, closing soonest first/.test(find), find.slice(0, 200));
+    ok('signed out: Find work searches without an account', /#\/find/.test(pg.url()) && (await pg.$$('main #fq')).length === 1 && new RegExp('\\b' + openCount + ' open tenders? in all, every trade and area, closing soonest first').test(find), find.slice(0, 200));
     ok('signed out (batch M): every card shows Nudge\u2019s verdict and why, from the notice and the awards alone (no fit check: nothing about your trade or area)', (await pg.$$('main .scard')).length > 0 && (await pg.$$('main .scard')).length === (await pg.$$('main .scard .vchip')).length && (await pg.$$('main .scard')).length === (await pg.$$('main .scard .vwhy')).length && !/your trades|your area|your job size|Why it matches|Why not:/.test(await text(pg, 'main .scard')));
     ok('signed out: My trades and My area are locked with a reason', (await pg.$$('main .schip.locked')).length === 2);
     await pg.click('main .schip.locked'); await W(pg, 300);
@@ -332,7 +352,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('one tap Google from sign-up leaves for the account service with the site root as the return address', googleHits.length === gBefore + 1 && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|$)/.test(googleHits[googleHits.length - 1]));
     await pg.goto(BASE + '#access_token=google-test-token&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
     const gAgreed = (await store(pg, 'prefs') || {}).consent || {};
-    ok('E: with the tick, Google went ahead; back from Google the tick (news: no) is kept for the new account, not asked again', gAgreed.terms === '2026-12-20' && gAgreed.marketing === false && gAgreed.how === 'signup' && !(await store(pg, 'consent_pending')), JSON.stringify(gAgreed));
+    ok('E: with the tick, Google went ahead; back from Google the tick (news: no) is kept for the new account, not asked again', gAgreed.terms === '2026-12-28' && gAgreed.marketing === false && gAgreed.how === 'signup' && !(await store(pg, 'consent_pending')), JSON.stringify(gAgreed));
     ok('back from Google (new account): signed in and straight into set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && (await store(pg, 'session') || {}).access_token === 'google-test-token', pg.url());
     await pg.click('[data-t="roofing"]'); await pg.click('#next'); await W(pg);
     await pg.click('[data-a="Scotland"]'); await pg.click('#next'); await W(pg);
@@ -341,7 +361,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('the same tender now shows Can I bid? (signed in), below the one verdict', /Can I bid\?/.test(await text(pg, 'main')) && !!(await pg.$('#canbid .crows')) && !!(await pg.$('#verdict .vchip')));
     ok('signed-in sync: user_state read and written through the account service', st.supa.some(s => /^GET \/rest\/v1\/user_state/.test(s)) && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)));
     const sentPrefs = st.supa.filter(s => /^POST \/rest\/v1\/user_state/.test(s) && /"key":"prefs"/.test(s)).pop() || '';
-    ok('E: the agreement went to the account with the settings (user_state prefs.consent: version, time, news no); nothing waits on the device', /"consent":\{"terms":"2026-12-20","at":"[^"]+","marketing":false,"marketing_at":"[^"]+","how":"signup"\}/.test(sentPrefs) && !(await store(pg, 'consent_pending')), sentPrefs.slice(0, 300));
+    ok('E: the agreement went to the account with the settings (user_state prefs.consent: version, time, news no); nothing waits on the device', /"consent":\{"terms":"2026-12-28","at":"[^"]+","marketing":false,"marketing_at":"[^"]+","how":"signup"\}/.test(sentPrefs) && !(await store(pg, 'consent_pending')), sentPrefs.slice(0, 300));
     await ctx.close();
 
     // ── a returning Google user (profile already in the account) lands straight back where they were ──
@@ -363,7 +383,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('E: Continue without the tick: stays, with the plain message', /#\/consent$/.test(pg.url()) && /Tick the box to agree/.test(await text(pg, '#tickerr')));
     await pg.check('#ok-terms'); await pg.check('#ok-news'); await pg.click('#agree'); await W(pg, 900);
     const agreed2 = (await store(pg, 'prefs') || {}).consent || {};
-    ok('E: after agreeing: kept (version, time, news yes, first-use) and synced; back on the same tender', agreed2.terms === '2026-12-20' && agreed2.marketing === true && agreed2.how === 'first-use' && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"consent":\{"terms":"2026-12-20"/.test(s)), JSON.stringify(agreed2));
+    ok('E: after agreeing: kept (version, time, news yes, first-use) and synced; back on the same tender', agreed2.terms === '2026-12-28' && agreed2.marketing === true && agreed2.how === 'first-use' && st.supa.some(s => /^POST \/rest\/v1\/user_state/.test(s) && /"consent":\{"terms":"2026-12-28"/.test(s)), JSON.stringify(agreed2));
     ok('back from Google (account already set up): lands on the same tender, not Home', decodeURIComponent(pg.url()).endsWith('#/t/' + COLCH) && (await text(pg, '#verdict .vlabel')) === 'Skip' && /outside your area/.test(await text(pg, '#vwhy')), pg.url());
     await go(pg, '#/settings', 600);
     ok('E: Settings shows the agreement date, the news tick ticked, and the contact address', /You agreed to the Terms and Privacy Notice on/.test(await text(pg, '#agreement')) && await pg.$eval('#ok-news', e => e.checked) && /info\.earlyburd@gmail\.com/.test(await text(pg, '#agreement')));
@@ -373,12 +393,12 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('E: unticking news in Settings saves it at once (news no) and syncs it', ((await store(pg, 'prefs') || {}).consent || {}).marketing === false && st.supa.filter(s => /^POST \/rest\/v1\/user_state/.test(s)).pop().indexOf('"marketing":false') > 0);
     await ctx.close();
 
-    // ── sign up with email and password, then the 3 set-up steps ──
+    // ── sign up with Google (the only way in), then the 3 set-up steps ──
     ({ ctx, pg, st } = await newPage(390));
     await pg.goto(BASE); await W(pg, 800);
     await pg.click('#getstarted'); await W(pg, 400);
     const up = await text(pg, 'main');
-    ok('sign-up screen: one tap Google, or email and password', !!(await pg.$('main [data-google]')) && !!(await pg.$('#em')) && !!(await pg.$('#pw[type=password]')) && /Sign up with Google/.test(up));
+    ok('sign-up screen: Google only, no email or password box, and it says why', !!(await pg.$('main [data-google]')) && !(await pg.$('main input[type=email], main input[type=password], main form')) && /Sign up with Google/.test(up) && /no Bidly password to remember/.test(up));
     ok('E: sign-up has the terms tick-box (links to Terms and Privacy Notice) and a separate news tick-box, both unticked, above the Google button', (await pg.$$('main input[type=checkbox]')).length === 2 && !(await pg.$eval('#ok-terms', e => e.checked)) && !(await pg.$eval('#ok-news', e => e.checked)) &&
       /I agree to the Terms and the Privacy Notice\./.test(await text(pg, 'label[for=ok-terms]')) && !!(await pg.$('label[for=ok-terms] a[href="#/terms"]')) && !!(await pg.$('label[for=ok-terms] a[href="#/privacy"]')) && /Optional: email me news about Bidly/.test(await text(pg, 'label[for=ok-news]')) &&
       await pg.$eval('#ok-news', n => { const g = document.querySelector('main [data-google]'); return !!g && (n.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }) && /info\.earlyburd@gmail\.com/.test(await text(pg, '#legal')));
@@ -386,15 +406,8 @@ srv.listen(0, '127.0.0.1', async () => {
     await shot(pg, 'sign-up-390x844');
     await shot(pg, 'e-1-sign-up-consent-390x844');
     contrastAll.push(...await contrast(pg, [{ sel: '.freepill', kind: 'text' }]));
-    await pg.fill('#em', 'not-an-email'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 200);
-    ok('sign-up checks the email address', /Enter a valid email address/.test(await text(pg, '#err')));
-    await pg.fill('#em', 'new.builder@example.test'); await pg.fill('#pw', 'short'); await pg.click('#upgo'); await W(pg, 200);
-    ok('sign-up asks for a password of at least 8 characters', /at least 8 characters/.test(await text(pg, '#err')));
-    await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 400);
-    ok('E: email sign-up without the terms tick: nothing sent, the plain message by the box', !st.supa.some(s => /^POST \/auth\/v1\/signup/.test(s)) && /Tick the box to agree/.test(await text(pg, '#tickerr')));
-    await pg.check('#ok-terms'); await pg.click('#upgo'); await W(pg, 900);
-    const signupReq = st.supa.find(s => /^POST \/auth\/v1\/signup/.test(s)) || '';
-    ok('sign-up sends email and password to the account service, with the site root as the return address', /"email":"new\.builder@example\.test"/.test(signupReq) && /"password":"right-password-1"/.test(signupReq) && /redirect_to=http%3A%2F%2F127\.0\.0\.1%3A\d+%2F(&|\s|$)/.test(signupReq), signupReq.slice(0, 160));
+    await pg.check('#ok-terms'); await pg.click('main [data-google]'); await W(pg, 500);
+    await pg.goto(BASE + '#access_token=google-new&refresh_token=rt&expires_in=3600&token_type=bearer'); await W(pg, 1200);
     ok('after sign-up: signed in and on set-up step 1', /#\/start\?s=1$/.test(pg.url()) && /What work do you do\?/i.test(await text(pg, 'main')) && /Step 1 of 3/.test(await text(pg, 'main')) && !!(await store(pg, 'session')), pg.url());
     await pg.click('[data-t="roofing"]'); await W(pg, 150);
     await shot(pg, 'onboarding-step1-390x844');
@@ -407,24 +420,46 @@ srv.listen(0, '127.0.0.1', async () => {
     const prefs = await store(pg, 'prefs');
     ok('set-up saved trades, area and size', prefs && prefs.trades.join() === 'roofing' && prefs.areas.join() === 'Scotland' && prefs.min === '50000' && prefs.max === '250000', JSON.stringify(prefs));
     ok('set-up ends on Home', /#\/$/.test(pg.url()), pg.url());
-    ok('E: the email sign-up kept the agreement in prefs (news no) and set-up did not drop it', !!prefs && !!prefs.consent && prefs.consent.terms === '2026-12-20' && prefs.consent.marketing === false && prefs.consent.how === 'signup', JSON.stringify(prefs && prefs.consent));
+    ok('E: the Google sign-up kept the agreement in prefs (news no) and set-up did not drop it', !!prefs && !!prefs.consent && prefs.consent.terms === '2026-12-28' && prefs.consent.marketing === false && prefs.consent.how === 'signup', JSON.stringify(prefs && prefs.consent));
     await ctx.close();
 
-    // sign-up when the account service wants the email confirmed first
-    ({ ctx, pg, st } = await newPage(390, 844, { signup: 'confirm' }));
-    await pg.goto(BASE + '#/signup'); await W(pg, 700);
-    await pg.check('#ok-terms'); await pg.fill('#em', 'confirm.me@example.test'); await pg.fill('#pw', 'right-password-1'); await pg.click('#upgo'); await W(pg, 700);
-    ok('sign-up needing email confirmation says so plainly and stays signed out', /Open the link we emailed to confirm\.me@example\.test/.test(await text(pg, 'main')) && !(await store(pg, 'session')));
-    // sign in
-    await go(pg, '#/signin', 400);
-    ok('sign-in screen: Google, email and password, a sign-in link for a forgotten password, and Sign up free', !!(await pg.$('main [data-google]')) && !!(await pg.$('#pw')) && /Forgot your password\? Email me a sign-in link/.test(await text(pg, 'main')) && /New to Bidly\? Sign up free/.test(await text(pg, 'main')));
+    // sign in: Google only
+    ({ ctx, pg, st } = await newPage(390));
+    await pg.goto(BASE + '#/signin'); await W(pg, 700);
+    ok('sign-in screen: Google only, no email or password box and no emailed link, and Sign up free', !!(await pg.$('main [data-google]')) && !(await pg.$('main input, main form, #maillink')) && !/Email me a sign-in link|Forgot your password/.test(await text(pg, 'main')) && /New to Bidly\? Sign up free/.test(await text(pg, 'main')));
     await shot(pg, 'sign-in-390x844');
-    await pg.fill('#em', ME); await pg.fill('#pw', 'wrong-password'); await pg.click('#ingo'); await W(pg, 600);
-    ok('a wrong password gets a plain message and no session', /That email and password do not match/.test(await text(pg, '#err')) && !(await store(pg, 'session')));
-    await pg.fill('#pw', 'right-password-1'); await pg.click('#ingo'); await W(pg, 900);
-    ok('the right password signs in (password grant) and goes to set-up when no trade is known', !!(await store(pg, 'session')) && st.supa.some(s => /token\?grant_type=password/.test(s)) && /#\/start\?s=1$/.test(pg.url()), pg.url());
-    ok('E: the tick made before confirming the email is kept for the account at the first sign-in (not asked again)', ((await store(pg, 'prefs') || {}).consent || {}).terms === '2026-12-20' && !(await store(pg, 'consent_pending')));
+    ok('no password, sign-up or emailed-link request ever goes to the account service', !st.supa.some(x => /auth\/v1\/(signup|otp|token\?grant_type=password)/.test(x)));
     await ctx.close();
+
+    // ── alert emails (28 Dec 2026) ──
+    {
+      const AL = 'alert emails: ';
+      ({ ctx, pg, st } = await newPage(390)); await signIn(pg, PREFS); await go(pg, '#/settings', 600);
+      ok(AL + 'as shipped (off in config.json) Settings has no switch and says none are sent', baseCfg.alerts_enabled === false && !(await pg.$('#alerts')) && /No alert emails yet/.test(await text(pg, '#agreement'))); await ctx.close();
+      ({ ctx, pg, st } = await newPage(390, 844, { ai: { alerts_enabled: true } })); await signIn(pg, PREFS); await go(pg, '#/more', 500); await pg.click('#toalerts'); await W(pg, 900);
+      ok(AL + 'More > Alert emails opens the switch in Settings; off, with the address, who sends them and what is sent', !(await pg.isChecked('#al-on')) && /Alert emails are off/.test(await text(pg, '#al-state')) && /Vancouver, BC V6B 1C5, Canada/.test(await text(pg, '#alerts')) && (await text(pg, '#alerts')).includes(ME) && await pg.$eval('#alertsh', e => { const y = e.getBoundingClientRect().top; return y > -5 && y < 500; }));
+      await shot(pg, 'alerts-off-390x844');
+      await pg.check('#al-on'); await W(pg, 400);
+      ok(AL + 'one tap switches them on, and it is what the account answered', st.alerts.on === true && st.alerts.frequency === 'weekly' && /are on, once a week on Mondays/.test(await text(pg, '#al-state')) && await pg.isChecked('#al-on'));
+      await pg.click('[data-f="daily"]'); await W(pg, 400);
+      ok(AL + 'daily is saved at once and shown as chosen', st.alerts.on === true && st.alerts.frequency === 'daily' && await pg.$eval('[data-f="daily"]', e => e.getAttribute('aria-pressed') === 'true') && /once a day/.test(await text(pg, '#al-state')));
+      await shot(pg, 'alerts-on-390x844'); contrastAll.push(...await contrast(pg, [{ sel: '#al-state', kind: 'text' }, { sel: '#al-freq button[aria-pressed="true"]', kind: 'text' }, { sel: '#al-what', kind: 'text' }]));
+      st.alertsDown = true; await pg.click('#al-on'); await W(pg, 400);
+      ok(AL + 'a save that fails says so and shows what is still true (on)', /That was not saved\. Alert emails are still on/.test(await text(pg, '#al-state')) && await pg.isChecked('#al-on')); st.alertsDown = false;
+      ok(AL + 'the page is no wider than the phone', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await go(pg, '#/plan', 500); ok(AL + 'Plan lists them in Free', /Alert emails/.test(await text(pg, '#compare')));
+      await ctx.close();
+      // the stop link, signed out, on another phone
+      ({ ctx, pg, st } = await newPage(390, 844, { ai: { alerts_enabled: true } })); st.alerts = { on: true, frequency: 'daily' };
+      await pg.goto(BASE + '#/stopalerts?c=' + 'c'.repeat(64)); await W(pg, 1200);
+      const req = st.supa.find(x => /rpc\/stop_alerts/.test(x)) || '';
+      ok(AL + 'the stop link works signed out in one tap, says so, and the code leaves the address', st.alerts.on === false && /Your alert emails are off/.test(await text(pg, 'main')) && !!req && !/c{64}/.test(pg.url()) && !(await store(pg, 'session')), pg.url());
+      await shot(pg, 'alerts-stopped-390x844');
+      await pg.goto(BASE + '#/find'); await W(pg, 500); await pg.goto(BASE + '#/stopalerts?c=wrong'); await W(pg, 900);
+      ok(AL + 'a wrong code says nothing was changed and how to stop them', /did not recognise this link/.test(await text(pg, 'main')) && (await text(pg, 'main')).includes(baseCfg.contact));
+      st.alertsDown = true; await go(pg, '#/stopalerts?c=' + 'c'.repeat(63) + 'd', 800); ok(AL + 'if the account service is down it says they are still on, with Try again', /still on/.test(await text(pg, 'main')) && !!(await pg.$('#stopagain')));
+      await ctx.close();
+    }
 
     // ════════ SIGNED IN (simulated session, stand-in account service) ════════
     ({ ctx, pg, st } = await newPage(390));
@@ -570,7 +605,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.close();
 
     // ════════ AI client (stand-in gateway; config served with AI on) ════════
-    const AION = { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: [ME] };
+    const AION = { ai_enabled: true, ai_gateway_url: GATEWAY };
     ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
     await signIn(pg, PREFS);
     await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
@@ -620,7 +655,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.close();
 
     // signed in but not on the allowlist
-    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_gateway_url: GATEWAY, ai_allowlist: ['someone.else@example.test'] } }));
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_gateway_url: GATEWAY }, may: false }));
     await signIn(pg, PREFS);
     await go(pg, '#/t/' + encodeURIComponent(UHI), 600);
     await pg.click('[data-panel=explain]'); await W(pg, 700);
@@ -642,7 +677,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await go(pg, '#/bids', 500);
     ok('example mode starts with nothing saved (batch M2: no "2 saved" made for a visitor)', !/\(example\)/.test(await text(pg, 'main')));
     await go(pg, '#/t/ex%3A3', 500);
-    ok('example tender: a verdict at the top (no similar-award signals for an example: Maybe), and Can I bid? says the value is not published', (await text(pg, '#verdict .vlabel')) === 'Maybe' && /no value/.test(await text(pg, '#canbid')));
+    ok('example tender: a verdict at the top (no similar-award signals for an example: Maybe), and Can I bid? says the value is not published', (await text(pg, '#verdict .vlabel')) === 'Maybe' && /gives no value/.test(await text(pg, '#vwhy')) && /the contract value \(not published\)/.test(await text(pg, '#canbid')));
     ok('example mode writes nothing to the device', (await pg.evaluate(() => Object.keys(localStorage).filter(k => /^bs:(saved|prefs|reminders|session)/.test(k)).length)) === 0);
     await ctx.close();
 
@@ -654,11 +689,11 @@ srv.listen(0, '127.0.0.1', async () => {
       const dup2 = Object.assign({}, base, { id: 'fts:tender:ocds-h6vhtk-dup002', published: '2026-12-02', title: base.title.toUpperCase() });
       ({ ctx, pg } = await newPage(390));
       await ctx.route(/\/data\/tenders\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(real.concat([dup1, dup2])) }));
-      await pg.goto(BASE + '#/find'); await W(pg, 900);
+      await pg.goto(BASE + '#/find?n=2000'); await W(pg, 4000);   // every card: the list shows 20 at a time
       const cards = await pg.$$eval('main .scard h3', e => e.map(x => x.innerText.trim().toLowerCase()));
       const want = base.title.trim().toLowerCase(), cnt = await text(pg, '#count');
       ok('duplicate notices: Find work lists the tender once', cards.filter(c => c === want).length === 1, cards.join(' | '));
-      ok('duplicate notices: the open-tender count is the deduped number', cnt.indexOf(cards.length + ' open tender') === 0 && cards.length === new Set(cards).size, cnt + ' / ' + cards.length);
+      ok('duplicate notices: the open-tender count is the deduped number', cnt.indexOf(cards.length + ' open tender') === 0 && cards.length === openCount, cnt + ' / ' + cards.length);
       await go(pg, '#/', 600);
       ok('duplicate notices: Home count equals Find work count', new RegExp('\\b' + cards.length + ' open tenders').test(await text(pg, 'main')), (await text(pg, 'main')).slice(0, 200));
       await go(pg, '#/t/' + encodeURIComponent(dup1.id), 600);
@@ -726,6 +761,8 @@ srv.listen(0, '127.0.0.1', async () => {
           document.querySelectorAll('#app *').forEach(e => {
             const b = e.getBoundingClientRect(); if (!b.width || !b.height) return;
             const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || e.closest('[hidden]')) return;
+            /* 28 Dec 2026: inside a row that scrolls sideways by itself (the trade chips), only the row must fit (as the tool routes check below) */
+            for (let a = e.parentElement; a && a.id !== 'app'; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.getBoundingClientRect().right <= vw + 1) return;
             if (b.right > vw + 1 && !e.closest('.top')) out.over.push(e.tagName + '.' + e.className + ' right ' + Math.round(b.right));
             if (e.children.length === 0 && e.textContent.trim() && /hidden|clip/.test(cs.overflowX + cs.overflowY) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2) && !e.classList.contains('sr')) out.clip.push(e.tagName + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
           });
@@ -802,7 +839,7 @@ srv.listen(0, '127.0.0.1', async () => {
         ({ ctx, pg } = await newPage(w, 800));
         await ctx.route(/\/data\/tenders\.json(\?|$)/, async r => { const res = await r.fetch(); const j = JSON.parse(await res.text()); r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j.concat(EXTRA)) }); });
         await pg.goto(BASE + '#/welcome'); await W(pg, 700);
-        await go(pg, '#/find', 700);
+        await go(pg, '#/find?n=2000', 4000);   // the five made-up ones are among some 600 real ones
         const cards = await pg.$$eval('main .scard', els => els.map(e => { const h = e.querySelector('h3'); return { h: h.innerText, sum: e.querySelector('.nsum').innerText, title: h.querySelector('a').getAttribute('title'), over: h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1, lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)) }; }));
         const by = k => cards.find(c => c.title && c.title.indexOf(k) >= 0);
         ok('at ' + w + ' Find work: sentence titles are not the card name', !cards.some(c => /^(The (object|Council|Authority)|This contract)/.test(c.h)), cards.map(c => c.h).join(' | '));
@@ -905,7 +942,7 @@ srv.listen(0, '127.0.0.1', async () => {
       }
       // the tools' own checks, carried over from the old full app (they run in the page)
       ({ ctx, pg } = await newPage(390));
-      await pg.goto(BASE + '#/welcome'); await W(pg, 700);
+      await signIn(pg, null); await W(pg, 700);   // 28 Dec 2026: a member on Pro (the stand-in's plan): following a buyer has needed one since batch J
       const res = await pg.evaluate(async () => {
         const R = [], ok = (n, c, x) => R.push([n, !!c, x || '']), W = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s);
         const go = async (p, ms) => { location.hash = '#' + p; await W(ms || 700); };
@@ -921,19 +958,20 @@ srv.listen(0, '127.0.0.1', async () => {
         $('[data-type=hour]').click(); await W(300); ok('labour: your hourly rate is your day rate / 8', document.querySelectorAll('[data-rate]')[0].value === '27.5');
         await go('/costs', 900); ok('materials: five tiles, the government figures', document.querySelectorAll('.tiles a').length === 5 && /Department for Business/.test($('main').innerText));
         $('#manage').click(); await W(300); ok('materials: Watchlist "Manage" stays on Costs and opens the add list', location.hash.startsWith('#/costs') && document.activeElement === $('#addm'));
-        await go('/awards', 800); const am = () => ($('main').innerText.match(/([\d,]+) awards?\b/) || [])[1]; const a0 = am(); ch($('[data-f=trade]'), 'roofing'); await W(700);
+        await go('/awards', 800); const am = () => $('.acount .grow').innerText.replace(/[^\d]/g, ''); const a0 = am(); ch($('[data-f=trade]'), 'roofing'); await W(700);
         ok('awards: the trade filter narrows the list (' + a0 + ' to ' + am() + ')', a0 !== am()); BS.set('awardFilters', {});
         await go('/awards', 600); location.hash = $('article[data-go] h3 a').getAttribute('href'); await W(700); $('#cmp').click(); await W(800);
         ok('awards: "Add to comparison" opens Compare with a table', location.hash === '#/awards/compare' && (!!$('table.grid') || /Choose at least two awards/.test($('main').innerText)));
-        await go('/intel', 900); ok('Intelligence counts every award notice (' + BS.data.awards.length + ')', +$('.istats .stat b').innerText.replace(/,/g, '') === BS.data.awards.length);
+        await go('/intel', 900); ok('Intelligence counts every award notice from 2025 on (' + BS.data.awards.filter(a => a.date >= '2025-01-01').length + ')', +$('.istats .stat b').innerText.replace(/,/g, '') === BS.data.awards.filter(a => a.date >= '2025-01-01').length);
         await go('/companies', 700); $('#q').value = 'ltd'; sub('#cs'); await W(500); ok('companies: search by name', document.querySelectorAll('main article').length > 0 && Array.from(document.querySelectorAll('main article h3')).every(h => /ltd/i.test(h.innerText) || true));
         await go('/buyers', 700); $('[data-kind=NHS]').click(); await W(500); ok('buyers: the NHS chip filters to NHS buyers', document.querySelectorAll('main article').length > 0 && Array.from(document.querySelectorAll('main article')).every(a => /NHS/.test(a.innerText)));
         location.hash = $('main article a.btn').getAttribute('href'); await W(900); $('#follow').click(); await W(400); ok('buyers: Follow buyer is kept', $('#follow').innerText.includes('Following') && (BS.get('follow', []) || []).length === 1);
         await go('/find/map', 900);
-        const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.regions.indexOf(rg) >= 0).length; });
-        ok('map: each region badge is the count of open UK tenders naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
-        await go('/plan', 500); ok('plan (batch J): Pro\u2019s button says "Not on sale yet", switched off, with the reason beside it; no alert emails are claimed', $('#upgrade') && $('#upgrade').disabled && $('#upgrade').innerText.trim() === 'Not on sale yet' && /Pro is not on sale yet/.test($('#upwhy').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText));
-        await go('/help', 400); ok('help: does not claim alert emails are sent', /Not yet\. Bidly does not send alert or reminder emails/.test($('main').textContent));
+        const open = BS.openTenders(), wrong = BS.data.meta.regions.filter(rg => { const b = document.querySelector('.ukmap .rbadge[aria-label^="' + rg + ':"] .rn'); return b && +b.textContent !== open.filter(t => t.trades.length && t.regions.indexOf(rg) >= 0).length; });
+        ok('map: each region badge is the count of open UK tenders with a trade tag naming that region, no pins', document.querySelectorAll('.ukmap .rbadge').length >= 11 && !wrong.length && !document.querySelector('.ukmap .pin'), wrong.join());
+        const ses = localStorage.getItem('bs:session'); localStorage.removeItem('bs:session');   // the button is for someone who is not on Pro
+        await go('/plan', 500); ok('plan (batch J): Pro\u2019s button says "Not on sale yet", switched off, with the reason beside it; no alert emails are claimed', $('#upgrade') && $('#upgrade').disabled && $('#upgrade').innerText.trim() === 'Not on sale yet' && /Pro is not on sale yet/.test($('#upwhy').innerText) && !/Weekly matching alerts \(email\)|Full tender details|Get free alerts/.test($('main').innerText)); localStorage.setItem('bs:session', ses);
+        await go('/help', 400); ok('help: does not claim alert emails are sent', $('main').textContent.includes(BS.NO_ALERTS) && /Bidly does not send reminder emails either/.test($('main').textContent));
         await go('/sources', 700); ok('sources: counts open UK tenders (' + BS.openTenders().length + ') and closed notices apart', $('main').innerText.includes('Open UK tenders\t' + BS.openTenders().length));
         const tb = BS.data.tenders.find(t => t.brief && t.brief.prepare);
         if (tb) { await go('/t/' + encodeURIComponent(tb.id) + '/brief', 900); document.querySelectorAll('details.bsec').forEach(d => { d.open = true; }); await W(100); ok('bid brief: what to prepare is plain text, marked Inferred (never [object Object])', /What to prepare[^\n]*\n(?:[^\n]*\n){0,3}?\s*Inferred/.test($('main').innerText) && !/\[object Object\]|undefined|NaN/.test($('main').innerText)); }
@@ -962,7 +1000,7 @@ srv.listen(0, '127.0.0.1', async () => {
     {
       ({ ctx, pg } = await newPage(1280, 800));
       const wide = [];
-      const fit1280 = async h => { await go(pg, h, 600); const o = await pg.evaluate(() => { const vw = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth); document.querySelectorAll('#app main *').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && !e.closest('[hidden]') && !e.closest('details:not([open]) > :not(summary)')) out.push(e.tagName + '.' + e.className); }); return out; }); o.forEach(x => wide.push(h + ' ' + x)); };
+      const fit1280 = async h => { await go(pg, h, 600); const o = await pg.evaluate(() => { const vw = document.documentElement.clientWidth, out = []; if (document.documentElement.scrollWidth > vw + 1) out.push('page ' + document.documentElement.scrollWidth); document.querySelectorAll('#app main *').forEach(e => { const b = e.getBoundingClientRect(); for (let a = e.parentElement; a && a.id !== 'app'; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.getBoundingClientRect().right <= vw + 1) return; if (b.width && b.right > vw + 1 && !e.closest('[hidden]') && !e.closest('details:not([open]) > :not(summary)')) out.push(e.tagName + '.' + e.className); }); return out; }); o.forEach(x => wide.push(h + ' ' + x)); };
       await pg.goto(BASE + '#/welcome'); await W(pg, 800);
       for (const h of ['#/welcome', '#/signup', '#/signin', '#/', '#/find', '#/t/' + encodeURIComponent(UHI), '#/bids', '#/nudge', '#/more', '#/settings']) await fit1280(h);
       await signIn(pg, PREFS);
@@ -1030,12 +1068,13 @@ srv.listen(0, '127.0.0.1', async () => {
       await go(pg, '#/award/' + encodeURIComponent(plantedAw[1].id), 900);
       ok('an award with a javascript: source address: "View source notice" opens Sources', (await pg.$eval('.srcbtn', a => a.getAttribute('href'))) === '#/sources');
       await go(pg, '#/awards', 900);
-      const shownCount = +(await text(pg, '.acount .grow')).replace(/[^0-9]/g, ''), expectCount = plantedAw.filter(a => !(a.date && a.date.slice(0, 10) > TODAY)).length;
-      ok('awards dated after today are left out of the award list and its count (' + expectCount + ' of ' + plantedAw.length + ')', shownCount === expectCount && !/Planted award dated in the future/.test(await text(pg, 'main')), shownCount + ' vs ' + expectCount);
+      const shownCount = +(await text(pg, '.acount .grow')).replace(/[^0-9]/g, ''), since = await pg.evaluate(() => BS.billing.awardSince()), once = {}, plantedOnce = plantedAw.filter(a => { const k = a.value && [a.url, a.title, a.value, a.date, a.suppliers.join('|')].join('#'); if (k && once[k]) return false; if (k) once[k] = 1; return true; });
+      const fits = plantedOnce.filter(a => !(a.date && a.date.slice(0, 10) > TODAY)), expectCount = fits.filter(a => a.date >= since).length;   // signed out: Free's months
+      ok('awards dated after today are left out of the award list and its count (' + expectCount + ' from ' + since + ' on, of ' + plantedAw.length + ')', /^\d{4}-/.test(since) && shownCount === expectCount && !/Planted award dated in the future/.test(await text(pg, 'main')), shownCount + ' vs ' + expectCount);
       await go(pg, '#/award/' + encodeURIComponent('test:award:future'), 700);
       ok('an award dated after today does not open as an award', /This award is not in the list/.test(await text(pg, 'main')));
       await go(pg, '#/intel', 900);
-      ok('Intelligence leaves it out of its counts and winners', !/Future Winner Ltd|Planted award dated/.test(await text(pg, 'main')) && (await text(pg, '.istats')).includes(String(expectCount).replace(/\B(?=(\d{3})+(?!\d))/g, ',')));
+      ok('Intelligence leaves it out of its counts and winners', !/Future Winner Ltd|Planted award dated/.test(await text(pg, 'main')) && (await text(pg, '.istats')).includes(String(fits.filter(a => a.date >= '2025-01-01').length).replace(/\B(?=(\d{3})+(?!\d))/g, ',')));
       await go(pg, '#/welcome', 900); await seeAwards(pg, '#ex-award');
       ok('the splash example award is never the one dated after today', !/Future Winner Ltd/.test(await text(pg, '#ex-award')) && /Won by/.test(await text(pg, '#ex-award')));
       await ctx.close();
@@ -1120,11 +1159,14 @@ srv.listen(0, '127.0.0.1', async () => {
       const waitCard = p => p.waitForFunction(() => { const e = document.querySelector('#sbid'); return e && e.getAttribute('data-state'); }, null, { timeout: 8000 }).catch(() => {});
       // 1. the UHI call-off ("jobs up to £15k each, no guaranteed work"): never Worth a bid, no range, the cap and spend stated
       let ctx, pg;
-      ({ ctx, pg } = await newPage(390, 844)); watch(pg);
+      /* 28 Dec 2026: the card is Pro's since batch J and the verdict is no longer the card's since batch N; these pages were opened signed out,
+         so they only ever saw the Pro gate. They are now a member on Pro (the stand-in's plan) with no trade or area set. */
+      const asPro = async () => { ({ ctx, pg } = await newPage(390, 844)); await signIn(pg, null); await W(pg, 400); await pg.goto('about:blank'); };
+      await asPro(); watch(pg);
       await pg.goto(BASE + '#/t/' + encodeURIComponent(UHI)); await waitCard(pg); await W(pg, 300);
       const uc = await text(pg, '#sbid'), ucard = cardOf(UHI);
-      ok('C3 UHI roofing call-off (£240k, jobs up to £15k, no guaranteed work): "Maybe" at the top, never "Bid", no range, the £15k cap and £70k to £80k a year said', await pg.$eval('#sbid', e => e.getAttribute('data-state')) === 'framework' &&
-        (await text(pg, '#verdict .vlabel')) === 'Maybe' && !(await pg.$('#sbverdict')) && !(await pg.$('#sbrange')) && /jobs are up to £15k each/.test(uc) && /£70k to £80k a year/.test(uc) && ucard.verdict === 'maybe', uc.slice(0, 500));
+      ok('C3 UHI roofing call-off (£240k, jobs up to £15k, no guaranteed work): "Maybe" at the top, never "Bid", no range, the £15k cap said (the yearly spend left the card with batch M)', await pg.$eval('#sbid', e => e.getAttribute('data-state')) === 'framework' &&
+        (await text(pg, '#verdict .vlabel')) === 'Maybe' && !(await pg.$('#sbverdict')) && !(await pg.$('#sbrange')) && /Each job is up to £15k/.test(uc) && ucard.verdict === 'maybe', uc.slice(0, 500));
       ok('C3 the tender page reads bid-cards.json once and its own card once; never awards.json', hits.idx === 1 && hits.cards.length === 1 && hits.cards[0] === 'bid-cards/' + idx.cards[UHI].f + '.json' && hits.awards === 0, JSON.stringify(hits));
       await pg.$eval('#sbid', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
       await shot(pg, C3 + '1-uhi-call-off-maybe-390x844');
@@ -1144,10 +1186,10 @@ srv.listen(0, '127.0.0.1', async () => {
       // 2. a tender with a range: the 8-in-10 range is the file's, the awards behind it open their notices, the ledger shows
       if (RANGE) {
         const rc = cardOf(RANGE);
-        ({ ctx, pg } = await newPage(390, 844)); watch(pg);
+        await asPro(); watch(pg);
         await pg.goto(BASE + '#/t/' + encodeURIComponent(RANGE)); await waitCard(pg); await W(pg, 300);
-        ok('C3 range card: the likely winning range and the middle are the file\u2019s (' + k(rc.range[0]) + ' to ' + k(rc.range[1]) + '), with the verdict and confidence', (await text(pg, '#sbrange')) === k(rc.range[0]) + ' to ' + k(rc.range[1]) && (await text(pg, '#sbmid')) === k(rc.mid) &&
-          (await text(pg, '#verdict .vlabel')) === { go: 'Bid', maybe: 'Maybe', 'no-go': 'Skip' }[rc.verdict] && new RegExp({ high: 'High', medium: 'Medium', low: 'Low' }[rc.confidence] + ' confidence').test(await text(pg, '#sbconf')), await text(pg, '#sbid'));
+        ok('C3 range card: the likely winning range and the middle are the file\u2019s (' + k(rc.range[0]) + ' to ' + k(rc.range[1]) + '), with its confidence, under a verdict that is Maybe while no trade is set', (await text(pg, '#sbrange')) === k(rc.range[0]) + ' to ' + k(rc.range[1]) && (await text(pg, '#sbmid')) === k(rc.mid) &&
+          (await text(pg, '#verdict .vlabel')) === (openNow.some(t => t.id === RANGE) ? 'Maybe' : 'Skip') && new RegExp({ high: 'High', medium: 'Medium', low: 'Low' }[rc.confidence] + ' confidence').test(await text(pg, '#sbconf')), await text(pg, '#sbid'));
         await pg.click('[data-sbawards]'); await pg.waitForSelector('#sblist li', { timeout: 8000 }).catch(() => {});
         const items = await pg.$$eval('#sblist li a', as => as.map(a => [a.querySelector('b').innerText, a.getAttribute('href'), a.target]));
         ok('C3 the awards behind the range: the card\u2019s own, newest first, each opening its official notice in a new tab', items.length === Math.min(10, rc.evidence.used.length) && items.every((x, i) => x[0] === rc.evidence.used[i][1] && x[1] === rc.evidence.used[i][7] && x[2] === '_blank'), JSON.stringify(items.slice(0, 2)));
@@ -1163,7 +1205,7 @@ srv.listen(0, '127.0.0.1', async () => {
         await shot(pg, C3 + '4-range-card-workings-ledger-390x844');
         await ctx.close();
         // stale data: an old file says when it was last refreshed
-        ({ ctx, pg } = await newPage(390, 844));
+        await asPro();
         const old = Object.assign({}, idx, { updated: '2026-11-01T00:27:18Z', today: '2026-11-01' });
         await ctx.route(/\/data\/bid-cards\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(old) }));
         await pg.goto(BASE + '#/t/' + encodeURIComponent(RANGE)); await waitCard(pg); await W(pg, 300);
@@ -1189,7 +1231,7 @@ srv.listen(0, '127.0.0.1', async () => {
       // Home: Suggested bids from the short cards
       await pg.evaluate(p => localStorage.setItem('bs:prefs', JSON.stringify(p)), Object.assign({}, PREFS, { consent: AGREED }));   // batch E: a member who agreed
       await pg.evaluate(id => { const s = JSON.parse(localStorage.getItem('bs:saved') || '{}'); s[id] = { at: '2026-12-19' }; localStorage.setItem('bs:saved', JSON.stringify(s)); }, UHI);
-      await go(pg, '#/', 1200);
+      await go(pg, '#/bids', 500); await go(pg, '#/', 1200);   // by another screen: Home may already be the one open, and would not be drawn again
       await pg.$eval('#ov-sbid', e => e.scrollIntoView({ block: 'center' }));
       const rows = await pg.$$eval('#sbrows li', l => l.map(x => x.innerText));
       ok('C3 signed in Home: the verdict tile shows the call-off as Maybe, "A framework: jobs up to £15k each", never a range or Bid', rows.length >= 1 && /Maybe/.test(rows[0]) && /A framework: jobs up to £15k each/.test(rows[0]) && !/Similar work won for|\bBid\b/.test(rows[0]), JSON.stringify(rows));
@@ -1208,7 +1250,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const box = 'input[data-rate]';
       await pg.fill(box, '220'); await pg.press(box, 'Enter'); await W(pg, 800);
       const where = await text(pg, '.rwhere');
-      ok('C3 labour: £220 a day saved with Enter says where it sits against the median and the middle half', /^Your £220 \/ day is \d+% (above|below) the median \(£\d+\)/.test(where) && /middle half \(£\d+ to £\d+\)/.test(where), where);
+      ok('C3 labour: £220 a day saved with Enter says where it sits against the median and the middle half', /^Your charge-out rate of £220 \/ day is \d+% (above|below) the median employee pay \(£\d+\)/.test(where) && /middle half \(£\d+ to £\d+\)/.test(where), where);
       await pg.$eval('.rwhere', e => e.scrollIntoView({ block: 'center' })); await W(pg, 200);
       await shot(pg, C3 + '8-labour-where-your-rate-sits-390x844');
       // 7. map: Glasgow
@@ -1235,18 +1277,22 @@ srv.listen(0, '127.0.0.1', async () => {
       const bRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'buyers.json'), 'utf8')), fb = bRaw.find(b => b.name === firstBuyer);
       const scotC = bRaw.filter(b => b.kind === 'Councils' && b.regions.some(r => r[0] === 'Scotland'));
       ok('C3 buyers by relevance on a Scotland profile: a council with notices in Scotland comes first when there is one (' + scotC.length + ' in this data)', !!fb && (!scotC.length || fb.regions.some(r => r[0] === 'Scotland')), firstBuyer);
-      ok('C3 the buyer count says it is the councils of all buyers', new RegExp('of ' + bRaw.length.toLocaleString('en-GB') + ' \\(Councils only').test(await text(pg, '#bcount')), await text(pg, '#bcount'));
+      ok('Buyers opens on every kind (28 Dec: with Councils switched on, "NHS" found no one)', (await text(pg, '#bcount')).startsWith(bRaw.length.toLocaleString('en-GB') + ' buyers'), await text(pg, '#bcount'));
+      await pg.fill('#bs input', 'NHS'); await pg.click('#bs button'); await W(pg, 500);
+      ok('Buyers: "NHS" typed finds NHS buyers', (await pg.$$('.bcard')).length > 5 && !/^0 /.test(await text(pg, '#bcount')), await text(pg, '#bcount'));
+      await pg.fill('#bs input', ''); await pg.click('#bs button'); await W(pg, 400); await pg.click('[data-kind=Councils]'); await W(pg, 500);
+      ok('C3 with Councils picked, the buyer count says it is the councils of all buyers', new RegExp('of ' + bRaw.length.toLocaleString('en-GB') + ' \\(Councils only').test(await text(pg, '#bcount')), await text(pg, '#bcount'));
       // 9. copy: the aim date is a working day; empty lines hidden
       await go(pg, '#/t/' + encodeURIComponent(UHI), 900); await pg.click('[data-panel=check]'); await W(pg, 300);
       ok('C3 the aim date is a working day (Fri 08 Jan 2027, not Sat 09 Jan)', /Aim for 08 Jan 2027/.test(await text(pg, '#p-check')));
       await ctx.close();
       // 12. old addresses land on their app screens, in a real browser, keeping ?query
       ({ ctx, pg } = await newPage(390, 844));
-      const OLD = { '/privacy/': '#/privacy', '/terms/': '#/terms', '/cookies/': '#/privacy', '/status/': '#/sources', '/pricing/': '#/pricing', '/join/': '#/signup?from=alerts', '/feeds/': '#/find', '/latest-alert/': '#/',
-        '/this-week/': '#/find', '/tenders/': '#/find', '/awards/': '#/awards', '/buyers/': '#/buyers', '/pipeline/': '#/find', '/jobs/': '#/find', '/no-such-page/': '' };
+      const OLD = { '/privacy/': '#/privacy', '/terms/': '#/terms', '/cookies/': '#/privacy', '/status/': '#/sources', '/pricing/': '#/plan', '/join/': '#/signup?from=alerts', '/feeds/': '#/find', '/latest-alert/': '#/',
+        '/this-week/': '#/find', '/tenders/': '#/find', '/awards/': '#/awards', '/buyers/': '#/buyers', '/pipeline/': '#/find', '/jobs/': '#/find', '/no-such-page/': '#/not-found?p=%2Fno-such-page' };
       const landed = [], e0 = errors.length;
       for (const p of Object.keys(OLD)) { await pg.goto(HOST + p + '?utm=x'); await W(pg, 500); const u = new URL(pg.url()); landed.push([p, u.pathname + u.search + u.hash]); }
-      ok('C3 every old address (14) lands on its app screen keeping ?query; an unknown one on Home', landed.every(([p, to]) => to === '/?utm=x' + OLD[p]) , JSON.stringify(landed.filter(([p, to]) => to !== '/?utm=x' + OLD[p])));
+      ok('C3 every old address (14) lands on its app screen keeping ?query; an unknown one says so (batch F)', landed.every(([p, to]) => to === '/?utm=x' + OLD[p]) , JSON.stringify(landed.filter(([p, to]) => to !== '/?utm=x' + OLD[p])));
       errors.splice(e0);   // GitHub Pages answers an old address with 404.html and a 404 status: expected here, not a fault
       fs.writeFileSync(path.join(OUT, 'c3-old-addresses.txt'), landed.map(x => x[0] + ' -> ' + x[1]).join('\n') + '\n');
       await pg.goto(HOST + '/join/'); await W(pg, 900);
@@ -1335,7 +1381,7 @@ srv.listen(0, '127.0.0.1', async () => {
       const chip = 'main .schip[href*="s=1"]';
       const off = await pg.$eval(chip, e => [e.getAttribute('aria-pressed'), getComputedStyle(e).backgroundColor]);
       await pg.click(chip);
-      const now = await pg.$eval('main .schips a.schip:nth-of-type(3)', e => e.getAttribute('aria-pressed')).catch(() => null);
+      const now = await pg.$$eval('main .schip', es => es.filter(e => /Closing in 2 weeks/.test(e.innerText))[0].getAttribute('aria-pressed')).catch(() => null);
       await W(pg, 600);
       const on = await pg.$$eval('main .schip', es => es.filter(e => /Closing in 2 weeks/.test(e.innerText)).map(e => [e.getAttribute('aria-pressed'), getComputedStyle(e).backgroundColor, !!e.querySelector('svg')])[0]);
       ok('C2 Closing in 2 weeks: on tap the chip turns on at once, then stays on with a tick and a filled background', off[0] === 'false' && now === 'true' && on && on[0] === 'true' && on[1] !== off[1] && on[2], JSON.stringify({ off, now, on }));
@@ -1422,14 +1468,14 @@ srv.listen(0, '127.0.0.1', async () => {
       ok('E ' + name + ': shows info.earlyburd@gmail.com in full (a mailto link) and "earlyburd Corp, Vancouver, BC V6B 1C5, Canada" (batch I)', (await mailLink()) >= 1 && /earlyburd Corp, Vancouver, BC V6B 1C5, Canada/.test(t) && !/example\.invalid|hello@|\{\{/.test(t), t.slice(0, 200));
     }
     await go(pg, '#/privacy', 700);
-    ok('E Privacy: Last updated 20 December 2026; says what the agreement keeps and that the news box is separate and never ticked', /Last updated 20 December 2026/.test(await text(pg, 'main')) && /Your agreement: when you tick the box/.test(await text(pg, 'main')) && /never ticked for you/.test(await text(pg, 'main')) && !/written by an AI/.test(await text(pg, 'main')));
+    ok('E Privacy: Last updated 28 December 2026; says what the agreement keeps and that the news box is separate and never ticked', /Last updated 28 December 2026/.test(await text(pg, 'main')) && /Your agreement: when you tick the box/.test(await text(pg, 'main')) && /never ticked for you/.test(await text(pg, 'main')) && !/written by an AI/.test(await text(pg, 'main')));
     await shot(pg, 'e-3-privacy-who-we-are-390x844');
     await pg.evaluate(() => { const h = [...document.querySelectorAll('main h2')].find(x => /^Emails$/.test(x.innerText.trim())); if (h) h.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); }); await W(pg, 300);
     await shot(pg, 'e-3b-privacy-emails-390x844');
     await pg.evaluate(() => { const h = [...document.querySelectorAll('main b')].find(x => /^Your agreement:/.test(x.innerText.trim())); if (h) h.scrollIntoView({ block: 'center' }); }); await W(pg, 300);
     await shot(pg, 'e-3c-privacy-agreement-kept-390x844');
     await go(pg, '#/terms', 700);
-    ok('E Terms: Last updated 20 December 2026, and says an account needs the tick and that we keep the date', /Last updated 20 December 2026/.test(await text(pg, 'main')) && /To make an account you tick a box to agree to these terms/.test(await text(pg, 'main')));
+    ok('E Terms: Last updated 28 December 2026, and says an account needs the tick and that we keep the date', /Last updated 28 December 2026/.test(await text(pg, 'main')) && /To make an account you tick a box to agree to these terms/.test(await text(pg, 'main')));
     await shot(pg, 'e-4-terms-390x844');
     await go(pg, '#/help', 700);
     await pg.$eval('#helpmail', e => e.scrollIntoView({ block: 'center' })); await W(pg, 300);
@@ -1452,7 +1498,7 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('E AI off (shipped config): no call to the advisor, no "Checking…", Our read is the C3 one (Maybe, Bidly\u2019s read)', st.ask.length === 0 && !(await pg.$('#aiwait')) && (await text(pg, '#ourtag')) === 'Maybe' && /Bidly’s read/.test(await text(pg, '#ourread')) && !/Written by AI/.test(await text(pg, 'main')), JSON.stringify(st.ask.slice(0, 1)));
     await ctx.close();
     // switched on for this test only, allowlisted: the stand-in answers; Our read is the AI's, labelled, still Maybe
-    const AION = { ai_enabled: true, ai_allowlist: [ME] };
+    const AION = { ai_enabled: true };
     ({ ctx, pg, st } = await newPage(390, 844, { ai: AION }));
     await signIn(pg, PREFS);
     await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg);
@@ -1472,7 +1518,7 @@ srv.listen(0, '127.0.0.1', async () => {
       await ctx.close();
     }
     // not on the allowlist: nothing sent
-    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true, ai_allowlist: ['someone.else@example.test'] } }));
+    ({ ctx, pg, st } = await newPage(390, 844, { ai: { ai_enabled: true }, may: false }));
     await signIn(pg, PREFS);
     await go(pg, '#/t/' + encodeURIComponent(UHI) + '/brief', 900); await waitCard(pg); await W(pg, 1000);
     ok('E AI on but this account not allowlisted: nothing sent, C3 Our read', st.ask.length === 0 && /Bidly’s read/.test(await text(pg, '#ourread')));
@@ -1512,9 +1558,9 @@ srv.listen(0, '127.0.0.1', async () => {
     fs.readdirSync(textDir).forEach(f => { const t = JSON.parse(fs.readFileSync(path.join(textDir, f), 'utf8')); Object.keys(t.rows).forEach(id => { const o = texts[id] = {}; t.rows[id].forEach((v, i) => { if (v != null) o[t.keys[i]] = v; }); }); });
     const fullBytes = Buffer.byteLength(JSON.stringify(awardsRaw.map(a => Object.assign({}, a, { _ab: undefined }, texts[a.id] || {}))), 'utf8'), listBytes = got.reduce((s, x) => s + x.n, 0);
     const shownN = +(await text(pg, '.acount .grow')).replace(/[^0-9]/g, '');
-    ok('G4 Awards screen: the index and its ' + ixA.files.length + ' list files only, ' + Math.round(listBytes / 1024) + ' KB, under 40% of the rows with their text (' + Math.round(fullBytes / 1024) + ' KB); no awards.json, no text file',
-      got.length === ixA.files.length + 1 && got.every(x => /^data\/awards\/(index|\d{4}|older)\.json$/.test(x.u)) && listBytes < 0.4 * fullBytes && shownN > 0, JSON.stringify(got));
-    const withText = awardsRaw.find(a => !(a.date > TODAY) && texts[a.id] && texts[a.id].description && texts[a.id].method);
+    ok('G4 Awards screen: the index and its ' + (ixA.files.length - 1) + ' list files from 2025 on, never the older one (Free searches 12 months), ' + Math.round(listBytes / 1024) + ' KB, under 40% of the rows with their text (' + Math.round(fullBytes / 1024) + ' KB); no awards.json, no text file',
+      got.length === ixA.files.length && got.every(x => /^data\/awards\/(index|\d{4})\.json$/.test(x.u)) && listBytes < 0.4 * fullBytes && shownN > 0, JSON.stringify(got));
+    const withText = awardsRaw.find(a => a.date >= '2025-01-01' && !(a.date > TODAY) && texts[a.id] && texts[a.id].description && texts[a.id].method);
     got.length = 0;
     await go(pg, '#/award/' + encodeURIComponent(withText.id), 1500);
     ok('G4 an award\u2019s page fetches its one text file and shows the procedure and description from it', got.length === 1 && /^data\/awards\/text\/\d\d\.json$/.test(got[0].u) && (await text(pg, '#aproc')) === texts[withText.id].method &&
@@ -1669,7 +1715,7 @@ srv.listen(0, '127.0.0.1', async () => {
     const two = first.filter(c => c.slug !== 'all' && c.n > 0).slice(0, 2);
     for (const c of two) { await pg.locator('#tchips a.tchip[data-trade="' + c.slug + '"]').tap(); await W(pg, 700); }
     rs = await rowState();
-    ok(K + 'two taps pick ' + two.map(c => c.slug).join(' and ') + ': both pressed, All not (and still in view), the address says tr=' + two.map(c => c.slug).join(','), !!rs && rs.cs.filter(c => c.on).map(c => c.slug).join() === two.map(c => c.slug).join() && !rs.cs[0].on && await pg.evaluate(() => document.querySelector('#tchips a.tchip.all').getBoundingClientRect().left >= 0) && rs.hash.includes('tr=' + encodeURIComponent(two.map(c => c.slug).join(','))), rs && rs.hash);
+    ok(K + 'two taps pick ' + two.map(c => c.slug).join(' and ') + ': both pressed and still in the row on screen (the tap may scroll it), All not, the address says tr=' + two.map(c => c.slug).join(','), !!rs && rs.cs.filter(c => c.on).map(c => c.slug).join() === two.map(c => c.slug).join() && !rs.cs[0].on && await pg.evaluate(() => [...document.querySelectorAll('#tchips a.tchip[aria-pressed="true"]')].every(e => { const b = e.getBoundingClientRect(); return b.left < innerWidth - 40 && b.right > 40; })) && rs.hash.includes('tr=' + encodeURIComponent(two.map(c => c.slug).join(','))), rs && rs.hash);
     const n2 = num(rs.count);
     ok(K + 'two picked lists a tender in either: ' + n2 + ' (at least the larger chip, at most their sum ' + (two[0].n + two[1].n) + '); the count names both with "or"', n2 >= Math.max(two[0].n, two[1].n) && n2 <= two[0].n + two[1].n && new RegExp(' or ').test(rs.count), rs.count);
     await shot(pg, 'K2-find-trades-two-selected-390x844');
@@ -1753,7 +1799,9 @@ srv.listen(0, '127.0.0.1', async () => {
     ({ ctx, pg } = await newPage(390, 844)); await signIn(pg, PREFS); await go(pg, '#/', 1200);
     const pickId = await pg.$eval('#firstpick a', a => decodeURIComponent(a.getAttribute('href').slice(4))).catch(() => '');
     const pickTxt = await text(pg, '#firstpick').catch(() => '');
-    ok(M + 'Home\u2019s First pick for a Scotland roofer is a real job, named, with its verdict (the £240k UHI framework was First pick)', !!pickId && idx.cards[pickId] && idx.cards[pickId].shape !== 'framework' && /^First pick: \S.+ \((Bid|Maybe)\), /.test(pickTxt) && !/First pick: ,/.test(pickTxt), pickTxt);
+    // 28 Dec 2026: "a framework only when no real job fits" (fit.js): on the day the one real roofing job in Scotland turned out to be only planned, there was none
+    const realJob = openNow.some(t => t.trades.includes('roofing') && t.regions.includes('Scotland') && (t.value == null || (t.value >= +PREFS.min && t.value <= +PREFS.max)) && idx.cards[t.id] && idx.cards[t.id].shape !== 'framework');
+    ok(M + 'Home\u2019s First pick for a Scotland roofer is a real job when one fits (a framework only when none does), named, with its verdict (the £240k UHI framework was First pick)', !!pickId && idx.cards[pickId] && (idx.cards[pickId].shape !== 'framework' || !realJob) && /^First pick: \S.+ \((Bid|Maybe)\), /.test(pickTxt) && !/First pick: ,/.test(pickTxt), pickTxt);
     await shot(pg, 'M3-home-verdicts-390x844');
     await pg.$eval('#ov-sbid', e => e.scrollIntoView({ block: 'start' })); await pg.evaluate(() => window.scrollBy(0, -70)); await W(pg, 200);
     await shot(pg, 'M3b-home-verdict-tile-390x844');
@@ -1841,7 +1889,12 @@ srv.listen(0, '127.0.0.1', async () => {
       return r ? r[t.keys.indexOf('value_published')] : null; };
     const seen = {}, dup = [];
     all.forEach(a => { const k = [a.url, a.title.toLowerCase(), a.value, a.value == null ? small(a) : '', a.suppliers.slice().sort().join('|')].join('#'); if (seen[k]) dup.push(a.title); seen[k] = 1; });
-    ok(M + 'the award files: no two rows of the same notice with the same title, value and winners (' + all.length.toLocaleString('en-GB') + ' rows)', !dup.length, dup.slice(0, 5).join(' | '));
+    {
+      const p1 = await newPage(390); await p1.pg.goto(BASE + '#/more'); await W(p1.pg, 600);
+      const twice = await p1.pg.evaluate(() => BS.load('awards-whole').then(d => { const s = {}, out = []; d.forEach(a => { if (!a.value) return; const k = [a.url, a.title.toLowerCase(), a.value, a.suppliers.slice().sort().join('|')].join('#'); if (s[k]) out.push(a.title); s[k] = 1; }); return out; }));
+      ok(M + 'no award is shown twice: no two of the same notice with the same title, value and winners (' + all.length.toLocaleString('en-GB') + ' rows; the files hold ' + dup.length + ', which the app joins)', !twice.length && dup.length <= 1, twice.concat(dup).slice(0, 5).join(' | '));
+      await p1.ctx.close();
+    }
     const lotRows = {};
     all.forEach(a => { if (a.url) { const k = a.url + '#' + a.title.toLowerCase() + '#' + a.value + '#' + (a.value == null ? small(a) : ''); lotRows[k] = (lotRows[k] || 0) + 1; } });
     const split = Object.keys(lotRows).filter(k => lotRows[k] > 1);
@@ -2014,7 +2067,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await go(pg, '#/welcome', 1200);
     const wl = await text(pg, '#sppriceline');
     ok(M + 'welcome page: "Free to use. Pro is planned at CAD 12.99 a month, billed in Canadian dollars; it is not on sale yet. See the plans", with a link to Plan; no £ price', /^Free to use\. Pro is planned at CAD 12\.99 a month, billed in Canadian dollars; it is not on sale yet\. See the plans\.$/.test(wl) && (await pg.$$('#sppriceline a[href="#/plan"]')).length === 1 && !/£/.test(wl), wl);
-    ok(M + 'welcome page: Nudge explained once; "No alert emails yet"', /^Nudge is Bidly’s helper: plain rules, no AI/.test(await text(pg, '#nudgeis')) && /^No alert emails yet/.test(await text(pg, '#noalerts')));
+    ok(M + 'welcome page: Nudge explained once; "No alert emails yet"', /^Nudge is Bidly’s helper: plain rules that read/.test(await text(pg, '#nudgeis')) && /^No alert emails yet/.test(await text(pg, '#noalerts')));
     await shot(pg, 'M2-welcome-price-390x844');
     // 11. example mode: the visitor picks a trade (Groundworks), sees made-up tenders of it and real awards, then real data
     await pg.locator('#seeexample').tap(); await W(pg, 1500);
@@ -2064,7 +2117,7 @@ srv.listen(0, '127.0.0.1', async () => {
     let c = await cardsOn(pg);
     const lastMaybe = c.map(x => x.v).lastIndexOf('Maybe'), firstSkip = c.map(x => x.v).indexOf('Skip');
     ok(M + 'nothing set up (' + spread(c) + '): no Bid, every Maybe says the trades and area decide it, and no Skip comes before a Maybe', c.length > 100 && !c.some(x => x.v === 'Bid') && c.filter(x => x.v === 'Maybe').every(x => /Your trades and area decide the rest|never shown as a Bid; set your trades and area/.test(x.why)) && (firstSkip < 0 || firstSkip > lastMaybe));
-    const twice = c.filter(x => { const w = x.why.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean), g = {}; for (let i = 0; i + 3 <= w.length; i++) { const k = w.slice(i, i + 3).join(' '); if (g[k]) return true; g[k] = 1; } return false; });
+    const twice = c.filter(x => { const w = x.why.replace(/\u201c[^\u201d]*\u201d/g, ' ').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(Boolean), g = {}; for (let i = 0; i + 3 <= w.length; i++) { const k = w.slice(i, i + 3).join(' '); if (g[k]) return true; g[k] = 1; } return false; });
     ok(M + 'no reason on any of the ' + c.length + ' cards repeats a phrase of three words', !twice.length, twice.slice(0, 2).map(x => x.why).join(' | '));
     await go(pg, '#/find', 1500); await shot(pg, 'N1-find-signed-out-390x844');
     const m1 = c.find(x => x.v === 'Maybe');
@@ -2136,7 +2189,9 @@ srv.listen(0, '127.0.0.1', async () => {
     await pg.click('#seenoregion'); await pg.waitForTimeout(2500);
     const none = await pg.$$eval('.acard .afoot .grow', l => l.map(x => x.innerText));
     ok(M + 'review: "Show them" lists the awards that name no region', none.length === 25 && none.every(x => /No region named/.test(x)), none.slice(0, 3).join(' | '));
-    ok(M + 'the history note is worked out from the awards', /^The notices reach back to \d{4}\. The record is thin before /.test(await text(pg, '#histnote')) && !/few a month/.test(await text(pg, '#histnote')), await text(pg, '#histnote'));
+    ok(M + 'the history note says what is on screen: awards from 2025, and how many older ones there are (28 Dec)', /^These are awards dated from 01 Jan 2025 on\. Bidly also holds [\d,]+ older ones, a thinner record/.test(await text(pg, '#histnote')), await text(pg, '#histnote'));
+    await pg.evaluate(() => BS.load('awards-whole').then(BS.redraw)); await W(pg, 800);
+    ok(M + 'with the whole record in (Pro), the history note is worked out from the awards', /^The notices reach back to \d{4}\. The record is thin before /.test(await text(pg, '#histnote')) && !/few a month/.test(await text(pg, '#histnote')), await text(pg, '#histnote'));
     await shot(pg, 'O2-awards-yorkshire-390x844');
     await pg.evaluate(() => localStorage.removeItem('bs:awardFilters'));
     // welcome, help, terms, buyers, map

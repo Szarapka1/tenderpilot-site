@@ -6,7 +6,7 @@
    BS.ui.fillSuggest, Pro), similar wins from Bidly's own brief, the pricing assumptions, what to prepare, and Bidly's own
    read where a brief exists (labelled Inferred, with its date). Our read carries the one verdict's label, never its own.
    Batch E: the AI advisor (js/advisor.js, out/ai-advisor/INTEGRATION.md) may write Our read, ONLY when config.json has
-   ai_enabled true and ai_advisor_url set, the member is signed in and on ai_allowlist. Otherwise nothing new is drawn and
+   ai_enabled true and ai_advisor_url set, the member is signed in and the function says the account may use it. Otherwise nothing new is drawn and
    nothing is sent: Our read stays exactly as before. Anything but a checked AI answer leaves the rules text as it is. */
 (function () {
   'use strict';
@@ -133,7 +133,7 @@
       var d = N.days(t), left = t.deadline ? (BS.isOpen(t) ? N.daysText(d) : 'closed') : '', place = N.placeNote(t);
       return BS.back('/t/' + BS.id(ctx.params.id), 'Tender') + '<div class="btop"><h1 class="ptitle">Bid brief</h1><span class="tag yellow">Guide, not a quote</span></div><article class="card bbrief">' +
         '<h2 id="btitle">' + esc(t.title) + '</h2>' + '<p class="small muted bbuyer">' + esc([t.buyer, BS.buyerTypeLong(t.buyer_kind)].filter(Boolean).join(' \u00b7 ')) + '</p>' + U.verdictBlock(t, true) +
-        '<dl class="bfacts" id="bfacts"><div><dt>Closes</dt><dd' + (U.urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) + (left ? ' (' + left + ')' : '') : BS.NO_CLOSING) + '</dd></div>' +
+        '<dl class="bfacts" id="bfacts"><div><dt>' + (t.deadline_kind === 'take_part' ? 'Ask to take part by' : 'Closes') + '</dt><dd' + (U.urgent(t) ? ' class="urgent"' : '') + '>' + esc(t.deadline ? BS.dateTime(t.deadline) + (left ? ' (' + left + ')' : '') : BS.NO_CLOSING) + '</dd></div>' +
         '<div><dt>' + U.valueLabel(t) + '</dt><dd>' + esc(t.value ? BS.money(t.value) + (t.lots > 1 ? ' for all ' + t.lots + ' lots' : '') : 'Not published') + '</dd></div>' +
         '<div><dt>Where</dt><dd>' + esc(t.overseas || !m.region ? U.whereText(t) : m.region) + (place ? '<p class="bnote" id="placenote">' + esc(place.replace(/^Place: /, '').replace(/^./, function (c) { return c.toUpperCase(); })) + '</p>' : '') + '</dd></div>' +
         '<div id="bwho"><dt>Who can bid</dt><dd>' + esc(BS.whoCanBid(t)) + '</dd></div></dl>' +

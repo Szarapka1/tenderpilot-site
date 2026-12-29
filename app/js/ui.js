@@ -37,7 +37,7 @@
   U.skeleton = function (n) { var h = '<div class="skel" aria-hidden="true">'; for (var i = 0; i < (n || 3); i++) h += '<span class="skl"></span>'; return h + '</div><span class="sr" role="status">Loading</span>'; };
   function nmark() { return '<span class="nmark" aria-hidden="true">' + I('chat') + '</span>'; }
   function smarter(text) { return '<p class="smarter">' + I('star', 'ico-s') + '<span><b>' + N.SMARTER + '.</b> ' + esc(text) + '</span></p>'; }
-  function isSaved(id) { var s = BS.saved()[id]; return !!s && !s.archived; }
+  var isSaved = BS.isSaved;
   function saveBtn(t, big) {
     var on = unlocked() && isSaved(t.id);
     return '<button type="button" class="btn ' + (on ? 'y ' : 'line-y ') + 'ssave' + (big ? ' big' : '') + '" data-save-id="' + esc(t.id) + '" aria-pressed="' + on + '">' + I(on ? 'check' : 'bookmark') + '<span>' + (on ? 'Saved' : 'Save') + '</span></button>';
@@ -88,7 +88,7 @@
   function closes(t) {
     if (!t.deadline) return BS.NO_CLOSING;
     var d = N.days(t);
-    return BS.isOpen(t) ? BS.date(t.deadline, true) + (BS.atMidnight(t.deadline) ? ' at 00:00' : '') + ', ' + N.daysText(d) : 'Closed ' + BS.date(t.deadline, true);
+    return BS.isOpen(t) ? BS.closesOn(t.deadline, true) + ', ' + N.daysText(d) + (t.deadline_kind === 'take_part' ? ' (to ask to take part)' : '') : 'Closed ' + BS.date(BS.lastDay(t.deadline), true);
   }
   /* The closing date in running text: "closes 08 Jan, in 18 days", or "no closing date published". */
   function closesLine(t) { return t.deadline ? 'closes ' + closes(t) : BS.NO_CLOSING.toLowerCase(); }
@@ -312,7 +312,7 @@
     /* Not signed in: a simple count is answered here; anything more needs a free account. */
     var out = document.getElementById('askout');
     if (N.isSimpleCount(r)) {
-      R.answer(text).then(function (A) { out.innerHTML = '<div class="msg nudge">' + nmark() + '<div class="bubble"><p><b>' + esc(A.headline || '') + '</b></p>' + (A.read && A.read.length ? '<p class="tiny muted">Read as: ' + esc(A.read.join(' \u00b7 ')) + '</p>' : '') + '</div></div>'; });
+      R.answer(text, r.parsed).then(function (A) { out.innerHTML = '<div class="msg nudge">' + nmark() + '<div class="bubble"><p><b>' + esc(A.headline || '') + '</b></p>' + (A.read && A.read.length ? '<p class="tiny muted">Read as: ' + esc(A.read.join(' \u00b7 ')) + '</p>' : '') + '</div></div>'; });
       return;
     }
     out.innerHTML = lockHtml('ask', '#/nudge?q=' + encodeURIComponent(text));

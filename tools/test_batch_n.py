@@ -142,7 +142,7 @@ class Place(unittest.TestCase):
 class StoredTags(unittest.TestCase):
     def test_a_stored_tender_loses_the_wrong_tag(self):
         lab = {"stage": "tender", "is_construction": True, "title": "Laboratory Services for Utility Core Sample Testing", "cpvs": ["45111250"], "description": "", "trades": ["groundworks", "landscaping"]}
-        self.assertEqual(X.tender_trades(lab), ["landscaping"])
+        self.assertEqual(X.tender_trades(lab), [])   # service v24: testing samples is not Landscaping either
 
 
 @unittest.skipUnless(os.path.exists(STATE), "the repository's state/ is not here")

@@ -53,7 +53,7 @@
     html += '<section class="sp-close"><h2 class="sp-h2">Built for UK builders and subcontractors.</h2>' +
       (inn ? '<a class="btn y big block" href="#/" id="tooverview">Go to my overview</a>'
         : (ready ? '<a class="btn y big block" href="#/signup?from=alerts" id="getstarted">Sign up free</a><button class="btn block big gbtn" type="button" data-google>' + GOOGLE_G + '<span>Continue with Google</span></button><p class="tiny muted legal">Before an account is made you are asked to tick that you agree to the <a class="link y" href="#/terms">Terms</a> and the <a class="link y" href="#/privacy">Privacy Notice</a>. We only email you what you ask for.</p>' : '') +
-          '<p class="small muted" id="noalerts">' + esc(BS.NO_ALERTS) + ' With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
+          '<p class="small muted" id="noalerts">' + esc(BS.alertsLine()) + ' With a free account, Nudge picks the new work that fits you on your overview every day.</p>' +
           (ready ? '<p class="center small">Already have an account? <a class="link y" href="#/signin" id="wsignin">Sign in</a></p>' : '')) +
       '<p class="center"><a class="link y" href="?example=1#/start?s=1" id="seeexample">See an example first</a></p></section>';
     html += '<footer class="sp-foot"><nav aria-label="Legal"><a class="link" href="#/privacy">Privacy</a><a class="link" href="#/terms">Terms</a><a class="link" href="#/help">Help</a></nav><p class="tiny muted" id="spsrc">Source-linked data from ' + esc(BS.sourceNames()) + '. Prices are guides, not quotes.</p></footer>';

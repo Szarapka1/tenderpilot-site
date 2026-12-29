@@ -28,7 +28,8 @@ Batch Q (22 Dec 2026): a notice that names no region, answered from Bidly's othe
             Gorge - Lawtland Structural Investigation Works" is where "M6 Lune Gorge - Ground Investigation" is.
 9. record   the buyer's own notices that name a place all name one region (at least TRACK_MIN of them): Transport for Wales.
 10. wales   "South East Wales Led ..." names Wales, not the South East.
-"Raindale Beck Weir Removal" stays without a region: no stored notice says where the beck is.
+28 Dec 2026: "Raindale Beck Weir Removal" is in Yorkshire and the Humber. The notice (112539-2026) gives no place of work, only the Forestry
+Commission's Bristol address, so the beck itself is named in TOWNS: Raindale is in the North York Moors, in Cropton Forest by Newtondale.
 """
 from __future__ import annotations
 
@@ -197,7 +198,7 @@ def listed(n: dict) -> list[str]:
 TOWNS = {
     "North East": "Newcastle upon Tyne|Newcastle-upon-Tyne|Sunderland|Gateshead|Middlesbrough|Hartlepool|Darlington|Stockton[- ]on[- ]Tees|Redcar|Billingham|Tynemouth|South Shields|Morpeth|Blyth|Hexham|Alnwick|Berwick[- ]upon[- ]Tweed|Consett|Bishop Auckland|Ashington|Cramlington",
     "North West": "Manchester|Liverpool|Salford|Bolton|Wigan|Stockport|Oldham|Rochdale|Warrington|Blackpool|Blackburn|Burnley|Lancaster|Morecambe|Carlisle|Barrow[- ]in[- ]Furness|Kendal|Workington|Whitehaven|Penrith|Crewe|Macclesfield|Birkenhead|Wirral|Southport|Bootle|Runcorn|Widnes|St\\.? Helens|Ellesmere Port|Accrington|Chorley|Skelmersdale|Altrincham|Ashton[- ]in[- ]Makerfield|Failsworth|Handforth|Congleton|Nantwich|Knutsford|Ulverston|Keswick|Lytham",
-    "Yorkshire and the Humber": "Leeds|Sheffield|Bradford|Wakefield|Doncaster|Huddersfield|Rotherham|Barnsley|Harrogate|Kingston upon Hull|Scarborough|Grimsby|Scunthorpe|Immingham|Cleethorpes|Skipton|Ripon|Northallerton|Pontefract|Dewsbury|Keighley|Bridlington|Whitby|Pickering|Beverley|Goole|Castleford|Batley|Ilkley|Thirsk|Helmsley|Thornton[- ]le[- ]Dale",
+    "Yorkshire and the Humber": "Raindale|Leeds|Sheffield|Bradford|Wakefield|Doncaster|Huddersfield|Rotherham|Barnsley|Harrogate|Kingston upon Hull|Scarborough|Grimsby|Scunthorpe|Immingham|Cleethorpes|Skipton|Ripon|Northallerton|Pontefract|Dewsbury|Keighley|Bridlington|Whitby|Pickering|Beverley|Goole|Castleford|Batley|Ilkley|Thirsk|Helmsley|Thornton[- ]le[- ]Dale",
     "East Midlands": "Nottingham|Leicester|Northampton|Loughborough|Chesterfield|Mansfield|Kettering|Corby|Wellingborough|Daventry|Grantham|Skegness|Gainsborough|Worksop|Newark[- ]on[- ]Trent|Hinckley|Buxton|Bakewell|Ilkeston|Matlock|Glossop|Ingoldmells|Oakham|Market Harborough|Melton Mowbray|Coalville|Swadlincote",
     "West Midlands": "Birmingham|Coventry|Wolverhampton|Stoke[- ]on[- ]Trent|Walsall|Dudley|Solihull|Telford|Shrewsbury|Worcester|Hereford|Redditch|Kidderminster|Nuneaton|Leamington Spa|Tamworth|Cannock|Burton[- ](?:up)?on[- ]Trent|Newcastle[- ]under[- ]Lyme|West Bromwich|Oldbury|Bromsgrove|Ross[- ]on[- ]Wye|Stratford[- ]upon[- ]Avon|Oswestry|Ryton[- ]on[- ]Dunsmore",
     "East of England": "Norwich|Ipswich|Colchester|Peterborough|Luton|Chelmsford|Great Yarmouth|Lowestoft|King.?s Lynn|Southend[- ]on[- ]Sea|Basildon|Harlow|Stevenage|Watford|Hemel Hempstead|St\\.? Albans|Welwyn|Hatfield|Hertford|Huntingdon|Thetford|Felixstowe|Harwich|Clacton|Braintree|Witham|Cromer|Bury St\\.? Edmunds|Thurrock|Tilbury|Letchworth|Hitchin|Wisbech|Dereham",

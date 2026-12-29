@@ -18,7 +18,7 @@ const SB = 'https://proj.supabase.example.test';
 const USERS = { 'tok-a': { email: 'Tester.One@Example.com', email_confirmed_at: '2026-01-01' }, 'tok-b': { email: 'tester.two@example.com', email_confirmed_at: '2026-01-01' }, 'tok-u': { email: 'new@example.com' } };
 
 function setup(over = {}, laneReply) {
-  const env = { NUDGE_AI_URL: LANE, NUDGE_AI_KEY: KEY, SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'anon', ...over };
+  const env = { NUDGE_AI_URL: LANE, NUDGE_AI_KEY: KEY, SUPABASE_URL: SB, SUPABASE_ANON_KEY: 'anon', AI_ACCOUNTS: 'tester.one@example.com,tester.two@example.com', ...over };
   const calls = [];
   let t = 1_000_000;
   const fetchFn = async (url, init = {}) => {

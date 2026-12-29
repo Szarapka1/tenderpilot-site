@@ -48,12 +48,12 @@
     var route = N.route(text, BS.data.meta), p = route.parsed;
     if (route.route === 'search') {
       var fell = N.fallback(all(), p, BS.prefs()), rows = N.rank(N.filter(all(), fell || p.f), BS.prefs());   // batch S
-      return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> ' + (fell ? 'Searched the words ' + esc(N.quoted(fell.words)) + '.</p><p class="small">' + esc(N.fellBack(p)) + '</p>' : 'Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>') +
+      return Promise.resolve('<p><b>' + N.plural(rows.length, 'open tender') + ' found.</b> ' + (fell ? (fell.unfound ? '' : 'Searched the words ' + esc(N.quoted(fell.words)) + '.') + '</p><p class="small">' + esc(N.fellBack(p, fell)) + '</p>' : 'Read as: ' + esc(N.readAs(p).join(' \u00b7 ')) + '.</p>') +
         (fell ? [] : p.notes).map(function (n) { return '<p class="tiny muted">' + esc(n) + '</p>'; }).join('') + (p.unknown.length ? '<p class="tiny muted">Not used: ' + esc(p.unknown.join('; ')) + '.</p>' : '') +
         (rows.length ? '<ul class="alist">' + rows.slice(0, 3).map(function (x) { return '<li><a href="' + tlink(x.t) + '">' + esc(x.t.title) + '</a><span class="tiny muted">' + esc(valueText(x.t)) + ' \u00b7 ' + esc(closesLine(x.t)) + '</span></li>'; }).join('') + '</ul>' : '') +
         '<a class="btn y block" href="#/find?ask=' + encodeURIComponent(text) + '">Show ' + (rows.length > 3 ? 'all ' + rows.length : 'them') + ' in Find work</a>');
     }
-    return R.answer(text.replace(/\bsmall jobs?\b/gi, 'jobs under £50k')).then(function (A) {
+    return R.answer(text, p).then(function (A) {
       if (route.route === 'ai' || A.route === 'ai') {
         var plain = '<p>I can\u2019t answer that in plain code yet: ' + esc((A.why || '').replace(/the AI assistant/g, 'an AI helper')) + '</p><p class="small">Things I can do now: find work (\u201croofing under 150k in Scotland\u201d), count, remind you before deadlines, and do sums.</p>';
         return BS.ai.nudgeAI('understand', null, { text: text }).then(function (ai) {

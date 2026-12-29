@@ -1,6 +1,7 @@
 // Bidly's "Our read" AI proxy: a Supabase edge function (Deno) between the app and Nudge's AI lane.
 //
 //   POST  {card, tender, retry?, attempt?}   start a job  -> the lane's 202 {ok, id, status, poll}  (id is a signed handle)
+//   GET   ?may=1                            may this signed-in account use it?  200 {ok:true, may:true|false}  (no AI call)
 //   GET   ?id=<handle>&wait=20               poll it      -> the lane's answer: 200 {ok:true, status:'done', json} or a refusal
 //
 // What it does, and why:
@@ -9,18 +10,18 @@
 // - Builds the lane request itself with advisor.js buildRequest() from the rules card (its ledger, wording and evidence)
 //   and the tender notice's own published fields. The caller cannot send free instructions. With BIDLY_CARDS_URL set,
 //   the card is read from Bidly's own published data/bid-cards/<f>.json, not from the caller.
-// - Holds the lane key (NUDGE_AI_KEY) and address (NUDGE_AI_URL) from the function's secrets; neither is ever put in
-//   a response. A job id is handed out signed for the user who started it, so nobody can poll another user's job.
+// - Reads the lane key and the allowed accounts from Supabase Vault (_shared/lane-secrets.ts) and the lane's address
+//   (NUDGE_AI_URL) from the function's secrets; none is ever put in a response. No account list: nobody is allowed. A job id is handed out signed for the user who started it, so nobody can poll another user's job.
 // - Rate-limits per user (starts a minute, starts a day, polls a minute). In memory per instance: a fuse against a
 //   runaway page, not a billing control (the lane has its own rpm fuse and allowlist).
 // - Passes the lane's own status codes through. Anything not JSON from the lane becomes 502 {ok:false, code:'not_json'}.
 //   The app treats everything except HTTP 200 ok:true status 'done' as "show the rules version".
 //
-// Secrets / env: NUDGE_AI_URL, NUDGE_AI_KEY (set with `supabase secrets set`), SUPABASE_URL and SUPABASE_ANON_KEY
-// (provided by Supabase). Optional: BIDLY_ORIGINS (comma list, default https://bidly.guru), BIDLY_CARDS_URL,
-// AI_ACCOUNTS (comma list: refuse others here, before the lane), RATE_START_PER_MIN (6), RATE_START_PER_DAY (60),
+// Secrets / env: NUDGE_AI_URL, SUPABASE_URL, SUPABASE_ANON_KEY and the server keys (provided by Supabase). Optional: BIDLY_ORIGINS (comma list, default https://bidly.guru), BIDLY_CARDS_URL,
+// NUDGE_AI_KEY and AI_ACCOUNTS (used instead of Vault's), RATE_START_PER_MIN (6), RATE_START_PER_DAY (60),
 // RATE_POLL_PER_MIN (40).
 import '../_shared/advisor.js';
+import { laneReader } from '../_shared/lane-secrets.ts';
 
 // deno-lint-ignore no-explicit-any
 const A: any = (globalThis as any).BidlyAdvisor;
@@ -86,7 +87,7 @@ function cleanRetry(r: any): Array<Record<string, string>> {
 }
 
 export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
-  const env = deps.env, now = deps.now || (() => Date.now());
+  const env = deps.env, now = deps.now || (() => Date.now()), secrets = laneReader(env, deps.fetch, now);
   const hits = new Map<string, number[]>();
   function limited(key: string, max: number, windowMs: number): boolean {
     const t = now(), list = (hits.get(key) || []).filter((x) => x > t - windowMs);
@@ -110,7 +111,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'GET' && req.method !== 'POST') return send(405, { ok: false, code: 'bad_request' });
 
-    const base = (env('NUDGE_AI_URL') || '').replace(/\/+$/, ''), key = env('NUDGE_AI_KEY') || '';
+    const base = (env('NUDGE_AI_URL') || '').replace(/\/+$/, ''), kept = await secrets.get(), key = kept ? kept.key : '';
     if (!/^https:\/\//.test(base) || !key) return send(503, { ok: false, code: 'lane_off' });
 
     // who is asking
@@ -125,8 +126,9 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
       }
     } catch (_e) { /* treated as not signed in */ }
     if (!email) return send(401, { ok: false, code: 'not_signed_in' });
-    const accounts = (env('AI_ACCOUNTS') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-    if (accounts.length && !accounts.includes(email)) return send(403, { ok: false, code: 'not_allowed' });
+    const may = kept!.accounts.includes(email);
+    if (req.method === 'GET' && new URL(req.url).searchParams.get('may') === '1') return send(200, { ok: true, may });
+    if (!may) return send(403, { ok: false, code: 'not_allowed' });
     const who = 'u:' + (await hmac(key, 'user|' + email)).slice(0, 16);   // rate-limit key: never the email itself
 
     const relay = async (r: Response): Promise<Response> => {
@@ -135,6 +137,7 @@ export function makeHandler(deps: Deps): (req: Request) => Promise<Response> {
       let body: any = null;
       try { body = JSON.parse(text); } catch (_e) { body = null; }
       if (!isObj(body)) return send(502, { ok: false, code: 'not_json' });
+      if (body.code === 'bad_key') secrets.forget();   // it may have been stored again since
       const out = pick(body, OUT_KEYS);
       if (typeof body.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(body.id)) {
         const handle = body.id + '.' + (await hmac(key, 'job|' + body.id + '|' + email)).slice(0, 22);

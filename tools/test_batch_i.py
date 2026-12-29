@@ -28,9 +28,9 @@ LINE = "earlyburd Corp, " + PLACE
 POSTAL = re.compile(r"\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b")   # a Canadian postal code as written (capitals; colours like #f3f5f7 are not)
 STREET = re.compile(r"\d+\s+\w+\s+(?:street|st|avenue|ave|road|rd|way|drive|dr|blvd|boulevard|lane|ln|place|pl)\b|suite|unit\s*\d|#\s*\d|p\.?o\.? box", re.I)
 KEYS = {"site", "signup_url", "contact", "address", "supabase_url", "supabase_key", "ai_enabled", "ai_gateway_url",
-        "ai_allowlist", "ai_advisor_url",
+        "ai_advisor_url",   # no list of accounts here (28 Dec 2026): this file is public; the ask function holds it
         "payments", "pro_price", "free_limits",   # batch J added the plan settings (tools/test_batch_j.py)
-        "analysis_enabled", "analysis_per_run", "analysis_lane_share"}   # batch L: the shared analysis job (tools/test_analysis.py)
+        "analysis_enabled", "analysis_per_run", "analysis_lane_share", "analysis_newest", "analysis_url", "alerts_enabled"}   # batch L: the shared analysis job (tools/test_analysis.py)
 
 
 def app_config():

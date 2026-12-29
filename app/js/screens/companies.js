@@ -42,6 +42,10 @@
     });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); }).slice(0, most || 6).map(function (x) { return { id: x, name: names[x], n: n[x] }; });
   };
+  /* 28 Dec 2026: with a trade picked, or typed ("roofing" put Kier and Turner & Townsend on top, by all their awards), the firms whose main trade it
+     is come first, then the most awards in that trade; the card says how many. */
+  BS.inTrade = function (s, trade) { var x = s.trades.filter(function (t) { return t[0] === trade; })[0]; return x ? x[1] : 0; };
+  BS.byTrade = function (trade) { return function (a, b) { var m = function (s) { return s.trades[0] && s.trades[0][0] === trade ? 1 : 0; }; return m(b) - m(a) || BS.inTrade(b, trade) - BS.inTrade(a, trade) || b.awards - a.awards; }; };
   function supplierLoc(s) {
     var r = s.regions.map(function (x) { return x[0]; }).filter(function (x) { return x !== 'UK-wide'; });
     if (!r.length) return 'No region named';
@@ -54,7 +58,7 @@
     view: function (ctx) {
       var f = state('companyFilters'), q = (f.q || '').trim().toLowerCase();
       var head = BS.head('Companies', BS.dataTag()) + '<p class="lede">Directory of contract-winning suppliers from public award notices.</p>' +
-        '<form id="cs" role="search"><div class="search">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search suppliers, trades or regions" value="' + esc(f.q || '') + '" aria-label="Search suppliers"></div></form>' +
+        '<form id="cs" class="srow" role="search"><div class="search grow">' + I('search') + '<input class="field" id="q" type="search" placeholder="Search suppliers, trades or regions" value="' + esc(f.q || '') + '" aria-label="Search suppliers"></div><button class="btn y" type="submit">Search</button></form>' +
         '<div class="grid-3 cfil"><select class="field slim' + (f.trade ? ' set' : '') + '" data-f="trade" aria-label="Trade">' + BS.tradeOptions(f.trade, 'Trade') + '</select><select class="field slim' + (f.area ? ' set' : '') + '" data-f="area" aria-label="Region">' + BS.regionOptions(f.area, 'Region') + '</select>' +
         '<select class="field slim' + (f.min ? ' set' : '') + '" data-f="min" aria-label="Awards count">' + BS.options([['2', '2 or more'], ['5', '5 or more'], ['10', '10 or more']], f.min, 'Awards count') + '</select></div>';
       var trades = BS.data.meta.trades;
@@ -68,12 +72,14 @@
         if (f.min && s.awards < +f.min) return false;
         return true;
       });
+      var typed = q ? BS.reader.parse(q, BS.data.meta).f.trades : [], tr = f.trade || (typed.length === 1 ? typed[0] : '');
+      if (!f.sort && tr) rows = rows.slice().sort(BS.byTrade(tr));
       if (f.sort === 'value') rows = rows.slice().sort(function (a, b) { return b.total - a.total; });
       else if (f.sort === 'name') rows = rows.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
       var pg = BS.page(rows, ctx, 25);
-      return head + '<div class="row metar"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' supplier profile' + (rows.length === 1 ? '' : 's') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', 'Sort: Awards (high–low)'], ['value', 'Sort: Value (high–low)'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
+      return head + '<div class="row metar"><span class="grow">' + rows.length.toLocaleString('en-GB') + ' supplier profile' + (rows.length === 1 ? '' : 's') + '</span><select class="field slim sortsel" data-f="sort" aria-label="Sort">' + BS.options([['', tr ? 'Sort: ' + BS.shortTrade(tr) + ' firms first' : 'Sort: Awards (high–low)'], ['value', 'Sort: Value (high–low)'], ['name', 'Sort: Name (A–Z)']], f.sort) + '</select></div>' +
         (rows.length ? pg.rows.map(function (s) {
-          return compCard({ name: s.name, chips: s.trades.slice(0, 2).map(function (t) { return BS.shortTrade(t[0]); }), loc: supplierLoc(s), value: BS.companyTotalText(s), n: s.awards, href: '#/company/' + BS.id(s.id) });
+          return compCard({ name: s.name, chips: tr && BS.inTrade(s, tr) ? [BS.shortTrade(tr) + ': ' + BS.nudge.plural(BS.inTrade(s, tr), 'award')] : s.trades.slice(0, 2).map(function (t) { return BS.shortTrade(t[0]); }), loc: supplierLoc(s), value: BS.companyTotalText(s), n: s.awards, href: '#/company/' + BS.id(s.id) });
         }).join('') + BS.pager(pg, '/companies') : '<div class="empty"><b>No supplier matches.</b></div>');
     },
     mount: function (el) {
@@ -105,10 +111,10 @@
       var left = [[sum.ceiling, 'framework ceiling'], [sum.shared, 'shared award'], [sum.unpublished, 'with no published value'], [sum.other, 'left out as far outside similar awards or not in pounds']].filter(function (x) { return x[0]; });
       var period = '<p class="small muted" id="cperiod">' + esc((sum.counted ? 'The total adds the ' + sum.counted + ' award' + (sum.counted === 1 ? '' : 's') + ' this company won alone with a published value.' : 'No award this company won alone has a published value, so there is no total.') +
         (left.length ? (sum.counted ? ' Not in it: ' : ' Its awards: ') + left.map(function (x) { return x[0] + ' ' + x[1] + (x[0] === 1 || /^with|^left/.test(x[1]) ? '' : 's'); }).join(', ') + '.' : '') +
-        ' These are all ' + won.length + ' awards Bidly holds for it' + (sum.first ? ', ' + BS.date(sum.first) + ' to ' + BS.date(sum.last) : '') +
+        (BS.olderCount() ? ' These are its ' + won.length + ' awards from 2025 on' : ' These are all ' + won.length + ' awards Bidly holds for it') + (sum.first ? ', ' + BS.date(sum.first) + ' to ' + BS.date(sum.last) : '') +
         (since ? ' (the Free plan\u2019s ' + BS.billing.limits().months + '-month limit is on the Award history search only).' : '.')) + '</p>';
       var out = BS.back('/companies', 'Companies') + BS.head(s.name, BS.dataTag({ live: 'As published' })) + '<p class="lede">Award data as published in public award notices.</p>' +
-        stats(sum.counted ? BS.moneyShort(sum.total) : BS.companyTotalText({ counted: 0, ceilings: sum.ceiling, shared: sum.shared }), won.length, BS.date((sum.first || '').slice(0, 7))) + period + tabs;
+        stats(sum.counted ? BS.moneyShort(sum.total) : BS.companyTotalText({ counted: 0, ceilings: sum.ceiling, shared: sum.shared }), won.length, BS.date((sum.first || '').slice(0, 7))) + BS.olderLine() + period + tabs;
       var awardsCard = '<section class="card ahist"><h2>Award history</h2><p class="small muted" style="margin:2px 0 10px">Contract awards found in public award notices.</p>' +
         '<div class="grid-2"><select class="field slim" data-f="trade" aria-label="Trade">' + BS.options(myTrades.map(function (t) { return [t, 'Trade: ' + BS.shortTrade(t)]; }), f.trade, 'Trade: All') + '</select><select class="field slim" data-f="area" aria-label="Region">' + BS.options(myRegions.map(function (r) { return [r, 'Region: ' + r]; }), f.area, 'Region: All') + '</select></div>' +
         '<p class="rtitle"><b>Recent awards</b> <span class="muted">(' + (shown.length > 12 ? 'latest 12 of ' : '') + shown.length + ')</span></p>' +
@@ -124,6 +130,7 @@
       return out + (won[0] ? '<a class="btn y block big srcbtn" href="' + BS.href(won[0].url) + '" target="_blank" rel="noopener">' + I('doc') + 'View source notice</a>' : '');
     },
     mount: function (el) {
+      if (el.querySelector('#olderwait')) BS.addOlder(el);
       el.addEventListener('change', function (e) { var k = e.target.getAttribute('data-f'); if (!k) return; var f = state('profileFilters'); f[k] = e.target.value; BS.set('profileFilters', f); BS.redraw(); });
     }
   });

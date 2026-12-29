@@ -14,17 +14,17 @@
   /* Trade words to Bidly's trade tags (meta.trades). Longest phrases are tried first. */
   var TRADE_WORDS = [
     ['m&e|m and e|mechanical and electrical|mechanical & electrical', 'm-and-e'],
-    ['re-?roof(?:ing|s|ed)?|roofing|roofer|roofers|roofs|roof', 'roofing'], ['scaffolding|scaffolders|scaffold', 'scaffolding'],
+    ['re-?roof(?:ing|s|ed)?|roofing|roofer|roofers|roofs|roof', 'roofing'], ['scaffolding|scaffolders?|scaffold', 'scaffolding'],
     ['electrical|electricians|electrician|electrics|rewiring|rewire', 'electrical'],
     ['plumbing|plumbers|plumber|heating|hvac|mechanical|ventilation|boilers?', 'mechanical'],
-    ['groundworks|groundwork|concrete|foundations', 'groundworks'], ['demolition|strip-out|strip out', 'demolition'],
+    ['groundworks|groundwork|groundworkers?|concrete|foundations', 'groundworks'], ['demolition|strip-out|strip out', 'demolition'],
     ['civils|civil engineering|highways|highway|roads|road|resurfacing|bridges?', 'civils'], ['drainage|drains|sewers?', 'drainage'],
     ['bricklaying|brickwork|bricklayers?|masonry|stonework', 'bricklaying'], ['fire safety|fire doors?|fire alarms?|sprinklers?|fire', 'fire-safety'],
     ['lifts|lift|escalators?', 'lifts'], ['insulation|retrofit|cladding', 'insulation'], ['joinery|joiners?|carpentry|carpenters?', 'joinery'],
     ['glazing|glaziers?|windows?', 'glazing'], ['plastering|plasterers?|drylining|dry lining', 'plastering'],
     ['painting|painters?|decorating|decorators?|decoration', 'painting'], ['flooring|floors?|tiling|tilers?', 'flooring'],
     ['fit-out|fit out|fitout|refurbishment|refurb', 'fit-out'], ['repairs and maintenance|repairs & maintenance|repairs|repair|maintenance', 'repairs-maintenance'],
-    ['landscaping|landscape|grounds maintenance|grounds|gardening', 'landscaping'], ['fencing|fences?|gates', 'fencing'], ['asbestos', 'asbestos'],
+    ['landscaping|landscapers?|landscape|grounds maintenance|grounds|gardening', 'landscaping'], ['fencing|fences?|gates', 'fencing'], ['asbestos', 'asbestos'],
     ['design|surveying|surveyors?|surveys?|consultancy|consultants?', 'design-surveying'], ['general building|new build|new-build|building work|building works|builders?', 'building']
   ];
   var REGION_WORDS = [
@@ -129,6 +129,10 @@
     if (!s || !/[a-z0-9]/.test(s)) { out.route = 'empty'; out.intent = 'empty'; return out; }
     if (s.length > 300) { out.route = 'ai'; out.intent = 'long'; out.why = 'This is longer than a search or a sum, so it needs reading, which is the AI assistant\u2019s job.'; return out; }
 
+    /* 28 Dec 2026: "what can I bid on this week" listed every tender closing this week, whatever the member's trade, area or size. It asks
+       for open work that fits them and is not a Skip (f.canBid). About one tender ("can I bid on this?", "can I bid on Stanley Road") it is not this question. */
+    var canBid = /\b(?:what|which|anything|something|everything|jobs?|work|tenders?|contracts?)\b[^?.]*\b(?:(?:can|could) (?:i|we)|(?:i|we) (?:can|could)) (?:bid|tender|quote)\b(?! (?:on|for) (?:this|that|it)(?! (?:week|month)))/.test(s);
+
     // 1. Reasoning, explanation, summary or writing: the AI's
     var hasNum = /\d/.test(s);
     if (REASON.test(s)) { out.route = 'ai'; out.intent = 'reason'; out.why = 'This asks for a judgement, an explanation or a summary, which needs the AI assistant.'; return out; }
@@ -159,7 +163,8 @@
     KIND_WORDS.forEach(function (k) { if (!f.kind && any(k[0], rest)) { f.kind = k[1]; rest = strip(k[0], rest); } });
     if (/\b(sme|smes|small business(?:es)?|small firms?|suitable for small)\b/.test(rest)) f.sme = true;
     if (/\b(with (?:a )?brief|has (?:a )?brief|briefed)\b/.test(rest)) f.hasBrief = true;
-    if (/\b(for me|match(?:es|ing)? me|that (?:fit|suit|match) me|fit me|my profile|my trades?|my area|my region|my size|in my (?:area|region))\b/.test(s)) f.mine = true;
+    if (/\b(for me|match(?:es|ing)? me|that (?:fit|suit|match) me|fit me|my profile|my trades?|my area|my region|my size|in my (?:area|region))\b/.test(s) || canBid) f.mine = true;
+    if (canBid) f.canBid = true;
     if (/\b(new|newly published|published this week|just published|added this week|fresh)\b/.test(rest) && !/\bnew build\b/.test(s)) f.isNew = true;
     var quoted = /"([^"]{2,60})"/.exec(out.raw.replace(/[\u201c\u201d]/g, '"'));
     var mention = /\b(?:mentioning|containing|with the words?|that mention|that say)\s+([a-z0-9][a-z0-9 &-]{1,40}?)(?=$|[,.?!]| in | over | under | closing| from )/.exec(s);
@@ -193,6 +198,7 @@
     else if (/\b(next week|two weeks|fortnight|14 days)\b/.test(s)) f.days = 14;
     else if (/\b(this month|next month|within a month|in a month|30 days|next few weeks)\b/.test(s)) f.days = 30;
     else if (/\bclosing soon|closes soon|soon\b/.test(s)) f.days = 14;
+    if (canBid && f.days != null && !/\bclos|deadline|due|ends?\b|ending\b/.test(s)) { f.days = null; f.today = false; out.notes.push('Shows the work open to you now, not only what closes in that time: add \u201cclosing this week\u201d for that.'); }
     if (f.days != null && !/\bclos|deadline|due|ends?|ending|left|before\b/.test(s) && /\b(published|new|added)\b/.test(s)) { f.isNew = true; f.days = null; }
     var ym = /(?:^|[^£\d,.])(20[0-4]\d)(?![\d,.]|\s*(?:k|m|bn|million|thousand)\b)/.exec(s);
     if (ym) f.year = ym[1];
@@ -207,10 +213,16 @@
 
     // place names Bidly cannot place: regions only (no towns, no counties)
     var plm, PL = /\b(?:in|near|around|at)\s+([a-z][a-z'-]+)/g, SKIP = /^(the|a|an|my|this|next|last|past|scotland|wales|london|england|northern|north|south|east|west|yorkshire|total|value|plain|order|full|which|days?|weeks?|months?|each|every|all|any|it|them|there|time|stock|between|over|under|least|most|once|risk|our|your|their|one|two|three|least|value|uk|britain|great|gb|public|private|progress)$/;
-    while ((plm = PL.exec(s))) { var w = plm[1]; if (!SKIP.test(w) && !names.some(function (n) { return n.name.split(/\s+/).indexOf(w) >= 0; }) && !TRADE_WORDS.some(function (t) { return any(t[0], w); }) && !REGION_WORDS.some(function (r) { return any(r[0], w); }) && !KIND_WORDS.some(function (k) { return any(k[0], w); }) && !/\d/.test(w)) out.unknown.push('"' + w + '" is not a region Bidly knows (notices give regions such as South West, not towns)'); }
+    var lost = [];
+    while ((plm = PL.exec(s))) { var w = plm[1]; if (!SKIP.test(w) && !names.some(function (n) { return n.name.split(/\s+/).indexOf(w) >= 0; }) && !TRADE_WORDS.some(function (t) { return any(t[0], w); }) && !REGION_WORDS.some(function (r) { return any(r[0], w); }) && !KIND_WORDS.some(function (k) { return any(k[0], w); }) && !/\d/.test(w)) lost.push(w); }
 
     var anyFilter = f.trades.length || f.regions.length || f.min || f.max || f.days != null || f.isNew || f.kind || f.sme || f.hasBrief || f.q || f.mine || f.sort || f.street;
     if (!anyFilter) f.words = [];   // words alone are a plain text search (Find work), not a filter on top of nothing
+    // 28 Dec 2026: a place Bidly does not know was called "not used" while its name was searched for in the notices
+    lost.forEach(function (w) {
+      if (f.words.indexOf(w) >= 0) out.notes.push('\u201c' + w + '\u201d is not a place Bidly knows, so it looks for the word in the notices.');
+      else out.unknown.push('"' + w + '" is not a region Bidly knows (notices give regions such as South West, not towns)');
+    });
 
     // 4. Reminders, alert emails, the visitor's own bids, help
     if (/\b(remind|reminders?|calendar|diary|ics)\b/.test(s)) { out.intent = 'remind'; var bm = /(\d{1,2})\s*days? before/.exec(s); out.daysBefore = bm ? +bm[1] : /\bday before\b/.test(s) ? 1 : 2; out.subject = myWord || !anyFilter ? 'bids' : 'tenders'; return out; }
@@ -249,7 +261,7 @@
   function fmt(v) { return BS ? BS.money(v) : '£' + Math.round(v); }
   function readLine(p) {
     var f = p.f, bits = [];
-    if (f.mine) bits.push('your saved profile');
+    if (f.mine) bits.push(f.canBid ? 'open to you (your trade, area and job size, no Skips)' : 'your saved profile');
     if (f.trades.length) bits.push(f.trades.map(function (t) { return BS.tradeName(t); }).join(' or '));
     if (f.regions.length) bits.push(f.regions.join(' or ') + ' (notices that name it)');
     if (f.kind) bits.push(BS.buyerType(f.kind) + ' buyers');
@@ -273,15 +285,20 @@
     var rows = BS.applyTenderFilters(ff).filter(function (t) {
       if (f.sme && t.sme !== true) return false;
       if (f.mine && !BS.matches(t, prefs)) return false;
-      if (f.today && (!t.deadline || BS.dayOf(t.deadline) !== BS.today())) return false;
+      if (f.canBid && BS.nudge.verdictOf(t, prefs).v === 'no-go') return false;
+      if (f.today && (!t.deadline || BS.lastDay(t.deadline) !== BS.today())) return false;
       return true;
     });
     return { rows: rows, find: f.sme || f.mine || f.today ? null : ff };
   }
+  /* 28 Dec 2026: award questions are counted from 2025 on, where the record is full; the older awards (half the download) are fetched and
+     counted only when an earlier year is asked for. */
+  function olderAsked(f) { var y = BS.DENSE_FROM.slice(0, 4); return (!!f.year && f.year < y) || (!!f.months && new Date(Date.now() - f.months * 30.44 * 864e5).toISOString().slice(0, 4) < y); }
   function awardRows(p) {
     var f = p.f, prefs = BS.prefs(), since = f.months ? new Date(Date.now() - f.months * 30.44 * 864e5).toISOString().slice(0, 10) : '';
+    var old = olderAsked(f);
     return BS.data.awards.filter(function (a) {
-      if (a.overseas) return false;
+      if (a.overseas || (!old && !(a.date >= BS.DENSE_FROM))) return false;
       if (f.trades.length && !a.trades.some(function (x) { return f.trades.indexOf(x) >= 0; })) return false;
       if (f.regions.length && !f.regions.some(function (r) { return BS.awardInRegion(a, r); })) return false;
       if (f.mine && !((!prefs.trades.length || a.trades.some(function (x) { return prefs.trades.indexOf(x) >= 0; })) && (!prefs.areas.length || prefs.areas.some(function (r) { return BS.awardInRegion(a, r); })))) return false;
@@ -313,15 +330,17 @@
     return lines.join('\r\n');
   };
 
-  R.answer = function (text) {
-    var p = R.parse(text, BS.data.meta);
+  /* parsed: the request as Ask Nudge already read it (N.parseAsk: towns too). Without it the words are read here again. */
+  R.answer = function (text, parsed) {
+    var p = parsed || R.parse(text, BS.data.meta);
     var A = { route: p.route, intent: p.intent, parsed: p, read: [], items: [], notes: p.notes.slice(), unknown: p.unknown.slice(), ai: false };
     if (p.route === 'empty') { A.headline = 'Type a question, for example: ' + R.HELP[0] + '.'; return Promise.resolve(A); }
     if (p.route === 'ai') { A.why = p.why; return Promise.resolve(A); }
     var needAwards = p.subject === 'awards' || p.subject === 'winners' || p.subject === 'buyers';
     // batch G: award descriptions are in their own files; only a question that searches award words fetches them all
-    return (needAwards ? BS.need(['awards']).then(function () { return p.f && p.f.q ? BS.allAwardText() : null; }) : Promise.resolve()).then(function () {
+    return (needAwards ? BS.need([olderAsked(p.f || {}) ? 'awards-whole' : 'awards']).then(function () { return p.f && p.f.q ? BS.allAwardText() : null; }) : Promise.resolve()).then(function () {
       A.read = readLine(p);
+      if (needAwards && !olderAsked(p.f)) A.notes.push('Counted from awards dated from January 2025 on, where Bidly\u2019s record is full. Name an earlier year for older ones.');
       var f = p.f, r, vals, n;
       if (p.intent === 'help') { A.headline = 'Ask for tenders, counts, award figures, reminders or sums. These are worked out on Bidly\u2019s data in plain code, with no AI.'; A.examples = R.HELP; return A; }
       if (p.intent === 'calc') {
@@ -359,7 +378,7 @@
       }
       if (p.intent === 'alerts') {
         r = tenderRows(p).rows; A.prov = 'calc';
-        A.headline = 'Bidly does not send alert emails yet. ' + r.length + ' open tender' + (r.length === 1 ? ' matches' : 's match') + ' this today.';
+        A.headline = (BS.alertsOn() ? 'To get these by email, switch on alert emails in More > Settings. ' : 'Bidly does not send alert emails yet. ') + r.length + ' open tender' + (r.length === 1 ? ' matches' : 's match') + ' this today.';
         A.items = r.slice(0, 5).map(tItem);
         return A;
       }

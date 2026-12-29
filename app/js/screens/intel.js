@@ -31,19 +31,20 @@
   function row(href, title, sub, right) { return '<a href="#' + href + '"><span class="grow"><b class="clip">' + esc(title) + '</b><span class="sub clip">' + esc(sub) + '</span></span>' + (right ? '<b class="nowrap small">' + esc(right) + '</b>' : '') + I('chev', 'chev') + '</a>'; }
 
   BS.route('/intel', {
-    title: 'Intelligence', tab: 'more', tabs: function () { return BS.intelTabs('/intel'); }, needs: ['awards', 'buyers', 'suppliers'], cls: 'intel', wide: true,
+    title: 'Intelligence', tab: 'more', tabs: function () { return BS.intelTabs('/intel'); }, needs: ['awards', 'buyers'], cls: 'intel', wide: true,   // suppliers only for a desktop's right-hand pane (split)
     split: { allow: DETAIL, needs: ['awards', 'buyers', 'suppliers'], empty: 'Choose an award, winner or buyer on the left.' },
     view: function () {
       var head = BS.head('Intelligence', BS.dataTag()) + '<p class="lede">Who wins public construction work, who buys it and what it was worth, from published contract award notices.</p>';
       var p = BS.prefs(), today = BS.today();
+      /* 28 Dec 2026: counted from 2025 on, always: the record is full from there, and the older half of the download is not fetched for it. */
       var scoped = BS.data.awards.filter(function (a) {
-        return (!p.trades.length || a.trades.some(function (x) { return p.trades.indexOf(x) >= 0; })) && (!p.areas.length || p.areas.some(function (r) { return namesArea(a, r); }));
+        return a.date >= BS.DENSE_FROM && (!p.trades.length || a.trades.some(function (x) { return p.trades.indexOf(x) >= 0; })) && (!p.areas.length || p.areas.some(function (r) { return namesArea(a, r); }));
       });
       var nationwide = p.areas.length ? '<p class="tiny muted" id="iscope" style="margin:-4px 0 10px">Only notices that name ' + esc(areas(p.areas)) + '. Notices with no region (listed as UK-wide) or for more than ' + BS.nudge.MAX_REGIONS + ' regions at once are left out.</p>' : '';
       var scope = BS.hasProfile(p) && (p.trades.length || p.areas.length) ? '<div class="card tight profline"><span class="grow"><span class="small muted">Showing your trades and area ' + BS.prov('you') + '</span><b class="clip">' + esc((p.trades.map(BS.shortTrade).join(', ') || 'All trades') + ' \u00b7 ' + (p.areas.join(', ') || 'Anywhere in the UK')) + '</b></span><a class="btn thin s" href="#/start">Edit</a></div>'
         : '<a class="inforow hl" href="#/start" style="margin:0 0 10px">' + I('wrench', 'ico y') + '<span class="grow"><b>Showing all UK construction awards</b><span class="sub">Save your trades and area to narrow this to your market.</span></span>' + I('chev', 'chev') + '</a>';
       scope += nationwide;
-      if (!scoped.length) return head + scope + '<div class="empty"><b>No award notices for your trades and area yet.</b><br>Widen your area, or <a class="link" href="#/awards">browse every award</a>.</div>';
+      if (!scoped.length) return head + scope + '<div class="empty"><b>No award notices for your trades and area since January 2025.</b><br>Widen your area, or <a class="link" href="#/awards">browse every award</a>.</div>';
       var vals = scoped.filter(function (a) { return a.counted && a.value && !a.overseas; }).map(function (a) { return a.value; }), med = vals.length >= 5 ? median(vals) : null;
       // Recent awards name their winner: a notice that names none is counted above but not listed here (and said so)
       var dated = scoped.filter(function (a) { return a.date && a.date <= today; }), unnamed = dated.filter(function (a) { return !named(a.suppliers[0]); }).length;
@@ -56,7 +57,7 @@
       var stats = '<div class="istats"><div class="stat"><span><span class="l">Award notices</span><b>' + scoped.length.toLocaleString('en-GB') + '</b></span></div>' +
         '<div class="stat"><span><span class="l">With a published value</span><b>' + vals.length.toLocaleString('en-GB') + '</b></span></div>' +
         '<div class="stat"><span><span class="l">Middle award value</span><b>' + (med != null ? BS.moneyShort(med) : 'Too few') + '</b></span></div></div>' +
-        '<p class="tiny muted" style="margin:6px 0 12px">Counted by Bidly from published notices ' + BS.prov('calc') + '. ' + (med != null ? 'The middle value is the median of ' + vals.length + ' published award values; framework ceilings, one-off very large awards and work outside the UK are left out.' : 'Fewer than 5 published values, so no middle value is shown.') + '</p>';
+        '<p class="tiny muted" style="margin:6px 0 12px">Counted by Bidly from award notices dated from ' + BS.date(BS.DENSE_FROM) + ' on ' + BS.prov('calc') + '. ' + (med != null ? 'The middle value is the median of ' + vals.length + ' published award values; framework ceilings, one-off very large awards and work outside the UK are left out.' : 'Fewer than 5 published values, so no middle value is shown.') + '</p>';
       var sec = function (title, tag, body) { return '<section class="card isec"><div class="sechead" style="margin-top:0"><h2>' + title + '</h2>' + tag + '</div>' + body + '</section>'; };
       return head + scope + stats + '<div class="igrid">' +
         sec('Recent awards', BS.prov('pub'), (recent.length ? '<div class="list flat" id="irecent">' + recent.map(function (a) { return row('/award/' + BS.id(a.id), a.title, BS.date(a.date) + ' · ' + a.suppliers[0] + ' · ' + BS.regionsLabel(a.regions, a), BS.awardValueText(a, true)); }).join('') + '</div>' : '<div class="empty small">No dated award with a named winner yet.</div>') +

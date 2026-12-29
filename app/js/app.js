@@ -13,7 +13,7 @@
   BS.VERSION = document.documentElement.getAttribute('data-version') || '';
   var app, current, wentBack = false, scrolls = {}, keepOnce = false, lastPath = null, booted = false, depth = 0, settling = false, replacing = false;
   BS.routes = [];
-  var CONSENT_FREE = /^\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;
+  var CONSENT_FREE = /^\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup|stopalerts)$/;
 
   // ── routes ──
   BS.route = function (pattern, def) {
@@ -23,15 +23,17 @@
   };
   BS.go = function (path) { location.hash = '#' + path; };
   BS.id = function (id) { return encodeURIComponent(id); };
+  /* A pasted link can hold a bare % ("#/find?q=100%"): read as it is written, not an error that leaves the old screen up. */
+  function dec(x) { try { return decodeURIComponent(x); } catch (e) { return x; } }
   function parse(hash) {
     var raw = (hash || location.hash || '#/').slice(1) || '/', q = {}, i = raw.indexOf('?');
-    if (i >= 0) { raw.slice(i + 1).split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); }); raw = raw.slice(0, i); }
+    if (i >= 0) { raw.slice(i + 1).split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); q[dec(p[0])] = dec((p[1] || '').replace(/\+/g, ' ')); }); raw = raw.slice(0, i); }
     return { path: raw, query: q };
   }
   function findRoute(path) {
     for (var i = 0; i < BS.routes.length; i++) {
       var m = BS.routes[i].re.exec(path);
-      if (m) { var params = {}; BS.routes[i].keys.forEach(function (k, j) { params[k] = decodeURIComponent(m[j + 1]); }); return { def: BS.routes[i].def, params: params }; }
+      if (m) { var params = {}; BS.routes[i].keys.forEach(function (k, j) { params[k] = dec(m[j + 1]); }); return { def: BS.routes[i].def, params: params }; }
     }
     return null;
   }
@@ -117,7 +119,7 @@
     });
   }
   /* Batch M: how many Bidly screens deep this history entry is in this tab (kept in history.state). The in-app Back link
-     goes back only to a Bidly screen; on the first screen of the tab (straight from Google, a sign-in link or another site)
+     goes back only to a Bidly screen; on the first screen of the tab (straight from Google or another site)
      it follows its own link instead, so it never leaves Bidly for a page drawn before the member signed in. */
   function stamp() {
     var st = history.state && history.state.bidly;
@@ -185,7 +187,7 @@
       e.preventDefault();
       if (gb.getAttribute('aria-busy') === 'true') return;   // already on its way to Google: a second tap would start it again
       BS.set('seen', true);
-      if (!(BS.auth && BS.auth.google())) { BS.toast('Google sign-in is not available just now. Use your email instead.'); return; }
+      if (!(BS.auth && BS.auth.google())) { BS.toast('Google sign-in is not available just now. Try again in a few minutes.'); return; }
       U.googleBusy(gb); return;
     }
     if (e.target.closest('#askfab')) { U.openAsk(); return; }
@@ -226,7 +228,7 @@
     /* A page the browser restores from its back-forward cache shows what it showed when it was left (perhaps the sign-up
        page from before the member signed in with Google): it is drawn again for whoever is signed in now. */
     window.addEventListener('pageshow', function (e) { if (e.persisted && booted) render(); });
-    var back = /access_token=/.test(location.hash || '');   // coming back from Google or an emailed link
+    var back = /access_token=/.test(location.hash || '');   // coming back from Google
     fetch('config.json?v=' + BS.VERSION).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(function () { return {}; }).then(function (c) {
       BS.config = c || {};
       if (BS.ai) BS.ai.configure(BS.config);

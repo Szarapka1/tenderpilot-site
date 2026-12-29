@@ -172,7 +172,7 @@ ok('explain: published small-firm, lots and closing lines are still shown', (() 
 let cl = N.checklist(T({ deadline: '2027-01-11T12:00:00Z', description: 'Bidders must hold CHAS.' }));
 ok('checklist submit line uses the real deadline', cl.some(i => i.id === 'submit' && /Mon 11 Jan 2027, 12:00/.test(i.text) && /Aim for 08 Jan 2027/.test(i.text)), JSON.stringify(cl.map(i => i.text)));
 ok('the aim date is a working day: two days before, moved back off a weekend (Mon 11 Jan 2027 -> Fri 08, not Sat 09; Wed -> Mon; Tue -> Fri)', N.aimDate('2027-01-11T12:00:00Z') === '2027-01-08' && N.aimDate('2027-01-13T12:00:00Z') === '2027-01-11' && N.aimDate('2027-01-12') === '2027-01-08' && N.aimDate('2027-01-15') === '2027-01-13');
-ok('no closing date: Can I bid? says "Closing date: not published", never "Still open: no closing date"', (() => { const r = BS.eligibility(T({ deadline: '' }), BS.prefs()).rows[0]; return r.k === 'Closing date' && /Not published/.test(r.why); })());
+ok('no closing date: Can I bid? says "Closing date: not published", never "Still open: no closing date"', (() => { const r = BS.eligibility(T({ deadline: '' }), BS.prefs()).rows[0]; return r.k === 'Closing date' && /has not found one/.test(r.why); })());
 ok('checklist names the portal', /Find a Tender/.test(cl[0].text));
 ok('checklist adds CHAS from the text', cl.some(i => /CHAS/.test(i.text)));
 cl = N.checklist(T({ deadline: null }));
@@ -235,7 +235,10 @@ ok('router: a statistic is plain code but not a simple count', N.route('average 
 ok('router: free text the reader cannot read goes to AI (understand)', N.route('should I bid on the roofing job?', BS.data.meta).route === 'ai' && N.route('what is a dynamic purchasing system', BS.data.meta).route === 'ai');
 
 // ── AI client (js/ai.js) with a stand-in gateway: no real network ──
-const URL = 'https://gateway.example.test/v1/ai', ME = 'tester@example.test';
+const URL = 'https://gateway.example.test/v1/ai', ADV = 'https://project.example.test/functions/v1/ask', ME = 'tester@example.test';
+/* Bidly's function answers "may this account use it?" (ask?may=1). Those questions are kept apart from the requests counted in `fetches`. */
+let asks = [], nobody = false, mayDown = false;
+{ const plainFetch = global.fetch; global.fetch = (url, opts) => { if (!/\?may=1$/.test(String(url))) return plainFetch(url, opts); asks.push({ url, opts }); return mayDown ? Promise.reject(new Error('down')) : Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true, may: !nobody && BS.auth.session().user.email === ME }) }); }; }
 let signed = false, email = ME;
 BS.auth = { signedIn: () => signed, session: () => (signed ? { user: { id: 'u1', email: email } } : null), token: () => Promise.resolve('tok-123'), changed: () => {} };
 BS.data.tenders = [T({ id: 't1', title: 'Roof repairs', description: 'Contractors must hold CHAS.', internal_note: 'NOT PUBLISHED', saved_by: ['someone-else'] })];
@@ -245,27 +248,27 @@ const before = () => fetches;
 (async () => {
   let f0, r;
   // off
-  AI.configure({ ai_enabled: false, ai_gateway_url: URL, ai_allowlist: [ME] }); signed = true; f0 = before();
+  AI.configure({ ai_enabled: false, ai_gateway_url: URL, ai_advisor_url: ADV }); signed = true; f0 = before();
   r = await AI.nudgeAI('explain', 't1', { text: '' });
   ok('AI off (ai_enabled false): plain code only, nothing extra, nothing sent', r.state === 'off' && !r.ok && r.extra === '' && fetches === f0, JSON.stringify(r));
-  AI.configure({ ai_enabled: true, ai_gateway_url: '', ai_allowlist: [ME] });
+  AI.configure({ ai_enabled: true, ai_gateway_url: '', ai_advisor_url: ADV });
   r = await AI.nudgeAI('explain', 't1', { text: '' });
   ok('AI on but no gateway address: off, nothing sent', r.state === 'off' && fetches === f0);
-  AI.configure({ ai_enabled: true, ai_gateway_url: 'http://plain-http.example.test/ai', ai_allowlist: [ME] });
+  AI.configure({ ai_enabled: true, ai_gateway_url: 'http://plain-http.example.test/ai', ai_advisor_url: ADV });
   ok('a gateway address that is not https is ignored', !AI.switchedOn());
   // not signed in
-  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: [ME] }); signed = false;
+  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV }); signed = false;
   r = await AI.nudgeAI('explain', 't1', { text: '' });
   ok('not signed in: plain code only, nothing extra, nothing sent', r.state === 'signed-out' && r.extra === '' && fetches === f0, JSON.stringify(r));
   // not allowlisted
   signed = true; email = 'someone@example.test';
   r = await AI.nudgeAI('explain', 't1', { text: '' });
   ok('signed in, not on the allowlist: "Smarter answers coming", nothing sent', r.state === 'not-allowed' && r.extra === 'Smarter answers coming' && fetches === f0, JSON.stringify(r));
-  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: [] });
-  email = ME; r = await AI.nudgeAI('explain', 't1', { text: '' });
-  ok('an empty allowlist lets nobody in', r.state === 'not-allowed' && fetches === f0);
+  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV });
+  nobody = true; email = ME; r = await AI.nudgeAI('explain', 't1', { text: '' }); nobody = false;
+  ok('the function says no: nobody gets in', r.state === 'not-allowed' && fetches === f0);
   // refused kinds
-  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: [ME] });
+  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV });
   r = await AI.nudgeAI('count', null, { text: 'how many open tenders' });
   ok('AI refuses plain-code jobs (count), nothing sent', r.state === 'refused' && /plain code/.test(r.why) && fetches === f0);
   // allowlisted success
@@ -281,7 +284,7 @@ const before = () => fetches;
   r = await AI.nudgeAI('explain', 't1', { text: 'what do  THEY need' });
   ok('cache hit: same kind, tender and text (after normalising) is answered from memory, nothing sent', r.state === 'ok' && r.cached === true && /CHAS/.test(r.text) && fetches === f0, JSON.stringify(r));
   delete require.cache[require.resolve(path.join(APP, 'js', 'ai.js'))];
-  AI = require(path.join(APP, 'js', 'ai.js')); AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: [ME] });
+  AI = require(path.join(APP, 'js', 'ai.js')); AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV });
   r = await AI.nudgeAI('explain', 't1', { text: 'What do they need?' });
   ok('cache hit after a reload: kept on the device (localStorage), nothing sent', r.state === 'ok' && r.cached === true && fetches === f0);
   ok('cache key is n2|kind|tender|hash of the text', /^n2\|explain\|t1\|[0-9a-f]{8}$/.test(AI.key('explain', 't1', 'x')) && AI.key('explain', 't1', 'A  b!') === AI.key('explain', 't1', 'a b') && AI.key('explain', 't1', 'a') !== AI.key('checklist', 't1', 'a'));
@@ -301,13 +304,19 @@ const before = () => fetches;
   const t0 = Date.now();
   r = await AI.nudgeAI('understand', null, { text: 'slow one' });
   ok('timeout: busy after the time limit (20 s in the app; 60 ms here)', r.state === 'busy' && r.why === 'timeout' && Date.now() - t0 < 2000, JSON.stringify(r));
-  ok('the app\u2019s time limit is 20 s', (() => { delete require.cache[require.resolve(path.join(APP, 'js', 'ai.js'))]; const fresh = require(path.join(APP, 'js', 'ai.js')); const v = fresh.TIMEOUT_MS; AI = fresh; AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: [ME] }); return v === 20000; })());
-  // hashed allowlist entry
-  const h = require('crypto').createHash('sha256').update(ME).digest('hex');
-  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_allowlist: ['sha256:' + h] });
-  ok('an allowlist entry can be sha256:<hash> so no address is published', await AI.allowed() === true);
+  ok('the app\u2019s time limit is 20 s', (() => { delete require.cache[require.resolve(path.join(APP, 'js', 'ai.js'))]; const fresh = require(path.join(APP, 'js', 'ai.js')); const v = fresh.TIMEOUT_MS; AI = fresh; AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV }); return v === 20000; })());
+  // who may use it: asked of the function once, never read from the public config.json
+  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV }); asks = [];
+  ok('may this account use it: one GET to the function with the token, kept for the next question', await AI.allowed() === true && await AI.allowed() === true && asks.length === 1 && asks[0].url === ADV + '?may=1' && asks[0].opts.method === 'GET' && asks[0].opts.headers.Authorization === 'Bearer tok-123' && !asks[0].opts.body);
   email = 'other@example.test';
-  ok('a hashed entry does not let a different address in', await AI.allowed() === false);
+  ok('another account is asked for again, and refused', await AI.allowed() === false && asks.length === 2);
+  AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV, ai_allowlist: ['other@example.test'] });
+  ok('a list of accounts put in config.json is ignored', await AI.allowed() === false);
+  email = ME; mayDown = true; AI.configure({ ai_enabled: true, ai_gateway_url: URL, ai_advisor_url: ADV });
+  const down = await AI.allowed(); mayDown = false;
+  ok('the function does not answer: not allowed, and asked again next time', down === false && await AI.allowed() === true);
+  AI.configure({ ai_enabled: false, ai_advisor_url: ADV }); asks = [];
+  ok('AI off: the question is never asked', await AI.allowed() === false && asks.length === 0);
   // usage counter
   const u = AI.usageToday(), raw = JSON.stringify(AI.usage());
   ok('usage counter counts sent, ok, cached, busy, timeout, refused, not-allowed', u.sent >= 5 && u.ok >= 1 && u.cached >= 2 && u.busy >= 3 && u.timeout >= 1 && u.refused >= 1 && u.not_allowed >= 2, JSON.stringify(u));
@@ -342,9 +351,9 @@ const before = () => fetches;
 
   // shipped switch and code
   const cfg = JSON.parse(fs.readFileSync(path.join(APP, 'config.json'), 'utf8'));
-  ok('shipped config.json: ai_enabled false, no gateway, empty allowlist', cfg.ai_enabled === false && cfg.ai_gateway_url === '' && Array.isArray(cfg.ai_allowlist) && cfg.ai_allowlist.length === 0);
+  ok('shipped config.json: ai_enabled false, no gateway, and no list of accounts in this public file', cfg.ai_enabled === false && cfg.ai_gateway_url === '' && !('ai_allowlist' in cfg) && JSON.stringify(cfg).match(/[\w.+-]+@[\w.-]+/g).join() === cfg.contact);
   const src = allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n');
-  ok('no AI provider address, key or email address in the code', !/anthropic|openai|api\.claude|generativelanguage|sk-[a-z0-9]{8}/i.test(src.replace(/BS\.AI_READS = 'AI \(Claude, by Anthropic\) reads the public tender notices\.';/, '')) && !/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i.test(src.replace(/you@example\.co\.uk/g, '')));
+  ok('no AI provider address, key or email address in the code', !/anthropic|openai|api\.claude|generativelanguage|sk-[a-z0-9]{8}/i.test(src.replace(/AI \(Claude, by Anthropic\)/g, '')) && !/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,}/i.test(src.replace(/you@example\.co\.uk/g, '')));
 
   // ── the overview's award tiles and price graph (published awards only, nothing invented) ──
   {
@@ -527,7 +536,7 @@ const before = () => fetches;
     if (!good) console.log('     got ' + p.route + '/' + p.intent + '/' + p.subject + ' ' + JSON.stringify(p.f) + (p.calc ? ' calc=' + JSON.stringify(p.calc) : ''));
   }
   // honesty of the reading itself
-  ok('a town Bidly cannot place is reported, not silently dropped', P('roofing tenders in Cornwall').unknown.some(x => /cornwall/.test(x)));
+  ok('a town Bidly cannot place is reported, not silently dropped (28 Dec: as a word looked for in the notices, which is what happens to it)', P('roofing tenders in Cornwall').notes.some(x => /cornwall.*looks for the word/.test(x)) && !P('roofing tenders in Cornwall').unknown.length && P('roofing tenders in Cornwall').f.words.join() === 'cornwall');
   ok('a bare amount with no over/under is reported', P('roofing tenders £100k').unknown.length === 1 && !P('roofing tenders £100k').f.min);
   ok('a year is not read as an amount of money', P('awards for roofing in 2025').f.min === '' && P('awards for roofing in 2025').f.year === '2025');
   ok('"new build" is a trade, not "new tenders"', P('new build tenders').f.trades.includes('building') && !P('new build tenders').f.isNew);
@@ -643,15 +652,16 @@ const before = () => fetches;
     // the Privacy Notice and Terms say what the code does
     const pages = read('js/screens/pages.js'), priv = pages.slice(pages.indexOf("page('/privacy'"), pages.indexOf("page('/contact'")), terms = pages.slice(pages.indexOf("page('/terms'"), pages.indexOf("page('/sources'"));
     ok('Privacy Notice names the operator, the contact from config.json and the processors (Supabase, GitHub Pages, Google, earlyburd)', /BS\.operatorLine\(\)/.test(priv) && /BS\.OPERATOR = 'earlyburd Corp'/.test(read('js/core.js')) && /BS\.contact\(\)/.test(pages) && /BS\.config && BS\.config\.contact/.test(read('js/core.js')) && /Supabase/.test(priv) && /GitHub Pages/.test(priv) && /Continue with Google/.test(priv) && /www\.earlyburd\.com/.test(priv));
-    ok('Privacy Notice: password sign-in, no cookies, device storage, retention, rights, ICO and the Canadian regulator', /password/i.test(priv) && /no cookies/i.test(priv) && /storage/.test(priv) && /until you delete your account/.test(priv) && /ico\.org\.uk/.test(priv) && /priv\.gc\.ca/.test(priv) && /under 18/.test(priv));
+    ok('Privacy Notice: Google sign-in and no Bidly password, no cookies, device storage, retention, rights, ICO and the Canadian regulator', /There is no Bidly password/.test(priv) && /no cookies/i.test(priv) && /storage/.test(priv) && /until you delete your account/.test(priv) && /ico\.org\.uk/.test(priv) && /priv\.gc\.ca/.test(priv) && /under 18/.test(priv));
     ok('Privacy Notice makes no download claim (there is no download button) and points deletion at Settings', !/download/i.test(priv.replace(/There is no download button in the app/g, '')) && /There is no download button in the app/.test(priv) && /#\/settings/.test(priv) && /More &gt; Settings &gt; Delete my account/.test(priv));
     ok('deletion is really wired: Settings > Delete calls delete_my_account and clears this browser', /BS\.auth\.deleteAccount\(\)/.test(read('js/screens/more.js')) && /rpc\/delete_my_account/.test(read('js/account.js')) && /localStorage\.removeItem\(k\)/.test(read('js/screens/more.js')));
     ok('no marketing email without a separate opt-in; Bidly sends only what was asked for', /unless you tick the separate box for it/.test(priv) && /never ticked for you/.test(priv) && /We only email you what you ask for/.test(priv) && /We only email you what you ask for/.test(terms));
     ok('Privacy Notice says nothing typed goes to an AI service, and the shipped config keeps AI off', /not sent to us or to any AI service/.test(priv) && cfg.ai_enabled === false && cfg.ai_gateway_url === '');
     ok('Terms: operator, OGL, not advice, 18+, delete any time, liability limited only as far as the law allows', /BS\.operatorLine\(\)/.test(terms) && /Open Government Licence/.test(terms) && /not quotes or professional advice/.test(terms) && /18 or over/.test(terms) && /As far as the law allows/.test(terms));
     const auth = read('js/screens/auth.js');
-    ok('sign-up (batch E): a tick-box for the Terms and Privacy Notice, linking both, and a separate one for news and alert emails; neither ticked for the visitor', /I agree to the <a class="link y" href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice<\/a>\./.test(auth) && (auth.match(/type="checkbox"/g) || []).length === 2 && !/type="checkbox"[^>]*checked/.test(auth) && /Optional: email me news about Bidly/.test(auth));
-    ok('the emailed sign-in link never makes an account (create_user false)', /create_user: false/.test(read('js/account.js')) && !/create_user: true/.test(js));
+    ok('sign-up (batch E): a tick-box for the Terms and Privacy Notice, linking both, and a separate one for news emails; neither ticked for the visitor', /I agree to the <a class="link y" href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice<\/a>\./.test(auth) && (auth.match(/type="checkbox"/g) || []).length === 2 && !/type="checkbox"[^>]*checked/.test(auth) && /Optional: email me news about Bidly/.test(auth));
+    ok('Google is the only way in (28 Dec 2026): no email or password box, no sign-in link, and account.js calls no password, sign-up or link endpoint', !/type="(password|email)"/.test(auth) && !/Email me a sign-in link|Forgot your password/.test(js) && !/auth\/v1\/(signup|otp)|grant_type=password|sendLink|signUpPassword|signInPassword/.test(js) && (auth.match(/data-google>/g) || []).length === 2 && (auth.match(/GOOGLE_ONLY \+/g) || []).length === 2);
+    ok('Terms and Help say it too: your own Google account, no password; the Privacy Notice names no account emails', /You sign in with your own Google account/.test(terms) && !/password/i.test(terms) && /How do I sign in\?/.test(pages) && !/sign-in links\. Bidly|confirms your address|sends the account emails/.test(priv));
     // batch J (Shane, 20 Dec): Pro's button says "Not on sale yet" while payments are off, with the reason beside it (it replaces batch A's "no switched-off button")
     ok('Plan: while payments are off Pro\u2019s button says "Not on sale yet", switched off, with the reason beside it; no Pricing page left', /id="upgrade" disabled aria-disabled="true">Not on sale yet<\/button><p class="small muted" id="upwhy">Pro is not on sale yet\. Nothing is charged and no card is asked for\.<\/p>/.test(read('js/screens/plan.js')) && !/'\/pricing'/.test(pages));
     // tools/assemble.py (lives beside app/ in the repository): publishes the app's own 404.html, checks the real file names
@@ -978,13 +988,16 @@ const before = () => fetches;
     BS.data.buyers = [{ id: 'hants', name: 'Hampshire County Council', kind: 'Councils', awards: 90, open_tenders: 3, trades: [['roofing', 20]], regions: [['South East', 90]] },
       { id: 'fife', name: 'Fife Council', kind: 'Councils', awards: 12, open_tenders: 0, trades: [['roofing', 2]], regions: [['Scotland', 12]] }, { id: 'nhs', name: 'NHS Tayside', kind: 'NHS', awards: 4, open_tenders: 0, trades: [], regions: [['Scotland', 4]] }];
     BS.buyerOpen = () => 0; delete store['bs:buyerFilters'];
+    const bAll = R['/buyers'].view({ params: {}, query: {} });
+    ok('28 Dec: Buyers opens on every kind (a search for "NHS" found none with Councils switched on)', /id="bcount">3 buyers</.test(bAll) && !/data-kind="[A-Za-z]+" aria-pressed="true"/.test(bAll));
+    store['bs:buyerFilters'] = JSON.stringify({ kind: 'Councils' });
     const bv = R['/buyers'].view({ params: {}, query: {} });
     ok('buyers by relevance on a Scotland roofing profile: Fife Council before Hampshire County Council', bv.indexOf('Fife Council') > 0 && bv.indexOf('Fife Council') < bv.indexOf('Hampshire County Council'));
     ok('buyers count says it is the councils of all buyers (the 535 vs 1,806 puzzle)', /2 buyers of 3 \(Councils only: tap it again for all kinds\)/.test(bv), (bv.match(/id="bcount">[^<]*/) || [''])[0]);
     // 11. Help and Set reminder say the same thing about emails
-    ok('Help and Set reminder agree: no alert or reminder emails; the reminder is kept on this phone and shown on Home', /esc\(BS\.NO_ALERTS\) \+ ' Bidly does not send reminder emails either\./.test(read('js/screens/pages.js')) && /BS\.NO_ALERTS = 'No alert emails yet/.test(read('js/core.js')) && /Bidly does not send reminder emails or texts yet/.test(read('js/screens/tender.js')) && !/does not send alert emails from the app/.test(read('js/screens/pages.js')));
+    ok('Help and Set reminder agree: no alert or reminder emails; the reminder is kept on this phone and shown on Home', /' Bidly does not send reminder emails' \+ \(BS\.alertsOn\(\) \? '\.' : ' either\.'\)/.test(read('js/screens/pages.js')) && /BS\.NO_ALERTS = 'No alert emails yet/.test(read('js/core.js')) && /Bidly does not send reminder emails or texts yet/.test(read('js/screens/tender.js')) && !/does not send alert emails from the app/.test(read('js/screens/pages.js')));
     // 10. the Privacy Notice's sentences end whole (the reported "...to other dev" is not in the text)
-    ok('Privacy: the account-data sentence is whole ("follow you to other devices. Only you can read them.")', /follow you to other devices\. Only you can read them\./.test(read('js/screens/pages.js')));
+    ok('Privacy: the account-data sentence is whole, and true (28 Dec: whoever runs the database can read it, so not "Only you can read them")', !/Only you can read them/.test(read('js/screens/pages.js')) && /follow you to other devices\. Other members cannot see them\. We look only to help you or to answer a request about your data\./.test(read('js/screens/pages.js')));
     // ── batch C4 ──
     {
       const C4 = 'batch C4: ';
@@ -1024,8 +1037,7 @@ const before = () => fetches;
       ok(E + 'sign-up shows the terms tick-box (links to Terms and Privacy Notice) and the separate news tick-box, both unticked, before the Google button', /id="ok-terms"/.test(up) && /id="ok-news"/.test(up) && !/checked/.test(up) &&
         /href="#\/terms">Terms<\/a> and the <a class="link y" href="#\/privacy">Privacy Notice/.test(up) && up.indexOf('id="ok-terms"') < up.indexOf('data-google') && up.indexOf('id="ok-news"') < up.indexOf('data-google'), up.slice(0, 300));
       const authSrc = read('js/screens/auth.js');
-      ok(E + 'Google sign-up and the email form are stopped until the terms box is ticked, with a plain message; the ticks are kept for the account', /gb\.addEventListener\('click', function \(e\) \{\s*if \(!ticked\(el\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}\s*BS\.auth\.holdConsent\(news\(\)\);/.test(authSrc) &&
-        /if \(!ticked\(el\)\) \{ err\.textContent = ''; return; \}\s*err\.textContent = ''; go\.disabled = true;\s*BS\.auth\.holdConsent\(news\(\)\);/.test(authSrc) && BS.CONSENT_NEED === 'Tick the box to agree to the Terms and Privacy Notice first.');
+      ok(E + 'Google sign-up is stopped until the terms box is ticked, with a plain message; the ticks are kept for the account', /gb\.addEventListener\('click', function \(e\) \{\s*if \(!ticked\(el\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); return; \}\s*BS\.auth\.holdConsent\(news\(\)\);/.test(authSrc)  && BS.CONSENT_NEED === 'Tick the box to agree to the Terms and Privacy Notice first.');
       // 2. the agreement kept in the account (js/account.js, for real: prefs.consent, synced with prefs)
       delete require.cache[require.resolve(path.join(APP, 'js', 'account.js'))];
       require(path.join(APP, 'js', 'account.js'));
@@ -1037,12 +1049,12 @@ const before = () => fetches;
       const held = JSON.parse(store['bs:consent_pending']);
       ok(E + 'ticked before the account exists: kept on this device only (nothing in prefs yet)', held.terms === BS.LEGAL.version && !JSON.parse(store['bs:prefs']).consent && A2.applyConsent() === false && !!store['bs:consent_pending']);
       sess();
-      ok(E + 'signed in: the tick is written to prefs.consent (version, time, news no) and the waiting copy removed', A2.applyConsent() === true && !store['bs:consent_pending'] && (c => c.terms === '2026-12-20' && c.at === held.at && c.marketing === false && c.marketing_at === held.at && c.how === 'signup')(JSON.parse(store['bs:prefs']).consent) && A2.consentOk() && !A2.needsConsent());
+      ok(E + 'signed in: the tick is written to prefs.consent (version, time, news no) and the waiting copy removed', A2.applyConsent() === true && !store['bs:consent_pending'] && (c => c.terms === '2026-12-28' && c.at === held.at && c.marketing === false && c.marketing_at === held.at && c.how === 'signup')(JSON.parse(store['bs:prefs']).consent) && A2.consentOk() && !A2.needsConsent());
       BS.savePrefs(BS.prefs());
       ok(E + 'saving the trade, area or size keeps the agreement (BS.prefs() leaves it out; BS.savePrefs puts it back)', !!JSON.parse(store['bs:prefs']).consent && !('consent' in BS.prefs()));
       store['bs:prefs'] = JSON.stringify(Object.assign(JSON.parse(store['bs:prefs']), { consent: Object.assign(A2.consent(), { at: '2026-12-20T08:00:00.000Z', marketing_at: '2026-12-20T08:00:00.000Z' }) }));
       const at0 = A2.consent().at; A2.setMarketing(true);
-      ok(E + 'Settings: news and alert emails on, then off; only that choice and its time change', A2.consent().marketing === true && A2.consent().at === at0 && A2.consent().marketing_at !== at0 && (A2.setMarketing(false), A2.consent().marketing === false && A2.consent().at === at0));
+      ok(E + 'Settings: news emails on, then off; only that choice and its time change', A2.consent().marketing === true && A2.consent().at === at0 && A2.consent().marketing_at !== at0 && (A2.setMarketing(false), A2.consent().marketing === false && A2.consent().at === at0));
       A2.holdConsent(); A2.holdConsent(undefined);
       ok(E + 'the news tick is never yes unless it was ticked (no value means no)', JSON.parse(store['bs:consent_pending']).marketing === false && (A2.holdConsent('yes'), JSON.parse(store['bs:consent_pending']).marketing === false) && (A2.holdConsent(true), JSON.parse(store['bs:consent_pending']).marketing === true));
       delete store['bs:consent_pending'];
@@ -1055,29 +1067,49 @@ const before = () => fetches;
       A2.recordConsent(true);
       ok(E + 'first-use screen: the tick is kept with the current version, news yes, how "first-use"', (c => c.terms === BS.LEGAL.version && c.marketing === true && c.how === 'first-use' && !!Date.parse(c.at))(A2.consent()) && !A2.needsConsent());
       const consentCode = read('js/account.js').split("// ── the member's agreement")[1].split('A.deleteAccount')[0];
-      ok(E + 'news and alert emails stay OFF: the agreement code makes no request at all (it only writes prefs, which sync as before)', !!consentCode && !/call\(|fetch\(|XMLHttpRequest|sendBeacon/.test(consentCode));
+      ok(E + 'news emails stay OFF: the agreement code makes no request at all (it only writes prefs, which sync as before)', !!consentCode && !/call\(|fetch\(|XMLHttpRequest|sendBeacon/.test(consentCode));
       // 3. the first-use gate (app.js) and the /consent screen
       const appSrc = read('js/app.js');
-      ok(E + 'app.js asks a signed-in member without an agreement before any screen except the legal pages, Help, Contact, More and Settings', appSrc.indexOf("var CONSENT_FREE = /^\\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup)$/;") >= 0 && /BS\.auth\.needsConsent\(\) && !CONSENT_FREE\.test\(loc\.path\)\) \{\s*if \(!BS\.auth\.hasPlace\(\)\) BS\.auth\.rememberPlace\(location\.hash \|\| '#\/'\);[^\n]*\n\s*location\.replace\('#\/consent'\); return;/.test(appSrc), (appSrc.match(/CONSENT_FREE[^\n]*/) || [''])[0]);
+      ok(E + 'app.js asks a signed-in member without an agreement before any screen except the legal pages, Help, Contact, More and Settings', appSrc.indexOf("var CONSENT_FREE = /^\\/(consent|privacy|terms|help|contact|sources|more|settings|welcome|signin|signup|stopalerts)$/;") >= 0 && /BS\.auth\.needsConsent\(\) && !CONSENT_FREE\.test\(loc\.path\)\) \{\s*if \(!BS\.auth\.hasPlace\(\)\) BS\.auth\.rememberPlace\(location\.hash \|\| '#\/'\);[^\n]*\n\s*location\.replace\('#\/consent'\); return;/.test(appSrc), (appSrc.match(/CONSENT_FREE[^\n]*/) || [''])[0]);
       clear(); sess();
       const cv = R['/consent'].view({ params: {}, query: {} });
       ok(E + '#/consent: "Before you start", both tick-boxes unticked, Continue, sign out or delete in Settings, the contact address', /Before you start/.test(cv) && /id="ok-terms"/.test(cv) && /id="ok-news"/.test(cv) && !/checked/.test(cv) && /id="agree"/.test(cv) && /#\/settings/.test(cv) && /info\.earlyburd@gmail\.com/.test(cv));
       store['bs:prefs'] = JSON.stringify(Object.assign(P(), { consent: { terms: '2026-12-19', at: '2026-12-19T10:00:00Z', marketing: false } }));
-      ok(E + '#/consent after a change of Terms says they changed and when', /Our Terms have changed/.test(R['/consent'].view({ params: {}, query: {} })) && /20 December 2026/.test(R['/consent'].view({ params: {}, query: {} })));
+      ok(E + '#/consent after a change of Terms says they changed and when', /Our Terms have changed/.test(R['/consent'].view({ params: {}, query: {} })) && /28 December 2026/.test(R['/consent'].view({ params: {}, query: {} })));
       // 4. Settings: the agreement, the news tick (its real state), the contact address
       A2.recordConsent(false);
       const sv2 = R['/settings'].view({ params: {}, query: {} });
-      ok(E + 'Settings shows when the member agreed, the news tick as it is (off), and info.earlyburd@gmail.com', /You agreed to the <a class="link y" href="#\/terms">Terms<\/a>/.test(sv2) && /id="ok-news"(?![^>]*checked)/.test(sv2) && /mailto:info\.earlyburd@gmail\.com/.test(sv2) && /Bidly sends no news or alert emails yet/.test(sv2));
+      ok(E + 'Settings shows when the member agreed, the news tick as it is (off), and info.earlyburd@gmail.com', /You agreed to the <a class="link y" href="#\/terms">Terms<\/a>/.test(sv2) && /id="ok-news"(?![^>]*checked)/.test(sv2) && /mailto:info\.earlyburd@gmail\.com/.test(sv2) && /Bidly sends no news emails yet\. No alert emails yet/.test(sv2) && !/id="alerts"/.test(sv2));
       A2.setMarketing(true);
       ok(E + 'Settings: the news tick shows ticked once the member chose it', /id="ok-news" checked/.test(R['/settings'].view({ params: {}, query: {} })));
       clear(); BS.auth = stub;
+      // 4b. alert emails (28 Dec 2026): shipped off; what every page says follows config.json alerts_enabled, both ways
+      {
+        const AL = 'alert emails: ', sg = { params: {}, query: { from: 'alerts' } }, v = r => R[r].view({ params: {}, query: {} });
+        const pagesNow = () => { const inn = [v('/settings'), v('/privacy'), v('/terms'), v('/help')]; const keep = BS.auth; BS.auth = Object.assign({}, stub, { ready: () => true, signedIn: () => false, rememberPlace() {} }); const out = R['/signup'].view(sg); BS.auth = keep; return inn.concat(out); };
+        BS.auth = A2; clear(); sess(); A2.recordConsent(false);
+        const off = pagesNow(); BS.config = Object.assign({}, BS.config, { alerts_enabled: true }); const on = pagesNow(); BS.config = Object.assign({}, cfgE);
+        ok(AL + 'shipped off in config.json', cfgE.alerts_enabled === false);
+        ok(AL + 'off: no switch in Settings, and Settings, Privacy, Help and sign-up each say none are sent', !/id="al-on"/.test(off[0]) && /No alert emails yet/.test(off[0]) && /does not send tender alert emails yet/.test(off[1]) && !/alert emails,<\/b>|Gmail/.test(off[1]) && !/Alert emails/.test(off[2]) && /No alert emails yet/.test(off[3]) && /does not send alert emails yet/.test(off[4]));
+        ok(AL + 'on: nothing still says they are not sent', !on.some(h => /No alert emails yet|does not send (tender )?alert emails yet|does not send reminder emails either/.test(h)));
+        ok(AL + 'on: Settings has the switch, never ticked before the account is read, daily or weekly, what is sent, to whom, who sends it and from where', /id="al-on" disabled>/.test(on[0]) && /data-f="daily" aria-pressed="false" disabled/.test(on[0]) && /data-f="weekly"/.test(on[0]) && /Sent to tester@example\.test by earlyburd Corp, Vancouver, BC V6B 1C5, Canada/.test(on[0]) && /At most one a day, and none when nothing is new/.test(on[0]));
+        ok(AL + 'on: the Privacy Notice says what is kept, on what ground, how long, that Google sends it, and the one-tap stop link', /<b>Your alert emails,<\/b> if you switch them on/.test(on[1]) && /your consent, which you can take back at any time/.test(on[1]) && /deleted after 180 days/.test(on[1]) && /sent from our Gmail account through a script we run at Google/.test(on[1]) && /stops them in one tap, without signing in/.test(on[1]));
+        ok(AL + 'on: Terms say part of Free, only while switched on, not to be relied on for a deadline; Help and sign-up say where the switch is', /Alert emails are part of Free/.test(on[2]) && /do not rely on them for a deadline/.test(on[2]) && /More > Settings|More &gt; Settings/.test(on[3]) && /switch on alert emails in More &gt; Settings/.test(on[4]));
+        BS.config = Object.assign({}, cfgE, { alerts_enabled: true }); const p0 = store['bs:prefs']; store['bs:prefs'] = JSON.stringify(Object.assign(JSON.parse(p0), { trades: [] }));
+        ok(AL + 'with no trade picked Settings says no email is sent until one is', /Pick your trade first:<\/b> no email is sent until you have/.test(v('/settings')));
+        store['bs:prefs'] = p0; BS.config = Object.assign({}, cfgE);
+        const calls = [], realFetch = global.fetch; global.fetch = (u, o) => { calls.push([String(u), o]); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('true') }); };
+        const code = 'ab'.repeat(32); clear(); A2.stopAlerts(code); global.fetch = realFetch;
+        ok(AL + 'the stop link works signed out: one call to stop_alerts with the code and the public key, no session', calls.length === 1 && /\/rest\/v1\/rpc\/stop_alerts$/.test(calls[0][0]) && calls[0][1].body === JSON.stringify({ p_code: code }) && !!calls[0][1].headers.apikey && !calls[0][1].headers.Authorization, JSON.stringify(calls).slice(0, 300));
+        clear(); BS.auth = stub;
+      }
       // 5. the contact address on Privacy, Terms, Help, Contact and Settings; it is written only in config.json
       const pv = R['/privacy'].view({ params: {}, query: {} }), tv = R['/terms'].view({ params: {}, query: {} }), hv = R['/help'].view({ params: {}, query: {} }), ctv = R['/contact'].view({ params: {}, query: {} });
       const shown = v => /<a class="link y" href="mailto:info\.earlyburd@gmail\.com">info\.earlyburd@gmail\.com<\/a>/.test(v);
       ok(E + 'info.earlyburd@gmail.com is shown in full on Privacy, Terms, Help and Contact', cfgE.contact === 'info.earlyburd@gmail.com' && shown(pv) && shown(tv) && shown(hv) && shown(ctv) && /id="helpmail"/.test(hv) && /id="contactmail"/.test(ctv));
       ok(E + 'the contact address is in config.json only (no copy of it in the code), lower case', !/info\.earlyburd@/.test(allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n')) && cfgE.contact === cfgE.contact.toLowerCase());
-      ok(E + 'Privacy and Terms say "Last updated 20 December 2026" (= BS.LEGAL, the version members agree to) and describe the tick-boxes and what is kept', /Last updated 20 December 2026\./.test(pv) && /Last updated 20 December 2026\./.test(tv) && BS.LEGAL.version === '2026-12-20' &&
-        /<b>Your agreement:<\/b> when you tick the box/.test(pv) && /whether you also ticked the separate box for news and alert emails/.test(pv) && /To make an account you tick a box to agree to these terms and the Privacy Notice/.test(tv));
+      ok(E + 'Privacy and Terms say "Last updated 28 December 2026" (= BS.LEGAL, the version members agree to) and describe the tick-boxes and what is kept', /Last updated 28 December 2026\./.test(pv) && /Last updated 28 December 2026\./.test(tv) && BS.LEGAL.version === '2026-12-28' &&
+        /<b>Your agreement:<\/b> when you tick the box/.test(pv) && /whether you also ticked the separate box for news emails/.test(pv) && /To make an account you tick a box to agree to these terms and the Privacy Notice/.test(tv));
       // 6. the address is ONE setting: config.json "address"
       const place = 'earlyburd Corp, Vancouver, BC V6B 1C5, Canada';   // batch I: the postal code Shane gave
       ok(E + 'the place shown on Privacy, Terms, Help and Contact is config.json address ("Vancouver, BC V6B 1C5, Canada"), with no other postal code', cfgE.address === 'Vancouver, BC V6B 1C5, Canada' && [pv, tv, hv, ctv].every(v => v.indexOf(place) >= 0) && (pv + tv + hv + ctv).match(/[A-Z]\d[A-Z] ?\d[A-Z]\d/g).every(p => p === 'V6B 1C5'));
@@ -1102,7 +1134,7 @@ const before = () => fetches;
       }
       // 7. the AI advisor: wired in, switched off
       const html = read('index.html');
-      ok(E + 'config.json: ai_enabled false, ai_advisor_url is the ask function (https), no gateway, empty allowlist', cfgE.ai_enabled === false && cfgE.ai_advisor_url === 'https://yshqpizlwajqiwuozdcd.supabase.co/functions/v1/ask' && cfgE.ai_gateway_url === '' && cfgE.ai_allowlist.length === 0);
+      ok(E + 'config.json: ai_enabled false, ai_advisor_url is the ask function (https), no gateway, no list of accounts', cfgE.ai_enabled === false && cfgE.ai_advisor_url === 'https://yshqpizlwajqiwuozdcd.supabase.co/functions/v1/ask' && cfgE.ai_gateway_url === '' && !('ai_allowlist' in cfgE));
       ok(E + 'CSP connect-src already allows the advisor\u2019s host (the account service host), nothing new', html.indexOf("connect-src 'self' " + new (require('url').URL)(cfgE.ai_advisor_url).origin + ';') >= 0);
       ok(E + 'js/advisor.js is loaded after nudge/market.js and before ui.js, and is byte-identical to the edge function\u2019s shared copy', html.indexOf('js/nudge/market.js') < html.indexOf('js/advisor.js') && html.indexOf('js/advisor.js') < html.indexOf('js/ui.js') &&
         fs.readFileSync(path.join(APP, 'js', 'advisor.js')).equals(fs.readFileSync(path.join(APP, '..', 'supabase', 'functions', '_shared', 'advisor.js'))));
@@ -1114,13 +1146,13 @@ const before = () => fetches;
       AIm.configure(cfgE); signed = true; BS.auth = Object.assign({}, stub, { signedIn: () => true, session: () => ({ user: { email: 'tester@example.test' } }), token: () => Promise.resolve('tok') });
       let f1 = fetches, got = await BS.aiRead(uhiT, uhiCard, () => waited++);
       ok(E + 'ai_enabled false (as shipped): Our read gets nothing new, no "Checking…", nothing is sent', got === null && fetches === f1 && waited === 0 && AIm.advisorOn() === false && AIm.advisorUrl() === '');
-      ok(E + 'ai_enabled false: Privacy and Help say nothing about AI writing Our read', !/written by an AI/.test(R['/privacy'].view({ params: {}, query: {} })) && !/written by AI/.test(R['/help'].view({ params: {}, query: {} })));
-      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_allowlist: ['someone.else@example.test'] }));
-      f1 = fetches; got = await BS.aiRead(uhiT, uhiCard, () => waited++);
+      ok(E + 'ai_enabled false: Privacy and Help say nothing about AI writing Our read', !/written by an AI/.test(R['/privacy'].view({ params: {}, query: {} })) && !/\u201cOur read\u201d written by AI/.test(R['/help'].view({ params: {}, query: {} })));
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true })); nobody = true;
+      f1 = fetches; got = await BS.aiRead(uhiT, uhiCard, () => waited++); nobody = false;
       ok(E + 'switched on but the account is not on the allowlist: nothing is sent, nothing new drawn', got === null && fetches === f1 && waited === 0);
-      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_advisor_url: 'http://plain.example.test/ask', ai_allowlist: ['tester@example.test'] }));
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_advisor_url: 'http://plain.example.test/ask' }));
       ok(E + 'an advisor address that is not https is ignored (off)', AIm.advisorOn() === false);
-      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true, ai_allowlist: ['tester@example.test'] }));
+      AIm.configure(Object.assign({}, cfgE, { ai_enabled: true }));
       ok(E + 'switched on: Privacy and Help say Our read may be written by AI for test accounts, and exactly what is sent', /may be written by an AI/.test(R['/privacy'].view({ params: {}, query: {} })) && /the Suggested bid card and the tender\u2019s published fields, plus the account\u2019s email address/.test(R['/help'].view({ params: {}, query: {} })));
       const seen = []; gateway = (url, o) => { seen.push({ url, o }); return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify({ ok: true, id: 'h1', status: 'done', format: 'json', json: good })) }); };
       f1 = fetches; got = await BS.aiRead(uhiT, uhiCard, () => waited++);
@@ -1227,7 +1259,10 @@ const before = () => fetches;
         walk(path.join(tmp, 'awards'));
         const asked = []; gateway = url => { asked.push(url); return url in served ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(served[url]))) }) : Promise.reject(new Error('no network: ' + url)); };
         forget('awards'); Object.keys(BS.data).filter(k => /^awards\//.test(k)).forEach(forget);
-        const aw = await BS.load('awards').catch(() => []);
+        const recent = (await BS.load('awards').catch(() => [])).slice(), left = BS.olderCount();
+        ok(G + '28 Dec: the first load is the awards from 2025 on, without the older file; how many are left is known', !asked.some(u => /older/.test(u)) && recent.length > 0 && recent.every(a => a.date >= '2025-01-01') && left === served['data/awards/older.json'].rows.length, recent.length + ' ' + left);
+        const aw = await BS.load('awards-whole').catch(() => []);
+        ok(G + '28 Dec: the whole record is the same list, newest first, and nothing is left', aw === BS.data.awards && BS.olderCount() === 0 && aw.every((a, i) => !i || a.date <= aw[i - 1].date) && asked.length === new Set(asked).size, asked.join());
         const listed = ['id', 'title', 'buyer', 'buyer_id', 'regions', 'trades', 'value', 'counted', 'framework', 'date', 'suppliers', 'supplier_ids', 'url'];
         const want = sl.filter(a => !BS.futureAward(a)), byId = {}; aw.forEach(a => { byId[a.id] = a; });
         const same = want.every(a => listed.every(k => JSON.stringify(k === 'regions' && byId[a.id] && byId[a.id].noticeRegions ? byId[a.id].noticeRegions : byId[a.id] && byId[a.id][k]) === JSON.stringify(a[k])) && (a.currency || '') === (byId[a.id].currency || ''));
@@ -1376,13 +1411,13 @@ const before = () => fetches;
       const realCardFor = BS.ui.cardFor; BS.ui.cardFor = () => Promise.resolve({ state: 'ok', index: { today: BS.today(), coverage: {} }, card: CDJ });
       const sbox = () => ({ innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, querySelector: () => null });
       let bx = sbox(); const fr = await BS.ui.fillSuggest(bx, T({ id: 't7' }));
-      ok(J + 'Free: the price band box is the Pro gate ("Part of Pro", that the verdict above is free, the price with "not on sale yet", Upgrade to the Plan page): no range, and no verdict of its own', /Part of Pro/.test(bx.innerHTML) && /data-progate="suggest"/.test(bx.innerHTML) && /verdict above is free on every tender/.test(bx.innerHTML) && /href="#\/plan"[^>]*>Upgrade</.test(bx.innerHTML) && /Pro: CAD 12\.99 a month, billed in Canadian dollars, not on sale yet\./.test(bx.innerHTML) && !/sbverdict|sbrange/.test(bx.innerHTML) && fr.state === 'pro' && bx.attrs['data-state'] === 'pro', bx.innerHTML.slice(0, 300));
+      ok(J + 'Free: the price band box is the Pro gate ("Part of Pro", that the verdict above is free, the price with "not on sale yet", the way to the Plan page, which says "Upgrade" only when Pro is on sale): no range, and no verdict of its own', /Part of Pro/.test(bx.innerHTML) && /data-progate="suggest"/.test(bx.innerHTML) && /verdict above is free on every tender/.test(bx.innerHTML) && /href="#\/plan"[^>]*>See what Pro adds</.test(bx.innerHTML) && /Pro: CAD 12\.99 a month, billed in Canadian dollars, not on sale yet\./.test(bx.innerHTML) && !/sbverdict|sbrange/.test(bx.innerHTML) && fr.state === 'pro' && bx.attrs['data-state'] === 'pro', bx.innerHTML.slice(0, 300));
       signOut(); bx = sbox(); await BS.ui.fillSuggest(bx, T({ id: 't7' })); signIn();
       ok(J + 'signed out: the same Pro gate (never a verdict box: the verdict is at the top of the page, for everyone)', /data-progate="suggest"/.test(bx.innerHTML) && !/sbrange/.test(bx.innerHTML));
       asPro(); bx = sbox(); await BS.ui.fillSuggest(bx, T({ id: 't8' }));
       ok(J + 'Pro: the full card on any tender (the range), with no Free count and no gate', /id="sbrange"/.test(bx.innerHTML) && !/sbfree|Part of Pro/.test(bx.innerHTML));
       BS.ui.cardFor = realCardFor; asFree();
-      ok(J + 'Who won similar jobs (the same awards as the card) is Pro\u2019s too', /if \(r\.card && !BS\.billing\.isPro\(\)\) \{ pn\.innerHTML = lockHtml\('suggest'\); return; \}/.test(read('js/screens/tender.js')));
+      ok(J + 'Who won similar jobs: the card\u2019s own awards are Pro\u2019s; without Pro it lists the free latest winners (28 Dec: it repeated the Pro card) and never reads the card', /if \(!BS\.billing\.isPro\(\)\) \{ wonFree\(t, pn\); return; \}[^\n]*\n\s*U\.cardFor\(t\)/.test(read('js/screens/tender.js')) && !/cardFor\(|\.evidence/.test(read('js/screens/tender.js').split('function wonFree')[1].split('function wonPanel')[0]));
       // 8. Free's limits: award history
       const today = BS.today(), ago = m => { const d = new Date(today + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - m); return d.toISOString().slice(0, 10); };
       ok(J + 'Free searches awards from 12 months ago on; Pro the whole record', B.awardSince() === ago(12) && (asPro(), B.awardSince() === null) && (asFree(), true));
@@ -1431,7 +1466,7 @@ const before = () => fetches;
       ok(J + 'Privacy names Stripe as the payment processor, what Bidly keeps from it (never the card number), Stripe among where data goes, and that Pro is not on sale yet', /<b>Stripe<\/b> is our payment processor for Pro/.test(priv) && /We never receive your card number/.test(priv) && /Google and Stripe may process data/.test(priv) && /Pro is not on sale yet, so nothing goes to Stripe today/.test(priv));
       ok(J + 'Terms: two plans, Free and Pro at CAD 12.99 a month (from config.json), Coming soon is not part of Pro, payments by Stripe, no free trial, not on sale yet', /Bidly has two plans: Free, and Pro at CAD 12\.99 a month/.test(terms) && /Coming soon are not built yet and are not part of Pro/.test(terms) && /Payments are processed by Stripe/.test(terms) && /There is no free trial/.test(terms) && /Pro is not on sale yet and nothing is charged/.test(terms) && /Pro renews each month until you cancel/.test(terms));
       ok(J + 'the Privacy Notice says the estimate is kept in the account on Pro only, as the code does', /your estimate \(on Pro; on Free it stays on this device\)/.test(priv));
-      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-1 (batch M2)', /js\/account\.js\?v=20261228-1"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-1"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-1/.test(read('index.html')));
+      ok(J + 'index.html loads js/billing.js before ui.js and js/screens/plan.js; build 20261228-2 (batch M2)', /js\/account\.js\?v=20261228-2"><\/script>\n<script defer src="js\/billing\.js\?v=20261228-2"><\/script>/.test(read('index.html')) && read('index.html').indexOf('js/billing.js') < read('index.html').indexOf('js/ui.js') && /js\/screens\/plan\.js\?v=20261228-2/.test(read('index.html')));
     } catch (e) { ok(J + 'the batch J checks ran to the end', false, e.stack); }
     gateway = null; BS.auth = realAuth; BS.config = realCfg; BS.ui.lock = realLock; BS.toast = realToast; BS.redraw = realRedraw;
     delete store['bs:plan']; delete store['bs:session']; delete store['bs:suggest_uses']; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1530,7 +1565,7 @@ const before = () => fetches;
       const fjs = read('js/screens/find.js'), fit = read('js/nudge/fit.js'), askJs = read('js/nudge/ask.js');
       ok(K + 'one trade test, N.inTrades: N.isMine, N.filter and N.tradeCounts use it; find.js filters with N.filter / N.mine and counts with N.tradeCounts',
         /if \(use\.trades && p\.trades\.length && !N\.inTrades\(t, p\.trades\)\) return false;/.test(fit) && /if \(f\.trades && f\.trades\.length && !N\.inTrades\(t, f\.trades\)\) return false;/.test(askJs) && /return N\.inTrades\(t, \[s\]\);/.test(askJs) &&
-        /N\.tradeCounts\(base, slugs\)/.test(fjs) && !/t\.trades|\.trades\.some|\.trades \|\| \[\]\)\.some/.test(fjs) && (fit + askJs).match(/\.some\(function \(x\) \{ return (trades|p\.trades|f\.trades)\.indexOf\(x\) >= 0; \}\)/g).length === 1);
+        /N\.tradeCounts\(base, slugs\)/.test(fjs) && !/t\.trades(?!\.length > 0\))|\.trades\.some|\.trades \|\| \[\]\)\.some/.test(fjs) && (fit + askJs).match(/\.some\(function \(x\) \{ return (trades|p\.trades|f\.trades)\.indexOf\(x\) >= 0; \}\)/g).length === 1);
       ok(K + 'the chips come from the data (meta.json trades) only; the order list in find.js names no category the service lacks', (() => {
         const first = JSON.parse(('[' + /var FIRST = \[([^\]]+)\]/.exec(fjs)[1] + ']').replace(/'/g, '"'));
         const py = process.env.SERVICE_DIR && path.join(process.env.SERVICE_DIR, 'bidscaffold', 'trades.py');
@@ -1542,7 +1577,7 @@ const before = () => fetches;
       ok(K + 'the trade row is one line that scrolls sideways (nowrap, overflow-x auto) and its chips do not shrink or wrap', /\.tchips \{ flex-wrap: nowrap; overflow-x: auto;/.test(fcss) && /\.tchips \.schip \{ flex: none; white-space: nowrap; \}/.test(fcss));
       ok(K + 'tap targets: the chips are .schip, 48 px tall (at least 40)', +(/\.schip \{[^}]*min-height: (\d+)px/.exec(base) || [])[1] >= 40 && !/\.tchips[^{]*\{[^}]*(min-height|height|padding-block)/.test(fcss.replace(/\.tchips \{ flex-wrap[^}]*\}/, '')));
       ok(K + 'the chip numbers use the accent tokens only (accent text; navy on the amber when pressed)', /\.schip \.n \{[^}]*color: var\(--accent-text\);/.test(fcss) && /\.schip\[aria-pressed="true"\] \.n \{ color: var\(--accent-ink\); \}/.test(fcss) && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(fcss));
-      ok(K + 'build moved on with each batch (20261228-1, batch M2) on every file address', /data-version="20261228-1"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-1/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-1/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
+      ok(K + 'build moved on with each batch (20261228-2, batch M2) on every file address', /data-version="20261228-2"/.test(read('index.html')) && /js\/screens\/find\.js\?v=20261228-2/.test(read('index.html')) && /css\/screens\/find\.css\?v=20261228-2/.test(read('index.html')) && !/20261220-6|20261221-1"|20261221-3"/.test(read('index.html')));
     } catch (e) { ok(K + 'the batch K checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.data.meta = metaBefore; BS.data.tenders = []; if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
   }
@@ -1674,7 +1709,7 @@ const before = () => fetches;
       const zchips = v => [...v.matchAll(/<a class="schip" role="button" aria-pressed="(true|false)"(?: data-size="([a-z])")? href="([^"]+)">(?:)?([^<]*)</g)].map(m => ({ on: m[1] === 'true', z: m[2] || '', href: m[3] }));
       ok(M + 'a row of job sizes under the trades: Any size, up to £50k, £50k to £250k, £250k to £1m, over £1m', /<div class="schips tchips zchips" id="zchips" role="group" aria-label="Job size"><a class="schip" role="button" aria-pressed="true" href="[^"]*">Any size<\/a>/.test(zall) && /Up to £50k[\s\S]*£50k to £250k[\s\S]*£250k to £1m[\s\S]*Over £1m/.test(zall.split('id="zchips"')[1].split('</div>')[0]));
       ok(M + 'up to £50k lists only tenders with a value up to £50k, says so in the count line, and says how many publish no value', cnt(zs) === 2 && /href="#\/t\/m11"/.test(zs) && /href="#\/t\/m12"/.test(zs) && /2 open tenders up to £50k/.test(zs) && /id="novalue">/.test(zs) === tl.some(t => !t.value && BS.isOpen(t)) && /class="schip clear"/.test(zs), (/id="count"[^<]*/.exec(zs) || [''])[0]);
-      ok(M + 'the size chip\u2019s link toggles it off (z=\'\'), other links keep it (z=s), and the trade chips count under it', /data-size="s" href="[^"]*"/.test(zs) && !/data-size="s" href="[^"]*z=s/.test(zs) && /data-size="m" href="[^"]*z=m/.test(zs) && /<a class="schip tchip all" role="button" aria-pressed="true" href="[^"]*z=s[^"]*">All<span class="n">2<\/span>/.test(zs));
+      ok(M + 'the size chip\u2019s link toggles it off (z=\'\'), other links keep it (z=s), and the trade chips count under it', /data-size="s" href="[^"]*"/.test(zs) && !/data-size="s" href="[^"]*z=s/.test(zs) && /data-size="m" href="[^"]*z=m/.test(zs) && /<a class="schip tchip all" role="button" aria-pressed="true" href="[^"]*z=s[^"]*">All trades<span class="n">2<\/span>/.test(zs));
       // 7. typed words narrow the search (the "kitchen" of "kitchen refurbishment" was dropped)
       const pk = N.parseAsk('kitchen refurbishment', BS.data.meta);
       ok(M + 'the reader keeps the words it does not turn into a filter: "kitchen refurbishment" is fit-out AND "kitchen"', N.isSearch(pk) && pk.f.trades.join() === 'fit-out' && pk.f.words.join() === 'kitchen' && N.filter(tl, pk.f, P()).map(t => t.id).join() === 'm11' && /mentioning “kitchen”/.test(N.readAs(pk).join(' · ')));
@@ -1683,7 +1718,7 @@ const before = () => fetches;
       const fk = R['/find'].view({ params: {}, query: { ask: 'kitchen refurbishment' }, path: '/find' });
       ok(M + 'Find work narrows to it and says "mentioning kitchen"', cnt(fk) === 1 && /Nudge read this as:<\/b> Fit-out · mentioning “kitchen”/.test(fk), (/id="count"[^<]*/.exec(fk) || [''])[0]);
       // 8. wording: no closing date, cut titles, the price
-      ok(M + '"No closing date published" wherever a notice gives none (never "Closes Not published", never a blank)', BS.ui.closes({ deadline: '' }) === 'No closing date published' && BS.ui.closesLine({ deadline: '' }) === 'no closing date published' && !/Closes Not published|'No date'|No closing date given|Closing date not published/.test(allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n')));
+      ok(M + '"Closing date not found: check the notice" wherever Bidly has none (never "Closes Not published", never a blank)', BS.ui.closes({ deadline: '' }) === 'Closing date not found: check the notice' && BS.ui.closesLine({ deadline: '' }) === 'closing date not found: check the notice' && !/Closes Not published|'No date'|No closing date given|Closing date not published/.test(allJs().map(f => fs.readFileSync(f, 'utf8')).join('\n')));
       ok(M + 'card titles wrap (no 3-line cut) and are cut only past N.NAME_MAX (140) characters', N.NAME_MAX === 140 && !/\.scard h3 \{[^}]*line-clamp/.test(read('css/base.css')));
       // 9. no "Loading" words and no blank boxes on first paint: skeletons where data is still coming
       ok(M + 'no "Loading published ..." words left: Home\u2019s award tiles, the price band box and Who won show grey skeleton bars, and the verdict tile is drawn with Home', !allJs().some(f => /Loading published award|Loading published awards/.test(fs.readFileSync(f, 'utf8'))) &&
@@ -1826,7 +1861,7 @@ const before = () => fetches;
       ok(M + 'used equipment: every link says results may be overseas and not in £; the page names Canada or the US and CA$ or US$, and shows a tag', /they may be overseas and not priced in £\./.test(BS.USED_NOT_UK) && /listings may be in Canada or the US and priced in CA\$ or US\$, not in pounds/.test(uv) && /id="usedabroad">May show overseas listings, not in £</.test(uv) && uv.indexOf(BS.USED_NOT_UK) > 0 && BS.usedBonus().indexOf(BS.USED_NOT_UK) > 0 && BS.usedCard().indexOf(BS.USED_NOT_UK) > 0);
       ok(M + 'used equipment: the name is written in lower case in the screen\'s title and text', !/Early ?[Bb]urd|EARLY ?BURD/.test(read('js/screens/used.js')) && /early(burd)/.test(R['/costs/used'].title));
       // 9. the build
-      ok(M + 'build 20261228-1 on every file address in index.html', (read('index.html').match(/\?v=20261228-1"/g) || []).length > 40 && !/\?v=(?!20261228-1")/.test(read('index.html')) && /data-version="20261228-1"/.test(read('index.html')));
+      ok(M + 'build 20261228-2 on every file address in index.html', (read('index.html').match(/\?v=20261228-2"/g) || []).length > 40 && !/\?v=(?!20261228-2")/.test(read('index.html')) && /data-version="20261228-2"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M3 checks ran to the end', false, e.stack); }
     BS.refilter = realRefilter; BS.set = realSet; BS.config = realCfg; BS.auth = realAuth;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1887,7 +1922,7 @@ const before = () => fetches;
         /history\.scrollRestoration = 'manual'/.test(app) && /if \(!settling\) scrolls\[location\.hash\] = window\.scrollY/.test(app) && /BS\.backScroll\(scrolls\[location\.hash\], document\.documentElement\.scrollHeight, window\.innerHeight\)/.test(app));
       // app.js run once in a stand-in page (its start waits for DOMContentLoaded, which never comes here)
       const docBefore = global.document, saved = { route: BS.route, routes: BS.routes, start: BS.start, go: BS.go, redraw: BS.redraw, canGoBack: BS.canGoBack, replaceTo: BS.replaceTo, isWide: BS.isWide, VERSION: BS.VERSION, id: BS.id };
-      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-1' }, addEventListener: () => {} });
+      global.document = Object.assign(Object.create(docBefore || {}), { documentElement: { getAttribute: () => '20261228-2' }, addEventListener: () => {} });
       delete require.cache[require.resolve(path.join(APP, 'js', 'app.js'))]; require(path.join(APP, 'js', 'app.js'));
       const backScroll = BS.backScroll;
       global.document = docBefore; Object.assign(BS, saved);
@@ -1921,7 +1956,7 @@ const before = () => fetches;
       BS.data.tenders = []; const sp = view('/welcome');
       ok(M + 'welcome page: "Free to use. Pro is planned at CAD 12.99 a month, billed in Canadian dollars; it is not on sale yet. See the plans" (the price from config.json, no £ figure)',
         /id="sppriceline">Free to use\. Pro is planned at CAD 12\.99 a month, billed in Canadian dollars; it is not on sale yet\. <a class="link y" href="#\/plan">See the plans<\/a>\.<\/p>/.test(sp) && !/£\s?\d/.test((sp.match(/id="sppriceline">[^]*?<\/p>/) || [''])[0]) && !/12\.99/.test(read('js/screens/splash.js')));
-      ok(M + 'welcome page: Nudge is explained once ("plain rules, no AI"); "No alert emails yet ... no start date"; the sources in the footer', (sp.match(/id="nudgeis"/g) || []).length === 1 && /Nudge is Bidly\u2019s helper: plain rules, no AI/.test(sp) && /id="noalerts">No alert emails yet: Bidly sends none, and there is no start date\./.test(sp) && /id="spsrc">Source-linked data from Find a Tender, Contracts Finder and Public Contracts Scotland\./.test(sp));
+      ok(M + 'welcome page: Nudge is explained once (plain rules; "no AI" is not said while AI reads notices); "No alert emails yet ... no start date"; the sources in the footer', (sp.match(/id="nudgeis"/g) || []).length === 1 && /Nudge is Bidly\u2019s helper: plain rules that read/.test(sp) && !/no AI,/.test(sp) && /id="noalerts">No alert emails yet: Bidly sends none, and there is no start date\./.test(sp) && /id="spsrc">Source-linked data from Find a Tender, Contracts Finder and Public Contracts Scotland\./.test(sp));
       ok(M + 'Help says the same about alert emails (BS.NO_ALERTS, one sentence for every page)', /No alert emails yet: Bidly sends none, and there is no start date/.test(help));
       // 9. the price's currency in words, never a £ figure
       ok(M + 'the Pro price names its currency: "billed in Canadian dollars" (pounds sterling, US dollars, euros named too); no GBP figure is worked out anywhere', BS.billing.billedIn() === 'billed in Canadian dollars' &&
@@ -1967,7 +2002,7 @@ const before = () => fetches;
       ok(M + 'example mode shows real awards and prices: no screen says "Example mode has no award notices" any more', !allJs().some(f => /Example mode has no award notices/.test(fs.readFileSync(f, 'utf8'))) && !/if \(BS\.ex\) \{ put\(won/.test(read('js/screens/overview.js')));
       BS.ex = false;
       // 13. the build
-      ok(M + 'build 20261228-1 on every file address in index.html', (read('index.html').match(/\?v=20261228-1"/g) || []).length > 40 && !/\?v=(?!20261228-1")/.test(read('index.html')) && /data-version="20261228-1"/.test(read('index.html')));
+      ok(M + 'build 20261228-2 on every file address in index.html', (read('index.html').match(/\?v=20261228-2"/g) || []).length > 40 && !/\?v=(?!20261228-2")/.test(read('index.html')) && /data-version="20261228-2"/.test(read('index.html')));
     } catch (e) { ok(M + 'the batch M2 checks ran to the end', false, e.stack); }
     BS.ex = false; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; global.sessionStorage = sessBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -1999,7 +2034,7 @@ const before = () => fetches;
       ok(E + 'Bid when trade, area, job size and time all fit, though no price can be checked (this was "Maybe": the price card decided it)', ['no-ratio', 'few-awards', 'spread'].every(w => is(V(J(), C({ why: w })), 'go', /^Fits your trade \(roofing\), area and job size, and closes in 20 days\. Past awards give no reliable price guide\.$/)), V(J()).why);
       ok(E + 'a missing fact is never a fit: no value, no region, no closing date, no trade are each Maybe, naming the fact and what to check',
         is(V(J({ value: null })), 'maybe', /^Fits your trade and area\. The notice gives no value: check the size of the job\.$/) && is(V(J({ regions: ['UK-wide'] })), 'maybe', /^Fits your trade and job size\. The notice names no region: check where the work is\.$/) &&
-        is(V(J({ deadline: '' })), 'maybe', /The notice gives no closing date: check it before you start\.$/) && is(V(J({ trades: [] })), 'maybe', /^The notice does not say which trade it needs: read the scope\.$/), [V(J({ value: null })).why, V(J({ regions: ['UK-wide'] })).why].join(' | '));
+        is(V(J({ deadline: '' })), 'maybe', /Bidly has found no closing date: check the notice before you start\.$/) && is(V(J({ trades: [] })), 'maybe', /^The notice does not say which trade it needs: read the scope\.$/), [V(J({ value: null })).why, V(J({ regions: ['UK-wide'] })).why].join(' | '));
       ok(E + 'several missing facts: the first in full, the others named after it', V(J({ value: null, deadline: '' })).why === 'Fits your trade and area. The notice gives no value: check the size of the job. Also check the closing date.', V(J({ value: null, deadline: '' })).why);
       ok(E + 'a notice listing all nine English regions does not say where the work is: Maybe, not Bid', is(V(J({ regions: BS.ENGLAND.slice() })), 'maybe', /lists 9 regions, not one place: check where the work is/) && V(J({ regions: BS.ENGLAND.slice() }), C(), P({ areas: [], reach: 'uk', min: '', max: '' })).v === 'go');
       { const near = J({ regions: [YH], regions_listed: 9, buyer: 'Bilton Parish Council' }), far = J({ regions: ['South West'], regions_listed: 9, buyer: 'Truro City Council' }), row = N.canBid(near, roofer).rows.find(r => r.k === 'Area');
@@ -2088,15 +2123,15 @@ const before = () => fetches;
       ok(E + 'Plan says why the price is in Canadian dollars, and nothing about VAT, tax or a pounds figure; another currency says nothing', /id="whycad">Why Canadian dollars\? Bidly is run from Canada by earlyburd Corp, so its price is set in Canadian dollars\.<\/p>/.test(pl) && !/\bVAT\b|\btax\b|£\s?\d/i.test(pl) && (BS.config.pro_price = { amount: 9, currency: 'GBP', interval: 'month' }, !/whycad/.test(view('/plan'))));
       BS.config = JSON.parse(read('config.json'));
       // K
-      const words = () => [view('/welcome'), view('/privacy'), BS.nudgeIs()], off = words();
+      const words = () => [view('/welcome'), view('/privacy'), BS.nudgeIs(), view('/help')]; BS.config = Object.assign({}, BS.config, { analysis_enabled: false }); const off = words();
       BS.config = Object.assign({}, BS.config, { analysis_enabled: true }); const on = words();
       BS.config = {}; const lost = words(); BS.config = JSON.parse(read('config.json'));
-      ok(E + 'analysis off (as shipped): "plain rules, no AI" on the welcome page, and no word of AI reading notices in the Privacy Notice', BS.config.analysis_enabled === false && /plain rules, no AI, that read/.test(off[0]) && !/aianalysis/.test(off[1]));
-      ok(E + 'analysis on, by config.json alone: the welcome page drops "no AI" and says AI (Claude, by Anthropic) reads the public notices, does not decide the verdict and is sent nothing about you; the Privacy Notice says the same', !/no AI/.test(on[2]) && /AI \(Claude, by Anthropic\) reads the public tender notices\. It does not decide Bid, Maybe or Skip, and nothing about you is sent to it\./.test(on[0]) && /id="aianalysis">/.test(on[1]) && /AI \(Claude, by Anthropic\) reads the public tender notices\./.test(on[1]) && /still decided by plain rules/.test(on[1]));
+      ok(E + 'analysis off: "plain rules, no AI" on the welcome page, and no word of AI reading notices in the Privacy Notice', BS.config.analysis_enabled === true && /plain rules, no AI, that read/.test(off[0]) && !/aianalysis/.test(off[1]));
+      ok(E + 'analysis on, by config.json alone: the welcome page drops "no AI" and says AI (Claude, by Anthropic) reads some of the newest notices, does not decide the verdict and is sent nothing about you; the Privacy Notice says the same', !/no AI/.test(on[2]) && /AI \(Claude, by Anthropic\) reads the full text of some of the newest public tender notices and writes a short summary, marked as AI on the tender\u2019s page\. It does not decide Bid, Maybe or Skip, and nothing about you is sent to it\./.test(on[0]) && /id="aianalysis">/.test(on[1]) && /AI \(Claude, by Anthropic\) reads the full text of some of the newest public tender notices/.test(on[1]) && /can still be wrong/.test(on[1]) && /The official notice is the authority|official notice is the authority/.test(on[3]) && !/not been read by AI/.test(off[3]) && /still decided by plain rules/.test(on[1]));
       BS.config = Object.assign({}, BS.config, { analysis_enabled: true, ai_enabled: true }); const both = BS.nudgeIs(); BS.config = JSON.parse(read('config.json'));
       ok(E + 'review: with the assistant (ai_enabled) on as well, which is sent a tester\u2019s email address, "nothing about you is sent" is not said; the Privacy Notice names the winners and values of past awards the AI is given', !/nothing about you/.test(both) && !/no AI/.test(both) && /what past award notices published about similar work \(who won, and for how much\)/.test(on[1]));
       ok(E + 'config.json did not load: "no AI" is not claimed', !/no AI/.test(lost[2]));
-      { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'analysis.py'), 'utf8'); ok(E + 'and it is true: the analysis job never touches the accounts database or a member\u2019s settings, and no app file sends it anything', !/supabase|user_state|bs:prefs|bidly_my_/i.test(py) && !allJs().some(f => /NUDGE_AI_URL|\/v1\/jobs/.test(fs.readFileSync(f, 'utf8')))); }
+      { const py = fs.readFileSync(path.join(APP, '..', 'tools', 'analysis.py'), 'utf8'); ok(E + 'and it is true: the analysis job never touches the accounts database or a member\u2019s settings, and no app file sends it anything', !/user_state|\bprofiles\b|rest\/v1|auth\/v1|supabase_key|bs:prefs|bidly_my_/i.test(py) && !allJs().some(f => /NUDGE_AI_URL|\/v1\/jobs/.test(fs.readFileSync(f, 'utf8')))); }
     } catch (e) { ok(E + 'the batch N checks ran to the end', false, e.stack); }
     Date.now = realNow; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2186,8 +2221,9 @@ const before = () => fetches;
       store['bs:prefs'] = JSON.stringify(P({ trades: [], areas: [], home: '', min: '', max: '' })); BS.data.buyers = [{ id: 'b', name: 'B', kind: 'Councils', awards: 1, trades: [], regions: [] }];
       const b0 = view('/buyers'); store['bs:prefs'] = JSON.stringify(P({})); const b1 = view('/buyers');
       ok(E + '27: the buyers\u2019 order is named for what it is', /Sort: Most awards and open tenders/.test(b0) && /Sort: Your trade and area first/.test(b1) && !/Relevance/.test(b0 + b1));
-      ok(E + 'the Terms\u2019 date and version did not change (no one is asked to agree again)', BS.LEGAL.version === '2026-12-20');
-      ok(E + 'analysis stays off', BS.config.analysis_enabled === false && BS.config.ai_enabled === false && BS.config.payments === 'off');
+      ok(E + 'the Terms\u2019 date and version moved on 28 Dec 2026 (Google-only sign-in, alert emails), so members are asked to agree again', BS.LEGAL.version === '2026-12-28');
+      ok(E + 'the Terms\u2019 date and version moved on 28 Dec 2026 (Google-only sign-in, alert emails), so members are asked to agree again', BS.LEGAL.version === '2026-12-28');
+      ok(E + 'the AI assistant stays off', BS.config.ai_enabled === false && BS.config.payments === 'off');
     } catch (e) { ok(E + 'the batch O checks ran to the end', false, e.stack); }
     BS.ex = realEx; BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore; delete store['bs:awardFilters'];
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2218,8 +2254,19 @@ const before = () => fetches;
       ok(E + '1: a firm whose own region is another is told to Skip', V(ash, yh).v === 'no-go' && /Reserved for firms based in the North West, and your region is Yorkshire and the Humber/.test(V(ash, yh).why), V(ash, yh).why);
       ok(E + '1: signed out it is said too', V(ash, null).v === 'maybe' && /reserved this for firms based in one area/.test(V(ash, null).why) && /never shown as a Bid; set your trades and area to see if it is a Skip\.$/.test(V(ash, null).why) && !/for a Bid or Skip/.test(V(ash, null).why), V(ash, null).why);
       ok(E + '1: nowhere is it said that any firm can bid; the notice\u2019s own sentence is shown', !/any firm can send|anyone can bid/i.test(all(ash) + N.canBid(ash, nw).rows.map(r => r.why).join(' ') + N.pickText(N.pickWhy(ash))) && all(ash).includes(Q) && N.checklist(ash).some(i => i.id === 'limit' && i.text.includes(Q)), N.pickText(N.pickWhy(ash)));
-      const kinds = { uk: ['maybe', /firms in the UK/], small: ['maybe', /small firms or charities/], supported: ['maybe', /supported businesses/], invited: ['no-go', /Only firms the buyer has invited/], members: ['no-go', /already on the buyer\u2019s framework/], other: ['maybe', /not every firm can bid/], strange: ['maybe', /not every firm can bid/] };
+      const kinds = { uk: ['maybe', /firms in the UK/], small: ['maybe', /small and medium firms/], supported: ['maybe', /supported businesses/], invited: ['no-go', /Only firms the buyer has invited/], members: ['no-go', /already on the buyer\u2019s framework/], other: ['maybe', /not every firm can bid/], strange: ['maybe', /not every firm can bid/] };
       ok(E + '1: every kind of limit gives Maybe or Skip with its reason, never a Bid', Object.keys(kinds).every(k => { const v = V(J({ reserved: { kind: k, quote: 'x' } })); return v.v === kinds[k][0] && kinds[k][1].test(v.why); }), Object.keys(kinds).map(k => V(J({ reserved: { kind: k, quote: 'x' } })).why).join(' | '));
+      // 28 Dec 2026, the audit: what is open, and limits given only as a code
+      {
+        const ago = d => new Date(Date.parse(BS.today() + 'T00:00:00Z') - d * 864e5).toISOString().slice(0, 10), open = o => BS.isOpen(T(Object.assign({ deadline: '' }, o)));
+        ok(E + 'audit 1: a tender with no closing date is open for 30 days after it was published, not for as long as it is stored', open({ published: ago(3) }) && open({ published: ago(30) }) && !open({ published: ago(31) }) && /may have closed/.test(BS.shutWhy(T({ deadline: '', published: ago(31) }))));
+        ok(E + 'audit 16: a notice that asks for no bid is not open, whatever its dates, and says why', ['planned', 'notice', 'closed'].every(k => !BS.isOpen(T({ not_open: k }))) && /marked as planned/.test(V(J({ not_open: 'planned', deadline: '' })).why) && /does not ask for bids/.test(V(J({ not_open: 'notice', deadline: '' })).why));
+        ok(E + 'audit 1: the date to ask to take part by says so', /\(to ask to take part\)$/.test(BS.ui.closes(T({ deadline_kind: 'take_part' }))) && !/take part/.test(BS.ui.closes(T({}))));
+        ok(E + 'merge 28 Dec: a take-part date at midnight says both, and the tender page and brief label it', BS.ui.closes(T({ deadline_kind: 'take_part', deadline: '2099-01-14T00:00:00Z' })).startsWith('midnight, end of 13 Jan') && /to ask to take part\)$/.test(BS.ui.closes(T({ deadline_kind: 'take_part', deadline: '2099-01-14T00:00:00Z' }))) && ['tender', 'brief'].every(f => /'take_part' \? 'Ask to take part by' : 'Closes'/.test(read('js/screens/' + f + '.js'))));
+        { const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10); ok(E + 'merge 28 Dec: an undated tender counts its 30 days from the day it was published, midnight or not', BS.isOpen(T({ deadline: '', published: day(30) + 'T00:00:00Z' })) === BS.isOpen(T({ deadline: '', published: day(30) }))); }
+        const sme = N.limit(J({ reserved: { kind: 'small', quote: '' } })), area = N.limit(J({ reserved: { kind: 'area', quote: '', place: 'Worcestershire', more: { kind: 'small', quote: '' } } }));
+        ok(E + 'audit 2: a job kept for small firms says most trade firms qualify, quotes nothing, and never says supported businesses', /Most trade firms qualify/.test(sme.full) && !/\u201c|supported/.test(sme.full) && /Worcestershire/.test(area.full) && /small and medium/.test(area.full), sme.full + ' | ' + area.full);
+      }
       ok(E + '1: members of a dynamic market: any firm can join, so Maybe', V(J({ reserved: { kind: 'members', quote: 'restricted to members of the Dynamic Market for Legionella' } })).v === 'maybe');
       ok(E + '1: some lots reserved, or a trade body asked for, is Maybe with its own words, whatever the kind', V(J({ reserved: { kind: 'invited', quote: 'Lot 2 is reserved', part: true } })).v === 'maybe' && /some of the lots/.test(V(J({ reserved: { kind: 'area', part: true, quote: 'x', regions: [NW] } }), yh).why) && V(J({ reserved: { kind: 'body', quote: 'members of LEIA' } })).v === 'maybe' && /belong to a named body/.test(V(J({ reserved: { kind: 'body', quote: 'members of LEIA' } })).why));
       const twin = (o, p) => BS.dedupe([J(Object.assign({ id: 'cf:tender:a', title: 'Twin job', deadline: '2027-01-08T12:00:00Z', published: '2026-12-20', reserved: { kind: 'uk', quote: 'x' } }, o)), J(Object.assign({ id: 'fts:tender:b', title: 'Twin job', deadline: '2027-01-08T12:00:00Z', published: '2026-12-21' }, p))]);
@@ -2238,11 +2285,11 @@ const before = () => fetches;
       ok(E + 'a typed search is counted as one, not as "in all, every trade and area"', /1 open tender for this search \(of 2 open in all\)/.test(typed) && !/in all, every trade and area/.test(typed) && /in all, every trade and area/.test(view('/find')));
       ok(E + '"re-roof", "reroof" and "re-roofing" are read as Roofing', ['re-roof', 'reroof leeds', 're-roofing in Yorkshire', 'roof'].every(q => { const f = N.parseAsk(q, BS.data.meta).f; return f.trades.join() === 'roofing' && !f.words.length; }));
       // words
-      ok(E + 'a closing time of 00:00 is said to be the night before', /^Fri 8 Jan 2027, 00:00 \(the night before\)$/.test(BS.dateTime('2027-01-08T00:00:00Z')) && !/night/.test(BS.dateTime('2027-01-08T12:00:00Z')) && BS.atMidnight('2027-01-08T00:00:00Z') && !BS.atMidnight('2027-01-08'));
+      ok(E + 'a closing time of 00:00 is said as the day before it, everywhere the same (28 Dec)', BS.dateTime('2027-01-08T00:00:00Z') === 'Thu 7 Jan 2027, midnight (the end of that day)' && BS.closesOn('2027-01-08T00:00:00Z', true) === 'midnight, end of 07 Jan' && BS.closesOn('2027-01-08T12:00:00Z', true) === '08 Jan' && BS.daysTo('2027-01-08T00:00:00Z') === BS.daysTo('2027-01-07T12:00:00Z') && !/night/.test(BS.dateTime('2027-01-08T12:00:00Z')) && BS.atMidnight('2027-01-08T00:00:00Z') && !BS.atMidnight('2027-01-08'));
       ok(E + 'the summary of a notice with no trade is two sentences', /has work in the North West, worth about \u00a345k by the buyer\u2019s estimate\. Trade not stated: read the scope\./.test(N.summary(J({ trades: [] }))), N.summary(J({ trades: [] })));
       const src = view('/sources');
-      ok(E + 'a source whose last read failed is said to be behind, one that recovered is not', /Sell2Wales did not answer in full on 22 Dec 2026/.test(src) && !/Public Contracts Scotland did not/.test(src));
-      ok(E + 'analysis stays off', BS.config.analysis_enabled === false && BS.config.ai_enabled === false && BS.config.payments === 'off');
+      ok(E + 'a source whose last read failed is said to be behind, one that recovered is not, and one never read at all says so (28 Dec)', /Bidly has not been able to read Sell2Wales yet\. Welsh notices here come from the other services\./.test(src) && !/Sell2Wales did not answer/.test(src) && (BS.data.meta.source_status.s2w.last_refreshed = '2026-12-01T06:00:00Z', /Sell2Wales did not answer in full on 22 Dec 2026 \(last read in full on 01 Dec 2026\)/.test(view('/sources'))) && !/Public Contracts Scotland did not/.test(src));
+      ok(E + 'the AI assistant stays off', BS.config.ai_enabled === false && BS.config.payments === 'off');
     } catch (e) { ok(E + 'the batch P checks ran to the end', false, e.stack); }
     BS.auth = realAuth; BS.config = realCfg; global.location = locBefore; BS.data.meta = metaBefore;
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;
@@ -2290,7 +2337,7 @@ const before = () => fetches;
       ok(E + '2: made-up example tenders are read whole', !BS.example || ex.length > 0 && ex.every(t => t.read_whole === true));
       // 4: where the place comes from
       ok(E + '4: a place taken from another stored notice is said to be, and to be checked', /the body its text says the work is for works in Wales, by its other notices\. Check/.test(N.placeNote(J({ regions: ['Wales'], place_from: 'client' }))) && /another notice of the same project is in the North West\. Check/.test(N.placeNote(J({ place_from: 'project' }))));
-      ok(E + 'nothing is switched on', BS.config.analysis_enabled === false && BS.config.ai_enabled === false && BS.config.payments === 'off');
+      ok(E + 'neither the assistant nor payments are on', BS.config.ai_enabled === false && BS.config.payments === 'off');
     } catch (e) { ok(E + 'the batch Q checks ran to the end', false, e.stack); }
     BS.config = cfg; BS.auth = authBefore; BS.data.tenders = []; delete BS.data['bid-cards'];
     if (prefsBefore == null) delete store['bs:prefs']; else store['bs:prefs'] = prefsBefore;

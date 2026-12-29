@@ -12,7 +12,7 @@
      the Terms or Privacy Notice change, change it here and every member is asked to agree again. */
   BS.OPERATOR = 'earlyburd Corp';
   BS.DEFAULT_PLACE = 'Vancouver, BC, Canada';
-  BS.LEGAL = { version: '2026-12-20', date: '20 December 2026' };
+  BS.LEGAL = { version: '2026-12-28', date: '28 December 2026' };
   BS.operatorLine = function () {
     var a = String((BS.config && BS.config.address) || '').trim();
     return BS.OPERATOR + ', ' + (a || BS.DEFAULT_PLACE);
@@ -75,18 +75,20 @@
   /* "Fri 28 Mar 2025, 17:00" (UK time) */
   BS.dateTime = function (iso) {
     if (!iso) return '—';
-    var day = BS.dayOf(iso), l = iso.length > 15 ? BS.london(iso) : null, d = new Date(day + 'T12:00:00Z');
-    return DAY[d.getUTCDay()] + ' ' + (+day.slice(8, 10)) + ' ' + MON[+day.slice(5, 7) - 1] + ' ' + day.slice(0, 4) + (l ? ', ' + l.time + (l.time === '00:00' ? ' (the night before)' : '') : '');
+    var l = iso.length > 15 ? BS.london(iso) : null, night = BS.atMidnight(iso), day = night ? BS.lastDay(iso) : BS.dayOf(iso), d = new Date(day + 'T12:00:00Z');
+    return DAY[d.getUTCDay()] + ' ' + (+day.slice(8, 10)) + ' ' + MON[+day.slice(5, 7) - 1] + ' ' + day.slice(0, 4) + (night ? ', midnight (the end of that day)' : l ? ', ' + l.time : '');
   };
-  /* Batch P: a closing time of 00:00 is the first minute of that day, so the last working day is the one before; every place a date is
-     said for it says 00:00 too. */
+  /* A closing time of 00:00 is the first minute of that day, so the last day to bid is the one before. 28 Dec 2026: every place says
+     that day ("midnight, end of 07 Jan") and counts the days to it ("08 Jan at 00:00, in 11 days" had to be worked out). */
   BS.atMidnight = function (iso) { var l = String(iso || '').length > 15 ? BS.london(iso) : null; return !!l && l.time === '00:00'; };
+  BS.lastDay = function (iso) { var d = BS.dayOf(iso); return BS.atMidnight(iso) ? new Date(Date.parse(d + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) : d; };
+  BS.closesOn = function (iso, short) { return (BS.atMidnight(iso) ? 'midnight, end of ' : '') + BS.date(BS.lastDay(iso), short); };
   BS.today = function () { return BS.london().date; };
-  BS.NO_CLOSING = 'No closing date published';   // the one wording wherever a notice gives no closing date
-  /* Whole UK calendar days from today to the day of iso: 0 today, 1 tomorrow (not hours rounded up). */
+  BS.NO_CLOSING = 'Closing date not found: check the notice';   // the one wording wherever a notice gives no closing date
+  /* Whole UK calendar days from today to the last day of iso (BS.lastDay): 0 today, 1 tomorrow (not hours rounded up). */
   BS.daysTo = function (iso) {
     if (!iso) return null;
-    var a = Date.parse(BS.today() + 'T00:00:00Z'), b = Date.parse(BS.dayOf(iso) + 'T00:00:00Z');
+    var a = Date.parse(BS.today() + 'T00:00:00Z'), b = Date.parse(BS.lastDay(iso) + 'T00:00:00Z');
     return isNaN(b) ? null : Math.round((b - a) / 864e5);
   };
   BS.tradeName = function (slug) { var t = (BS.data.meta.trades || []).filter(function (x) { return x[0] === slug; })[0]; return t ? t[1] : slug; };
@@ -142,6 +144,8 @@
     var by = {}, first = '', now = BS.today().slice(0, 7), n = function (x) { return x.toLocaleString('en-GB'); };
     (awards || []).forEach(function (a) { var d = String(a.date || '').slice(0, 10); if (!d) return; by[d.slice(0, 7)] = (by[d.slice(0, 7)] || 0) + 1; if (!first || d < first) first = d; });
     if (!first) return 'No award notices are loaded.';
+    var held = BS.olderCount && BS.olderCount();   // the older file is not loaded: what is on screen starts in 2025
+    if (held) return 'These are awards dated from ' + BS.date(BS.DENSE_FROM) + ' on. Bidly also holds ' + n(held) + ' older ones, a thinner record: treat them as single examples. The price band compares with awards from 2025 on only.';
     var months = [], y = +first.slice(0, 4), m = +first.slice(5, 7);
     for (var k = first.slice(0, 7); k < now; m++, k = y + '-' + (m < 10 ? '0' : '') + m) { if (m > 12) { m = 1; y++; k = y + '-01'; } if (k < now) months.push(k); }
     var last = months.slice(-12).map(function (x) { return by[x] || 0; }).sort(function (a, b) { return a - b; }), usual = last.length ? last[Math.floor(last.length / 2)] : 0, i = months.length;
@@ -180,7 +184,7 @@
     return a.suppliers.length === 1 ? 'own' : 'shared';
   };
   BS.SHARE_NOTE = { own: '', ceiling: 'framework ceiling, not in the total', shared: 'shared by several winners, not in the total', unpublished: '', other: 'left out of totals' };
-  BS.CURRENCY_NOTE = 'Shown in £. Bidly\u2019s data does not yet keep the currency written on the notice; UK notices are normally in pounds.';
+  BS.CURRENCY_NOTE = 'Shown in £. Bidly\u2019s data has no currency for this notice; UK notices are normally in pounds.';   // only where the currency is not known
   /* ONS ASHE labour file (audit 26). ONS's own page metadata gives the "2026 provisional" edition a release date of
      22 Oct 2025, a year before it came out (it was published on 22 Oct 2026); app/data/labour.json now says 2026-10-22.
      tools/fetch_labour.py copies that metadata, so a release date earlier than the edition's year is still never shown.
@@ -268,7 +272,14 @@
     if (raw.consent && !p.consent) p = Object.assign({}, p, { consent: raw.consent });
     BS.set('prefs', p);
   };
-  BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.get('saved', {}) || {}; };   // an example starts with nothing saved
+  /* 28 Dec 2026: a tender saved under one notice is still saved when another notice of it is the one Bidly shows (it was in My bids, but its
+     card said "Save"): what is kept by tender id is read under the id shown now (BS.aliases, data.js). */
+  BS.byShownId = function (kept) {
+    var out = {}, al = BS.aliases || {};
+    Object.keys(kept).forEach(function (id) { var k = al[id] || id; if (!out[k] || (k === id && !(kept[id] || {}).archived) || (out[k].archived && !(kept[id] || {}).archived)) out[k] = kept[id]; });
+    return out;
+  };
+  BS.saved = function () { return BS.ex ? JSON.parse(JSON.stringify(BS.example.saved)) : BS.byShownId(BS.get('saved', {}) || {}); };   // an example starts with nothing saved
   BS.isSaved = function (id) { var s = BS.saved()[id]; return !!s && !s.archived; };
   BS.toggleSaved = function (id) {
     var s = BS.saved();
@@ -296,9 +307,10 @@
   BS.eligibility = function (t, p) {
     p = p || BS.prefs();
     var rows = [], d = t.deadline;
-    if (!d) rows.push({ k: 'Closing date', s: 'check', why: 'Not published in the notice. Check it before you start.', src: 'pub' });
-    else if (!BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: 'It closed on ' + BS.date(d) + '.', src: 'pub' });
-    else rows.push({ k: 'Still open', s: 'ok', why: 'Closes ' + BS.date(d) + '.', src: 'pub' });
+    if (!d && !BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: BS.shutWhy(t), src: 'pub' });
+    else if (!d) rows.push({ k: 'Closing date', s: 'check', why: 'Bidly has not found one. Check the notice before you start.', src: 'pub' });
+    else if (!BS.isOpen(t)) rows.push({ k: 'Still open', s: 'no', why: 'It closed on ' + BS.date(BS.lastDay(d)) + '.', src: 'pub' });
+    else rows.push({ k: 'Still open', s: 'ok', why: (t.deadline_kind === 'take_part' ? 'Ask to take part by ' : 'Closes ') + BS.closesOn(d) + '.', src: 'pub' });
     var named = (t.regions || []).filter(function (r) { return r !== 'UK-wide'; });
     if (t.overseas) rows.push({ k: 'Area', s: 'no', why: 'The work appears to be outside the UK (' + t.overseas + '): the notice text mentions \u201c' + t.overseasWhy + '\u201d.', src: 'inf' });
     else if (!p.areas.length) rows.push({ k: 'Area', s: 'check', why: p.home || p.reach === 'uk' ? 'You work anywhere in the UK. Check the place of work in the notice.' : 'You have not saved where you work.', src: p.reach === 'uk' ? 'you' : null });
@@ -323,10 +335,19 @@
 
   // ── matching a tender to what the visitor does ──
   /* Open until the closing time itself (a date with no time stays open to the end of that day). */
+  /* 28 Dec 2026: t.not_open (tools/export_data.py) is a notice that asks for no bid: closed by the buyer, only planned, or no tender at all.
+     One with no closing date is taken for open for 30 days after it was published, as the service does (ingest.UNDATED_DAYS). */
+  BS.UNDATED_DAYS = 30;
   BS.isOpen = function (t) {
-    if (!t.deadline) return true;
+    if (t.not_open) return false;
+    if (!t.deadline) return !/^\d{4}-\d\d-\d\d/.test(t.published || '') || BS.daysTo(BS.dayOf(t.published)) >= -BS.UNDATED_DAYS;
     var end = t.deadline.length > 10 ? Date.parse(t.deadline) : NaN;
     return isNaN(end) ? t.deadline.slice(0, 10) >= BS.today() : end > Date.now();
+  };
+  /* Why a tender that is not open is not: "It has closed." only when the notice gives the date. */
+  BS.shutWhy = function (t) {
+    return t.not_open === 'planned' ? 'The notice is marked as planned and gives no closing date, so there may be nothing to bid for yet: check the notice.' : t.not_open === 'notice' ? 'This notice does not ask for bids.' :
+      t.not_open === 'closed' || t.deadline ? 'It has closed.' : 'It was published over ' + BS.UNDATED_DAYS + ' days ago and Bidly has no closing date for it, so it may have closed: check the notice.';
   };
   /* Open UK tenders: the ones Find work, Home, the map and every "open" count use. */
   BS.openTenders = function () { return (BS.data.tenders || []).filter(function (t) { return BS.isOpen(t) && !t.overseas; }); };
@@ -408,19 +429,24 @@
   BS.sourcesBehind = function () {
     var st = (BS.data.meta || {}).source_status || {};
     return Object.keys(st).map(function (k) { return st[k]; }).filter(function (s) { return s && s.last_error_at && (!s.last_refreshed || s.last_refreshed < s.last_error_at); }).map(function (s) {
-      return s.name + ' did not answer in full on ' + BS.date(s.last_error_at) + (s.last_refreshed ? ' (last read in full on ' + BS.date(s.last_refreshed) + ')' : '') + ', so some of its notices may be missing here.';
+      if (!s.last_refreshed) return 'Bidly has not been able to read ' + s.name + ' yet' + (/wales/i.test(s.name) ? '. Welsh notices here come from the other services.' : ', so its notices are missing here.');   // never read once: not "did not answer in full on"
+      return s.name + ' did not answer in full on ' + BS.date(s.last_error_at) + ' (last read in full on ' + BS.date(s.last_refreshed) + ')' + ', so some of its notices may be missing here.';
     });
   };
   BS.sourceCount = function () { var n = ((BS.data.meta || {}).sources || []).length; return ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n); };
-  /* Alert emails are off until the owner says go: one sentence, the same everywhere it is said. */
+  /* Alert emails (28 Dec 2026, supabase/functions/alerts) follow config.json "alerts_enabled": the sender sends to members only while
+     it is true, so what every page says is true either way. One sentence, the same everywhere it is said. */
+  BS.alertsOn = function () { return !!(BS.config && BS.config.alerts_enabled === true); };
   BS.NO_ALERTS = 'No alert emails yet: Bidly sends none, and there is no start date. When that changes, it will say so here first.';
+  BS.ALERTS_ARE = 'Alert emails are part of Free. They are off until you switch them on in More > Settings: new open tenders in your trades and area, once a day or once a week, and none when nothing is new.';
+  BS.alertsLine = function () { return BS.alertsOn() ? BS.ALERTS_ARE : BS.NO_ALERTS; };
   /* What Nudge is, said once where a visitor first meets the name. Batch N: it follows config.json. "No AI" is said only
      while the shared tender analysis (tools/analysis.py: AI reads the public notices, never anything about a visitor) and
      the assistant are both off, and only once config.json has loaded; switching one on needs no change here. The verdict is
      plain rules either way (N.verdict). */
   BS.analysisOn = function () { return !!(BS.config && BS.config.analysis_enabled === true); };
   BS.noAI = function () { var c = BS.config; return !!c && c.analysis_enabled !== true && c.ai_enabled !== true && typeof c.site === 'string'; };
-  BS.AI_READS = 'AI (Claude, by Anthropic) reads the public tender notices.';
+  BS.AI_READS = 'AI (Claude, by Anthropic) reads the full text of some of the newest public tender notices and writes a short summary, marked as AI on the tender\u2019s page.';
   BS.nudgeIs = function () {
     return 'Nudge is Bidly\u2019s helper: plain rules' + (BS.noAI() ? ', no AI,' : '') + ' that read the published notices and past awards and say which tenders fit you, and why.' +
       (BS.analysisOn() ? ' ' + BS.AI_READS + ' It does not decide Bid, Maybe or Skip' + (BS.config.ai_enabled === true ? '.' : ', and nothing about you is sent to it.') : '');
@@ -449,8 +475,8 @@
   BS.left = function (t) {
     if (!t.deadline) return { text: BS.NO_CLOSING, cls: 'none' };
     var d = BS.daysTo(t.deadline);
-    if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(t.deadline, true), cls: 'none' };
-    return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.date(t.deadline, true) + (BS.atMidnight(t.deadline) ? ' at 00:00' : ''), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
+    if (!BS.isOpen(t)) return { text: 'Closed ' + BS.date(BS.lastDay(t.deadline), true), cls: 'none' };
+    return { text: (d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : d + ' days left') + ' \u00b7 ' + BS.closesOn(t.deadline, true), cls: d <= 7 ? 'urgent' : d <= 14 ? 'soon' : 'ok' };
   };
 
 })(typeof window !== 'undefined' ? window : globalThis);

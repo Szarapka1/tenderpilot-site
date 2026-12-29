@@ -6,7 +6,7 @@
        state 'ok'          the gateway answered: text is "Nudge's note" (an opinion, never a fact about the tender)
        state 'off'         ai_enabled false or no gateway address: plain code only, nothing extra shown
        state 'signed-out'  not signed in: plain code only, nothing extra shown
-       state 'not-allowed' signed in but not on ai_allowlist: plain code + extra "Smarter answers coming"
+       state 'not-allowed' signed in but not one of the accounts it is open to: plain code + extra "Smarter answers coming"
        state 'busy'        gateway error, timeout, 429 or 503: show "Nudge is busy, try again" + Retry; plain code stays
        state 'refused'     not an AI job (counts, filters, matching, reminders, sums): nothing is sent
 
@@ -20,10 +20,10 @@
    tender (that tender's published fields only) }, user_text_is_untrusted:true } with the visitor's Supabase access
    token as Authorization: Bearer. Never the profile, saved bids, email, other visitors' data or any other key.
 
-   Config (config.json): ai_enabled (default false), ai_gateway_url (default ''), ai_allowlist (default []).
-   An allowlist entry is an email, or "sha256:<hex of the lower-case email>" so a tester's address need not be
-   published in the public config file. The allowlist here only decides what the screen offers: the gateway must
-   check the token and its own allowlist again (a browser check can be bypassed). */
+   Config (config.json): ai_enabled (default false), ai_gateway_url (default ''), ai_advisor_url.
+   Who may use it is never in config.json, which anyone can read (28 Dec 2026: the ai_allowlist field is gone, and one put
+   back is ignored). The app asks Bidly's own function (ai_advisor_url?may=1, with the member's token), which holds the
+   list on the server and answers yes or no. That only decides what the screen offers: every request is checked there again. */
 (function (root) {
   'use strict';
   var BS = root.BS = root.BS || {};
@@ -39,19 +39,19 @@
   var CACHE_KEY = 'nudge-ai-cache', USAGE_KEY = 'nudge-ai-usage', CACHE_MAX = 60;
 
   // ── config ──
-  var cfg = { enabled: false, url: '', allow: [], advisor: '' };
+  var cfg = { enabled: false, url: '', advisor: '' };
   var https = function (u) { return typeof u === 'string' && /^https:\/\//.test(u.trim()) ? u.trim() : ''; };
   AI.configure = function (c) {
     c = c || {};
     cfg = {
       enabled: c.ai_enabled === true,
       url: typeof c.ai_gateway_url === 'string' && /^https:\/\//.test(c.ai_gateway_url.trim()) ? c.ai_gateway_url.trim() : '',
-      allow: Array.isArray(c.ai_allowlist) ? c.ai_allowlist.map(function (e) { return String(e || '').trim().toLowerCase(); }).filter(Boolean) : [],
       advisor: https(c.ai_advisor_url)   // batch E: Bidly's own edge function for "Our read" (out/ai-advisor), https only
     };
+    may = { who: '', at: 0, p: null };
     return AI.config();
   };
-  AI.config = function () { return { enabled: cfg.enabled, url: cfg.url, allowlistSize: cfg.allow.length, advisorUrl: cfg.advisor }; };
+  AI.config = function () { return { enabled: cfg.enabled, url: cfg.url, advisorUrl: cfg.advisor }; };
   AI.switchedOn = function () { return !!(cfg.enabled && cfg.url); };
   /* Batch E: the "Our read" advisor is on only when ai_enabled is true AND ai_advisor_url is set (https). The shipped
      config has ai_enabled false: then nothing about it is drawn and nothing is sent. */
@@ -65,19 +65,20 @@
     var a = auth(), s = a && a.session ? a.session() : null;
     return String((s && s.user && s.user.email) || (BS.get ? BS.get('email', '') : '') || '').trim().toLowerCase();
   }
-  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
-  function sha256(s) {
-    var c = root.crypto && root.crypto.subtle;
-    if (!c || typeof TextEncoder === 'undefined') return Promise.resolve('');
-    return c.digest('SHA-256', new TextEncoder().encode(s)).then(hex, function () { return ''; });
-  }
-  /* Is this signed-in visitor on the allowlist? Resolves true or false. */
+  /* May this signed-in account use it? Asked of Bidly's function once in 10 minutes. Resolves true or false; no answer is false. */
+  var may = { who: '', at: 0, p: null };
+  AI.MAY_MS = 600000;
   AI.allowed = function () {
     var e = email();
-    if (!e || !cfg.allow.length) return Promise.resolve(false);
-    if (cfg.allow.indexOf(e) >= 0) return Promise.resolve(true);
-    if (!cfg.allow.some(function (x) { return x.indexOf('sha256:') === 0; })) return Promise.resolve(false);
-    return sha256(e).then(function (h) { return !!h && cfg.allow.indexOf('sha256:' + h) >= 0; });
+    if (!cfg.enabled || !cfg.advisor || !e || !signedIn()) return Promise.resolve(false);
+    if (may.p && may.who === e && Date.now() - may.at < AI.MAY_MS) return may.p;
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null, mine = { who: e, at: Date.now(), p: null };
+    mine.p = auth().token().then(function (tok) {
+      return fetch(cfg.advisor + '?may=1', { method: 'GET', headers: { Authorization: 'Bearer ' + tok }, credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+    }).then(function (r) { if (r.status !== 200) throw new Error(r.status); return r.json(); }).then(function (j) { return !!j && j.ok === true && j.may === true; })
+      .catch(function () { if (may === mine) may = { who: '', at: 0, p: null }; return false; }).then(function (y) { clearTimeout(timer); return y; });
+    may = mine;
+    return mine.p;
   };
   /* What the screen should offer right now: 'off' | 'signed-out' | 'not-allowed' | 'on'. */
   AI.status = function () {
